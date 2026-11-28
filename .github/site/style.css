@@ -194,7 +194,8 @@ h1 {
   padding-block: 6rem;
 }
 
-.feature + .feature {
+.feature + .feature,
+.plate + .feature {
   border-top: 1px solid var(--rule);
 }
 
@@ -239,6 +240,21 @@ h1 {
   font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.03em;
+}
+
+.plate {
+  padding-bottom: 5rem;
+}
+
+.plate img {
+  border-radius: 1rem;
+}
+
+.plate figcaption {
+  margin-top: 1rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  text-align: center;
 }
 
 .more {
