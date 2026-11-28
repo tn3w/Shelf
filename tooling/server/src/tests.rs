@@ -405,6 +405,8 @@ async fn docs_serve_swagger_and_the_openapi_spec() {
     let app = app();
     let page = text_of(send(&app, get("/docs", None)).await).await;
     assert!(page.contains("swagger-ui-bundle.js") && page.contains(assets::SCRIPT));
+    assert_eq!(page.matches("integrity=sha384-").count(), 2);
+    assert_eq!(page.matches("crossorigin=anonymous").count(), 2);
     let spec = send(&app, get("/openapi.json", None)).await;
     assert_eq!(header_of(&spec, header::CONTENT_TYPE), "application/json");
     let spec: serde_json::Value = serde_json::from_str(&text_of(spec).await).unwrap();
@@ -453,6 +455,11 @@ async fn responses_carry_the_cache_table() {
             "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800"
         );
     }
+    let api = send(&app, get("/api/v1/works/10", Some(&token))).await;
+    assert_eq!(api.status(), StatusCode::OK);
+    assert_eq!(header_of(&api, header::CACHE_CONTROL), "private, max-age=600");
+    let challenge = send(&app, get("/api/pow", None)).await;
+    assert_eq!(header_of(&challenge, header::CACHE_CONTROL), "no-store");
     let robots = send(&app, get("/robots.txt", None)).await;
     assert!(header_of(&robots, header::CACHE_CONTROL).starts_with("public"));
     let health = send(&app, get("/health", None)).await;
@@ -476,6 +483,8 @@ async fn variants_redirect_to_one_url() {
         ("/s?q=dune&x=1&p=1", "/s?q=dune&p=1"),
         ("/b/10?", "/b/10"),
         ("/b/010/en/160.avif?w=1", "/b/10/en/160.avif"),
+        ("//books?x=1", "/books"),
+        ("///b/10", "/b/10"),
     ] {
         let response = send(&app, get(from, None)).await;
         assert_eq!(response.status(), StatusCode::MOVED_PERMANENTLY, "{from}");

@@ -724,7 +724,7 @@ fn sidecar_links(directory: &Path) -> HashMap<(usize, u32), Links> {
             continue;
         }
         let bytes = std::fs::read(&path).expect("read links");
-        let sidecar = Sidecar::parse(LINKS, &bytes)
+        let sidecar = Sidecar::parse(LINKS, bytes)
             .unwrap_or_else(|| panic!("{} is not a links file", path.display()));
         for (code, _) in &sidecar.languages {
             let Some(language) = LANGUAGES.iter().position(|known| known == code) else {

@@ -22,6 +22,8 @@ const MIN_DOWNLOAD: usize = 1000;
 const MAX_DOWNLOAD: usize = 8 << 20;
 const DOWNLOADS: usize = 32;
 const MAX_REDIRECTS: usize = 5;
+const MISSING_FOR: Duration = Duration::from_secs(30 * 86400);
+const UNAVAILABLE_FOR: Duration = Duration::from_secs(900);
 
 const PLACEHOLDER_HASHES: [&str; 7] = [
     "8bf2a9cd37b94da1ed83f086f43a738f1f019deb65cf985e3e0e3c67c1cccfdf",
@@ -220,6 +222,29 @@ fn store(path: &Path, bytes: &[u8]) {
     }
 }
 
+fn is_recent(path: &Path, lifetime: Duration) -> bool {
+    let modified = std::fs::metadata(path).and_then(|metadata| metadata.modified());
+    modified.is_ok_and(|time| time.elapsed().is_ok_and(|age| age < lifetime))
+}
+
+/// Encodes `image` at `width`, reusing `previous` when the scaled size is the same, as
+/// for small sources that every larger width leaves unscaled.
+fn encode_reusing(
+    image: &DynamicImage,
+    shape: Shape,
+    width: u32,
+    previous: &mut Option<((u32, u32), Vec<u8>)>,
+) -> Option<Vec<u8>> {
+    let scaled = cover(image, shape, width);
+    let size = (scaled.width(), scaled.height());
+    if let Some((_, avif)) = previous.as_ref().filter(|(known, _)| *known == size) {
+        return Some(avif.clone());
+    }
+    let encoded = avif(&scaled)?;
+    *previous = Some((size, encoded.clone()));
+    Some(encoded)
+}
+
 /// Sends the requested width as soon as it is encoded, then stores the shape's other
 /// widths so later sizes of the same cover need no second download.
 fn encode_all(
@@ -233,13 +258,14 @@ fn encode_all(
         let _ = sender.send(None);
         return;
     };
-    let first = avif(&cover(&image, shape, wanted.0));
+    let mut previous = None;
+    let first = encode_reusing(&image, shape, wanted.0, &mut previous);
     if let Some(avif) = &first {
         store(&wanted.1, avif);
     }
     let _ = sender.send(first);
     for (width, path) in others.into_iter().filter(|(_, path)| !path.exists()) {
-        if let Some(avif) = avif(&cover(&image, shape, width)) {
+        if let Some(avif) = encode_reusing(&image, shape, width, &mut previous) {
             store(&path, &avif);
         }
     }
@@ -255,17 +281,43 @@ impl Images {
             .build()
             .expect("http client");
         let cpus = std::thread::available_parallelism().map_or(2, usize::from);
+        let encoders = (cpus / 2).max(1);
         Images {
             client,
             directory,
             downloads: Semaphore::new(DOWNLOADS),
-            encodes: Arc::new(Semaphore::new(cpus)),
+            encodes: Arc::new(Semaphore::new(encoders)),
         }
     }
 
-    fn file(&self, url: &str, width: u32) -> PathBuf {
+    fn file(&self, url: &str, name: &str) -> PathBuf {
         let key = key(url);
-        self.directory.join(&key[..2]).join(format!("{key}.{width}.avif"))
+        self.directory.join(&key[..2]).join(format!("{key}.{name}"))
+    }
+
+    fn image_file(&self, url: &str, width: u32) -> PathBuf {
+        self.file(url, &format!("{width}.avif"))
+    }
+
+    /// Remembers a source without a usable image, or one that failed, so repeats skip
+    /// the download until the marker is older than its lifetime.
+    async fn remember(&self, url: &str, outcome: Outcome) -> Outcome {
+        let name = match outcome {
+            Outcome::Missing => "missing",
+            Outcome::Unavailable => "unavailable",
+            Outcome::Found(_) => return outcome,
+        };
+        let path = self.file(url, name);
+        tokio::task::spawn_blocking(move || store(&path, b"")).await.ok();
+        outcome
+    }
+
+    fn remembered(&self, url: &str) -> Option<Outcome> {
+        if is_recent(&self.file(url, "missing"), MISSING_FOR) {
+            return Some(Outcome::Missing);
+        }
+        let failed = is_recent(&self.file(url, "unavailable"), UNAVAILABLE_FOR);
+        failed.then_some(Outcome::Unavailable)
     }
 
     /// `Ok(None)` when the source answered without a usable image.
@@ -287,10 +339,18 @@ impl Images {
 
     /// The image at `url` as AVIF at `width`, one of the shape's widths.
     pub async fn get(&self, url: &str, shape: Shape, width: u32) -> Outcome {
-        let path = self.file(url, width);
+        let path = self.image_file(url, width);
         if let Ok(bytes) = tokio::fs::read(&path).await {
             return Outcome::Found(bytes);
         }
+        if let Some(outcome) = self.remembered(url) {
+            return outcome;
+        }
+        let outcome = self.fetch(url, shape, width, path).await;
+        self.remember(url, outcome).await
+    }
+
+    async fn fetch(&self, url: &str, shape: Shape, width: u32, path: PathBuf) -> Outcome {
         let bytes = match self.download(url).await {
             Ok(Some(bytes)) => bytes,
             Ok(None) => return Outcome::Missing,
@@ -300,7 +360,7 @@ impl Images {
             return Outcome::Unavailable;
         };
         let others = shape.widths().iter().filter(|&&other| other != width);
-        let others = others.map(|&other| (other, self.file(url, other))).collect();
+        let others = others.map(|&other| (other, self.image_file(url, other))).collect();
         let (sender, receiver) = oneshot::channel();
         tokio::task::spawn_blocking(move || {
             encode_all(&bytes, shape, (width, path), others, sender);
@@ -410,6 +470,40 @@ pub mod tests {
             author_url(7),
             "https://covers.openlibrary.org/a/olid/OL7A-L.jpg?default=false"
         );
+    }
+
+    #[test]
+    fn small_sources_are_encoded_once_for_every_larger_width() {
+        let image = DynamicImage::ImageRgb8(gradient(200, 300));
+        let mut previous = None;
+        let medium = encode_reusing(&image, Shape::Book, 320, &mut previous).unwrap();
+        let encoded = previous.as_ref().map(|(_, avif)| avif.as_ptr());
+        let large = encode_reusing(&image, Shape::Book, 640, &mut previous).unwrap();
+        assert_eq!(medium, large);
+        assert_eq!(previous.as_ref().map(|(_, avif)| avif.as_ptr()), encoded);
+        let small = encode_reusing(&image, Shape::Book, 160, &mut previous).unwrap();
+        assert!(small.len() < large.len());
+    }
+
+    #[tokio::test]
+    async fn failed_sources_are_remembered_until_their_marker_expires() {
+        let directory =
+            std::env::temp_dir().join(format!("covers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        let images = Images::new(directory.clone());
+        let url = "https://unreachable.invalid/cover.jpg";
+        assert!(matches!(images.get(url, Shape::Book, 160).await, Outcome::Unavailable));
+        assert!(images.file(url, "unavailable").exists());
+        assert!(matches!(images.remembered(url), Some(Outcome::Unavailable)));
+        store(&images.file(url, "missing"), b"");
+        assert!(matches!(images.get(url, Shape::Book, 160).await, Outcome::Missing));
+        let old = std::time::SystemTime::now() - MISSING_FOR - Duration::from_secs(1);
+        for name in ["missing", "unavailable"] {
+            let file = std::fs::File::options().write(true).open(images.file(url, name));
+            file.unwrap().set_modified(old).unwrap();
+        }
+        assert!(images.remembered(url).is_none());
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]

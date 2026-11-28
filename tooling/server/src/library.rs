@@ -197,8 +197,8 @@ fn open_catalogue(
         let path = directory.join(format!("{id}.bin"));
         let broken = || format!("{} is not a segment", path.display());
         match pack.as_str() {
-            "ranks" => ranks = Some(Ranks::open(&path).ok_or_else(broken)?),
-            _ => segments.push(Segment::open(&path).ok_or_else(broken)?),
+            "ranks" => ranks = Some(Ranks::map(&path).ok_or_else(broken)?),
+            _ => segments.push(Segment::map(&path).ok_or_else(broken)?),
         }
     }
     Ok(Catalogue::new(code, current_segments(segments), ranks))
@@ -289,10 +289,7 @@ impl Library {
                 .collect()
         });
         let works = Works::load(&directory.join("works.bin")).unwrap_or_default();
-        let sidecar = |name: &str, magic| {
-            let bytes = std::fs::read(directory.join(name)).ok()?;
-            Sidecar::parse(magic, &bytes)
-        };
+        let sidecar = |name: &str, magic| Sidecar::map(magic, &directory.join(name));
         let mut author_groups: HashMap<u32, Vec<u32>> = HashMap::new();
         for &(alias, author) in &works.authors {
             author_groups.entry(author).or_default().push(alias);

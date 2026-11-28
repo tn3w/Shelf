@@ -881,14 +881,14 @@ fn show(arguments: &[String]) {
     let work: Option<u32> = rest
         .first()
         .map(|work| work.parse().unwrap_or_else(|_| usage()));
-    if let Some(links) = sidecar::Sidecar::parse(sidecar::LINKS, &bytes) {
+    if let Some(links) = sidecar::Sidecar::parse(sidecar::LINKS, bytes.clone()) {
         eprintln!("links, month {}", links.month);
         return match work {
             Some(work) => println!("{:#?}", links.links_of(language, work)),
             None => println!("{} works", links.links(language).map_or(0, |all| all.len())),
         };
     }
-    if let Some(people) = sidecar::Sidecar::parse(sidecar::PEOPLE, &bytes) {
+    if let Some(people) = sidecar::Sidecar::parse(sidecar::PEOPLE, bytes.clone()) {
         eprintln!("people, month {}", people.month);
         return match work {
             Some(number) => println!("{:#?}", people.person_of(language, number)),
@@ -898,7 +898,7 @@ fn show(arguments: &[String]) {
             ),
         };
     }
-    let Some(extras) = sidecar::Sidecar::parse(sidecar::EXTRAS, &bytes) else {
+    let Some(extras) = sidecar::Sidecar::parse(sidecar::EXTRAS, bytes) else {
         return eprintln!("{file}: not a sidecar");
     };
     eprintln!("extras, month {}", extras.month);

@@ -12,6 +12,7 @@ pub const NO_STORE: &str = "no-store";
 pub const CACHE_LONG: &str = "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800";
 pub const CACHE_SHORT: &str = "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800";
 pub const CACHE_DAILY: &str = "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800";
+const CACHE_PRIVATE: &str = "private, max-age=600";
 const CACHE_IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const POLICY: &str = "default-src 'none'; \
 style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/; \
@@ -70,8 +71,9 @@ pub fn is_image(path: &str) -> bool {
 }
 
 fn canonical_path(path: &str) -> String {
+    let path = format!("/{}", path.trim_start_matches('/'));
     if path.starts_with("/isbn/") {
-        return path.to_string();
+        return path;
     }
     let segments = path.split('/').map(|segment| {
         let padded = segment.len() > 1
@@ -124,10 +126,11 @@ pub async fn cached(
     if !matches!(*request.method(), Method::GET | Method::HEAD) || is_image(path) {
         return next.run(request).await;
     }
+    let found = if path.starts_with("/api/") { CACHE_PRIVATE } else { CACHE_LONG };
     let etag = app.etag(request.uri());
     if etag.as_ref().is_some_and(|etag| matches_etag(request.headers(), etag)) {
         let mut response = StatusCode::NOT_MODIFIED.into_response();
-        label(&mut response, CACHE_LONG, etag.as_deref());
+        label(&mut response, found, etag.as_deref());
         return response;
     }
     let mut response = next.run(request).await;
@@ -136,7 +139,7 @@ pub async fn cached(
     }
     let status = response.status();
     match status {
-        StatusCode::OK => label(&mut response, CACHE_LONG, etag.as_deref()),
+        StatusCode::OK => label(&mut response, found, etag.as_deref()),
         _ if status.is_redirection() || status.is_client_error() => {
             label(&mut response, CACHE_SHORT, None)
         }

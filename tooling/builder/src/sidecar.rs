@@ -10,6 +10,8 @@
 
 use crate::segment::{assemble_file, deflate, indexed_blocks, meta_section, put_text, put_varint};
 use std::io::Read;
+use crate::reader::Data;
+use std::ops::Range;
 use std::path::Path;
 
 pub const LINKS: &[u8; 4] = b"SHLK";
@@ -363,22 +365,29 @@ impl<'a> BlockIndex<'a> {
 
 pub struct Sidecar {
     pub month: String,
-    pub languages: Vec<(String, Vec<u8>)>,
+    pub languages: Vec<(String, Range<usize>)>,
+    file: Data,
 }
 
 impl Sidecar {
-    pub fn parse(magic: &[u8; 4], file: &[u8]) -> Option<Sidecar> {
-        let mut found = sections_of(magic, VERSION, file)?.into_iter();
+    pub fn parse(magic: &[u8; 4], file: impl Into<Data>) -> Option<Sidecar> {
+        let file = file.into();
+        let mut found = section_ranges(magic, VERSION, &file)?.into_iter();
         let (_, meta) = found.next()?;
         Some(Sidecar {
-            month: month_of(&meta)?,
+            month: month_of(&file[meta])?,
             languages: found.collect(),
+            file,
         })
     }
 
+    pub fn map(magic: &[u8; 4], path: &Path) -> Option<Sidecar> {
+        Sidecar::parse(magic, Data::map(path)?)
+    }
+
     fn records(&self, language: &str, work: Option<u32>) -> Option<Vec<(u32, Vec<u8>)>> {
-        let (_, bytes) = self.languages.iter().find(|(name, _)| name == language)?;
-        let index = BlockIndex::parse(bytes)?;
+        let (_, range) = self.languages.iter().find(|(name, _)| name == language)?;
+        let index = BlockIndex::parse(&self.file[range.clone()])?;
         let Some(work) = work else {
             let blocks = (0..index.firsts.len()).map(|block| index.block(block));
             return Some(blocks.collect::<Option<Vec<_>>>()?.concat());
@@ -455,8 +464,11 @@ pub fn index_file(
     assemble_file(magic, version, sections)
 }
 
-/// Sections of an index file, `meta` first.
-pub fn sections_of(magic: &[u8; 4], version: u32, file: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
+fn section_ranges(
+    magic: &[u8; 4],
+    version: u32,
+    file: &[u8],
+) -> Option<Vec<(String, Range<usize>)>> {
     if file.get(..4)? != magic || u32_at(file, 4)? != version {
         return None;
     }
@@ -467,10 +479,16 @@ pub fn sections_of(magic: &[u8; 4], version: u32, file: &[u8]) -> Option<Vec<(St
             let name = String::from_utf8(name.to_vec()).ok()?;
             let offset = u32_at(file, entry + NAME_BYTES)? as usize;
             let length = u32_at(file, entry + NAME_BYTES + 4)? as usize;
-            let bytes = file.get(offset..offset + length)?.to_vec();
-            Some((name.trim_end_matches('\0').to_string(), bytes))
+            file.get(offset..offset + length)?;
+            Some((name.trim_end_matches('\0').to_string(), offset..offset + length))
         })
         .collect()
+}
+
+/// Sections of an index file, `meta` first.
+pub fn sections_of(magic: &[u8; 4], version: u32, file: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
+    let ranges = section_ranges(magic, version, file)?.into_iter();
+    Some(ranges.map(|(name, range)| (name, file[range].to_vec())).collect())
 }
 
 pub fn month_of(meta: &[u8]) -> Option<String> {
@@ -558,12 +576,12 @@ mod tests {
     fn links_round_trip_by_work() {
         let all: Vec<Links> = (0..200).map(|index| links(10 + index * 7)).collect();
         let bytes = links_file("2026-11-05", "de", &all);
-        let sidecar = Sidecar::parse(LINKS, &bytes).unwrap();
+        let sidecar = Sidecar::parse(LINKS, bytes.clone()).unwrap();
         assert_eq!(sidecar.month, "2026-11-05");
         assert_eq!(sidecar.links("de").unwrap(), all);
         assert_eq!(sidecar.links_of("de", 10 + 150 * 7), Some(all[150].clone()));
         assert_eq!(sidecar.links_of("de", 11), None);
-        assert!(Sidecar::parse(EXTRAS, &bytes).is_none());
+        assert!(Sidecar::parse(EXTRAS, bytes).is_none());
     }
 
     #[test]
@@ -577,7 +595,7 @@ mod tests {
         std::fs::write(&de, extras_file("2026-11-05", "de", &german)).unwrap();
         std::fs::write(&ja, extras_file("2026-11-05", "ja", &japanese)).unwrap();
         let merged = merge(EXTRAS, &[ja, de]).unwrap();
-        let sidecar = Sidecar::parse(EXTRAS, &merged).unwrap();
+        let sidecar = Sidecar::parse(EXTRAS, merged).unwrap();
         assert_eq!(sidecar.extras("de").unwrap(), german);
         assert_eq!(sidecar.extras_of("ja", 4), Some(japanese[0].clone()));
         std::fs::remove_dir_all(directory).unwrap();
@@ -609,7 +627,7 @@ mod tests {
             identifiers: vec!["viaf:116796842".to_string(), "wikidata:Q34660".to_string()],
         };
         let bytes = people_file("2026-11-05", "en", std::slice::from_ref(&person));
-        let sidecar = Sidecar::parse(PEOPLE, &bytes).unwrap();
+        let sidecar = Sidecar::parse(PEOPLE, bytes).unwrap();
         assert_eq!(sidecar.person_of("en", 23_919), Some(person));
         assert_eq!(sidecar.person_of("en", 1), None);
     }

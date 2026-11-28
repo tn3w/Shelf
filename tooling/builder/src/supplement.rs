@@ -89,7 +89,7 @@ fn collect_descriptions(
     catalogues: &[Option<Catalogue>],
 ) {
     let bytes = std::fs::read(release.join("extras.bin")).expect("read extras.bin");
-    let extras = Sidecar::parse(EXTRAS, &bytes).expect("extras sidecar");
+    let extras = Sidecar::parse(EXTRAS, bytes).expect("extras sidecar");
     for (language, catalogue) in catalogues.iter().enumerate() {
         let Some(catalogue) = catalogue else {
             continue;

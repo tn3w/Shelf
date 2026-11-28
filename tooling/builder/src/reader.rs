@@ -19,6 +19,39 @@ const ISBN_BASE: u64 = 978_000_000_000;
 const CACHED_BLOCKS: usize = 1024;
 
 type Block = Arc<Vec<u8>>;
+
+/// File contents, read into memory or mapped so the kernel can page them in and out.
+pub enum Data {
+    Owned(Vec<u8>),
+    Mapped(memmap2::Mmap),
+}
+
+impl Data {
+    /// Maps `path` read-only. Catalogue files are replaced by renames, never rewritten
+    /// in place, so the mapping stays valid.
+    pub fn map(path: &Path) -> Option<Data> {
+        let file = std::fs::File::open(path).ok()?;
+        let mapped = unsafe { memmap2::Mmap::map(&file) }.ok()?;
+        Some(Data::Mapped(mapped))
+    }
+}
+
+impl std::ops::Deref for Data {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        match self {
+            Data::Owned(bytes) => bytes,
+            Data::Mapped(mapped) => mapped,
+        }
+    }
+}
+
+impl From<Vec<u8>> for Data {
+    fn from(bytes: Vec<u8>) -> Data {
+        Data::Owned(bytes)
+    }
+}
 pub const DIGAR: u8 = 2;
 pub const PACKS: [&str; 9] = [
     "core",
@@ -366,7 +399,7 @@ impl Blocks {
 }
 
 pub struct Segment {
-    bytes: Vec<u8>,
+    bytes: Data,
     sections: HashMap<String, Range<usize>>,
     pub language: String,
     pub pack: String,
@@ -388,7 +421,8 @@ pub struct Segment {
 }
 
 impl Segment {
-    pub fn parse(bytes: Vec<u8>) -> Option<Segment> {
+    pub fn parse(bytes: impl Into<Data>) -> Option<Segment> {
+        let bytes = bytes.into();
         let sections = sections(&bytes)?;
         let meta = meta(&bytes[sections.get("meta")?.clone()]);
         let month = meta.get("month")?.clone();
@@ -445,6 +479,10 @@ impl Segment {
 
     pub fn open(path: &Path) -> Option<Segment> {
         Segment::parse(std::fs::read(path).ok()?)
+    }
+
+    pub fn map(path: &Path) -> Option<Segment> {
+        Segment::parse(Data::map(path)?)
     }
 
     fn section(&self, name: &str) -> &[u8] {
@@ -754,7 +792,7 @@ pub struct Popularity {
 }
 
 pub struct Ranks {
-    bytes: Vec<u8>,
+    bytes: Data,
     pub month: String,
     pub works: u32,
     terms: TermBlocks,
@@ -763,7 +801,8 @@ pub struct Ranks {
 }
 
 impl Ranks {
-    pub fn parse(bytes: Vec<u8>) -> Option<Ranks> {
+    pub fn parse(bytes: impl Into<Data>) -> Option<Ranks> {
+        let bytes = bytes.into();
         let sections = sections(&bytes)?;
         let meta = meta(&bytes[sections.get("meta")?.clone()]);
         let pairs = sections
@@ -787,6 +826,10 @@ impl Ranks {
 
     pub fn open(path: &Path) -> Option<Ranks> {
         Ranks::parse(std::fs::read(path).ok()?)
+    }
+
+    pub fn map(path: &Path) -> Option<Ranks> {
+        Ranks::parse(Data::map(path)?)
     }
 
     pub fn frequency(&self, text: &str) -> u32 {
