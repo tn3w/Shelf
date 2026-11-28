@@ -1,0 +1,57 @@
+name: downloads
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Android, database]
+    types: [completed]
+
+concurrency:
+  group: downloads
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Collect the two newest app and catalogue releases
+        run: |
+          mkdir site
+          limit=$((25 * 1024 * 1024))
+          newest() {
+            gh release list --limit 100 --exclude-drafts --exclude-pre-releases \
+              --json tagName --jq "[.[].tagName | select(startswith(\"$1\"))][:2][]"
+          }
+          for prefix in v catalogue-; do
+            alias=$([ "$prefix" = v ] && echo latest || echo catalogue)
+            tags=$(newest "$prefix")
+            echo "/$alias/* /$(echo "$tags" | head -1)/:splat 302" >> site/_redirects
+            for tag in $tags; do
+              gh release view "$tag" --json assets \
+                --jq ".assets[] | select(.size > $limit) | \"/$tag/\(.name) \(.url) 302\"" \
+                >> site/_redirects
+              small=$(gh release view "$tag" --json assets \
+                --jq ".assets[] | select(.size <= $limit) | .name")
+              mkdir "site/$tag"
+              for name in $small; do
+                gh release download "$tag" --pattern "$name" --dir "site/$tag"
+              done
+            done
+          done
+          echo "/ https://shlf.bid/ 301" >> site/_redirects
+          printf '/*\n  Cache-Control: public, max-age=31536000, immutable\n' > site/_headers
+          cat site/_redirects
+          du -sh site
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 pages deploy site --project-name shelf-dl --branch main
