@@ -11,7 +11,7 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::http::{StatusCode, Uri};
 use axum::middleware::{from_fn, from_fn_with_state};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use builder::libraries::SYNTHETIC;
 use http::{NO_STORE, with_cache};
@@ -189,7 +189,8 @@ async fn gated(
 
 pub fn router(app: Arc<App>, gate: Arc<Gate>) -> Router {
     let content = Router::new()
-        .route("/", get(pages::home))
+        .route("/", get(|| async { Redirect::permanent("/books") }))
+        .route("/books", get(pages::home))
         .route("/s", get(pages::search))
         .route("/b/{work}", get(pages::book))
         .route("/b/{work}/{language}", get(pages::book_in))

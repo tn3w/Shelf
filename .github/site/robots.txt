@@ -1,4 +1,6 @@
 User-agent: *
-Allow: /
+Disallow: /api/
+Disallow: /s?
+Disallow: /random
 
 Sitemap: https://shlf.bid/sitemap.xml

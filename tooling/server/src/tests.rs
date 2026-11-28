@@ -339,7 +339,7 @@ fn isbns_become_segment_keys() {
 #[tokio::test]
 async fn everything_but_open_routes_needs_proof_of_work() {
     let app = app();
-    let page = send(&app, get("/", None)).await;
+    let page = send(&app, get("/books", None)).await;
     assert_eq!(page.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(header_of(&page, header::WWW_AUTHENTICATE), r#"Bearer realm="shelf""#);
     assert_eq!(header_of(&page, header::CACHE_CONTROL), "no-store");
@@ -354,19 +354,19 @@ async fn everything_but_open_routes_needs_proof_of_work() {
     assert_ne!(photo.status(), StatusCode::UNAUTHORIZED);
     let author_page = send(&app, get("/a/100/en", None)).await;
     assert_eq!(author_page.status(), StatusCode::UNAUTHORIZED);
-    let forged = send(&app, get("/", Some(&"ab".repeat(32)))).await;
+    let forged = send(&app, get("/books", Some(&"ab".repeat(32)))).await;
     assert_eq!(forged.status(), StatusCode::UNAUTHORIZED);
     for open in ["/health", "/robots.txt", assets::STYLE, "/api/pow", "/pow"] {
         assert_eq!(send(&app, get(open, None)).await.status(), StatusCode::OK, "{open}");
     }
     let token = token(&app).await;
-    assert_eq!(send(&app, get("/", Some(&token))).await.status(), StatusCode::OK);
+    assert_eq!(send(&app, get("/books", Some(&token))).await.status(), StatusCode::OK);
     let bearer = Request::get("/api/v1/languages")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .body(Body::empty())
         .unwrap();
     assert_eq!(send(&app, bearer).await.status(), StatusCode::OK);
-    let mut other = get("/", Some(&token));
+    let mut other = get("/books", Some(&token));
     other.headers_mut().insert(header::USER_AGENT, "other".parse().unwrap());
     assert_eq!(send(&app, other).await.status(), StatusCode::UNAUTHORIZED);
     let replay =
@@ -424,7 +424,7 @@ async fn responses_carry_the_cache_table() {
     assert_eq!(header_of(&unchanged, header::ETAG), etag);
     let other = send(&app, get("/b/12", Some(&token))).await;
     assert_ne!(header_of(&other, header::ETAG), etag);
-    let home = send(&app, get("/", Some(&token))).await;
+    let home = send(&app, get("/books", Some(&token))).await;
     assert_eq!(
         header_of(&home, header::CACHE_CONTROL),
         "public, max-age=600, s-maxage=3600"
@@ -444,7 +444,7 @@ async fn responses_carry_the_cache_table() {
     let robots = send(&app, get("/robots.txt", None)).await;
     assert!(header_of(&robots, header::CACHE_CONTROL).starts_with("public"));
     for response in
-        [send(&app, get("/", None)).await, send(&app, get("/health", None)).await]
+        [send(&app, get("/books", None)).await, send(&app, get("/health", None)).await]
     {
         assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store");
     }
@@ -509,7 +509,9 @@ async fn variants_redirect_to_one_url() {
 async fn pages_render_the_catalogue() {
     let app = app();
     let token = token(&app).await;
-    let home = page(&app, "/", &token).await;
+    let root = redirect(&app, "/", Some(&token)).await;
+    assert_eq!(root, (StatusCode::PERMANENT_REDIRECT, "/books".to_string()));
+    let home = page(&app, "/books", &token).await;
     assert!(
         home.contains("<a href=/l/en>English</a>")
             && home.contains("<a href=/l/de>German")
@@ -753,7 +755,7 @@ async fn covers_follow_aliases_and_library_sources() {
 async fn nothing_is_cached_before_a_catalogue_loads() {
     let app = app_with(None, &scratch("images"));
     let token = token(&app).await;
-    for path in ["/", "/b/10", "/api/v1/works/10", "/b/10/en/160.avif"] {
+    for path in ["/books", "/b/10", "/api/v1/works/10", "/b/10/en/160.avif"] {
         let response = send(&app, get(path, Some(&token))).await;
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE, "{path}");
         assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store", "{path}");
