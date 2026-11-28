@@ -8,9 +8,9 @@
 //! over raw deflate blocks; a block holds records sorted by work: varint work delta,
 //! varint length, record bytes. Texts are varint length + UTF-8, lists varint count + items.
 
+use crate::reader::Data;
 use crate::segment::{assemble_file, deflate, indexed_blocks, meta_section, put_text, put_varint};
 use std::io::Read;
-use crate::reader::Data;
 use std::ops::Range;
 use std::path::Path;
 
@@ -480,7 +480,10 @@ fn section_ranges(
             let offset = u32_at(file, entry + NAME_BYTES)? as usize;
             let length = u32_at(file, entry + NAME_BYTES + 4)? as usize;
             file.get(offset..offset + length)?;
-            Some((name.trim_end_matches('\0').to_string(), offset..offset + length))
+            Some((
+                name.trim_end_matches('\0').to_string(),
+                offset..offset + length,
+            ))
         })
         .collect()
 }
@@ -488,7 +491,11 @@ fn section_ranges(
 /// Sections of an index file, `meta` first.
 pub fn sections_of(magic: &[u8; 4], version: u32, file: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
     let ranges = section_ranges(magic, version, file)?.into_iter();
-    Some(ranges.map(|(name, range)| (name, file[range].to_vec())).collect())
+    Some(
+        ranges
+            .map(|(name, range)| (name, file[range].to_vec()))
+            .collect(),
+    )
 }
 
 pub fn month_of(meta: &[u8]) -> Option<String> {
