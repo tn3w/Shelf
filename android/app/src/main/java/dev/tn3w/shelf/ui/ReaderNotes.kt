@@ -89,6 +89,12 @@ fun TextLayoutResult.charAt(position: Offset): Int? {
     return getOffsetForPosition(position)
 }
 
+fun movedEdge(range: TextRange, start: Boolean, word: TextRange) = if (start) {
+    TextRange(minOf(word.min, range.max - 1), range.max)
+} else {
+    TextRange(range.min, maxOf(word.max, range.min + 1))
+}
+
 fun Modifier.wordSelection(
     layout: () -> TextLayoutResult?,
     onSelect: (TextRange, settled: Boolean) -> Unit,

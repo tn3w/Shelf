@@ -883,15 +883,10 @@ private class Annotator(
         return true
     }
 
-    fun moveEdge(start: Boolean, char: Int, settled: Boolean) {
+    fun moveEdge(start: Boolean, word: TextRange, settled: Boolean) {
         val chosen = selection ?: return
-        val (min, max) = chosen.range.min to chosen.range.max
-        val range = if (start) {
-            TextRange(minOf(char, max - 1), max)
-        } else {
-            TextRange(min, maxOf(char, min + 1))
-        }
-        selection = chosen.copy(range = range, settled = settled)
+        selection =
+            chosen.copy(range = movedEdge(chosen.range, start, word), settled = settled)
     }
 
     fun bounds(chosen: PageSelection) = layouts[chosen.page]
@@ -964,8 +959,8 @@ private fun SelectionActions(state: ReaderState, annotator: Annotator) {
     listOf(true, false).forEach { start ->
         val edge = if (start) chosen.range.min else chosen.range.max
         SelectionHandle(layout.getCursorRect(edge).translate(origin)) { point, settled ->
-            val char = layout.getOffsetForPosition(point - origin)
-            annotator.moveEdge(start, char, settled)
+            val word = layout.getWordBoundary(layout.getOffsetForPosition(point - origin))
+            annotator.moveEdge(start, word, settled)
         }
     }
     if (!chosen.settled) return

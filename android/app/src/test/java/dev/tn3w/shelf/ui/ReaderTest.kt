@@ -3,6 +3,7 @@ package dev.tn3w.shelf.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
@@ -142,5 +143,17 @@ class ReaderTest {
     fun keepsBrightnessInRange() {
         assertEquals(1f, swipedBrightness(0.9f, dragged = -500f, height = 1000))
         assertTrue(swipedBrightness(0.1f, dragged = 500f, height = 1000) > 0f)
+    }
+
+    @Test
+    fun snapsMovedSelectionEdgesToWholeWords() {
+        val selected = TextRange(10, 15)
+
+        val before = TextRange(4, 9)
+        val after = TextRange(20, 24)
+
+        assertEquals(TextRange(4, 15), movedEdge(selected, start = true, before))
+        assertEquals(TextRange(10, 24), movedEdge(selected, start = false, after))
+        assertEquals(TextRange(14, 15), movedEdge(selected, start = true, after))
     }
 }
