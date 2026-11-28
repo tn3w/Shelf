@@ -34,6 +34,8 @@ classified male, but its pitch is 244–287 Hz (possibly a young speaker).
 Entries with `"kind": "dictionary"` and a `language` are offered under Settings → Reading
 and looked up by long-pressing a word. Their `files` are one uncompressed StarDict pair
 (`.idx` with 32-bit offsets, `.dict`), e.g. a Wiktionary export (CC-BY-SA-4.0).
+`python dictionary.py voices.json OUT_FOLDER` builds them from Wiktextract and adds them
+to `voices.json`.
 
 ## Fonts
 
