@@ -21,6 +21,7 @@ const MIN_CONTRAST: f32 = 6.0;
 const MIN_DOWNLOAD: usize = 1000;
 const MAX_DOWNLOAD: usize = 8 << 20;
 const DOWNLOADS: usize = 32;
+const MAX_REDIRECTS: usize = 5;
 
 const PLACEHOLDER_HASHES: [&str; 7] = [
     "8bf2a9cd37b94da1ed83f086f43a738f1f019deb65cf985e3e0e3c67c1cccfdf",
@@ -202,6 +203,13 @@ fn encode(bytes: &[u8], shape: Shape, width: u32) -> Option<Vec<u8>> {
     avif(&cover(&decode(bytes)?, shape, width))
 }
 
+fn follow_https(attempt: reqwest::redirect::Attempt) -> reqwest::redirect::Action {
+    if attempt.previous().len() >= MAX_REDIRECTS || attempt.url().scheme() != "https" {
+        return attempt.stop();
+    }
+    attempt.follow()
+}
+
 fn store(path: &Path, bytes: &[u8]) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
@@ -243,6 +251,7 @@ impl Images {
             .connect_timeout(Duration::from_secs(4))
             .timeout(Duration::from_secs(12))
             .user_agent(USER_AGENT)
+            .redirect(reqwest::redirect::Policy::custom(follow_https))
             .build()
             .expect("http client");
         let cpus = std::thread::available_parallelism().map_or(2, usize::from);
@@ -267,7 +276,9 @@ impl Images {
         if status.is_server_error() || status.as_u16() == 429 {
             return Err(());
         }
-        if !status.is_success() {
+        let oversized =
+            response.content_length().is_some_and(|length| length > MAX_DOWNLOAD as u64);
+        if !status.is_success() || oversized {
             return Ok(None);
         }
         let bytes = response.bytes().await.map_err(drop)?;

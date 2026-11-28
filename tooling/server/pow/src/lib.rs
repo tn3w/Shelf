@@ -134,10 +134,18 @@ impl Pow {
         self.difficulty
     }
 
-    fn mac(&self, parts: &[&[u8]]) -> [u8; 32] {
+    fn hmac(&self, parts: &[&[u8]]) -> Hmac<Sha256> {
         let mut mac = Hmac::<Sha256>::new_from_slice(&self.secret).expect("hmac key");
         parts.iter().for_each(|part| mac.update(part));
-        mac.finalize().into_bytes().into()
+        mac
+    }
+
+    fn mac(&self, parts: &[&[u8]]) -> [u8; 32] {
+        self.hmac(parts).finalize().into_bytes().into()
+    }
+
+    fn signed(&self, parts: &[&[u8]], tag: &[u8]) -> bool {
+        self.hmac(parts).verify_truncated_left(tag).is_ok()
     }
 
     fn slot<'a>(table: &'a [AtomicU64], hash: &[u8]) -> &'a AtomicU64 {
@@ -180,8 +188,9 @@ impl Pow {
     ) -> Option<String> {
         let bytes: [u8; CHALLENGE_BYTES] = unhex(challenge)?;
         let (nonce, expires, difficulty) = (&bytes[..8], &bytes[8..12], bytes[12]);
-        let mac = self.mac(&[b"challenge", nonce, expires, &[difficulty]]);
-        if mac[..11] != bytes[13..] || expiry(expires) < moment {
+        let signed =
+            self.signed(&[b"challenge", nonce, expires, &[difficulty]], &bytes[13..]);
+        if !signed || expiry(expires) < moment {
             return None;
         }
         if counters.len() != SOLUTIONS || !distinct(counters) {
@@ -222,8 +231,8 @@ impl Pow {
             return Check::Invalid;
         };
         let (id, expires, kind) = (&bytes[..8], &bytes[8..12], bytes[12]);
-        let mac = self.mac(&[b"token", id, expires, &[kind], client]);
-        if mac[..19] != bytes[13..] || expiry(expires) < now() {
+        let signed = self.signed(&[b"token", id, expires, &[kind], client], &bytes[13..]);
+        if !signed || expiry(expires) < now() {
             return Check::Invalid;
         }
         match within(Pow::slot(&self.usage, id), now() / 60, self.requests_per_minute) {

@@ -11,6 +11,7 @@ use serde::Deserialize;
 use serde_json::json;
 use std::net::IpAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
 const COOKIE: &str = "__Host-t";
 const TOR_GATE: &str = "x-tor-gate";
@@ -38,7 +39,11 @@ struct Verdict {
 
 impl Gate {
     pub fn new(pow: Pow, turnstile: Option<String>) -> Arc<Gate> {
-        Arc::new(Gate { pow, turnstile, client: reqwest::Client::new() })
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .build()
+            .expect("http client");
+        Arc::new(Gate { pow, turnstile, client })
     }
 
     async fn passed(&self, response: &str, address: &str) -> bool {

@@ -17,6 +17,7 @@ const SIMILARITY_SHARE: f64 = 0.7;
 const MIN_SIMILARITY: f64 = 0.2;
 const DAILY_CANDIDATES: usize = 20;
 const ISBN_BASE: u64 = 978_000_000_000;
+const MAX_QUERY_CHARACTERS: usize = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Member {
@@ -127,6 +128,11 @@ pub fn language_name(code: &str) -> &'static str {
         "zh" => "Chinese",
         _ => "Other",
     }
+}
+
+pub fn shortened(query: &str) -> &str {
+    let end = query.char_indices().nth(MAX_QUERY_CHARACTERS);
+    end.map_or(query, |(index, _)| &query[..index])
 }
 
 /// The ISBN key segments use: the first 12 digits of the ISBN-13 minus 978000000000.
@@ -657,6 +663,7 @@ impl Library {
     }
 
     pub fn search(&self, query: &str, depth: usize) -> Vec<Hit> {
+        let query = shortened(query);
         search_all(&self.catalogues, |work| self.unified_of(work), query, depth)
     }
 

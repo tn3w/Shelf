@@ -1,6 +1,6 @@
 use crate::gate::Gate;
 use crate::images::{Images, key};
-use crate::library::{Library, isbn_key};
+use crate::library::{Library, isbn_key, shortened};
 use crate::{App, assets, router};
 use axum::Router;
 use axum::body::Body;
@@ -334,6 +334,16 @@ fn isbns_become_segment_keys() {
     assert!(isbn_key("9780747532698").is_none() && isbn_key("074753269X").is_none());
     assert!(isbn_key("1984").is_none() && isbn_key("dune").is_none());
     assert!(isbn_key("9791032305690").is_some());
+}
+
+#[tokio::test]
+async fn long_queries_are_cut_before_searching() {
+    let long = "ü harry ".repeat(500);
+    assert_eq!(shortened(&long).chars().count(), 200);
+    assert_eq!(shortened("dune"), "dune");
+    let app = app();
+    let uri = format!("/s?q={}", "dune+".repeat(2000));
+    assert_eq!(send(&app, get(&uri, None)).await.status(), StatusCode::OK);
 }
 
 #[tokio::test]

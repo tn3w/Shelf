@@ -14,8 +14,9 @@ pub const CACHE_SHORT: &str = "public, max-age=60, s-maxage=3600, stale-while-re
 pub const CACHE_DAILY: &str = "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800";
 const CACHE_IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const POLICY: &str = "default-src 'none'; \
-style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; \
-script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; \
+style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/; \
+script-src 'self' https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/ \
+https://challenges.cloudflare.com; \
 frame-src https://challenges.cloudflare.com; img-src 'self' data:; connect-src 'self'; \
 base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const QUERY_KEYS: [&str; 5] = ["q", "p", "page", "limit", "language"];
