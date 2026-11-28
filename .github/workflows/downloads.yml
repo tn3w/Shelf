@@ -24,6 +24,7 @@ jobs:
       - name: Collect the two newest app and catalogue releases
         run: |
           mkdir site
+          excluded='"/", "/latest/*", "/catalogue/*"'
           limit=$((25 * 1024 * 1024))
           newest() {
             gh release list --limit 100 --exclude-drafts --exclude-pre-releases \
@@ -40,15 +41,26 @@ jobs:
               small=$(gh release view "$tag" --json assets \
                 --jq ".assets[] | select(.size <= $limit) | .name")
               mkdir "site/$tag"
+              excluded="$excluded, \"/$tag/*\""
               for name in $small; do
                 gh release download "$tag" --pattern "$name" --dir "site/$tag"
               done
             done
           done
           echo "/ https://shlf.bid/ 301" >> site/_redirects
-          echo "/* https://github.com/$GH_REPO/releases/download/:splat 302" >> site/_redirects
+          printf '{"version": 1, "include": ["/*"], "exclude": [%s]}\n' "$excluded" \
+            > site/_routes.json
+          mkdir functions
+          cat > "functions/[[path]].js" <<EOF
+          export async function onRequest({ request, next }) {
+            const response = await next()
+            if (response.status !== 404) return response
+            const path = new URL(request.url).pathname
+            return Response.redirect("https://github.com/$GH_REPO/releases/download" + path, 302)
+          }
+          EOF
           printf '/*\n  Cache-Control: public, max-age=31536000, immutable\n' > site/_headers
-          cat site/_redirects
+          cat site/_redirects site/_routes.json
           du -sh site
 
       - name: Deploy to Cloudflare Pages
