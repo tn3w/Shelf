@@ -141,12 +141,13 @@ p {
 
 .wall {
   position: absolute;
-  inset: -30% -15%;
+  top: 50%;
+  left: 50%;
+  width: max(110%, 1.9 * min(52rem, 100svh));
   display: grid;
-  align-content: center;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 0.9rem;
-  transform: perspective(1400px) rotateX(24deg) rotateZ(-10deg);
+  transform: translate(-50%, -50%) perspective(1400px) rotateX(24deg) rotateZ(-10deg);
   opacity: 0.55;
 }
 
@@ -462,10 +463,6 @@ code {
 @media (max-width: 48rem) {
   .nav a:not(.brand, .button) {
     display: none;
-  }
-
-  .wall {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .feature,
