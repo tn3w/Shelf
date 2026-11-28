@@ -98,6 +98,7 @@ p {
 
 .nav {
   display: flex;
+  padding-inline: clamp(1rem, 3vw, 2.5rem);
   align-items: center;
   gap: 1.75rem;
   height: 4.5rem;
@@ -140,8 +141,9 @@ p {
 
 .wall {
   position: absolute;
-  inset: -20% -15%;
+  inset: -30% -15%;
   display: grid;
+  align-content: center;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 0.9rem;
   transform: perspective(1400px) rotateX(24deg) rotateZ(-10deg);

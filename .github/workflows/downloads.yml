@@ -46,6 +46,7 @@ jobs:
             done
           done
           echo "/ https://shlf.bid/ 301" >> site/_redirects
+          echo "/* https://github.com/$GH_REPO/releases/download/:splat 302" >> site/_redirects
           printf '/*\n  Cache-Control: public, max-age=31536000, immutable\n' > site/_headers
           cat site/_redirects
           du -sh site

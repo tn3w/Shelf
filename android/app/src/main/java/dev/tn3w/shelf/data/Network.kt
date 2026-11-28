@@ -89,13 +89,25 @@ class OfflineException : IOException("offline mode blocks network access")
 
 @Volatile var networkAllowed = false
 
+private const val RELEASE_DOWNLOADS = "https://github.com/$REPOSITORY/releases/download/"
+const val DOWNLOAD_MIRROR = "https://dl.shlf.bid/"
+
+fun mirrored(url: String) = if (url.startsWith(RELEASE_DOWNLOADS)) {
+    DOWNLOAD_MIRROR + url.removePrefix(RELEASE_DOWNLOADS)
+} else {
+    url
+}
+
 val http: OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(15, TimeUnit.SECONDS)
     .readTimeout(30, TimeUnit.SECONDS)
     .callTimeout(2, TimeUnit.MINUTES)
     .addInterceptor { chain ->
         if (!networkAllowed) throw OfflineException()
-        val request = chain.request().newBuilder().header("User-Agent", USER_AGENT)
+        val original = chain.request()
+        val request = original.newBuilder()
+            .url(mirrored(original.url.toString()))
+            .header("User-Agent", USER_AGENT)
         chain.proceed(request.build())
     }
     .build()

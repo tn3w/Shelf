@@ -30,6 +30,16 @@ class NetworkTest {
         assertEquals(0, downloadClient.callTimeoutMillis)
     }
 
+    @Test
+    fun releaseDownloadsComeFromTheMirror() {
+        val github = "https://github.com/$REPOSITORY/releases/download/v9.9.9/shelf.apk"
+        assertEquals("${DOWNLOAD_MIRROR}v9.9.9/shelf.apk", mirrored(github))
+
+        val other = "https://github.com/someone/fork/releases/download/v1/shelf.apk"
+        assertEquals(other, mirrored(other))
+        assertEquals("https://api.github.com/x", mirrored("https://api.github.com/x"))
+    }
+
     @Test(expected = OfflineException::class)
     fun offlineModeStopsRequestsBeforeConnecting() {
         networkAllowed = false
