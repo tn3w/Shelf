@@ -81,8 +81,8 @@ fn built(
 
 fn main() {
     let output_directory = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
-    let directories = ["static", "pow/static"];
-    for directory in directories.iter().chain(&["templates", "pow/templates", FAVICON]) {
+    let directories = ["static"];
+    for directory in directories.iter().chain(&["templates", "openapi.json", FAVICON]) {
         println!("cargo:rerun-if-changed={directory}");
     }
     let mut entries: Vec<PathBuf> = directories
@@ -129,7 +129,7 @@ brotli: include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}.br\")) }},"
             stem.to_uppercase()
         );
     }
-    for directory in ["templates", "pow/templates"] {
+    for directory in ["templates"] {
         for entry in std::fs::read_dir(directory).expect("templates directory") {
             build.update(
                 std::fs::read(entry.expect("entry").path()).expect("read template"),

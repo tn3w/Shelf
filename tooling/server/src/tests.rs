@@ -1,6 +1,7 @@
+use crate::gate::Gate;
 use crate::images::{Images, key};
 use crate::library::{Library, isbn_key};
-use crate::{App, assets, gate, router};
+use crate::{App, assets, router};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, Response, StatusCode, header};
@@ -12,7 +13,7 @@ use builder::sidecar::{self, EXTRAS, Edition, Extras, Person};
 use builder::works::Works;
 use builder::{LANGUAGE_COUNT, LANGUAGES};
 use http_body_util::BodyExt;
-use pow::{DEFAULT_REQUESTS_PER_MINUTE, Pow, SOLUTIONS};
+use pow::{DEFAULT_REQUESTS_PER_MINUTE, Pow};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -25,7 +26,6 @@ const GERMAN_STONE: u32 = 2_000_010;
 const GERMAN_PRISONER: u32 = 2_000_011;
 const SWEDISH_LATER: u32 = 2_000_020;
 const ROWLING_TWIN: u32 = 103;
-const BYPASS: &str = "0123456789abcdef0123456789abcdef";
 const COVER_URL: &str = "https://covers.openlibrary.org/b/id/300-L.jpg";
 const GERMAN_COVER_KEY: u32 = 355_155_167;
 
@@ -267,7 +267,7 @@ fn pow() -> Pow {
 
 fn app_with(library: Option<Library>, images: &Path) -> Router {
     let app = App::new(library, Images::new(images.to_path_buf()));
-    router(Arc::new(app), gate(pow(), Some(BYPASS.into())))
+    router(Arc::new(app), Gate::new(pow(), None))
 }
 
 fn app() -> Router {
@@ -337,36 +337,30 @@ fn isbns_become_segment_keys() {
 }
 
 #[tokio::test]
-async fn everything_but_open_routes_needs_proof_of_work() {
+async fn only_the_api_needs_a_token() {
     let app = app();
-    let page = send(&app, get("/books", None)).await;
-    assert_eq!(page.status(), StatusCode::UNAUTHORIZED);
-    assert_eq!(header_of(&page, header::WWW_AUTHENTICATE), r#"Bearer realm="shelf""#);
-    assert_eq!(header_of(&page, header::CACHE_CONTROL), "no-store");
-    assert!(text_of(page).await.contains(assets::SCRIPT));
-    let api = send(&app, get("/api/v1/search?q=dune", None)).await;
-    assert_eq!(api.status(), StatusCode::UNAUTHORIZED);
-    let body: serde_json::Value = serde_json::from_str(&text_of(api).await).unwrap();
-    assert_eq!(body["error"]["code"], "pow_required");
-    let image = send(&app, get("/b/10/en/160.avif", None)).await;
-    assert_ne!(image.status(), StatusCode::UNAUTHORIZED);
-    let photo = send(&app, get("/a/100/96.avif", None)).await;
-    assert_ne!(photo.status(), StatusCode::UNAUTHORIZED);
-    let author_page = send(&app, get("/a/100/en", None)).await;
-    assert_eq!(author_page.status(), StatusCode::UNAUTHORIZED);
-    let forged = send(&app, get("/books", Some(&"ab".repeat(32)))).await;
-    assert_eq!(forged.status(), StatusCode::UNAUTHORIZED);
-    for open in ["/health", "/robots.txt", assets::STYLE, "/api/pow", "/pow"] {
+    for open in ["/books", "/b/10", "/a/100/en", "/health", "/robots.txt", assets::STYLE]
+    {
         assert_eq!(send(&app, get(open, None)).await.status(), StatusCode::OK, "{open}");
     }
+    for open in ["/b/10/en/160.avif", "/a/100/96.avif"] {
+        let status = send(&app, get(open, None)).await.status();
+        assert_ne!(status, StatusCode::UNAUTHORIZED, "{open}");
+    }
+    let api = send(&app, get("/api/v1/search?q=dune", None)).await;
+    assert_eq!(api.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(header_of(&api, header::WWW_AUTHENTICATE), r#"Bearer realm="shelf""#);
+    let body: serde_json::Value = serde_json::from_str(&text_of(api).await).unwrap();
+    assert_eq!(body["error"]["code"], "pow_required");
+    let forged = send(&app, get("/api/v1/languages", Some(&"ab".repeat(32)))).await;
+    assert_eq!(forged.status(), StatusCode::UNAUTHORIZED);
     let token = token(&app).await;
-    assert_eq!(send(&app, get("/books", Some(&token))).await.status(), StatusCode::OK);
     let bearer = Request::get("/api/v1/languages")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .body(Body::empty())
         .unwrap();
     assert_eq!(send(&app, bearer).await.status(), StatusCode::OK);
-    let mut other = get("/books", Some(&token));
+    let mut other = get("/api/v1/languages", Some(&token));
     other.headers_mut().insert(header::USER_AGENT, "other".parse().unwrap());
     assert_eq!(send(&app, other).await.status(), StatusCode::UNAUTHORIZED);
     let replay =
@@ -377,29 +371,37 @@ async fn everything_but_open_routes_needs_proof_of_work() {
 }
 
 #[tokio::test]
-async fn nojscss_gated_requests_skip_the_proof_of_work() {
+async fn onion_requests_that_passed_the_tor_gate_skip_the_token() {
     let app = app();
-    let gated = |value: &str| {
-        let mut request = get("/api/v1/languages", None);
-        request.headers_mut().insert("x-nojscss-passed", value.parse().unwrap());
-        request
-    };
-    assert_eq!(send(&app, gated(BYPASS)).await.status(), StatusCode::OK);
-    for forged in ["1", "", &BYPASS[1..], &format!("{BYPASS}0")] {
-        let status = send(&app, gated(forged)).await.status();
-        assert_eq!(status, StatusCode::UNAUTHORIZED, "{forged}");
+    let mut request = get("/api/v1/languages", None);
+    request.headers_mut().insert("x-tor-gate", "passed".parse().unwrap());
+    assert_eq!(send(&app, request).await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn turnstile_without_a_secret_or_token_is_refused() {
+    let app = app();
+    let request =
+        |body: &'static str| Request::post("/api/turnstile").body(Body::from(body));
+    for body in ["", "token"] {
+        let response = send(&app, request(body).unwrap()).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{body}");
+        assert!(response.headers().get(header::SET_COOKIE).is_none());
     }
 }
 
 #[tokio::test]
-async fn pages_offer_a_puzzle_without_javascript() {
+async fn docs_serve_swagger_and_the_openapi_spec() {
     let app = app();
-    let page = text_of(send(&app, get("/b/10?p=1", None)).await).await;
-    assert!(page.contains(&format!("<progress max={SOLUTIONS}")));
-    assert!(page.contains("url=/pow?r=/b/10%3Fp%3D1"));
-    let puzzle = send(&app, get("/pow?r=/b/10", None)).await;
-    assert_eq!(header_of(&puzzle, header::CACHE_CONTROL), "no-store");
-    assert!(text_of(puzzle).await.contains("<svg"));
+    let page = text_of(send(&app, get("/docs", None)).await).await;
+    assert!(page.contains("swagger-ui-bundle.js") && page.contains(assets::SCRIPT));
+    let spec = send(&app, get("/openapi.json", None)).await;
+    assert_eq!(header_of(&spec, header::CONTENT_TYPE), "application/json");
+    let spec: serde_json::Value = serde_json::from_str(&text_of(spec).await).unwrap();
+    let paths = spec["paths"].as_object().expect("paths");
+    for route in ["/api/pow", "/api/v1/search", "/api/v1/works/{id}"] {
+        assert!(paths.contains_key(route), "{route}");
+    }
 }
 
 #[tokio::test]
@@ -409,7 +411,7 @@ async fn responses_carry_the_cache_table() {
     let book = send(&app, get("/b/10", Some(&token))).await;
     assert_eq!(
         header_of(&book, header::CACHE_CONTROL),
-        "public, max-age=600, s-maxage=86400"
+        "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800"
     );
     assert!(book.headers().get(header::SET_COOKIE).is_none());
     let etag = header_of(&book, header::ETAG).to_string();
@@ -427,7 +429,7 @@ async fn responses_carry_the_cache_table() {
     let home = send(&app, get("/books", Some(&token))).await;
     assert_eq!(
         header_of(&home, header::CACHE_CONTROL),
-        "public, max-age=600, s-maxage=3600"
+        "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800"
     );
     assert!(home.headers().get(header::ETAG).is_none());
     let random = send(&app, get("/random", Some(&token))).await;
@@ -438,16 +440,13 @@ async fn responses_carry_the_cache_table() {
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{missing}");
         assert_eq!(
             header_of(&response, header::CACHE_CONTROL),
-            "public, max-age=60, s-maxage=3600"
+            "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800"
         );
     }
     let robots = send(&app, get("/robots.txt", None)).await;
     assert!(header_of(&robots, header::CACHE_CONTROL).starts_with("public"));
-    for response in
-        [send(&app, get("/books", None)).await, send(&app, get("/health", None)).await]
-    {
-        assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store");
-    }
+    let health = send(&app, get("/health", None)).await;
+    assert_eq!(header_of(&health, header::CACHE_CONTROL), "no-store");
     let headers = book.headers();
     assert!(
         headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap().contains("'none'")
@@ -473,13 +472,11 @@ async fn variants_redirect_to_one_url() {
         assert_eq!(header_of(&response, header::LOCATION), to);
         assert_eq!(
             header_of(&response, header::CACHE_CONTROL),
-            "public, max-age=60, s-maxage=3600"
+            "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800"
         );
     }
-    assert_eq!(
-        redirect(&app, "/isbn/0747532699", None).await.0,
-        StatusCode::UNAUTHORIZED
-    );
+    let isbn = redirect(&app, "/isbn/0747532699", None).await;
+    assert_eq!(isbn, (StatusCode::SEE_OTHER, "/b/10/en".to_string()));
     let token = token(&app).await;
     for (from, to) in [
         ("/b/5", "/b/10"),

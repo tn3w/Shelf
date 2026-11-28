@@ -2354,15 +2354,10 @@ dependencies = [
 name = "pow"
 version = "0.1.0"
 dependencies = [
- "askama",
- "axum",
  "getrandom 0.4.3",
  "hmac",
  "scrypt",
- "serde",
- "serde_json",
  "sha2",
- "tokio",
 ]
 
 [[package]]

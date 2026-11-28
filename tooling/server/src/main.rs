@@ -1,3 +1,5 @@
+mod docs;
+mod gate;
 mod http;
 mod images;
 mod library;
@@ -14,10 +16,11 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use builder::libraries::SYNTHETIC;
+use gate::Gate;
 use http::{NO_STORE, with_cache};
 use images::{Images, Outcome, Shape, author_url, cover_url};
 use library::{Library, Member};
-use pow::{DEFAULT_DIFFICULTY, DEFAULT_REQUESTS_PER_MINUTE, Gate, Pages, Pow};
+use pow::{DEFAULT_DIFFICULTY, DEFAULT_REQUESTS_PER_MINUTE, Pow};
 use sha2::{Digest, Sha256};
 use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, RwLock};
@@ -170,21 +173,15 @@ async fn missing(uri: Uri) -> Response {
     pages::not_found()
 }
 
-pub fn gate(pow: Pow, bypass: Option<Vec<u8>>) -> Arc<Gate> {
-    let pages = Pages { title: "Shelf", style: assets::STYLE, script: assets::SCRIPT };
-    Gate::new(pow, pages, bypass)
-}
-
-/// Covers and author photos are open so the app and other sites can show them.
 async fn gated(
     state: State<Arc<Gate>>,
     request: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> Response {
-    if request.uri().path().ends_with(".avif") {
+    if !request.uri().path().starts_with("/api/") {
         return next.run(request).await;
     }
-    pow::guard(state, request, next).await
+    gate::guard(state, request, next).await
 }
 
 pub fn router(app: Arc<App>, gate: Arc<Gate>) -> Router {
@@ -218,11 +215,13 @@ pub fn router(app: Arc<App>, gate: Arc<Gate>) -> Router {
     let open = Router::new()
         .route("/health", get(health))
         .route("/s/{name}", get(http::asset))
-        .route("/robots.txt", get(http::robots));
+        .route("/robots.txt", get(http::robots))
+        .route("/docs", get(docs::page))
+        .route("/openapi.json", get(docs::spec));
     content
         .merge(open)
         .with_state(app)
-        .merge(pow::routes(gate))
+        .merge(gate::routes(gate))
         .layer(from_fn(http::harden))
 }
 
@@ -281,10 +280,8 @@ fn secret() -> Vec<u8> {
     secret
 }
 
-fn bypass() -> Option<Vec<u8>> {
-    let bypass = credential("nojscss")?.trim_ascii().to_vec();
-    assert!(bypass.len() >= 32, "nojscss bypass must have at least 32 bytes");
-    Some(bypass)
+fn turnstile() -> Option<String> {
+    Some(String::from_utf8(credential("turnstile")?).ok()?.trim().to_string())
 }
 
 async fn shutdown() {
@@ -306,7 +303,7 @@ async fn main() {
     let data = PathBuf::from(variable("SHELF_DATA", "data".to_string()));
     let app = Arc::new(App::new(None, Images::new(data.join("images"))));
     tokio::spawn(keep_current(app.clone(), data));
-    let router = router(app, gate(pow, bypass()));
+    let router = router(app, Gate::new(pow, turnstile()));
     if let Ok(address) = std::env::var("SHELF_LISTEN") {
         let listener = tokio::net::TcpListener::bind(&address).await.expect("bind");
         eprintln!("listening on http://{address}");

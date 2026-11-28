@@ -1,0 +1,209 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Shelf API",
+    "version": "1",
+    "description": "Book catalogue behind shlf.bid. Every /api/v1 call needs a token: solve the proof of work at /api/pow and send it as `Authorization: Bearer <t>`. Covers (`*.avif`) are open. JSON leaves out null and empty-text fields. Errors look like {\"error\":{\"code\",\"message\"}}."
+  },
+  "servers": [{ "url": "https://shlf.bid" }],
+  "security": [{ "bearer": [] }],
+  "tags": [
+    { "name": "Access", "description": "Get a token" },
+    { "name": "Catalogue", "description": "Books, authors and series" },
+    { "name": "Covers", "description": "AVIF images, no token needed" }
+  ],
+  "paths": {
+    "/api/pow": {
+      "get": {
+        "tags": ["Access"],
+        "summary": "Get a proof-of-work challenge",
+        "description": "`c` is signed and expires after 60 s. Find `k` distinct u32 counters `x` where scrypt(hex-decoded c, salt = x big-endian, N = n, r = r, p = 1, 32 bytes) starts with at least `d` zero bits.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Challenge",
+            "content": { "application/json": { "example": { "c": "5f0c…", "d": 5, "k": 12, "n": 4096, "r": 8 } } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Access"],
+        "summary": "Redeem a solved challenge",
+        "description": "One attempt per challenge. The token lasts 6 hours, is bound to your network and User-Agent, and is also set as the `__Host-t` cookie.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "example": { "c": "5f0c…", "n": [17, 342, 901] } } }
+        },
+        "responses": {
+          "200": { "description": "Token", "content": { "application/json": { "example": { "t": "9a1e…" } } } },
+          "403": { "description": "`invalid_solution`: wrong, expired or reused" },
+          "429": { "description": "`rate_limited`: 30 attempts per minute per network" }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "tags": ["Catalogue"],
+        "summary": "Search books",
+        "parameters": [
+          { "name": "q", "in": "query", "description": "Title, author or ISBN", "schema": { "type": "string" }, "example": "dune" },
+          { "$ref": "#/components/parameters/page" },
+          { "$ref": "#/components/parameters/limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Results",
+            "content": { "application/json": { "example": { "query": "dune", "page": 1, "limit": 20, "more": false, "results": [{ "id": 12, "language": "en", "title": "Dune", "authors": [{ "id": 101, "name": "Frank Herbert" }], "year": 1965, "cover": "/b/12/en/320.avif" }] } } }
+          },
+          "400": { "$ref": "#/components/responses/invalid" }
+        }
+      }
+    },
+    "/api/v1/suggest": {
+      "get": {
+        "tags": ["Catalogue"],
+        "summary": "Autocomplete",
+        "parameters": [{ "name": "q", "in": "query", "schema": { "type": "string" }, "example": "harry" }],
+        "responses": {
+          "200": {
+            "description": "Up to 2 authors and 6 works",
+            "content": { "application/json": { "example": { "query": "harry", "suggestions": [{ "kind": "work", "id": 10, "language": "en", "label": "Harry Potter and the Philosopher's Stone", "detail": "J. K. Rowling · 1997" }] } } }
+          }
+        }
+      }
+    },
+    "/api/v1/works/{id}": {
+      "get": {
+        "tags": ["Catalogue"],
+        "summary": "Get a work",
+        "description": "Old ids and aliases answer 301.",
+        "parameters": [
+          { "$ref": "#/components/parameters/id" },
+          { "name": "language", "in": "query", "description": "Catalogue code like en or de", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Work with languages, description, tags, series, contributors and editions",
+            "content": { "application/json": { "example": { "id": 10, "language": "en", "title": "Harry Potter and the Philosopher's Stone", "authors": [{ "id": 100, "name": "J. K. Rowling" }], "year": 1997, "cover": "/b/10/en/320.avif", "languages": [{ "language": "de", "title": "Harry Potter und der Stein der Weisen" }], "series": { "id": 10, "name": "Harry Potter", "position": 1 }, "tags": [{ "slug": "fantasy", "label": "Fantasy" }], "translated": false } } }
+          },
+          "301": { "description": "Moved to the canonical id" },
+          "404": { "$ref": "#/components/responses/missing" }
+        }
+      }
+    },
+    "/api/v1/similar/{id}": {
+      "get": {
+        "tags": ["Catalogue"],
+        "summary": "Similar works",
+        "parameters": [{ "$ref": "#/components/parameters/id" }, { "$ref": "#/components/parameters/limit" }],
+        "responses": {
+          "200": { "description": "Works", "content": { "application/json": { "example": { "work": 12, "results": [] } } } },
+          "404": { "$ref": "#/components/responses/missing" }
+        }
+      }
+    },
+    "/api/v1/authors/{id}": {
+      "get": {
+        "tags": ["Catalogue"],
+        "summary": "Get an author",
+        "parameters": [{ "$ref": "#/components/parameters/id" }],
+        "responses": {
+          "200": {
+            "description": "Author",
+            "content": { "application/json": { "example": { "id": 100, "name": "J. K. Rowling", "born": 1965, "names": ["Joanne Rowling"], "bio": "British author.", "identifiers": ["viaf:116796842"], "photo": "/a/100/192.avif", "works": [10, 11] } } }
+          },
+          "404": { "$ref": "#/components/responses/missing" }
+        }
+      }
+    },
+    "/api/v1/series/{id}": {
+      "get": {
+        "tags": ["Catalogue"],
+        "summary": "Get a series",
+        "description": "The id is the work id of the first volume.",
+        "parameters": [{ "$ref": "#/components/parameters/id" }],
+        "responses": {
+          "200": {
+            "description": "Volumes in reading order",
+            "content": { "application/json": { "example": { "id": 10, "name": "Harry Potter", "language": "en", "works": [{ "work": 10, "position": 1 }, { "work": 11, "position": 2 }] } } }
+          },
+          "404": { "$ref": "#/components/responses/missing" }
+        }
+      }
+    },
+    "/api/v1/isbn/{isbn}": {
+      "get": {
+        "tags": ["Catalogue"],
+        "summary": "Look up an ISBN",
+        "parameters": [{ "name": "isbn", "in": "path", "required": true, "schema": { "type": "string" }, "example": "9780747532699" }],
+        "responses": {
+          "200": { "description": "Work", "content": { "application/json": { "example": { "isbn": "9780747532699", "work": 10, "language": "en" } } } },
+          "400": { "$ref": "#/components/responses/invalid" },
+          "404": { "$ref": "#/components/responses/missing" }
+        }
+      }
+    },
+    "/api/v1/languages": {
+      "get": {
+        "tags": ["Catalogue"],
+        "summary": "List catalogues",
+        "responses": {
+          "200": { "description": "Largest first", "content": { "application/json": { "example": { "languages": [{ "code": "en", "name": "English", "works": 1200000 }] } } } }
+        }
+      }
+    },
+    "/api/v1/catalogue/{language}": {
+      "get": {
+        "tags": ["Catalogue"],
+        "summary": "Popular works in a language",
+        "parameters": [
+          { "name": "language", "in": "path", "required": true, "schema": { "type": "string" }, "example": "de" },
+          { "$ref": "#/components/parameters/page" },
+          { "$ref": "#/components/parameters/limit" }
+        ],
+        "responses": {
+          "200": { "description": "Works", "content": { "application/json": { "example": { "language": "de", "total": 400000, "page": 1, "limit": 20, "more": true, "results": [] } } } },
+          "400": { "$ref": "#/components/responses/invalid" }
+        }
+      }
+    },
+    "/b/{id}/{language}/{width}.avif": {
+      "get": {
+        "tags": ["Covers"],
+        "summary": "Book cover, 2:3",
+        "security": [],
+        "parameters": [
+          { "$ref": "#/components/parameters/id" },
+          { "name": "language", "in": "path", "required": true, "schema": { "type": "string" }, "example": "en" },
+          { "name": "width", "in": "path", "required": true, "schema": { "enum": [160, 320, 640] } }
+        ],
+        "responses": { "200": { "description": "AVIF image" }, "404": { "description": "No cover" } }
+      }
+    },
+    "/a/{id}/{width}.avif": {
+      "get": {
+        "tags": ["Covers"],
+        "summary": "Author photo, square",
+        "security": [],
+        "parameters": [
+          { "$ref": "#/components/parameters/id" },
+          { "name": "width", "in": "path", "required": true, "schema": { "enum": [96, 192] } }
+        ],
+        "responses": { "200": { "description": "AVIF image" }, "404": { "description": "No photo" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": { "bearer": { "type": "http", "scheme": "bearer", "description": "Token from POST /api/pow" } },
+    "parameters": {
+      "id": { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" }, "example": 10 },
+      "page": { "name": "page", "in": "query", "description": "1-50", "schema": { "type": "integer", "default": 1 } },
+      "limit": { "name": "limit", "in": "query", "description": "1-50", "schema": { "type": "integer", "default": 20 } }
+    },
+    "responses": {
+      "invalid": { "description": "`invalid_parameter`" },
+      "missing": { "description": "`not_found`" }
+    }
+  }
+}

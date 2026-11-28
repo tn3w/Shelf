@@ -1,8 +1,8 @@
 # Shelf server
 
-Book pages, JSON API and AVIF covers at `shlf.bid`, behind Cloudflare. The app
-loads covers from it when "Fast covers" is on (Android 12+), solving the proof of work
-itself (`ProofOfWork` in `Pow.kt`).
+Book pages, JSON API and AVIF covers at `shlf.bid`, behind Cloudflare. The app loads
+covers from it when "Fast covers" is on (Android 12+); covers need no token. API docs:
+Swagger UI at `/docs`, spec at `/openapi.json` (`openapi.json`).
 
 | Part | Holds |
 | --- | --- |
@@ -13,7 +13,9 @@ itself (`ProofOfWork` in `Pow.kt`).
 | `src/v1.rs` | JSON API |
 | `src/http.rs` | Canonical URLs, cache and security headers, ETag, assets |
 | `src/images.rs` | Cover fetch, trim, AVIF encode, disk cache |
-| `pow/` | Proof-of-work gate: challenges, tokens, rate limits, no-script puzzle |
+| `src/gate.rs` | API guard, `/api/pow`, `/api/turnstile`, token cookie |
+| `src/docs.rs` | `/docs` (Swagger UI) and `/openapi.json` |
+| `pow/` | Scrypt proof of work, signed client-bound tokens, rate limits |
 | `../builder` | Readers (segments, ranks, `works.bin`, sidecars), unified search |
 
 ## Data
@@ -62,39 +64,39 @@ page language where present. Rows show
 | `/a/{author}/{96,192}.avif` | Open Library author photo, square |
 | `/api/v1/…` | `search`, `works/{id}`, `authors/{id}`, `series/{id}`, `isbn/{isbn}`, `suggest`, `similar/{id}`, `languages`, `catalogue/{language}` |
 
-Open without token: `/health`, `/robots.txt`, `/s/{asset}`, `/api/pow`, `/pow`, `*.avif`. Errors:
+Only `/api/v1/` needs a token; pages, covers, `/docs` and assets are open. Errors:
 `{"error":{"code","message"}}` with `invalid_parameter` 400, `pow_required` 401,
 `invalid_solution` 403, `not_found` 404, `rate_limited` 429, `unavailable` 503. JSON
 leaves out `null` and empty-text fields.
 
-## Proof of work
+## Tokens
+
+Browsers: every page loads `turnstile.js`, which runs an invisible Cloudflare Turnstile
+check in the background once, posts its token to `POST /api/turnstile`, and gets the
+server's own token as cookie `__Host-t` (7 days). `localStorage` remembers it for 6 days;
+a 401 from the API runs the check again.
+
+Apps and scripts, proof of work:
 
 1. `GET /api/pow` → `{"c": <48 hex>, "d": bits, "k": 12, "n": 4096, "r": 8}`. `c` = 8 B
    nonce, 4 B expiry (60 s), 1 B difficulty, 11 B HMAC: signed, stateless.
 2. Find `k` distinct `u32` counters `x` with
    `scrypt(hex-decoded c, salt = x big-endian, N = n, r = r, p = 1, 32 B)` starting with
    ≥ `d` zero bits.
-3. `POST /api/pow` `{"c", "n": [x, …]}` → `{"t"}` + cookie `__Host-t` (Secure, HttpOnly,
-   SameSite=Lax); one attempt per challenge.
-4. Send `Authorization: Bearer <t>` (app, JSON) or the cookie (pages). Guarded 401s carry
-   `WWW-Authenticate: Bearer realm="shelf"` → solve again.
+3. `POST /api/pow` `{"c", "n": [x, …]}` → `{"t"}` (6 h); one attempt per challenge.
+4. Send `Authorization: Bearer <t>`. 401s carry `WWW-Authenticate: Bearer realm="shelf"`.
 
-Cost: `k · 2^d` = 384 scrypt hashes of 4 MiB. Measured with 8 workers: Chromium ≈ 0.7 s,
-LibreWolf ≈ 1.5 s, JVM ≈ 0.5 s; native ≈ 1.6 CPU-s per token; server checks 12 hashes
-(≈ 50 ms). `pow.js` runs an unrolled Salsa20/8 and WebCrypto HMAC (Firefox rejects long
-PBKDF2 outputs), ≈ 2.4× native per core.
-
-Tokens: 6 h, `SHELF_RATE` requests/min, bound to `CF-Connecting-IP` (IPv6 /64) and
-`User-Agent`. Difficulty `SHELF_DIFFICULTY`, +1 bit per 8 solves in 10 s, up to +3
-(serving challenges costs nothing, so fetching them never raises it). ≤ 30 solves per
-IP and minute. No-script fallback: SVG digit puzzle at `/pow?r=<path>` (1 h token, ¼
-rate).
+Tokens: `SHELF_RATE` requests/min, bound to `CF-Connecting-IP` (IPv4 /24, IPv6 /64) and
+`User-Agent`. ≤ 30 solves or Turnstile checks per network and minute. Onion requests
+carry `X-Tor-Gate` (set by Caddy's tor gate, stripped on clearnet; only Caddy reaches the
+socket) and skip the token.
 
 ## Caching
 
 No cookie or token in responses, so the URL is the Cloudflare cache key. Pages and JSON
-`max-age=600, s-maxage=86400` + ETag; 3xx/4xx `s-maxage=3600`; images and `/s/` assets
-`immutable`; 401/403/429, `/api/pow`, `/random`, `/health`, 5xx `no-store`. Edge hits need
+`max-age=600, s-maxage=86400` + ETag; 3xx/4xx `s-maxage=3600`; all with
+`stale-while-revalidate=86400, stale-if-error=604800`; images and `/s/` assets
+`immutable`; 401/403/429, `/api/pow`, `/api/turnstile`, `/random`, `/health`, 5xx `no-store`. Edge hits need
 no token. Junk URLs (leading zeros, unknown query keys) 301 to one spelling. CSP
 `default-src 'none'`, `nosniff`, `no-referrer` everywhere.
 
@@ -103,6 +105,7 @@ no token. Junk URLs (leading zeros, unknown query keys) 301 to one spelling. CSP
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `$CREDENTIALS_DIRECTORY/secrets` | required | HMAC key, ≥ 16 bytes |
+| `$CREDENTIALS_DIRECTORY/turnstile` | unset | Turnstile secret; unset → `/api/turnstile` refuses |
 | `SHELF_DATA` | `data` | Release mirror and AVIF cache |
 | `SHELF_LISTEN` | unset | TCP `host:port`; unset → systemd socket fd 3 |
 | `SHELF_DIFFICULTY` | 5 | PoW bits |

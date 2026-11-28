@@ -9,13 +9,15 @@ use serde::Serialize;
 use std::sync::Arc;
 
 pub const NO_STORE: &str = "no-store";
-pub const CACHE_LONG: &str = "public, max-age=600, s-maxage=86400";
-pub const CACHE_SHORT: &str = "public, max-age=60, s-maxage=3600";
-pub const CACHE_DAILY: &str = "public, max-age=600, s-maxage=3600";
+pub const CACHE_LONG: &str = "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800";
+pub const CACHE_SHORT: &str = "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800";
+pub const CACHE_DAILY: &str = "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800";
 const CACHE_IMMUTABLE: &str = "public, max-age=31536000, immutable";
-const POLICY: &str = "default-src 'none'; style-src 'self'; script-src 'self'; \
-img-src 'self' data:; connect-src 'self'; worker-src 'self'; base-uri 'none'; \
-form-action 'self'; frame-ancestors 'none'";
+const POLICY: &str = "default-src 'none'; \
+style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; \
+script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; \
+frame-src https://challenges.cloudflare.com; img-src 'self' data:; connect-src 'self'; \
+base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const QUERY_KEYS: [&str; 5] = ["q", "p", "page", "limit", "language"];
 const ROBOTS: &str = "User-agent: *\nDisallow: /api/\nDisallow: /s?\nDisallow: /random\n";
 

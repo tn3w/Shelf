@@ -1,9 +1,3 @@
-mod puzzle;
-mod web;
-
-pub use puzzle::{DIGITS, Puzzle};
-pub use web::{Gate, Pages, guard, routes};
-
 use hmac::{Hmac, KeyInit, Mac};
 use scrypt::Params;
 use sha2::Sha256;
@@ -12,58 +6,48 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const CHALLENGE_SECONDS: u32 = 60;
-pub const DEFAULT_DIFFICULTY: u32 = 5;
-pub const DEFAULT_REQUESTS_PER_MINUTE: u32 = 300;
 pub const SOLUTIONS: usize = 12;
 pub const SCRYPT_LOG_COST: u8 = 12;
 pub const SCRYPT_BLOCK_SIZE: u32 = 8;
+pub const DEFAULT_DIFFICULTY: u32 = 5;
+pub const DEFAULT_REQUESTS_PER_MINUTE: u32 = 300;
+const CHALLENGE_SECONDS: u32 = 60;
 const ATTEMPTS_PER_MINUTE: u32 = 30;
-const LOAD_WINDOW_SECONDS: u32 = 10;
-const SOLVES_PER_EXTRA_BIT: u32 = 8;
-const MAX_EXTRA_BITS: u32 = 3;
 const MAX_DIFFICULTY: u32 = 16;
 const SLOTS: usize = 1 << 16;
 const MAX_PENDING: usize = 1_000_000;
 const CHALLENGE_BYTES: usize = 24;
 const TOKEN_BYTES: usize = 32;
 
+#[derive(Debug)]
 pub enum Check {
     Valid,
     Invalid,
     Limited,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy)]
 pub enum Kind {
     Work = 0,
-    Puzzle = 1,
-}
-
-pub struct Pow {
-    secret: Vec<u8>,
-    base_difficulty: u32,
-    requests_per_minute: u32,
-    load: AtomicU64,
-    spent: Mutex<HashMap<[u8; 8], u32>>,
-    usage: Vec<AtomicU64>,
-    attempts: Vec<AtomicU64>,
+    Human = 1,
 }
 
 impl Kind {
     pub fn seconds(self) -> u32 {
         match self {
             Kind::Work => 6 * 3600,
-            Kind::Puzzle => 3600,
+            Kind::Human => 7 * 24 * 3600,
         }
     }
+}
 
-    fn rate_share(self) -> u32 {
-        match self {
-            Kind::Work => 1,
-            Kind::Puzzle => 4,
-        }
-    }
+pub struct Pow {
+    secret: Vec<u8>,
+    difficulty: u32,
+    requests_per_minute: u32,
+    spent: Mutex<HashMap<[u8; 8], u32>>,
+    usage: Vec<AtomicU64>,
+    attempts: Vec<AtomicU64>,
 }
 
 fn now() -> u32 {
@@ -94,14 +78,9 @@ fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
 }
 
 fn leading_zero_bits(hash: &[u8]) -> u32 {
-    let mut bits = 0;
-    for byte in hash {
-        if *byte != 0 {
-            return bits + byte.leading_zeros();
-        }
-        bits += 8;
-    }
-    bits
+    let zero_bytes = hash.iter().take_while(|&&byte| byte == 0).count();
+    let rest = hash.get(zero_bytes).map_or(0, |byte| byte.leading_zeros());
+    zero_bytes as u32 * 8 + rest
 }
 
 fn work(challenge: &[u8], counter: u32) -> u32 {
@@ -112,7 +91,7 @@ fn work(challenge: &[u8], counter: u32) -> u32 {
     leading_zero_bits(&output)
 }
 
-fn expires_at(bytes: &[u8]) -> u32 {
+fn expiry(bytes: &[u8]) -> u32 {
     u32::from_be_bytes(bytes[..4].try_into().unwrap_or_default())
 }
 
@@ -123,18 +102,13 @@ fn distinct(counters: &[u32]) -> bool {
     sorted.len() == counters.len()
 }
 
-fn count(slot: &AtomicU64, window: u32, increment: u32) -> u32 {
-    let in_window = |packed: u64| match (packed >> 32) as u32 == window {
-        true => packed as u32,
-        false => 0,
-    };
-    let update =
-        |packed| Some(u64::from(window) << 32 | u64::from(in_window(packed) + increment));
-    in_window(slot.try_update(Ordering::Relaxed, Ordering::Relaxed, update).unwrap_or(0))
-}
-
 fn within(slot: &AtomicU64, minute: u32, limit: u32) -> bool {
-    count(slot, minute, 1) < limit
+    let in_minute =
+        |packed: u64| if (packed >> 32) as u32 == minute { packed as u32 } else { 0 };
+    let update =
+        |packed| Some(u64::from(minute) << 32 | u64::from(in_minute(packed) + 1));
+    let previous = slot.try_update(Ordering::Relaxed, Ordering::Relaxed, update);
+    in_minute(previous.unwrap_or(0)) < limit
 }
 
 pub fn solve(challenge: &str, difficulty: u32) -> Option<Vec<u32>> {
@@ -144,17 +118,20 @@ pub fn solve(challenge: &str, difficulty: u32) -> Option<Vec<u32>> {
 }
 
 impl Pow {
-    pub fn new(secret: Vec<u8>, base_difficulty: u32, requests_per_minute: u32) -> Pow {
+    pub fn new(secret: Vec<u8>, difficulty: u32, requests_per_minute: u32) -> Pow {
         let table = || (0..SLOTS).map(|_| AtomicU64::new(0)).collect();
         Pow {
             secret,
-            base_difficulty: base_difficulty.min(MAX_DIFFICULTY),
+            difficulty: difficulty.min(MAX_DIFFICULTY),
             requests_per_minute,
-            load: AtomicU64::new(0),
             spent: Mutex::new(HashMap::new()),
             usage: table(),
             attempts: table(),
         }
+    }
+
+    pub fn difficulty(&self) -> u32 {
+        self.difficulty
     }
 
     fn mac(&self, parts: &[&[u8]]) -> [u8; 32] {
@@ -163,36 +140,26 @@ impl Pow {
         mac.finalize().into_bytes().into()
     }
 
-    fn slot<'a>(&self, table: &'a [AtomicU64], key: &[u8]) -> &'a AtomicU64 {
-        let hash = self.mac(&[b"slot", key]);
+    fn slot<'a>(table: &'a [AtomicU64], hash: &[u8]) -> &'a AtomicU64 {
         &table[u64::from_be_bytes(hash[..8].try_into().unwrap_or_default()) as usize
             % SLOTS]
     }
 
     pub fn attempt(&self, network: &[u8]) -> bool {
-        within(self.slot(&self.attempts, network), now() / 60, ATTEMPTS_PER_MINUTE)
+        let slot = Pow::slot(&self.attempts, &self.mac(&[b"slot", network]));
+        within(slot, now() / 60, ATTEMPTS_PER_MINUTE)
     }
 
-    fn solved(&self, increment: u32) -> u32 {
-        count(&self.load, now() / LOAD_WINDOW_SECONDS, increment)
+    pub fn challenge(&self) -> String {
+        self.challenge_at(now())
     }
 
-    pub fn difficulty(&self) -> u32 {
-        let steps = self.solved(0) / SOLVES_PER_EXTRA_BIT;
-        let extra = (u32::BITS - steps.leading_zeros()).min(MAX_EXTRA_BITS);
-        (self.base_difficulty + extra).min(MAX_DIFFICULTY)
-    }
-
-    pub fn challenge(&self) -> (String, u32) {
-        let difficulty = self.difficulty();
-        (self.challenge_at(now(), difficulty), difficulty)
-    }
-
-    fn challenge_at(&self, moment: u32, difficulty: u32) -> String {
+    fn challenge_at(&self, moment: u32) -> String {
         let nonce: [u8; 8] = random();
         let expires = (moment + CHALLENGE_SECONDS).to_be_bytes();
-        let mac = self.mac(&[b"challenge", &nonce, &expires, &[difficulty as u8]]);
-        hex(&[&nonce[..], &expires, &[difficulty as u8], &mac[..11]].concat())
+        let difficulty = [self.difficulty as u8];
+        let mac = self.mac(&[b"challenge", &nonce, &expires, &difficulty]);
+        hex(&[&nonce[..], &expires, &difficulty, &mac[..11]].concat())
     }
 
     pub fn redeem(
@@ -214,26 +181,18 @@ impl Pow {
         let bytes: [u8; CHALLENGE_BYTES] = unhex(challenge)?;
         let (nonce, expires, difficulty) = (&bytes[..8], &bytes[8..12], bytes[12]);
         let mac = self.mac(&[b"challenge", nonce, expires, &[difficulty]]);
-        if mac[..11] != bytes[13..] || expires_at(expires) < moment {
+        if mac[..11] != bytes[13..] || expiry(expires) < moment {
             return None;
         }
         if counters.len() != SOLUTIONS || !distinct(counters) {
             return None;
         }
-        self.spend(nonce.try_into().ok()?, expires_at(expires), moment)?;
+        self.spend(nonce.try_into().ok()?, expiry(expires), moment)?;
         let difficulty = u32::from(difficulty);
         if counters.iter().any(|&counter| work(&bytes, counter) < difficulty) {
             return None;
         }
-        self.solved(1);
-        Some(self.token(moment, Kind::Work, client))
-    }
-
-    fn token(&self, moment: u32, kind: Kind, client: &[u8]) -> String {
-        let id: [u8; 8] = random();
-        let expires = (moment + kind.seconds()).to_be_bytes();
-        let mac = self.mac(&[b"token", &id, &expires, &[kind as u8], client]);
-        hex(&[&id[..], &expires, &[kind as u8], &mac[..19]].concat())
+        Some(self.issue_at(moment, Kind::Work, client))
     }
 
     fn spend(&self, nonce: [u8; 8], expires: u32, moment: u32) -> Option<()> {
@@ -247,70 +206,36 @@ impl Pow {
         spent.insert(nonce, expires).is_none().then_some(())
     }
 
+    pub fn issue(&self, kind: Kind, client: &[u8]) -> String {
+        self.issue_at(now(), kind, client)
+    }
+
+    fn issue_at(&self, moment: u32, kind: Kind, client: &[u8]) -> String {
+        let id: [u8; 8] = random();
+        let expires = (moment + kind.seconds()).to_be_bytes();
+        let mac = self.mac(&[b"token", &id, &expires, &[kind as u8], client]);
+        hex(&[&id[..], &expires, &[kind as u8], &mac[..19]].concat())
+    }
+
     pub fn check(&self, token: &str, client: &[u8]) -> Check {
         let Some(bytes) = unhex::<TOKEN_BYTES>(token) else {
             return Check::Invalid;
         };
-        let kind = match bytes[12] {
-            0 => Kind::Work,
-            1 => Kind::Puzzle,
-            _ => return Check::Invalid,
-        };
-        let mac =
-            self.mac(&[b"token", &bytes[..8], &bytes[8..12], &[kind as u8], client]);
-        if mac[..19] != bytes[13..] || expires_at(&bytes[8..12]) < now() {
+        let (id, expires, kind) = (&bytes[..8], &bytes[8..12], bytes[12]);
+        let mac = self.mac(&[b"token", id, expires, &[kind], client]);
+        if mac[..19] != bytes[13..] || expiry(expires) < now() {
             return Check::Invalid;
         }
-        let limit = self.requests_per_minute / kind.rate_share();
-        let slot =
-            &self.usage[u64::from_be_bytes(bytes[..8].try_into().unwrap_or_default())
-                as usize
-                % SLOTS];
-        if within(slot, now() / 60, limit) { Check::Valid } else { Check::Limited }
+        match within(Pow::slot(&self.usage, id), now() / 60, self.requests_per_minute) {
+            true => Check::Valid,
+            false => Check::Limited,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const HARNESS: &str = "const source = require('fs')
-  .readFileSync(process.argv[1], 'utf8');
-globalThis.self = globalThis;
-const found = [];
-globalThis.postMessage = (counter) => {
-  found.push(counter);
-  if (found.length === Number(process.argv[6])) {
-    console.log(found.join(','));
-    process.exit();
-  }
-};
-(0, eval)(source);
-const [c, d, n, r] = process.argv.slice(2, 6);
-const data = { c, d: Number(d), n: Number(n), r: Number(r) };
-onmessage({ data: { ...data, start: 0, step: 1 } });";
-
-    #[test]
-    fn javascript_solver_matches_scrypt() {
-        let script = concat!(env!("CARGO_MANIFEST_DIR"), "/static/pow.js");
-        let (challenge, _) = pow(4).challenge();
-        let numbers = [3, 1 << SCRYPT_LOG_COST, SCRYPT_BLOCK_SIZE, SOLUTIONS as u32];
-        let numbers = numbers.map(|number| number.to_string());
-        let mut arguments = vec!["-e", HARNESS, script, &challenge];
-        arguments.extend(numbers.iter().map(String::as_str));
-        let Ok(output) = std::process::Command::new("node").args(arguments).output()
-        else {
-            eprintln!("node missing, skipped");
-            return;
-        };
-        let expected = solve(&challenge, 3).expect("solution");
-        let found: Vec<u32> = String::from_utf8_lossy(&output.stdout)
-            .trim()
-            .split(',')
-            .filter_map(|counter| counter.parse().ok())
-            .collect();
-        assert_eq!(found, expected, "{}", String::from_utf8_lossy(&output.stderr));
-    }
 
     const CLIENT: &[u8] = b"203.0.113\0Firefox";
 
@@ -321,8 +246,8 @@ onmessage({ data: { ...data, start: 0, step: 1 } });";
     #[test]
     fn solved_challenge_yields_bound_token_once() {
         let pow = pow(2);
-        let (challenge, difficulty) = pow.challenge();
-        let counters = solve(&challenge, difficulty).expect("solution");
+        let challenge = pow.challenge();
+        let counters = solve(&challenge, pow.difficulty()).expect("solution");
         let token = pow.redeem(&challenge, &counters, CLIENT).expect("token");
         assert!(matches!(pow.check(&token, CLIENT), Check::Valid));
         assert!(matches!(pow.check(&token, b"198.51.100\0Firefox"), Check::Invalid));
@@ -333,8 +258,8 @@ onmessage({ data: { ...data, start: 0, step: 1 } });";
     #[test]
     fn wrong_or_tampered_solutions_fail_and_burn_the_challenge() {
         let pow = pow(4);
-        let (challenge, difficulty) = pow.challenge();
-        let counters = solve(&challenge, difficulty).expect("solution");
+        let challenge = pow.challenge();
+        let counters = solve(&challenge, 4).expect("solution");
         let lowered = format!("{}{:02x}{}", &challenge[..24], 1, &challenge[26..]);
         let easy = solve(&lowered, 1).expect("solution");
         assert!(pow.redeem(&lowered, &easy, CLIENT).is_none());
@@ -353,7 +278,7 @@ onmessage({ data: { ...data, start: 0, step: 1 } });";
     #[test]
     fn expired_challenge_is_rejected() {
         let pow = pow(1);
-        let challenge = pow.challenge_at(1_000, 1);
+        let challenge = pow.challenge_at(1_000);
         let counters = solve(&challenge, 1).expect("solution");
         let late = 1_000 + CHALLENGE_SECONDS + 1;
         assert!(pow.redeem_at(late, &challenge, &counters, CLIENT).is_none());
@@ -362,31 +287,25 @@ onmessage({ data: { ...data, start: 0, step: 1 } });";
     }
 
     #[test]
+    fn issued_human_tokens_last_longer_and_expire() {
+        let pow = pow(1);
+        assert!(Kind::Human.seconds() > Kind::Work.seconds());
+        assert!(matches!(
+            pow.check(&pow.issue(Kind::Human, CLIENT), CLIENT),
+            Check::Valid
+        ));
+        let expired =
+            pow.issue_at(now() - Kind::Human.seconds() - 1, Kind::Human, CLIENT);
+        assert!(matches!(pow.check(&expired, CLIENT), Check::Invalid));
+    }
+
+    #[test]
     fn rates_are_limited_per_minute() {
         let slot = AtomicU64::new(0);
-        let allowed = (0..40).filter(|_| within(&slot, 100, 30)).count();
-        assert_eq!(allowed, 30);
+        assert_eq!((0..40).filter(|_| within(&slot, 100, 30)).count(), 30);
         assert!(within(&slot, 101, 30));
         let pow = pow(1);
         assert_eq!((0..40).filter(|_| pow.attempt(b"203.0.113.9")).count(), 30);
         assert!(pow.attempt(b"198.51.100.1"));
-    }
-
-    #[test]
-    fn puzzle_tokens_are_shorter_and_slower() {
-        assert!(Kind::Puzzle.seconds() < Kind::Work.seconds());
-        assert!(Kind::Puzzle.rate_share() > Kind::Work.rate_share());
-    }
-
-    #[test]
-    fn difficulty_rises_with_load_up_to_a_cap() {
-        let pow = pow(5);
-        assert_eq!(pow.difficulty(), 5);
-        pow.challenge();
-        assert_eq!(pow.difficulty(), 5);
-        pow.solved(SOLVES_PER_EXTRA_BIT);
-        assert_eq!(pow.difficulty(), 6);
-        pow.solved(SOLVES_PER_EXTRA_BIT * 64);
-        assert_eq!(pow.difficulty(), 5 + MAX_EXTRA_BITS);
     }
 }
