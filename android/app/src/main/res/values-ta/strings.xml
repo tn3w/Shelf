@@ -370,7 +370,7 @@
     <string name="free_books_variable_taken">பெயர் ஏற்கனவே பயன்பாட்டில் உள்ளது</string>
     <string name="free_books_step">படி %d</string>
     <string name="free_books_step_add">படியைச் சேர்</string>
-    <string name="free_books_headers">தலைப்புகள்</string>
+    <string name="free_books_headers">ஹெடர்கள்</string>
     <string name="free_books_header_add">தலைப்பைச் சேர்</string>
     <string name="free_books_header_value">மதிப்பு</string>
     <string name="free_books_languages">மொழிகள்</string>

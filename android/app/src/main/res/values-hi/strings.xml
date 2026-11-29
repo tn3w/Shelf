@@ -45,7 +45,7 @@
     <string name="download">डाउनलोड करें</string>
     <string name="download_all">सभी (%s)</string>
     <string name="download_item">%s डाउनलोड करें</string>
-    <string name="explore">खोजें</string>
+    <string name="explore">एक्सप्लोर करें</string>
     <string name="finished">पूरी हुई</string>
     <string name="did_not_finish">पूरी नहीं की</string>
     <string name="for_you">आपके लिए</string>
@@ -90,7 +90,7 @@
     <string name="pack_core">मुख्य</string>
     <string name="pack_failed">डाउनलोड विफल रहा। अपना कनेक्शन जांचें और फिर से कोशिश करें।</string>
     <string name="pack_fantasy">फ़ैंटेसी</string>
-    <string name="pack_general">सामान्य</string>
+    <string name="pack_general">सामान्य साहित्य</string>
     <string name="pack_installed">इंस्टॉल है</string>
     <string name="pack_kids">बच्चे</string>
     <string name="pack_mystery">रहस्य और थ्रिलर</string>
@@ -239,7 +239,7 @@
     <string name="typeface">फ़ॉन्ट</string>
     <string name="page_color">पेज का रंग</string>
     <string name="spacing_compact">सघन</string>
-    <string name="normal">सामान्य</string>
+    <string name="normal">साधारण</string>
     <string name="spacing_relaxed">खुला</string>
     <string name="margin_narrow">संकरा</string>
     <string name="margin_wide">चौड़ा</string>
@@ -494,8 +494,8 @@
     <string name="log_page_hint">नए पेज आपके दैनिक लक्ष्य, सिलसिले और आंकड़ों में गिने जाते हैं।</string>
     <string name="listen">सुनें</string>
     <string name="play">चलाएं</string>
-    <string name="pause">रोकें</string>
-    <string name="stop">बंद करें</string>
+    <string name="pause">विराम दें</string>
+    <string name="stop">रोकें</string>
     <string name="previous_chapter">पिछला अध्याय</string>
     <string name="next_chapter">अगला अध्याय</string>
     <string name="previous_sentence">पिछला वाक्य</string>

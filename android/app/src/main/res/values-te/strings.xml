@@ -46,7 +46,7 @@
     <string name="download_all">అన్నీ (%s)</string>
     <string name="download_item">%s డౌన్‌లోడ్ చేయండి</string>
     <string name="explore">అన్వేషించండి</string>
-    <string name="finished">పూర్తయింది</string>
+    <string name="finished">పూర్తి చేసినవి</string>
     <string name="did_not_finish">పూర్తి చేయలేదు</string>
     <string name="for_you">మీ కోసం</string>
     <string name="formats">పుస్తక రకాలు</string>
@@ -90,7 +90,7 @@
     <string name="pack_core">ప్రధానం</string>
     <string name="pack_failed">డౌన్‌లోడ్ విఫలమైంది. మీ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.</string>
     <string name="pack_fantasy">ఫాంటసీ</string>
-    <string name="pack_general">సాధారణం</string>
+    <string name="pack_general">సాధారణ సాహిత్యం</string>
     <string name="pack_installed">ఇన్‌స్టాల్ అయింది</string>
     <string name="pack_kids">పిల్లలు</string>
     <string name="pack_mystery">రహస్యం &amp; థ్రిల్లర్</string>
@@ -239,7 +239,7 @@
     <string name="typeface">ఫాంట్</string>
     <string name="page_color">పేజీ రంగు</string>
     <string name="spacing_compact">దగ్గరగా</string>
-    <string name="normal">సాధారణం</string>
+    <string name="normal">మామూలు</string>
     <string name="spacing_relaxed">విశాలంగా</string>
     <string name="margin_narrow">ఇరుకు</string>
     <string name="margin_wide">వెడల్పు</string>
@@ -364,7 +364,7 @@
     <string name="free_books_name">పేరు</string>
     <string name="free_books_url">చిరునామా (URL)</string>
     <string name="free_books_body">POST బాడీ (ఐచ్ఛికం)</string>
-    <string name="free_books_items">అంశాలు</string>
+    <string name="free_books_items">ఐటెమ్‌లు</string>
     <string name="free_books_variable_add">వేరియబుల్ జోడించండి</string>
     <string name="free_books_variable_invalid">అక్షరాలు, అంకెలు, _ మాత్రమే</string>
     <string name="free_books_variable_taken">పేరు ఇప్పటికే వాడుకలో ఉంది</string>

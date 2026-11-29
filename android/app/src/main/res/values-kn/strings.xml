@@ -90,7 +90,7 @@
     <string name="pack_core">ಮೂಲ</string>
     <string name="pack_failed">ಡೌನ್‌ಲೋಡ್ ವಿಫಲವಾಯಿತು. ನಿಮ್ಮ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
     <string name="pack_fantasy">ಫ್ಯಾಂಟಸಿ</string>
-    <string name="pack_general">ಸಾಮಾನ್ಯ</string>
+    <string name="pack_general">ಸಾಮಾನ್ಯ ಸಾಹಿತ್ಯ</string>
     <string name="pack_installed">ಸ್ಥಾಪಿಸಲಾಗಿದೆ</string>
     <string name="pack_kids">ಮಕ್ಕಳು</string>
     <string name="pack_mystery">ರಹಸ್ಯ &amp; ಥ್ರಿಲ್ಲರ್</string>
@@ -239,7 +239,7 @@
     <string name="typeface">ಫಾಂಟ್</string>
     <string name="page_color">ಪುಟದ ಬಣ್ಣ</string>
     <string name="spacing_compact">ಒತ್ತಾಗಿ</string>
-    <string name="normal">ಸಾಮಾನ್ಯ</string>
+    <string name="normal">ಸಹಜ</string>
     <string name="spacing_relaxed">ವಿಶಾಲವಾಗಿ</string>
     <string name="margin_narrow">ಕಿರಿದು</string>
     <string name="margin_wide">ಅಗಲ</string>
