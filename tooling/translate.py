@@ -34,9 +34,10 @@ NLLB_CODES = {
     "ru": "rus_Cyrl",
     "lt": "lit_Latn",
     "te": "tel_Telu",
+    "hi": "hin_Deva",
 }
 UNSPACED = {"ja"}
-BYTES_PER_LETTER = {"te": 3}
+BYTES_PER_LETTER = {"te": 3, "hi": 3}
 OPUS_CODES = {"en": "eng", "de": "deu", "fr": "fra", "es": "spa", "et": "est"}
 MULTI_TARGET_SUFFIXES = ("-ine", "-gem", "-gmw", "-itc", "-mul")
 PLACEHOLDER = "@{}@"

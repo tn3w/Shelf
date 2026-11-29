@@ -171,7 +171,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te]
+        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te, hi]
     env:
       LANGUAGE: ${{ matrix.language }}
       RELEASE: ${{ needs.prepare.outputs.release }}
@@ -346,6 +346,8 @@ jobs:
               library="lnb_ru=$(latvia) --library loc_ru=$(congress)" ;;
             it)
               library="loc_it=$(congress)" ;;
+            hi)
+              library="loc_hi=$(congress)" ;;
           esac
           echo "LIBRARY=${library:+--library $library}" >> "$GITHUB_ENV"
           wait
@@ -431,7 +433,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te]
+        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te, hi]
     env:
       LANGUAGE: ${{ matrix.language }}
     steps:

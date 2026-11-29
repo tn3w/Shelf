@@ -1,6 +1,6 @@
 use crate::catalog::{
-    Entry, MAX_SERIES_MEMBERS, is_mostly_cyrillic, is_mostly_japanese, is_mostly_latin,
-    is_mostly_telugu, series_key, title_key, tokenize,
+    Entry, MAX_SERIES_MEMBERS, is_mostly_cyrillic, is_mostly_devanagari, is_mostly_japanese,
+    is_mostly_latin, is_mostly_telugu, series_key, title_key, tokenize,
 };
 use crate::dumps::Book;
 use crate::tags;
@@ -142,6 +142,7 @@ fn clean_series_name(raw: &str) -> Option<String> {
             is_mostly_japanese,
             is_mostly_cyrillic,
             is_mostly_telugu,
+            is_mostly_devanagari,
         ]
         .iter()
         .any(|script| script(name))

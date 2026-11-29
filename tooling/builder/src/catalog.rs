@@ -2,11 +2,11 @@ use crate::dumps::{
     Authors, Book, FLAG_COVER, FLAG_ISBN, FLAG_PUBLISHER, FLAG_READABLE, FLAG_SCAN,
 };
 use crate::dumps::{Facts, Signal, TitleRecord, Titles};
+use crate::indic::indic_script;
 use crate::libraries::{self, SYNTHETIC};
 use crate::release::State;
-use crate::search::{HANGUL, is_cyrillic, is_telugu};
+use crate::search::{HANGUL, is_cyrillic, is_devanagari, is_telugu};
 pub use crate::search::{is_cjk, is_kana, tokenize};
-use crate::telugu::telugu_script;
 use crate::{LANGUAGE_COUNT, LANGUAGES};
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -18,7 +18,7 @@ pub const OTHER_LANGUAGE: u32 = 1 << 31;
 
 pub const MIN_SCORE: f32 = 150.0;
 const NATIVE_BONUS: f32 = 300.0;
-const NATIVE_FIRST: [&str; 1] = ["te"];
+const NATIVE_FIRST: [&str; 2] = ["te", "hi"];
 const MAX_TITLE_BYTES: usize = 160;
 const FOREIGN_TITLE_WORDS: usize = 3;
 const DESCRIPTION_TARGET: usize = 480;
@@ -207,9 +207,9 @@ const JUDGED_WORDS: usize = 25;
 const MIN_STOP_WORD_SHARE: f32 = 0.05;
 const MAX_STOP_WORD_BYTES: usize = 16;
 
-pub const SOURCE_LANGUAGES: [&str; 19] = [
+pub const SOURCE_LANGUAGES: [&str; 20] = [
     "en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv", "pt", "ru", "it", "te",
-    "lt", "nl", "da",
+    "hi", "lt", "nl", "da",
 ];
 
 const STOP_WORDS: [&str; SOURCE_LANGUAGES.len()] = [
@@ -243,6 +243,7 @@ const STOP_WORDS: [&str; SOURCE_LANGUAGES.len()] = [
      ещё даже меня тебя себя который которая которые очень потом теперь",
     "gli che di sono alla della nel nella delle dei degli per non più come questo \
      questa anche suo suoi sue hanno molto tra fra dopo essere stato stata",
+    "",
     "",
     "yra kaip jis jie buvo bus apie prie nuo iki savo labai kuris kuri",
     "het een van dat zijn niet wordt naar voor ook maar deze wij zij hun werd waren \
@@ -383,13 +384,13 @@ const PRINT_ON_DEMAND: &[&str] = &[
 
 pub const TARGET_CODES: [&str; LANGUAGE_COUNT] = [
     "eng", "ger", "fre", "spa", "est", "swe", "pol", "cze", "kor", "fin", "jpn", "lav", "por",
-    "rus", "ita", "tel",
+    "rus", "ita", "tel", "hin",
 ];
 
-const LANGUAGE_CODES: [&str; 28] = [
+const LANGUAGE_CODES: [&str; 29] = [
     "eng", "ger", "fre", "spa", "ita", "rus", "por", "dut", "jpn", "chi", "pol", "swe", "ara",
     "heb", "cze", "dan", "nor", "fin", "tur", "kor", "gre", "hun", "lat", "ind", "est", "lav",
-    "lit", "tel",
+    "lit", "tel", "hin",
 ];
 
 const UDC_LANGUAGES: [(&str, &str); 20] = [
@@ -987,6 +988,7 @@ pub fn clean_description(text: &str) -> String {
         is_mostly_japanese,
         is_mostly_cyrillic,
         is_mostly_telugu,
+        is_mostly_devanagari,
     ];
     let readable = scripts.iter().any(|script| script(&text));
     if is_subject_list(&text) || !readable {
@@ -1146,6 +1148,9 @@ pub fn detect_language(text: &str) -> Option<usize> {
     if is_mostly_telugu(text) {
         return Some(crate::language_index("te"));
     }
+    if is_mostly_devanagari(text) {
+        return Some(crate::language_index("hi"));
+    }
     let (hits, words) = stop_word_hits(text);
     let best = (0..hits.len()).max_by_key(|&language| hits[language])?;
     let others = hits
@@ -1189,6 +1194,10 @@ pub fn is_mostly_telugu(text: &str) -> bool {
     text.chars().any(char::is_alphabetic) && is_mostly(text, is_telugu)
 }
 
+pub fn is_mostly_devanagari(text: &str) -> bool {
+    text.chars().any(char::is_alphabetic) && is_mostly(text, is_devanagari)
+}
+
 pub fn is_mostly_japanese(text: &str) -> bool {
     text.chars().any(char::is_alphabetic) && is_mostly(text, is_cjk)
 }
@@ -1211,6 +1220,7 @@ pub fn is_native_script(text: &str, language: usize) -> bool {
         "ja" => is_mostly_japanese(text) || is_mostly_latin(text),
         "ru" => is_mostly_cyrillic(text) || is_mostly_latin(text),
         "te" => is_mostly_telugu(text) || is_mostly_latin(text),
+        "hi" => is_mostly_devanagari(text) || is_mostly_latin(text),
         _ => is_mostly_latin(text),
     }
 }
@@ -1622,6 +1632,7 @@ impl<'a> Resolver<'a> {
             "ja" => is_mostly_japanese(ballot.1),
             "ru" => is_mostly_cyrillic(ballot.1),
             "te" => is_mostly_telugu(ballot.1),
+            "hi" => is_mostly_devanagari(ballot.1),
             _ => false,
         };
         if ballots.iter().any(native) {
@@ -1804,13 +1815,13 @@ impl<'a> Resolver<'a> {
             .or(english)
             .map(|(_, _, cover)| cover)
             .or(fallback);
-        let telugu = LANGUAGES[self.language] == "te";
-        let title = if telugu && is_shouted(&title) {
+        let code = LANGUAGES[self.language];
+        let title = if NATIVE_FIRST.contains(&code) && is_shouted(&title) {
             sentence_case(&title)
         } else {
             title
         };
-        let (title, alternate) = match telugu.then(|| telugu_script(&title)).flatten() {
+        let (title, alternate) = match indic_script(&title, code) {
             Some(script) if alternate.is_empty() => (script, title),
             Some(script) => (script, alternate),
             None => (title, alternate),
@@ -2421,6 +2432,15 @@ mod tests {
         assert!(is_native_script("Veyi padagalu", telugu));
         assert!(!is_native_script("వేయి పడగలు", crate::language_index("en")));
         assert!(!clean_description("విశ్వనాథ సత్యనారాయణ రాసిన నవల.").is_empty());
+    }
+
+    #[test]
+    fn hindi_detected_and_tokenized() {
+        let hindi = crate::language_index("hi");
+        assert_eq!(detect_language("बड़े घर की बेटी"), Some(hindi));
+        assert_eq!(tokenize("गोदान - प्रेमचंद"), ["गोदान", "प्रेमचंद"]);
+        assert!(is_native_script("गोदान", hindi));
+        assert!(!clean_description("प्रेमचंद का सबसे प्रसिद्ध उपन्यास।").is_empty());
     }
 
     #[test]

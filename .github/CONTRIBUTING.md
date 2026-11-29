@@ -286,7 +286,7 @@ Covers: Open Library → DNB (ISBN), DIGAR thumbnail (ERB 856 `nlib-digar` id), 
 jacket scans show front half. Author photos from Open Library follow **Online covers**.
 
 Search folds Latin accents (Polish, Czech, Latvian too), lowercases Cyrillic (ё → е),
-maps full-width ASCII, keeps Hangul syllables and Telugu letters and splits kana/kanji runs into overlapping bigrams
+maps full-width ASCII, keeps Hangul syllables, Telugu and Devanagari letters and splits kana/kanji runs into overlapping bigrams
 (`ノルウェイの森` → `ノル ルウ ウェ ェイ イの の森`, `・` breaks runs); builder and app
 tokenize alike (`catalog.rs` / `Search.kt`, same test strings).
 
@@ -398,7 +398,7 @@ target/release/builder <dumps> <out> [--previous <dir>] [--base-url <url>] \
   [--library bne=<monomodernas-MARC.mrc>[,<persona-MARC.mrc>]]... \
   [--library cinii=<cinii.jsonl[.gz]>] [--library lnb_lv=<bk_*.xml>,...] \
   [--library lnb_ru=<bk_*.xml>,...] [--library bn_pt=<catalogo.marcxchange.zip>] \
-  [--library loc_ru|loc_it|loc_pt=<BooksAll.2016.partNN.utf8.gz>,...] \
+  [--library loc_ru|loc_it|loc_pt|loc_hi=<BooksAll.2016.partNN.utf8.gz>,...] \
   [--wikidata <dir of tooling/wikidata.sh TSVs>] [--gutenberg <rdf-files as .rdf.gz>]
 target/release/builder links|extras|people <out.bin> <kind-xx.bin>...
 target/release/builder unify <works.bin> <release dir> [previous works.bin]
@@ -434,9 +434,9 @@ score, pack, title, alternate, authors, series, year, ISBNs) for review.
 | `dumps` | Open Library dumps from archive.org → artifact `openlibrary` (1 day) |
 | `enrichment` | Wikidata TSVs (`tooling/wikidata.sh`) + Gutenberg RDF → artifact `enrichment` (1 day) |
 | `tools` | builder binary → artifact `builder`; NLLB 3.3B → int8 model cache (converted only on cache miss) |
-| `build` × 15 | one per language, in parallel: artifacts + cached model + its library dump (BnF via `tooling/bnf.py`, `BNF_LINK`/`BNF_FOLDERS` change yearly; NLK and Fennica names discovered; BNE, CiNii from `sources-*`) → `--languages <lang>` build and translation |
+| `build` × 17 | one per language, in parallel: artifacts + cached model + its library dump (BnF via `tooling/bnf.py`, `BNF_LINK`/`BNF_FOLDERS` change yearly; NLK and Fennica names discovered; BNE, CiNii from `sources-*`) → `--languages <lang>` build and translation |
 | `pool` | merge links, extras, people; download the chain's older segments, `unify` (with previous `works.bin`) + `qa` → job summary; `pool` → artifacts `pool`, `sidecars` |
-| `supplement` × 15 | per language: translate pooled requests into `translations-<lang>.bin`, `patch` its segments |
+| `supplement` × 17 | per language: translate pooled requests into `translations-<lang>.bin`, `patch` its segments |
 | `publish` | merge per-language manifests; create release (+ `works.bin`) |
 
 Flavors, set in `distributions` (`app/build.gradle.kts`):

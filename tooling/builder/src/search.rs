@@ -63,6 +63,11 @@ const FOLDED: [(&str, char); 24] = [
 pub const HANGUL: RangeInclusive<char> = '\u{ac00}'..='\u{d7a3}';
 const CYRILLIC: RangeInclusive<char> = '\u{400}'..='\u{4ff}';
 const TELUGU: RangeInclusive<char> = '\u{c00}'..='\u{c7f}';
+const DEVANAGARI: RangeInclusive<char> = '\u{900}'..='\u{97f}';
+
+pub fn is_devanagari(character: char) -> bool {
+    DEVANAGARI.contains(&character)
+}
 
 pub fn is_telugu(character: char) -> bool {
     TELUGU.contains(&character)
@@ -99,7 +104,11 @@ fn fold(character: char) -> Option<char> {
         .then(|| char::from_u32(character as u32 - FULLWIDTH_OFFSET))
         .flatten();
     let lowered = narrow.unwrap_or(character).to_ascii_lowercase();
-    if lowered.is_ascii_alphanumeric() || HANGUL.contains(&character) || is_telugu(character) {
+    if lowered.is_ascii_alphanumeric()
+        || HANGUL.contains(&character)
+        || is_telugu(character)
+        || is_devanagari(character)
+    {
         return Some(lowered);
     }
     if is_cyrillic(character) {

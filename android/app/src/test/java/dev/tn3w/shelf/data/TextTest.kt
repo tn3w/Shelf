@@ -36,6 +36,7 @@ class TextTest {
             listOf("వేయి", "పడగలు", "విశ్వనాథ"),
             tokenize("వేయి పడగలు - విశ్వనాథ"),
         )
+        assertEquals(listOf("गोदान", "प्रेमचंद"), tokenize("गोदान - प्रेमचंद"))
     }
 
     @Test

@@ -154,6 +154,7 @@ pub enum Source {
     LocRu,
     LocIt,
     LocPt,
+    LocHi,
 }
 
 pub const DNB_COVER: u8 = 1;
@@ -161,7 +162,7 @@ const DIGAR_COVER: u8 = 2;
 const ISBN_COVER: u8 = 3;
 const BOOKBITES_COVER: u8 = 4;
 
-const NAMES: [(&str, Source); 17] = [
+const NAMES: [(&str, Source); 18] = [
     ("dnb", Source::Dnb),
     ("erb", Source::Erb),
     ("libris", Source::Libris),
@@ -179,9 +180,10 @@ const NAMES: [(&str, Source); 17] = [
     ("loc_ru", Source::LocRu),
     ("loc_it", Source::LocIt),
     ("loc_pt", Source::LocPt),
+    ("loc_hi", Source::LocHi),
 ];
 
-pub const ID_RANGES: [(Source, u32, u32); 17] = [
+pub const ID_RANGES: [(Source, u32, u32); 18] = [
     (Source::Dnb, 0, MAX_DNB_ID),
     (Source::Libris, 200_000_000, LOCAL_IDS),
     (Source::Bnp, 300_000_000, LOCAL_IDS),
@@ -199,6 +201,7 @@ pub const ID_RANGES: [(Source, u32, u32); 17] = [
     (Source::LocRu, 1_077_000_000, 30_000_000),
     (Source::LocIt, 1_107_000_000, 20_000_000),
     (Source::LocPt, 1_127_000_000, 20_000_000),
+    (Source::LocHi, 1_147_000_000, 480_000),
 ];
 
 impl Source {
@@ -238,6 +241,7 @@ impl Source {
             Source::BnPt | Source::LocPt => "pt",
             Source::LnbRu | Source::LocRu => "ru",
             Source::LocIt => "it",
+            Source::LocHi => "hi",
         };
         crate::language_index(code)
     }
@@ -249,7 +253,7 @@ impl Source {
             Source::Nkp | Source::LnbLv | Source::LnbRu => b"</record>",
             Source::BnPt => b"</mx:record>",
             Source::Bnp | Source::Bnf | Source::Bne => b"\x1d",
-            Source::LocRu | Source::LocIt | Source::LocPt => b"\x1d",
+            Source::LocRu | Source::LocIt | Source::LocPt | Source::LocHi => b"\x1d",
             Source::Nlk => linked::NLK_SEPARATOR,
             Source::Libris | Source::Bnb | Source::Cinii => b"\n",
         }
@@ -267,6 +271,7 @@ impl Source {
             Source::LocRu => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC_RU),
             Source::LocIt => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC_IT),
             Source::LocPt => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC_PT),
+            Source::LocHi => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC_HI),
             Source::Bnp => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::BNP),
             Source::Bne => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::BNE),
             Source::Bnf => marc::unimarc_record(&Marc::binary(bytes)?, &marc::BNF),

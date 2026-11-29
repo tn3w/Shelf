@@ -417,6 +417,11 @@ pub const LOC_PT: Profile = Profile {
     ..LOC
 };
 
+pub const LOC_HI: Profile = Profile {
+    language: "hin",
+    ..LOC
+};
+
 const BNF_SUBJECTS: [(&str, &str); 13] = [
     ("policier", "fiction / mystery & detective"),
     ("science-fiction", "fiction / science fiction"),

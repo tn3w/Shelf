@@ -1,6 +1,7 @@
 pub mod catalog;
 pub mod dumps;
 pub mod enrichment;
+pub mod indic;
 pub mod libraries;
 pub mod linked;
 pub mod marc;
@@ -11,13 +12,13 @@ pub mod search;
 pub mod segment;
 pub mod sidecar;
 pub mod tags;
-pub mod telugu;
 pub mod translations;
 pub mod unify;
 pub mod works;
 
-pub const LANGUAGES: [&str; 16] = [
+pub const LANGUAGES: [&str; 17] = [
     "en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv", "pt", "ru", "it", "te",
+    "hi",
 ];
 pub const LANGUAGE_COUNT: usize = LANGUAGES.len();
 pub type Built = [bool; LANGUAGE_COUNT];
