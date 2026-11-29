@@ -6,6 +6,7 @@ use crate::libraries::{self, SYNTHETIC};
 use crate::release::State;
 use crate::search::{HANGUL, is_cyrillic, is_telugu};
 pub use crate::search::{is_cjk, is_kana, tokenize};
+use crate::telugu::telugu_script;
 use crate::{LANGUAGE_COUNT, LANGUAGES};
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -1508,6 +1509,19 @@ fn tidy_title(title: &str) -> String {
         .to_string()
 }
 
+fn is_shouted(title: &str) -> bool {
+    let mut letters = title.chars().filter(|character| character.is_alphabetic());
+    title.split_whitespace().count() >= 2 && letters.all(char::is_uppercase)
+}
+
+fn sentence_case(title: &str) -> String {
+    let lowered = title.to_lowercase();
+    let mut letters = lowered.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(letters).collect()
+    })
+}
+
 fn without_accession_number(title: &str) -> String {
     let Some((number, rest)) = title.split_once(' ') else {
         return title.to_string();
@@ -1790,6 +1804,17 @@ impl<'a> Resolver<'a> {
             .or(english)
             .map(|(_, _, cover)| cover)
             .or(fallback);
+        let telugu = LANGUAGES[self.language] == "te";
+        let title = if telugu && is_shouted(&title) {
+            sentence_case(&title)
+        } else {
+            title
+        };
+        let (title, alternate) = match telugu.then(|| telugu_script(&title)).flatten() {
+            Some(script) if alternate.is_empty() => (script, title),
+            Some(script) => (script, alternate),
+            None => (title, alternate),
+        };
         Entry {
             book: index,
             cover: cover.unwrap_or(0),
@@ -2465,6 +2490,17 @@ mod tests {
     fn romanised_korean_detected() {
         assert!(is_romanised_korean("Ŭiryo munje ŭi yullijŏk sŏngchʻal"));
         assert!(!is_romanised_korean("의료 문제의 윤리적 성찰"));
+    }
+
+    #[test]
+    fn shouted_titles_sentence_cased() {
+        assert!(is_shouted("ANDHRA MAHABHARATAMU (VOL-1)"));
+        assert!(!is_shouted("NATO"));
+        assert!(!is_shouted("Telugu Bhārati"));
+        assert_eq!(
+            sentence_case("ANDHRA MAHABHARATAMU"),
+            "Andhra mahabharatamu"
+        );
     }
 
     #[test]

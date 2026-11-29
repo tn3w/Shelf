@@ -11,6 +11,7 @@ pub mod search;
 pub mod segment;
 pub mod sidecar;
 pub mod tags;
+pub mod telugu;
 pub mod translations;
 pub mod unify;
 pub mod works;
