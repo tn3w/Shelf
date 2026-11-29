@@ -5,6 +5,8 @@ on:
   workflow_run:
     workflows: [Android, database]
     types: [completed]
+  release:
+    types: [published]
 
 concurrency:
   group: downloads
@@ -21,17 +23,18 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Collect the two newest app and catalogue releases
+      - name: Collect the newest releases and README badges
         run: |
           mkdir site
-          excluded='"/", "/latest/*", "/catalogue/*"'
+          excluded='"/", "/latest/*", "/catalogue/*", "/voices/*", "/sources/*", "/badges/*"'
           limit=$((25 * 1024 * 1024))
           newest() {
             gh release list --limit 100 --exclude-drafts --exclude-pre-releases \
               --json tagName --jq "[.[].tagName | select(startswith(\"$1\"))][:2][]"
           }
-          for prefix in v catalogue-; do
-            alias=$([ "$prefix" = v ] && echo latest || echo catalogue)
+          for pair in v:latest catalogue-:catalogue voices-:voices sources-:sources; do
+            prefix=${pair%%:*}
+            alias=${pair#*:}
             tags=$(newest "$prefix")
             echo "/$alias/* /$(echo "$tags" | head -1)/:splat 302" >> site/_redirects
             for tag in $tags; do
@@ -49,6 +52,14 @@ jobs:
               done
             done
           done
+          mkdir site/badges
+          for badge in \
+            https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png \
+            https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png \
+            https://f-droid.org/badge/get-it-on.png; do
+            curl -fsSL "$badge" -o "site/badges/$(basename "$badge")"
+          done
+          printf '/badges/*\n  Cache-Control: public, max-age=86400\n' >> site/_headers
           echo "/ https://shlf.bid/ 301" >> site/_redirects
           printf '{"version": 1, "include": ["/*"], "exclude": [%s]}\n' "$excluded" \
             > site/_routes.json
