@@ -242,6 +242,9 @@ jobs:
           stream() {
             curl -sSfL --retry 10 --retry-all-errors -o "/mnt/dumps/$1" "$2"
           }
+          mirror() {
+            gh release download "$SOURCES" --dir /mnt/dumps --pattern "$1" >&2
+          }
           snapshot() {
             gh release download "$SOURCES" --dir /mnt/dumps/parts --pattern "$1.zst.part*"
             cat /mnt/dumps/parts/"$1".zst.part* | zstd -dc > "/mnt/dumps/$1"
@@ -272,15 +275,12 @@ jobs:
               done | paste -sd,
           }
           congress() {
-            base=https://www.loc.gov/cds/downloads/MDSConnect
-            seq -f "$base/BooksAll.2016.part%02g.utf8.gz" 1 43 > /mnt/dumps/congress.txt
-            aria -i /mnt/dumps/congress.txt >&2
+            mirror "BooksAll.2016.part*.utf8.gz"
             ls /mnt/dumps/BooksAll.2016.part*.utf8.gz | paste -sd,
           }
           case "$LANGUAGE" in
             en)
-              stream BNBLODBooks_201805_nt.zip \
-                https://bl.iro.bl.uk/server/api/core/bitstreams/854541f3-3c72-4a9b-9e2c-eec92e12ecbd/content
+              mirror BNBLODBooks_201805_nt.zip
               library="bnb=/mnt/dumps/BNBLODBooks_201805_nt.zip" ;;
             fr)
               python3 tooling/bnf.py "$BNF_LINK" /mnt/dumps/bnf $BNF_FOLDERS

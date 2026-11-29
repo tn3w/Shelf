@@ -416,10 +416,13 @@ language's segments in place (same format) and updates `manifest-<language>.json
 Source helpers: `tooling/wikidata.sh <dir>` (QLever, one TSV per `tooling/wikidata/*.rq`,
 labels per language), `tar -xjOf rdf-files.tar.bz2 | gzip -1 > gutenberg.rdf.gz`.
 
-BNE (Cloudflare blocks CI) and CiNii (multi-day OpenSearch crawl) come from a snapshot
-release `sources-<YYYY-MM>`: `tooling/snapshot.sh <bne dir> <cinii pages dir> <out>`
-zstd -19's them into ≤ 1.9 GB parts, prints the `gh release create` command and uploads only
-after confirmation. The workflow takes the newest `sources-*`.
+BNE (Cloudflare blocks CI), CiNii (multi-day OpenSearch crawl) and the static BNB 2018 and
+Library of Congress 2016 dumps come from a snapshot release `sources-<YYYY-MM>`, never from
+their servers: `tooling/snapshot.sh <bne dir> <cinii pages dir> <static dir> <out>` zstd
+-19's BNE and CiNii into ≤ 1.9 GB parts, copies `BNBLODBooks_201805_nt.zip` and
+`BooksAll.2016.part*.utf8.gz` from the static dir as they are, prints the
+`gh release create` command and uploads only after confirmation. The workflow takes the
+newest `sources-*`.
 
 `--languages` builds only those catalogues: other languages' editions, titles and
 eligibility are skipped (faster, less RAM); `manifest.json` lists only them. Libraries
