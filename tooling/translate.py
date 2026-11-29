@@ -33,8 +33,10 @@ NLLB_CODES = {
     "lv": "lvs_Latn",
     "ru": "rus_Cyrl",
     "lt": "lit_Latn",
+    "te": "tel_Telu",
 }
 UNSPACED = {"ja"}
+BYTES_PER_LETTER = {"te": 3}
 OPUS_CODES = {"en": "eng", "de": "deu", "fr": "fra", "es": "spa", "et": "est"}
 MULTI_TARGET_SUFFIXES = ("-ine", "-gem", "-gmw", "-itc", "-mul")
 PLACEHOLDER = "@{}@"
@@ -189,10 +191,11 @@ def copied(source, target):
     return bool(grams) and len(grams & quadgrams(target)) > COPIED_SHARE * len(grams)
 
 
-def rejection(source, target, replacements):
+def rejection(source, target, replacements, language):
     if not target.strip():
         return "empty"
-    ratio = len(target.encode()) / max(len(source.encode()), 1)
+    target_bytes = len(target.encode()) / BYTES_PER_LETTER.get(language, 1)
+    ratio = target_bytes / max(len(source.encode()), 1)
     if not MIN_LENGTH_RATIO <= ratio <= MAX_LENGTH_RATIO:
         return f"length {ratio:.2f}"
     if any(token not in target for token in replacements):
@@ -419,7 +422,7 @@ def collect(prepared, grouped, language):
     translations, rejected = {}, {}
     for (request, masked, replacements, _), paragraphs in zip(prepared, grouped):
         target = rejoin(paragraphs, language)
-        reason = rejection(masked, target, replacements)
+        reason = rejection(masked, target, replacements, language)
         if reason:
             rejected[request["work"]] = reason
             continue

@@ -32,6 +32,10 @@ class TextTest {
         assertEquals(listOf("zalgirio", "musis"), tokenize("Žalgirio mūšis"))
         assertEquals(listOf("채식주의자"), tokenize("채식주의자"))
         assertEquals(listOf("ежик", "в", "тумане"), tokenize("Ёжик в тумане"))
+        assertEquals(
+            listOf("వేయి", "పడగలు", "విశ్వనాథ"),
+            tokenize("వేయి పడగలు - విశ్వనాథ"),
+        )
     }
 
     @Test

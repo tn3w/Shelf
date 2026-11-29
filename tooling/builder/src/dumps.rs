@@ -108,6 +108,7 @@ pub const FLAG_ISBN: u8 = 1;
 pub const FLAG_COVER: u8 = 2;
 pub const FLAG_PUBLISHER: u8 = 4;
 pub const FLAG_READABLE: u8 = 8;
+pub const FLAG_SCAN: u8 = 16;
 
 struct Download {
     url: String,
@@ -1032,6 +1033,9 @@ fn implied_language(edition: &Value, isbn_language: Option<usize>) -> Option<usi
     if catalog::is_russian(&title) {
         return Some(crate::language_index("ru"));
     }
+    if catalog::is_mostly_telugu(&title) {
+        return Some(crate::language_index("te"));
+    }
     if !catalog::is_mostly_latin(&title) {
         return None;
     }
@@ -1050,6 +1054,7 @@ fn edition_flags(edition: &Value) -> u8 {
         (first_cover(edition) > 0, FLAG_COVER),
         (has_items(edition, "publishers"), FLAG_PUBLISHER),
         (readable, FLAG_READABLE),
+        (!text(edition, "ocaid").is_empty(), FLAG_SCAN),
     ];
     flags
         .iter()

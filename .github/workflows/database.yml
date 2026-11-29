@@ -171,7 +171,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it]
+        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te]
     env:
       LANGUAGE: ${{ matrix.language }}
       RELEASE: ${{ needs.prepare.outputs.release }}
@@ -431,7 +431,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it]
+        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te]
     env:
       LANGUAGE: ${{ matrix.language }}
     steps:

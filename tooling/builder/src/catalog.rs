@@ -1,8 +1,10 @@
-use crate::dumps::{Authors, Book, FLAG_COVER, FLAG_ISBN, FLAG_PUBLISHER, FLAG_READABLE};
+use crate::dumps::{
+    Authors, Book, FLAG_COVER, FLAG_ISBN, FLAG_PUBLISHER, FLAG_READABLE, FLAG_SCAN,
+};
 use crate::dumps::{Facts, Signal, TitleRecord, Titles};
 use crate::libraries::{self, SYNTHETIC};
 use crate::release::State;
-use crate::search::{HANGUL, is_cyrillic};
+use crate::search::{HANGUL, is_cyrillic, is_telugu};
 pub use crate::search::{is_cjk, is_kana, tokenize};
 use crate::{LANGUAGE_COUNT, LANGUAGES};
 use std::collections::HashMap;
@@ -14,6 +16,8 @@ pub const SUBTITLE_SEPARATOR: char = '\u{1f}';
 pub const OTHER_LANGUAGE: u32 = 1 << 31;
 
 pub const MIN_SCORE: f32 = 150.0;
+const NATIVE_BONUS: f32 = 300.0;
+const NATIVE_FIRST: [&str; 1] = ["te"];
 const MAX_TITLE_BYTES: usize = 160;
 const FOREIGN_TITLE_WORDS: usize = 3;
 const DESCRIPTION_TARGET: usize = 480;
@@ -202,9 +206,9 @@ const JUDGED_WORDS: usize = 25;
 const MIN_STOP_WORD_SHARE: f32 = 0.05;
 const MAX_STOP_WORD_BYTES: usize = 16;
 
-pub const SOURCE_LANGUAGES: [&str; 18] = [
-    "en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv", "pt", "ru", "it", "lt",
-    "nl", "da",
+pub const SOURCE_LANGUAGES: [&str; 19] = [
+    "en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv", "pt", "ru", "it", "te",
+    "lt", "nl", "da",
 ];
 
 const STOP_WORDS: [&str; SOURCE_LANGUAGES.len()] = [
@@ -238,6 +242,7 @@ const STOP_WORDS: [&str; SOURCE_LANGUAGES.len()] = [
      ещё даже меня тебя себя который которая которые очень потом теперь",
     "gli che di sono alla della nel nella delle dei degli per non più come questo \
      questa anche suo suoi sue hanno molto tra fra dopo essere stato stata",
+    "",
     "yra kaip jis jie buvo bus apie prie nuo iki savo labai kuris kuri",
     "het een van dat zijn niet wordt naar voor ook maar deze wij zij hun werd waren \
      heeft hebben geen door met bij uit over zich ik",
@@ -377,13 +382,13 @@ const PRINT_ON_DEMAND: &[&str] = &[
 
 pub const TARGET_CODES: [&str; LANGUAGE_COUNT] = [
     "eng", "ger", "fre", "spa", "est", "swe", "pol", "cze", "kor", "fin", "jpn", "lav", "por",
-    "rus", "ita",
+    "rus", "ita", "tel",
 ];
 
-const LANGUAGE_CODES: [&str; 27] = [
+const LANGUAGE_CODES: [&str; 28] = [
     "eng", "ger", "fre", "spa", "ita", "rus", "por", "dut", "jpn", "chi", "pol", "swe", "ara",
     "heb", "cze", "dan", "nor", "fin", "tur", "kor", "gre", "hun", "lat", "ind", "est", "lav",
-    "lit",
+    "lit", "tel",
 ];
 
 const UDC_LANGUAGES: [(&str, &str); 20] = [
@@ -479,11 +484,13 @@ pub struct Traits {
 pub fn is_eligible(traits: &Traits, facts: &Facts, signal: &Signal, language: usize) -> bool {
     let readers = signal.readers();
     let named = traits.has_author && traits.good_title;
+    let scanned = NATIVE_FIRST.contains(&LANGUAGES[language]) && facts.has(FLAG_SCAN);
     let published = facts.language_editions[language] > 0
         && facts.has(FLAG_READABLE)
-        && (facts.has(FLAG_ISBN) || readers > 0);
-    let described = traits.has_subjects || readers > 0;
-    let wanted = readers > 0 || facts.has(FLAG_COVER) || traits.has_cover || facts.editions >= 2;
+        && (facts.has(FLAG_ISBN) || readers > 0 || scanned);
+    let described = traits.has_subjects || readers > 0 || scanned;
+    let wanted =
+        readers > 0 || facts.has(FLAG_COVER) || traits.has_cover || facts.editions >= 2 || scanned;
     let junk = traits.bad_subject && readers < 3;
     let popular = score(traits, facts, signal, language) >= MIN_SCORE;
     named && published && described && wanted && !junk && popular
@@ -499,6 +506,9 @@ pub fn score(traits: &Traits, facts: &Facts, signal: &Signal, language: usize) -
         + 45.0 * (facts.language_count().max(1) as f32).ln();
     if signal.ratings >= 5 {
         score += 18.0 * (signal.mean_rating() - 3.6);
+    }
+    if is_native_only(facts, language) {
+        score += NATIVE_BONUS;
     }
     let bonuses = [
         (facts.has(FLAG_COVER) || traits.has_cover, 30.0),
@@ -518,6 +528,11 @@ pub fn score(traits: &Traits, facts: &Facts, signal: &Signal, language: usize) -
 
 fn language_code(key: &str) -> &str {
     key.rsplit('/').next().unwrap_or(key)
+}
+
+fn is_native_only(facts: &Facts, language: usize) -> bool {
+    NATIVE_FIRST.contains(&LANGUAGES[language])
+        && facts.languages == language_bit(TARGET_CODES[language])
 }
 
 pub fn language_bit(key: &str) -> u32 {
@@ -970,6 +985,7 @@ pub fn clean_description(text: &str) -> String {
         is_mostly_hangul,
         is_mostly_japanese,
         is_mostly_cyrillic,
+        is_mostly_telugu,
     ];
     let readable = scripts.iter().any(|script| script(&text));
     if is_subject_list(&text) || !readable {
@@ -1126,6 +1142,9 @@ pub fn detect_language(text: &str) -> Option<usize> {
     if is_russian(text) {
         return Some(crate::language_index("ru"));
     }
+    if is_mostly_telugu(text) {
+        return Some(crate::language_index("te"));
+    }
     let (hits, words) = stop_word_hits(text);
     let best = (0..hits.len()).max_by_key(|&language| hits[language])?;
     let others = hits
@@ -1165,6 +1184,10 @@ pub fn is_russian(text: &str) -> bool {
             .any(|character| NOT_RUSSIAN.contains(character))
 }
 
+pub fn is_mostly_telugu(text: &str) -> bool {
+    text.chars().any(char::is_alphabetic) && is_mostly(text, is_telugu)
+}
+
 pub fn is_mostly_japanese(text: &str) -> bool {
     text.chars().any(char::is_alphabetic) && is_mostly(text, is_cjk)
 }
@@ -1186,6 +1209,7 @@ pub fn is_native_script(text: &str, language: usize) -> bool {
         "ko" => is_mostly_hangul(text) || is_mostly_latin(text),
         "ja" => is_mostly_japanese(text) || is_mostly_latin(text),
         "ru" => is_mostly_cyrillic(text) || is_mostly_latin(text),
+        "te" => is_mostly_telugu(text) || is_mostly_latin(text),
         _ => is_mostly_latin(text),
     }
 }
@@ -1454,7 +1478,7 @@ fn listed_series(alternate: &str, title: &str) -> Option<(String, u16)> {
 }
 
 fn tidy_title(title: &str) -> String {
-    let mut title = libraries::sanitized(title);
+    let mut title = without_accession_number(&libraries::sanitized(title));
     for tag in EDITION_TAGS {
         if let Some(start) = title.to_ascii_lowercase().find(tag) {
             title.replace_range(start..start + tag.len(), "");
@@ -1482,6 +1506,20 @@ fn tidy_title(title: &str) -> String {
         .filter(|_| dotted)
         .unwrap_or(title)
         .to_string()
+}
+
+fn without_accession_number(title: &str) -> String {
+    let Some((number, rest)) = title.split_once(' ') else {
+        return title.to_string();
+    };
+    let numbered = number.len() == 5 && number.bytes().all(|byte| byte.is_ascii_digit());
+    let mut letters = rest.chars();
+    match letters.next() {
+        Some(first) if numbered && first.is_lowercase() => {
+            first.to_uppercase().chain(letters).collect()
+        }
+        _ => title.to_string(),
+    }
 }
 
 fn award(earned: bool, points: i32) -> i32 {
@@ -1569,6 +1607,7 @@ impl<'a> Resolver<'a> {
             "ko" => is_mostly_hangul(ballot.1),
             "ja" => is_mostly_japanese(ballot.1),
             "ru" => is_mostly_cyrillic(ballot.1),
+            "te" => is_mostly_telugu(ballot.1),
             _ => false,
         };
         if ballots.iter().any(native) {
@@ -2349,9 +2388,94 @@ mod tests {
     }
 
     #[test]
+    fn telugu_detected_tokenized_and_titled_natively() {
+        let telugu = crate::language_index("te");
+        assert_eq!(detect_language("వేయి పడగలు"), Some(telugu));
+        assert_eq!(tokenize("వేయి పడగలు - విశ్వనాథ"), ["వేయి", "పడగలు", "విశ్వనాథ"]);
+        assert!(is_native_script("వేయి పడగలు", telugu));
+        assert!(is_native_script("Veyi padagalu", telugu));
+        assert!(!is_native_script("వేయి పడగలు", crate::language_index("en")));
+        assert!(!clean_description("విశ్వనాథ సత్యనారాయణ రాసిన నవల.").is_empty());
+    }
+
+    #[test]
+    fn books_only_in_telugu_ranked_above_translated_classics() {
+        let telugu = crate::language_index("te");
+        let traits = Traits {
+            has_author: true,
+            good_title: true,
+            has_subjects: true,
+            bad_subject: false,
+            has_description: false,
+            has_cover: false,
+        };
+        let facts = |code: &str, language: usize, languages: u32| {
+            let mut language_editions = [0; LANGUAGE_COUNT];
+            language_editions[language] = 1;
+            let languages = languages | language_bit(code);
+            Facts {
+                languages,
+                language_editions,
+                ..Facts::default()
+            }
+        };
+        let signal = Signal::default();
+        let native = score(&traits, &facts("tel", telugu, 0), &signal, telugu);
+        let both_languages = facts("tel", telugu, language_bit("eng"));
+        let translated = score(&traits, &both_languages, &signal, telugu);
+        assert!(native - translated > NATIVE_BONUS - 45.0);
+        let english = crate::language_index("en");
+        let english_only = score(&traits, &facts("eng", english, 0), &signal, english);
+        assert!(native - english_only > NATIVE_BONUS - 1.0);
+    }
+
+    #[test]
+    fn scanned_telugu_books_without_isbn_eligible() {
+        let traits = Traits {
+            has_author: true,
+            good_title: true,
+            has_subjects: false,
+            bad_subject: false,
+            has_description: false,
+            has_cover: false,
+        };
+        let scanned = |code: &str, language: usize, flags: u8| {
+            let mut language_editions = [0; LANGUAGE_COUNT];
+            language_editions[language] = 1;
+            Facts {
+                editions: 1,
+                languages: language_bit(code),
+                language_editions,
+                flags: FLAG_READABLE | flags,
+                ..Facts::default()
+            }
+        };
+        let signal = Signal::default();
+        let telugu = crate::language_index("te");
+        let english = crate::language_index("en");
+        let eligible = |code, language, flags| {
+            is_eligible(&traits, &scanned(code, language, flags), &signal, language)
+        };
+        assert!(eligible("tel", telugu, FLAG_SCAN));
+        assert!(!eligible("tel", telugu, 0));
+        assert!(!eligible("eng", english, FLAG_SCAN));
+    }
+
+    #[test]
     fn romanised_korean_detected() {
         assert!(is_romanised_korean("Ŭiryo munje ŭi yullijŏk sŏngchʻal"));
         assert!(!is_romanised_korean("의료 문제의 윤리적 성찰"));
+    }
+
+    #[test]
+    fn scan_accession_numbers_stripped_from_titles() {
+        assert_eq!(tidy_title("10041 vin'ta padyamulu"), "Vin'ta padyamulu");
+        assert_eq!(
+            tidy_title("1984 Nineteen eighty-four"),
+            "1984 Nineteen eighty-four"
+        );
+        assert_eq!(tidy_title("2001 a space odyssey"), "2001 a space odyssey");
+        assert_eq!(tidy_title("101 dalmatians"), "101 dalmatians");
     }
 
     #[test]

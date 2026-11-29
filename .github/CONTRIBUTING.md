@@ -286,7 +286,7 @@ Covers: Open Library → DNB (ISBN), DIGAR thumbnail (ERB 856 `nlib-digar` id), 
 jacket scans show front half. Author photos from Open Library follow **Online covers**.
 
 Search folds Latin accents (Polish, Czech, Latvian too), lowercases Cyrillic (ё → е),
-maps full-width ASCII, keeps Hangul syllables and splits kana/kanji runs into overlapping bigrams
+maps full-width ASCII, keeps Hangul syllables and Telugu letters and splits kana/kanji runs into overlapping bigrams
 (`ノルウェイの森` → `ノル ルウ ウェ ェイ イの の森`, `・` breaks runs); builder and app
 tokenize alike (`catalog.rs` / `Search.kt`, same test strings).
 
