@@ -515,6 +515,9 @@
     <string name="character_voices">登場人物の声</string>
     <string name="skip_silence">無音をスキップ</string>
     <string name="volume_boost">音量ブースト</string>
+    <string name="bookmark_at">%1$s をブックマーク</string>
+    <string name="bookmark_note">メモ（任意）</string>
+    <string name="no_audio_bookmarks">ブックマークはまだありません。今の位置を保存すると、あとで戻れます。</string>
     <string name="finding_speakers">話者を探しています…</string>
     <string name="speakers_found">見つかった話者: %1$d</string>
     <string name="listening">聴く</string>

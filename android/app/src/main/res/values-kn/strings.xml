@@ -530,6 +530,9 @@
     <string name="character_voices">ಪಾತ್ರಗಳ ಧ್ವನಿಗಳು</string>
     <string name="skip_silence">ಮೌನ ಬಿಟ್ಟುಬಿಡಿ</string>
     <string name="volume_boost">ವಾಲ್ಯೂಮ್ ಹೆಚ್ಚಳ</string>
+    <string name="bookmark_at">%1$s ನಲ್ಲಿ ಬುಕ್‌ಮಾರ್ಕ್</string>
+    <string name="bookmark_note">ಟಿಪ್ಪಣಿ (ಐಚ್ಛಿಕ)</string>
+    <string name="no_audio_bookmarks">ಇನ್ನೂ ಬುಕ್‌ಮಾರ್ಕ್‌ಗಳಿಲ್ಲ. ನಂತರ ಇಲ್ಲಿಗೆ ಮರಳಲು ಈ ಸ್ಥಳವನ್ನು ಉಳಿಸಿ.</string>
     <string name="finding_speakers">ಮಾತುಗಾರರನ್ನು ಪತ್ತೆಹಚ್ಚಲಾಗುತ್ತಿದೆ…</string>
     <string name="speakers_found">ಪತ್ತೆಯಾದ ಮಾತುಗಾರರು: %1$d</string>
     <string name="listening">ಆಲಿಸುವಿಕೆ</string>

@@ -802,10 +802,12 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
     }
 
     suspend fun saveAudioPosition(work: Int, track: Int, millis: Long) =
+        changeAudiobook(work) { it.copy(track = track, millis = millis) }
+
+    suspend fun changeAudiobook(work: Int, change: (Audiobook) -> Audiobook) =
         readingStore.change { state ->
             val book = state.audiobooks[work] ?: return@change state
-            val moved = book.copy(track = track, millis = millis)
-            state.copy(audiobooks = state.audiobooks + (work to moved))
+            state.copy(audiobooks = state.audiobooks + (work to change(book)))
         }
 
     private val audioDir get() = context.filesDir.resolve("audio")

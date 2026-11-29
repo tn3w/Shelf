@@ -530,6 +530,9 @@
     <string name="character_voices">கதாபாத்திரக் குரல்கள்</string>
     <string name="skip_silence">அமைதியைத் தவிர்</string>
     <string name="volume_boost">ஒலி அதிகரிப்பு</string>
+    <string name="bookmark_at">%1$s இல் புக்மார்க்</string>
+    <string name="bookmark_note">குறிப்பு (விருப்பத்தேர்வு)</string>
+    <string name="no_audio_bookmarks">இதுவரை புக்மார்க்குகள் இல்லை. பின்னர் இங்கே திரும்ப இந்த இடத்தைச் சேமிக்கவும்.</string>
     <string name="finding_speakers">பேச்சாளர்களைக் கண்டறிகிறது…</string>
     <string name="speakers_found">கண்டறிந்த பேச்சாளர்கள்: %1$d</string>
     <string name="listening">கேட்டல்</string>

@@ -174,4 +174,22 @@ class AudiobooksTest {
         assertEquals("東京", repairedText("東京"))
         assertEquals("plain", repairedText("plain"))
     }
+
+    @Test
+    fun bookmarksStaySortedAndReplaceTheSameSecond() {
+        val marked = book.bookmarked(90, " Twist ")
+            .bookmarked(10, "")
+            .bookmarked(90, "Reveal")
+
+        val expected = listOf(AudioBookmark(10), AudioBookmark(90, "Reveal"))
+        assertEquals(expected, marked.bookmarks)
+        assertEquals(listOf(AudioBookmark(10)), marked.unbookmarked(90).bookmarks)
+        assertEquals(book.seconds, book.bookmarked(10_000, "").bookmarks.single().second)
+    }
+
+    @Test
+    fun bookmarksKnowTheirChapter() {
+        assertEquals("Two", book.chapterTitleAt(75))
+        assertEquals("Three", book.chapterTitleAt(book.seconds))
+    }
 }

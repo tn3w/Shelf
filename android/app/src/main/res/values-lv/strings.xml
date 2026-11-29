@@ -546,6 +546,9 @@
     <string name="character_voices">Tēlu balsis</string>
     <string name="skip_silence">Izlaist klusumu</string>
     <string name="volume_boost">Skaļuma pastiprināšana</string>
+    <string name="bookmark_at">Grāmatzīme pie %1$s</string>
+    <string name="bookmark_note">Piezīme (neobligāti)</string>
+    <string name="no_audio_bookmarks">Vēl nav grāmatzīmju. Saglabā vietu, lai vēlāk šeit atgrieztos.</string>
     <string name="finding_speakers">Meklē runātājus…</string>
     <string name="speakers_found">Atrasti runātāji: %1$d</string>
     <string name="listening">Klausīšanās</string>

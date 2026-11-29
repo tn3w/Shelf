@@ -561,6 +561,9 @@
     <string name="character_voices">Hlasy postav</string>
     <string name="skip_silence">Přeskočit ticho</string>
     <string name="volume_boost">Zesílení hlasitosti</string>
+    <string name="bookmark_at">Přidat záložku %1$s</string>
+    <string name="bookmark_note">Poznámka (volitelné)</string>
+    <string name="no_audio_bookmarks">Zatím žádné záložky. Uložte si místo, kam se chcete vrátit.</string>
     <string name="finding_speakers">Hledám mluvčí…</string>
     <string name="speakers_found">Nalezení mluvčí: %1$d</string>
     <string name="listening">Poslech</string>

@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -17,12 +18,15 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,6 +36,8 @@ import dev.tn3w.shelf.Narration
 import dev.tn3w.shelf.Narrator
 import dev.tn3w.shelf.Playback
 import dev.tn3w.shelf.R
+import dev.tn3w.shelf.data.AudioBookmark
+import dev.tn3w.shelf.data.Audiobook
 import dev.tn3w.shelf.data.SLEEP_MINUTES
 import dev.tn3w.shelf.data.SPEECH_RATES
 import dev.tn3w.shelf.data.Sleep
@@ -41,7 +47,7 @@ import kotlin.math.roundToInt
 private val SLEEP_OPTIONS =
     listOf(Sleep.Off) + SLEEP_MINUTES.map { Sleep.After(it) } + Sleep.ChapterEnd
 
-private enum class Choosing { Speed, Sleep, Voice }
+private enum class Choosing { Speed, Sleep, Voice, Bookmarks }
 
 /** The player: the book's cover, in the book's colours, over whatever is open. */
 @Composable
@@ -310,7 +316,12 @@ private fun Options(state: Narration, playback: Playback) {
         Tag(sleep, selected = choosing == Choosing.Sleep, icon = Icons.Rounded.Bedtime) {
             toggle(Choosing.Sleep)
         }
-        if (playback is AudiobookPlayer) AudioToggles(state, playback)
+        if (playback is AudiobookPlayer) {
+            AudioToggles(state, playback)
+            BookmarksTag(state.work, choosing == Choosing.Bookmarks) {
+                toggle(Choosing.Bookmarks)
+            }
+        }
         if (voices.isNotEmpty()) {
             val current = voices.firstOrNull { it.name == state.voice }
             val label = current?.label ?: stringResource(R.string.voice)
@@ -334,6 +345,8 @@ private fun Options(state: Narration, playback: Playback) {
             (playback as? Narrator)?.setVoice(it.name)
         }
 
+        Choosing.Bookmarks -> (playback as? AudiobookPlayer)?.let { Bookmarks(state, it) }
+
         null -> Unit
     }
 }
@@ -348,6 +361,97 @@ private fun AudioToggles(state: Narration, player: AudiobookPlayer) {
     val loud = Icons.AutoMirrored.Rounded.VolumeUp
     Tag(boost, selected = state.boost, icon = loud) { player.setBoost(!state.boost) }
 }
+
+@Composable
+private fun audiobookOf(work: Int): Audiobook? {
+    val audiobooks by shelfViewModel().library.audiobooks
+        .collectAsStateWithLifecycle(emptyMap())
+    return audiobooks[work]
+}
+
+@Composable
+private fun BookmarksTag(work: Int, selected: Boolean, onClick: () -> Unit) {
+    val count = audiobookOf(work)?.bookmarks?.size ?: 0
+    val label = stringResource(R.string.bookmarks)
+    val text = if (count > 0) "$label · $count" else label
+    Tag(text, selected = selected, icon = Icons.Rounded.BookmarkBorder, onClick = onClick)
+}
+
+@Composable
+private fun Bookmarks(state: Narration, player: AudiobookPlayer) {
+    val audiobook = audiobookOf(state.work) ?: return
+    var note by rememberSaveable { mutableStateOf("") }
+    val add = {
+        player.addBookmark(note)
+        note = ""
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Field(
+            note,
+            { note = it },
+            hint = stringResource(R.string.bookmark_note),
+            keyboard = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Done,
+            ),
+            onDone = add,
+            trailing = {
+                IconAction(
+                    Icons.Rounded.BookmarkAdd,
+                    stringResource(R.string.bookmark_at, elapsed(state.index)),
+                    tint = Look.colors.accent,
+                    onClick = add,
+                )
+            },
+        )
+        if (audiobook.bookmarks.isEmpty()) {
+            Hint(
+                stringResource(R.string.no_audio_bookmarks),
+                Modifier.fillMaxWidth().padding(12.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
+        audiobook.bookmarks.forEach { bookmark ->
+            BookmarkRow(bookmark, audiobook.chapterTitleAt(bookmark.second), player)
+        }
+    }
+}
+
+@Composable
+private fun BookmarkRow(
+    bookmark: AudioBookmark,
+    chapter: String,
+    player: AudiobookPlayer,
+) {
+    val colors = Look.colors
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(Corners.well)
+            .clickable(role = Role.Button) { player.seek(bookmark.second) }
+            .padding(start = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Rounded.Bookmark, null, Modifier.size(18.dp), colors.accent)
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            val place = listOf(elapsed(bookmark.second), chapter)
+            Text(
+                place.filter(String::isNotBlank).joinToString(" · "),
+                style = Look.type.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (bookmark.note.isNotBlank()) Hint(bookmark.note)
+        }
+        IconAction(
+            Icons.Rounded.Close,
+            stringResource(R.string.remove_bookmark),
+            tint = colors.soft,
+        ) { player.removeBookmark(bookmark.second) }
+    }
+}
+
+private fun elapsed(second: Int) = DateUtils.formatElapsedTime(second.toLong())
 
 /** The values of one option, opened in place under the option itself. */
 @OptIn(ExperimentalLayoutApi::class)

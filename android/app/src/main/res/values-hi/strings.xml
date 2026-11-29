@@ -530,6 +530,9 @@
     <string name="character_voices">पात्रों की आवाज़ें</string>
     <string name="skip_silence">चुप्पी छोड़ें</string>
     <string name="volume_boost">वॉल्यूम बढ़ाएं</string>
+    <string name="bookmark_at">%1$s पर बुकमार्क</string>
+    <string name="bookmark_note">नोट (वैकल्पिक)</string>
+    <string name="no_audio_bookmarks">अभी कोई बुकमार्क नहीं। बाद में यहाँ लौटने के लिए अपनी जगह सहेजें।</string>
     <string name="finding_speakers">वक्ता ढूंढे जा रहे हैं…</string>
     <string name="speakers_found">मिले वक्ता: %1$d</string>
     <string name="listening">सुनना</string>

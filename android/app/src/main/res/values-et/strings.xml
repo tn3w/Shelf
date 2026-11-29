@@ -531,6 +531,9 @@
     <string name="character_voices">Tegelaste hääled</string>
     <string name="skip_silence">Jäta vaikus vahele</string>
     <string name="volume_boost">Helitugevuse võimendus</string>
+    <string name="bookmark_at">Lisa järjehoidja %1$s</string>
+    <string name="bookmark_note">Märkus (valikuline)</string>
+    <string name="no_audio_bookmarks">Järjehoidjaid veel pole. Salvesta koht, et hiljem siia naasta.</string>
     <string name="finding_speakers">Otsin kõnelejaid…</string>
     <string name="speakers_found">Leitud kõnelejaid: %1$d</string>
     <string name="listening">Kuulamine</string>

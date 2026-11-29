@@ -22,8 +22,32 @@ data class Track(
 )
 
 @Serializable
-data class Audiobook(val tracks: List<Track>, val track: Int = 0, val millis: Long = 0) {
+data class AudioBookmark(val second: Int, val note: String = "")
+
+@Serializable
+data class Audiobook(
+    val tracks: List<Track>,
+    val track: Int = 0,
+    val millis: Long = 0,
+    val bookmarks: List<AudioBookmark> = emptyList(),
+) {
     val seconds get() = secondAt(tracks.size, 0)
+
+    fun bookmarked(second: Int, note: String): Audiobook {
+        val bookmark = AudioBookmark(second.coerceIn(0, seconds), note.trim())
+        val others = bookmarks.filter { it.second != bookmark.second }
+        return copy(bookmarks = (others + bookmark).sortedBy { it.second })
+    }
+
+    fun unbookmarked(second: Int) = copy(
+        bookmarks = bookmarks.filter {
+            it.second !=
+                second
+        },
+    )
+
+    fun chapterTitleAt(second: Int) =
+        chapters.getOrNull(chapterAt(second))?.second.orEmpty()
 
     val second get() = secondAt(track, millis)
 

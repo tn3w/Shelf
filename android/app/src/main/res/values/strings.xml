@@ -535,6 +535,9 @@
     <string name="character_voices">Character voices</string>
     <string name="skip_silence">Skip silence</string>
     <string name="volume_boost">Volume boost</string>
+    <string name="bookmark_at">Bookmark %1$s</string>
+    <string name="bookmark_note">Note (optional)</string>
+    <string name="no_audio_bookmarks">No bookmarks yet. Save where you are to jump back here later.</string>
     <string name="finding_speakers">Finding speakers…</string>
     <string name="speakers_found">Speakers found: %1$d</string>
     <string name="listening">Listening</string>

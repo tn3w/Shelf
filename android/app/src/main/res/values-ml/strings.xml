@@ -530,6 +530,9 @@
     <string name="character_voices">കഥാപാത്ര ശബ്ദങ്ങൾ</string>
     <string name="skip_silence">നിശ്ശബ്ദത ഒഴിവാക്കുക</string>
     <string name="volume_boost">ശബ്ദം കൂട്ടുക</string>
+    <string name="bookmark_at">%1$s-ൽ ബുക്ക്‌മാർക്ക്</string>
+    <string name="bookmark_note">കുറിപ്പ് (ഐച്ഛികം)</string>
+    <string name="no_audio_bookmarks">ഇതുവരെ ബുക്ക്‌മാർക്കുകളില്ല. പിന്നീട് ഇവിടേക്ക് മടങ്ങാൻ ഈ സ്ഥാനം സേവ് ചെയ്യുക.</string>
     <string name="finding_speakers">സംസാരിക്കുന്നവരെ കണ്ടെത്തുന്നു…</string>
     <string name="speakers_found">കണ്ടെത്തിയ സംസാരിക്കുന്നവർ: %1$d</string>
     <string name="listening">കേൾക്കൽ</string>

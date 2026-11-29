@@ -254,11 +254,10 @@ class AudiobookPlayer(app: ShelfApp) : Playback(app) {
     private fun moved() {
         val second = book.second
         val rate = current.value.rate
-        val chapter = book.chapters.getOrNull(book.chapterAt(second))?.second.orEmpty()
         current.update {
             it.copy(
                 index = second,
-                chapter = chapter,
+                chapter = book.chapterTitleAt(second),
                 secondsLeft = ((book.seconds - second) / rate).toLong(),
             )
         }
@@ -313,6 +312,18 @@ class AudiobookPlayer(app: ShelfApp) : Playback(app) {
         }
         moved()
         app.scope.launch { app.library.updateSettings { it.copy(speechRate = rate) } }
+    }
+
+    fun addBookmark(note: String) {
+        val (work, second) = current.value.let { it.work to it.index }
+        app.scope.launch {
+            app.library.changeAudiobook(work) { it.bookmarked(second, note) }
+        }
+    }
+
+    fun removeBookmark(second: Int) {
+        val work = current.value.work
+        app.scope.launch { app.library.changeAudiobook(work) { it.unbookmarked(second) } }
     }
 
     private fun save() {

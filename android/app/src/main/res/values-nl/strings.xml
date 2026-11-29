@@ -531,6 +531,9 @@
     <string name="character_voices">Stemmen per personage</string>
     <string name="skip_silence">Stilte overslaan</string>
     <string name="volume_boost">Volume versterken</string>
+    <string name="bookmark_at">Bladwijzer bij %1$s</string>
+    <string name="bookmark_note">Notitie (optioneel)</string>
+    <string name="no_audio_bookmarks">Nog geen bladwijzers. Bewaar waar je bent om hier later naar terug te springen.</string>
     <string name="finding_speakers">Sprekers zoeken…</string>
     <string name="speakers_found">Sprekers gevonden: %1$d</string>
     <string name="listening">Audio</string>

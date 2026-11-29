@@ -546,6 +546,9 @@
     <string name="character_voices">Voci dei personaggi</string>
     <string name="skip_silence">Salta i silenzi</string>
     <string name="volume_boost">Aumenta volume</string>
+    <string name="bookmark_at">Segnalibro a %1$s</string>
+    <string name="bookmark_note">Nota (facoltativa)</string>
+    <string name="no_audio_bookmarks">Ancora nessun segnalibro. Salva il punto in cui sei per tornarci più tardi.</string>
     <string name="finding_speakers">Ricerca dei parlanti…</string>
     <string name="speakers_found">Parlanti trovati: %1$d</string>
     <string name="listening">Ascolto</string>
