@@ -203,4 +203,19 @@ class AudiobooksTest {
         assertEquals("Two", book.chapterTitleAt(75))
         assertEquals("Three", book.chapterTitleAt(book.seconds))
     }
+
+    @Test
+    fun readingAndListeningFollowEachOther() {
+        val book = Audiobook(listOf(Track("a", "A", 60_000), Track("b", "B", 140_000)))
+        val read = Progress("1.epub", section = 4, offset = 9, page = 50, pages = 100)
+
+        val heard = book.readTo(read)
+        assertEquals(1 to 40_000L, heard.track to heard.millis)
+
+        val followed = read.listenedTo(heard.at(150))
+        assertEquals(75, followed.page)
+        assertTrue(followed.listened)
+        assertEquals(225, followed.pageIn(300))
+        assertEquals(read, read.listenedTo(Audiobook(emptyList())))
+    }
 }

@@ -222,9 +222,24 @@ data class Progress(
     val page: Int = 0,
     val pages: Int = 0,
     val rightToLeft: Boolean? = null,
+    val listened: Boolean = false,
 ) {
     val fraction
         get() = if (pages > 0) (page + 1f) / pages else null
+
+    fun listenedTo(audiobook: Audiobook): Progress {
+        if (pages <= 0 || audiobook.seconds <= 0) return this
+        val heard = (audiobook.second.toLong() * pages / audiobook.seconds).toInt()
+        return copy(page = heard.coerceIn(0, pages - 1), listened = true)
+    }
+
+    fun pageIn(count: Int) = (page.toLong() * count / pages.coerceAtLeast(1)).toInt()
+        .coerceIn(0, (count - 1).coerceAtLeast(0))
+}
+
+fun Audiobook.readTo(progress: Progress): Audiobook {
+    if (progress.pages <= 0) return this
+    return at((progress.page.toLong() * seconds / progress.pages).toInt())
 }
 
 @Serializable
@@ -560,7 +575,8 @@ private fun Progress.isBefore(other: Progress) =
 internal fun keptPosition(stored: Progress?, start: Progress, next: Progress?): Progress {
     val onPage = stored != null && stored.file == start.file && !stored.isBefore(start) &&
         (next == null || stored.isBefore(next))
-    return if (onPage) stored.copy(page = start.page, pages = start.pages) else start
+    if (!onPage) return start
+    return stored.copy(page = start.page, pages = start.pages, listened = false)
 }
 
 private fun ReadingState.withProgress(work: Int, progress: Progress, pagesRead: Int) =
@@ -802,7 +818,24 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
     }
 
     suspend fun saveAudioPosition(work: Int, track: Int, millis: Long) =
-        changeAudiobook(work) { it.copy(track = track, millis = millis) }
+        readingStore.change { state ->
+            val book = state.audiobooks[work] ?: return@change state
+            val heard = book.copy(track = track, millis = millis)
+            val read = state.progress[work]?.listenedTo(heard)
+            state.copy(
+                audiobooks = state.audiobooks + (work to heard),
+                progress = if (read ==
+                    null
+                ) {
+                    state.progress
+                } else {
+                    state.progress + (work to read)
+                },
+            )
+        }
+
+    suspend fun syncAudioTo(work: Int, progress: Progress) =
+        changeAudiobook(work) { it.readTo(progress) }
 
     suspend fun changeAudiobook(work: Int, change: (Audiobook) -> Audiobook) =
         readingStore.change { state ->

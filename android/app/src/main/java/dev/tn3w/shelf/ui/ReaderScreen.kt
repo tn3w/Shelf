@@ -245,6 +245,7 @@ class ReaderViewModel(app: ShelfApp, val work: Int, listen: Boolean) :
             library.saveProgress(work, progress, pagesRead)
             if (pagesRead > 0 && !isHeard()) {
                 library.switchListening(from = work, to = null)
+                library.syncAudioTo(work, progress)
             }
         }
     }
@@ -747,8 +748,13 @@ private fun TextReader(
             OpeningPage(document, page, highlights, style, padding)
             return@BoxWithConstraints
         }
-        val initial =
-            remember(current) { current.indexAt(position.section, position.offset) }
+        val initial = remember(current) {
+            if (position.listened) {
+                position.pageIn(current.size)
+            } else {
+                current.indexAt(position.section, position.offset)
+            }
+        }
         val chapters = remember(document, current) {
             document.chapters.map { chapter ->
                 chapter.title to current.indexOfFirst { it.section >= chapter.section }
