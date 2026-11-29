@@ -52,12 +52,12 @@ jobs:
               done
             done
           done
-          mkdir site/badges
+          mkdir -p site/badges/v2
           for badge in \
             https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png \
             https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png \
             https://f-droid.org/badge/get-it-on.png; do
-            curl -fsSL "$badge" -o "site/badges/$(basename "$badge")"
+            curl -fsSL "$badge" -o "site/badges/v2/$(basename "$badge")"
           done
           printf '/badges/*\n  Cache-Control: public, max-age=86400\n' >> site/_headers
           echo "/ https://shlf.bid/ 301" >> site/_redirects

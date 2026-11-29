@@ -14,9 +14,9 @@ No account. No ads. No tracking. Free and open source.
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
 [![Translation status](https://hosted.weblate.org/widget/shelf/svg-badge.svg)](https://hosted.weblate.org/engage/shelf/)
 
-<a href="https://dl.shlf.bid/latest/shelf.apk"><img src="https://dl.shlf.bid/badges/get-it-on-github.png" height="60" alt="Get it on GitHub"></a>
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%257B%2522id%2522%253A%2522dev.tn3w.shelf%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Ftn3w%252FShelf%2522%252C%2522author%2522%253A%2522tn3w%2522%252C%2522name%2522%253A%2522Shelf%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522%255Eshelf%255C%255C%255C%255C.apk%2524%255C%2522%257D%2522%257D"><img src="https://dl.shlf.bid/badges/badge_obtainium.png" height="60" alt="Get it on Obtainium"></a>
-<a href="https://f-droid.org/packages/dev.tn3w.shelf/"><img src="https://dl.shlf.bid/badges/get-it-on.png" height="60" alt="Get it on F-Droid"></a>
+<a href="https://dl.shlf.bid/latest/shelf.apk"><img src="https://dl.shlf.bid/badges/v2/get-it-on-github.png" height="60" alt="Get it on GitHub"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%257B%2522id%2522%253A%2522dev.tn3w.shelf%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Ftn3w%252FShelf%2522%252C%2522author%2522%253A%2522tn3w%2522%252C%2522name%2522%253A%2522Shelf%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522%255Eshelf%255C%255C%255C%255C.apk%2524%255C%2522%257D%2522%257D"><img src="https://dl.shlf.bid/badges/v2/badge_obtainium.png" height="60" alt="Get it on Obtainium"></a>
+<a href="https://f-droid.org/packages/dev.tn3w.shelf/"><img src="https://dl.shlf.bid/badges/v2/get-it-on.png" height="60" alt="Get it on F-Droid"></a>
 
 <p align="center">
 <picture><source media="(prefers-color-scheme: dark)" srcset="android/design/screenshots/dark/1_home.jpg"><img src="android/app/fastlane/metadata/android/en-US/images/phoneScreenshots/1_home.jpg" width="22%" alt="home"></picture>
