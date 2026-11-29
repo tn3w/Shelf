@@ -39,6 +39,9 @@ data class Audiobook(
         return copy(bookmarks = (others + bookmark).sortedBy { it.second })
     }
 
+    fun keepingBookmarks(previous: Audiobook?) =
+        copy(bookmarks = previous?.bookmarks.orEmpty().filter { it.second <= seconds })
+
     fun unbookmarked(second: Int) = copy(
         bookmarks = bookmarks.filter {
             it.second !=

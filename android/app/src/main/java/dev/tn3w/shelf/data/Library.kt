@@ -789,11 +789,10 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
     }
 
     private suspend fun storeAudio(work: Int, files: List<AudioFile>) {
-        val previous = audiobooks.first()[work]?.tracks.orEmpty().map { it.uri }
-        release(previous - files.map { it.uri }.toSet())
-        readingStore.change {
-            it.copy(audiobooks = it.audiobooks + (work to audiobookOf(files)))
-        }
+        val previous = audiobooks.first()[work]
+        release(previous?.tracks.orEmpty().map { it.uri } - files.map { it.uri }.toSet())
+        val audiobook = audiobookOf(files).keepingBookmarks(previous)
+        readingStore.change { it.copy(audiobooks = it.audiobooks + (work to audiobook)) }
     }
 
     suspend fun detachAudio(work: Int) {

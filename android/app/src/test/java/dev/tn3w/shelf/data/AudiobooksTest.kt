@@ -188,6 +188,17 @@ class AudiobooksTest {
     }
 
     @Test
+    fun newFilesKeepTheBookmarksThatStillFit() {
+        val previous = book.bookmarked(30, "Early").bookmarked(150, "Late")
+        val shorter = Audiobook(listOf(Track("d", "Only", 60_000)))
+
+        val kept = shorter.keepingBookmarks(previous).bookmarks
+
+        assertEquals(listOf(AudioBookmark(30, "Early")), kept)
+        assertEquals(emptyList<AudioBookmark>(), shorter.keepingBookmarks(null).bookmarks)
+    }
+
+    @Test
     fun bookmarksKnowTheirChapter() {
         assertEquals("Two", book.chapterTitleAt(75))
         assertEquals("Three", book.chapterTitleAt(book.seconds))
