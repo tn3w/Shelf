@@ -231,6 +231,8 @@
     <string name="page_paper">종이</string>
     <string name="page_night">야간</string>
     <string name="justify">양쪽 정렬</string>
+    <string name="hyphenate">하이픈 넣기</string>
+    <string name="hyphenate_hint">책 언어에 맞춰 줄 끝의 긴 단어를 나눕니다</string>
     <string name="keep_screen_on">화면 켜짐 유지</string>
     <string name="volume_keys">볼륨 버튼으로 페이지 넘기기</string>
     <string name="volume_keys_hint">전자책 리더의 페이지 버튼은 항상 작동합니다.</string>

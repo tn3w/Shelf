@@ -240,6 +240,8 @@
     <string name="page_paper">Papier</string>
     <string name="page_night">Nacht</string>
     <string name="justify">Blocksatz</string>
+    <string name="hyphenate">Silbentrennung</string>
+    <string name="hyphenate_hint">Trennt lange Wörter am Zeilenende in der Sprache des Buchs</string>
     <string name="keep_screen_on">Bildschirm anlassen</string>
     <string name="volume_keys">Lautstärketasten blättern</string>
     <string name="volume_keys_hint">Blättertasten von E-Readern funktionieren immer.</string>

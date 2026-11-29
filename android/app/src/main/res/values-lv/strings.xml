@@ -263,6 +263,8 @@
     <string name="page_paper">Papīrs</string>
     <string name="page_night">Nakts</string>
     <string name="justify">Izlīdzināt tekstu</string>
+    <string name="hyphenate">Dalīt vārdus</string>
+    <string name="hyphenate_hint">Dala garus vārdus rindas beigās atbilstoši grāmatas valodai</string>
     <string name="keep_screen_on">Neizslēgt ekrānu</string>
     <string name="volume_keys">Skaļuma pogas pāršķir lappuses</string>
     <string name="volume_keys_hint">E-lasītāju lappušu pogas darbojas vienmēr.</string>

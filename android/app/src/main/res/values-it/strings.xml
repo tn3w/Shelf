@@ -263,6 +263,8 @@
     <string name="page_paper">Carta</string>
     <string name="page_night">Notte</string>
     <string name="justify">Giustifica il testo</string>
+    <string name="hyphenate">Sillabazione</string>
+    <string name="hyphenate_hint">Divide le parole lunghe a fine riga nella lingua del libro</string>
     <string name="keep_screen_on">Schermo sempre acceso</string>
     <string name="volume_keys">Tasti del volume per girare pagina</string>
     <string name="volume_keys_hint">I tasti pagina degli e-reader funzionano sempre.</string>

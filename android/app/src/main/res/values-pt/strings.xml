@@ -263,6 +263,8 @@
     <string name="page_paper">Papel</string>
     <string name="page_night">Noite</string>
     <string name="justify">Justificar texto</string>
+    <string name="hyphenate">Hifenizar palavras</string>
+    <string name="hyphenate_hint">Quebra palavras longas no fim da linha no idioma do livro</string>
     <string name="keep_screen_on">Manter tela ligada</string>
     <string name="volume_keys">Teclas de volume viram a página</string>
     <string name="volume_keys_hint">As teclas de página dos leitores digitais sempre funcionam.</string>

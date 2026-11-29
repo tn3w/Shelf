@@ -240,6 +240,8 @@
     <string name="page_paper">Papper</string>
     <string name="page_night">Natt</string>
     <string name="justify">Marginaljustera text</string>
+    <string name="hyphenate">Avstava ord</string>
+    <string name="hyphenate_hint">Avstavar långa ord vid radslut enligt bokens språk</string>
     <string name="keep_screen_on">Håll skärmen på</string>
     <string name="volume_keys">Volymknappar bläddrar</string>
     <string name="volume_keys_hint">Bläddringsknappar på läsplattor fungerar alltid.</string>

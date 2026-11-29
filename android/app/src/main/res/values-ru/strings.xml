@@ -258,6 +258,8 @@
     <string name="page_paper">Бумага</string>
     <string name="page_night">Ночь</string>
     <string name="justify">Выравнивание по ширине</string>
+    <string name="hyphenate">Переносить слова</string>
+    <string name="hyphenate_hint">Переносит длинные слова в конце строки по правилам языка книги</string>
     <string name="keep_screen_on">Не гасить экран</string>
     <string name="volume_keys">Листать клавишами громкости</string>
     <string name="volume_keys_hint">Клавиши страниц на электронных книгах работают всегда.</string>

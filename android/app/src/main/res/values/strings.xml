@@ -253,6 +253,8 @@
     <string name="page_paper">Paper</string>
     <string name="page_night">Night</string>
     <string name="justify">Justify text</string>
+    <string name="hyphenate">Hyphenate words</string>
+    <string name="hyphenate_hint">Breaks long words at line ends in the book\'s language</string>
     <string name="keep_screen_on">Keep screen on</string>
     <string name="volume_keys">Volume keys turn pages</string>
     <string name="volume_keys_hint">Page keys on e-readers always work.</string>

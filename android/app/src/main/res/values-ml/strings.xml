@@ -252,6 +252,8 @@
     <string name="page_paper">കടലാസ്</string>
     <string name="page_night">രാത്രി</string>
     <string name="justify">വാചകം ഇരുവശവും ക്രമീകരിക്കുക</string>
+    <string name="hyphenate">വാക്കുകൾ മുറിക്കുക</string>
+    <string name="hyphenate_hint">പുസ്തകത്തിന്റെ ഭാഷയിൽ വരിയുടെ അവസാനം നീണ്ട വാക്കുകൾ മുറിക്കുന്നു</string>
     <string name="keep_screen_on">സ്ക്രീൻ ഓണാക്കി വയ്ക്കുക</string>
     <string name="volume_keys">വോളിയം കീകൾ പേജ് മറിക്കും</string>
     <string name="volume_keys_hint">ഇ-റീഡറുകളിൽ പേജ് കീകൾ എപ്പോഴും പ്രവർത്തിക്കും.</string>

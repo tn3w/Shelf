@@ -431,6 +431,9 @@ private fun ReadingSettings() {
         SwitchRow(R.string.justify, null, settings.justify) { on ->
             update { it.copy(justify = on) }
         }
+        SwitchRow(R.string.hyphenate, R.string.hyphenate_hint, settings.hyphenate) { on ->
+            update { it.copy(hyphenate = on) }
+        }
     }
     SettingsGroup {
         SwitchRow(R.string.keep_screen_on, null, settings.keepScreenOn) { on ->

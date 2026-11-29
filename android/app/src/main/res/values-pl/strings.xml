@@ -258,6 +258,8 @@
     <string name="page_paper">Papier</string>
     <string name="page_night">Noc</string>
     <string name="justify">Wyjustuj tekst</string>
+    <string name="hyphenate">Dziel wyrazy</string>
+    <string name="hyphenate_hint">Dzieli długie wyrazy na końcu wiersza według języka książki</string>
     <string name="keep_screen_on">Nie wygaszaj ekranu</string>
     <string name="volume_keys">Przyciski głośności przewracają strony</string>
     <string name="volume_keys_hint">Przyciski stron w czytnikach działają zawsze.</string>

@@ -258,6 +258,8 @@
     <string name="page_paper">Papír</string>
     <string name="page_night">Noc</string>
     <string name="justify">Zarovnat do bloku</string>
+    <string name="hyphenate">Dělit slova</string>
+    <string name="hyphenate_hint">Dělí dlouhá slova na konci řádku podle jazyka knihy</string>
     <string name="keep_screen_on">Nevypínat obrazovku</string>
     <string name="volume_keys">Tlačítka hlasitosti otáčí stránky</string>
     <string name="volume_keys_hint">Tlačítka stránek na čtečkách fungují vždy.</string>

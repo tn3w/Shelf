@@ -252,6 +252,8 @@
     <string name="page_paper">కాగితం</string>
     <string name="page_night">రాత్రి</string>
     <string name="justify">వచనాన్ని సమలేఖనం చేయండి</string>
+    <string name="hyphenate">పదాలను విభజించు</string>
+    <string name="hyphenate_hint">పుస్తక భాషలో పంక్తి చివర పొడవైన పదాలను విభజిస్తుంది</string>
     <string name="keep_screen_on">స్క్రీన్‌ను ఆన్‌లో ఉంచండి</string>
     <string name="volume_keys">వాల్యూమ్ కీలతో పేజీలు తిప్పండి</string>
     <string name="volume_keys_hint">ఈ-రీడర్లలో పేజీ కీలు ఎల్లప్పుడూ పనిచేస్తాయి.</string>

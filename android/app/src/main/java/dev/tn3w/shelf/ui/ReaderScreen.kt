@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -295,7 +296,12 @@ fun readerFontFamily(font: ReaderFont): FontFamily {
     return remember(font, installed, own) { app.fonts.familyOf(font) }
 }
 
-fun readerStyle(settings: Settings, color: Color, family: FontFamily) = TextStyle(
+fun readerStyle(
+    settings: Settings,
+    color: Color,
+    family: FontFamily,
+    language: String = "",
+) = TextStyle(
     fontFamily = family,
     fontSize = (19 * settings.fontScale).sp,
     lineHeight = settings.lineSpacing.em,
@@ -306,6 +312,8 @@ fun readerStyle(settings: Settings, color: Color, family: FontFamily) = TextStyl
     textAlign = if (settings.justify) TextAlign.Justify else TextAlign.Start,
     color = color,
     lineBreak = LineBreak.Paragraph,
+    hyphens = if (settings.hyphenate) Hyphens.Auto else Hyphens.None,
+    localeList = language.ifEmpty { null }?.let(::LocaleList),
 )
 
 private fun pageStep(key: Key, volumeKeys: Boolean, rightToLeft: Boolean) = when (key) {
@@ -697,8 +705,11 @@ private fun TextReader(
 ) {
     val viewModel = state.viewModel
     val measurer = rememberTextMeasurer(cacheSize = 0)
-    val style =
-        readerStyle(settings, Look.colors.ink, readerFontFamily(settings.readerFont))
+    val language =
+        state.book?.language?.ifEmpty { null } ?: viewModel.bookLanguage(settings)
+    val style = readerStyle(
+        settings, Look.colors.ink, readerFontFamily(settings.readerFont), language,
+    )
     val margin = settings.margin.dp
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val highlights by viewModel.highlights.collectAsStateWithLifecycle()

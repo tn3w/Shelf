@@ -252,6 +252,8 @@
     <string name="page_paper">ಕಾಗದ</string>
     <string name="page_night">ರಾತ್ರಿ</string>
     <string name="justify">ಪಠ್ಯವನ್ನು ಸಮಗೊಳಿಸಿ</string>
+    <string name="hyphenate">ಪದಗಳನ್ನು ವಿಭಜಿಸಿ</string>
+    <string name="hyphenate_hint">ಪುಸ್ತಕದ ಭಾಷೆಯಲ್ಲಿ ಸಾಲಿನ ಕೊನೆಯಲ್ಲಿ ಉದ್ದ ಪದಗಳನ್ನು ವಿಭಜಿಸುತ್ತದೆ</string>
     <string name="keep_screen_on">ಪರದೆ ಆನ್ ಆಗಿರಲಿ</string>
     <string name="volume_keys">ವಾಲ್ಯೂಮ್ ಕೀಗಳು ಪುಟ ತಿರುಗಿಸುತ್ತವೆ</string>
     <string name="volume_keys_hint">ಇ-ರೀಡರ್‌ಗಳಲ್ಲಿ ಪುಟ ಕೀಗಳು ಯಾವಾಗಲೂ ಕೆಲಸ ಮಾಡುತ್ತವೆ.</string>

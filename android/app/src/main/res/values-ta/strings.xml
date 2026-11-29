@@ -252,6 +252,8 @@
     <string name="page_paper">காகிதம்</string>
     <string name="page_night">இரவு</string>
     <string name="justify">உரையைச் சீரமை</string>
+    <string name="hyphenate">சொற்களைப் பிரி</string>
+    <string name="hyphenate_hint">புத்தகத்தின் மொழிப்படி வரி முடிவில் நீண்ட சொற்களைப் பிரிக்கிறது</string>
     <string name="keep_screen_on">திரையை இயக்கத்தில் வை</string>
     <string name="volume_keys">ஒலி விசைகள் பக்கம் திருப்பும்</string>
     <string name="volume_keys_hint">மின்வாசிப்பான்களில் பக்க விசைகள் எப்போதும் செயல்படும்.</string>

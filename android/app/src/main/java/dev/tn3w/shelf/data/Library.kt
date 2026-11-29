@@ -262,6 +262,7 @@ data class Settings(
     val serif: Boolean = true,
     val font: ReaderFont? = null,
     val justify: Boolean = false,
+    val hyphenate: Boolean = true,
     val pageColor: PageColor = PageColor.Theme,
     val keepScreenOn: Boolean = true,
     val volumeKeys: Boolean = false,

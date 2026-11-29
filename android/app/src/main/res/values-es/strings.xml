@@ -249,6 +249,8 @@
     <string name="page_paper">Papel</string>
     <string name="page_night">Noche</string>
     <string name="justify">Justificar texto</string>
+    <string name="hyphenate">Separar sílabas</string>
+    <string name="hyphenate_hint">Divide palabras largas al final de línea según el idioma del libro</string>
     <string name="keep_screen_on">Mantener pantalla encendida</string>
     <string name="volume_keys">Teclas de volumen pasan página</string>
     <string name="volume_keys_hint">Las teclas de página de los lectores e-ink siempre funcionan.</string>

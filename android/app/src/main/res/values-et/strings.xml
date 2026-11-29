@@ -240,6 +240,8 @@
     <string name="page_paper">Paber</string>
     <string name="page_night">Öö</string>
     <string name="justify">Rööpjoonda tekst</string>
+    <string name="hyphenate">Poolita sõnad</string>
+    <string name="hyphenate_hint">Poolitab pikad sõnad rea lõpus raamatu keele järgi</string>
     <string name="keep_screen_on">Hoia ekraan sees</string>
     <string name="volume_keys">Helitugevuse nupud keeravad lehte</string>
     <string name="volume_keys_hint">E-lugerite lehekeeramisnupud töötavad alati.</string>

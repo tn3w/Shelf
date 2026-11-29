@@ -253,6 +253,8 @@
     <string name="page_paper">Papier</string>
     <string name="page_night">Nacht</string>
     <string name="justify">Tekst uitvullen</string>
+    <string name="hyphenate">Woordafbreking</string>
+    <string name="hyphenate_hint">Breekt lange woorden af aan het regeleinde in de taal van het boek</string>
     <string name="keep_screen_on">Scherm aan laten</string>
     <string name="volume_keys">Volumeknoppen slaan om</string>
     <string name="volume_keys_hint">Bladerknoppen op e-readers werken altijd.</string>

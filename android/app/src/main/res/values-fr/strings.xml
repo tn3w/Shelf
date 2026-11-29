@@ -249,6 +249,8 @@
     <string name="page_paper">Papier</string>
     <string name="page_night">Nuit</string>
     <string name="justify">Justifier le texte</string>
+    <string name="hyphenate">Couper les mots</string>
+    <string name="hyphenate_hint">Coupe les mots longs en fin de ligne selon la langue du livre</string>
     <string name="keep_screen_on">Garder l\'écran allumé</string>
     <string name="volume_keys">Touches de volume pour tourner les pages</string>
     <string name="volume_keys_hint">Les touches de page des liseuses fonctionnent toujours.</string>

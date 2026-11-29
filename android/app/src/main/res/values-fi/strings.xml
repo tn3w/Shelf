@@ -240,6 +240,8 @@
     <string name="page_paper">Paperi</string>
     <string name="page_night">Yö</string>
     <string name="justify">Tasaa teksti</string>
+    <string name="hyphenate">Tavuta sanat</string>
+    <string name="hyphenate_hint">Tavuttaa pitkät sanat rivin lopussa kirjan kielen mukaan</string>
     <string name="keep_screen_on">Pidä näyttö päällä</string>
     <string name="volume_keys">Äänenvoimakkuusnäppäimet kääntävät sivua</string>
     <string name="volume_keys_hint">Lukulaitteiden sivunkääntönäppäimet toimivat aina.</string>

@@ -5,6 +5,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import dev.tn3w.shelf.data.Settings
@@ -21,6 +23,22 @@ class ReaderTest {
         val style = readerStyle(Settings(), Color.Black, FontFamily.Serif)
 
         assertEquals(LineHeightStyle.Trim.None, style.lineHeightStyle?.trim)
+    }
+
+    @Test
+    fun hyphenatesInTheBookLanguage() {
+        val style = readerStyle(Settings(), Color.Black, FontFamily.Serif, "de")
+
+        assertEquals(Hyphens.Auto, style.hyphens)
+        assertEquals(LocaleList("de"), style.localeList)
+    }
+
+    @Test
+    fun skipsHyphenationWhenTurnedOff() {
+        val style =
+            readerStyle(Settings(hyphenate = false), Color.Black, FontFamily.Serif)
+
+        assertEquals(Hyphens.None, style.hyphens)
     }
 
     @Test

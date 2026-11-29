@@ -252,6 +252,8 @@
     <string name="page_paper">कागज़</string>
     <string name="page_night">रात</string>
     <string name="justify">टेक्स्ट को दोनों ओर संरेखित करें</string>
+    <string name="hyphenate">शब्दों को हाइफ़न करें</string>
+    <string name="hyphenate_hint">किताब की भाषा के अनुसार पंक्ति के अंत में लंबे शब्द तोड़ता है</string>
     <string name="keep_screen_on">स्क्रीन चालू रखें</string>
     <string name="volume_keys">वॉल्यूम बटन से पेज पलटें</string>
     <string name="volume_keys_hint">ई-रीडर पर पेज बटन हमेशा काम करते हैं।</string>
