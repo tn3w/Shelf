@@ -199,6 +199,7 @@ pub fn router(app: Arc<App>, gate: Arc<Gate>) -> Router {
         .route("/l/{language}", get(pages::catalogue))
         .route("/isbn/{isbn}", get(pages::isbn))
         .route("/random", get(pages::random))
+        .route("/suggest", get(v1::suggest))
         .route("/api/v1/search", get(v1::search))
         .route("/api/v1/works/{id}", get(v1::work))
         .route("/api/v1/authors/{id}", get(v1::author))
@@ -280,10 +281,6 @@ fn secret() -> Vec<u8> {
     secret
 }
 
-fn turnstile() -> Option<String> {
-    Some(String::from_utf8(credential("turnstile")?).ok()?.trim().to_string())
-}
-
 async fn shutdown() {
     let kind = tokio::signal::unix::SignalKind::terminate();
     let mut terminate = tokio::signal::unix::signal(kind).expect("signal handler");
@@ -303,7 +300,7 @@ async fn main() {
     let data = PathBuf::from(variable("SHELF_DATA", "data".to_string()));
     let app = Arc::new(App::new(None, Images::new(data.join("images"))));
     tokio::spawn(keep_current(app.clone(), data));
-    let router = router(app, Gate::new(pow, turnstile()));
+    let router = router(app, Gate::new(pow));
     if let Ok(address) = std::env::var("SHELF_LISTEN") {
         let listener = tokio::net::TcpListener::bind(&address).await.expect("bind");
         eprintln!("listening on http://{address}");

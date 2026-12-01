@@ -267,7 +267,7 @@ fn pow() -> Pow {
 
 fn app_with(library: Option<Library>, images: &Path) -> Router {
     let app = App::new(library, Images::new(images.to_path_buf()));
-    router(Arc::new(app), Gate::new(pow(), None))
+    router(Arc::new(app), Gate::new(pow()))
 }
 
 fn app() -> Router {
@@ -389,15 +389,17 @@ async fn onion_requests_that_passed_the_tor_gate_skip_the_token() {
 }
 
 #[tokio::test]
-async fn turnstile_without_a_secret_or_token_is_refused() {
+async fn browsers_get_suggestions_without_a_token() {
     let app = app();
-    let request =
-        |body: &'static str| Request::post("/api/turnstile").body(Body::from(body));
-    for body in ["", "token"] {
-        let response = send(&app, request(body).unwrap()).await;
-        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{body}");
-        assert!(response.headers().get(header::SET_COOKIE).is_none());
-    }
+    let response = send(&app, get("/suggest?q=dun", None)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let suggested: serde_json::Value =
+        serde_json::from_str(&text_of(response).await).expect("json");
+    assert_eq!(suggested["suggestions"][0]["label"], "Dune");
+    let request = Request::post("/api/turnstile").body(Body::from("token"));
+    let removed = send(&app, request.unwrap()).await;
+    assert!(!removed.status().is_success());
+    assert!(removed.headers().get(header::SET_COOKIE).is_none());
 }
 
 #[tokio::test]

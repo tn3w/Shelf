@@ -12,12 +12,7 @@ if (input) {
   const load = async () => {
     const query = input.value.trim();
     if (query.length < 2) return list.replaceChildren();
-    const url = `/api/v1/suggest?q=${encodeURIComponent(query)}`;
-    let response = await fetch(url);
-    if (response.status === 401) {
-      await unlock();
-      response = await fetch(url);
-    }
+    const response = await fetch(`/suggest?q=${encodeURIComponent(query)}`);
     if (response.ok && query === input.value.trim()) {
       list.replaceChildren(...(await response.json()).suggestions.map(entry));
     }

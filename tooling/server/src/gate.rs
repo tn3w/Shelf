@@ -4,26 +4,21 @@ use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::get;
 use axum::{Json, Router};
 use pow::{Check, Kind, Pow, SCRYPT_BLOCK_SIZE, SCRYPT_LOG_COST, SOLUTIONS};
 use serde::Deserialize;
 use serde_json::json;
 use std::net::IpAddr;
 use std::sync::Arc;
-use std::time::Duration;
 
 const COOKIE: &str = "__Host-t";
 const TOR_GATE: &str = "x-tor-gate";
 const REALM: &str = r#"Bearer realm="shelf""#;
-const SITEVERIFY: &str = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const BODY_LIMIT_BYTES: usize = 4096;
-const MAX_TURNSTILE_BYTES: usize = 2048;
 
 pub struct Gate {
     pub pow: Pow,
-    turnstile: Option<String>,
-    client: reqwest::Client,
 }
 
 #[derive(Deserialize)]
@@ -32,44 +27,15 @@ struct Solution {
     n: Vec<u32>,
 }
 
-#[derive(Deserialize)]
-struct Verdict {
-    success: bool,
-}
-
 impl Gate {
-    pub fn new(pow: Pow, turnstile: Option<String>) -> Arc<Gate> {
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(10))
-            .build()
-            .expect("http client");
-        Arc::new(Gate { pow, turnstile, client })
-    }
-
-    async fn passed(&self, response: &str, address: &str) -> bool {
-        let Some(secret) = &self.turnstile else {
-            return false;
-        };
-        if response.is_empty() || response.len() > MAX_TURNSTILE_BYTES {
-            return false;
-        }
-        let body = json!({
-            "secret": secret,
-            "response": response,
-            "remoteip": address,
-        });
-        let sent = self.client.post(SITEVERIFY).json(&body).send().await;
-        let Ok(reply) = sent else {
-            return false;
-        };
-        reply.json::<Verdict>().await.is_ok_and(|verdict| verdict.success)
+    pub fn new(pow: Pow) -> Arc<Gate> {
+        Arc::new(Gate { pow })
     }
 }
 
 pub fn routes(gate: Arc<Gate>) -> Router {
     Router::new()
         .route("/api/pow", get(challenge).post(solve))
-        .route("/api/turnstile", post(turnstile))
         .layer(DefaultBodyLimit::max(BODY_LIMIT_BYTES))
         .with_state(gate)
 }
@@ -180,23 +146,4 @@ async fn solve(
             error(StatusCode::FORBIDDEN, "invalid_solution", "Invalid or reused solution")
         }
     }
-}
-
-async fn turnstile(
-    State(gate): State<Arc<Gate>>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Response {
-    if !gate.pow.attempt(&network(&headers)) {
-        return limited();
-    }
-    let response = String::from_utf8_lossy(&body);
-    if !gate.passed(response.trim(), address(&headers)).await {
-        return error(
-            StatusCode::FORBIDDEN,
-            "invalid_solution",
-            "Turnstile check failed",
-        );
-    }
-    issued(gate.pow.issue(Kind::Human, &client(&headers)), Kind::Human)
 }

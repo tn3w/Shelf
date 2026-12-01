@@ -13,7 +13,7 @@ Swagger UI at `/docs`, spec at `/openapi.json` (`openapi.json`).
 | `src/v1.rs` | JSON API |
 | `src/http.rs` | Canonical URLs, cache and security headers, ETag, assets |
 | `src/images.rs` | Cover fetch, trim, AVIF encode, disk cache |
-| `src/gate.rs` | API guard, `/api/pow`, `/api/turnstile`, token cookie |
+| `src/gate.rs` | API guard, `/api/pow`, token cookie |
 | `src/docs.rs` | `/docs` (Swagger UI) and `/openapi.json` |
 | `pow/` | Scrypt proof of work, signed client-bound tokens, rate limits |
 | `../builder` | Readers (segments, ranks, `works.bin`, sidecars), unified search |
@@ -60,6 +60,7 @@ page language where present. Rows show
 | `/a/{author}[/{language}]?p=` | Author: dates, other names, bio, authority links (Open Library, VIAF, GND, ISNI, LoC, BNE, Wikidata), books |
 | `/series/{id}[/{language}]?p=`, `/l/{language}?p=` | Series in reading order, language catalogue |
 | `/isbn/{isbn}`, `/random` | 303 to a book |
+| `/suggest?q=` | Search suggestions as JSON, for the page script |
 | `/b/{work}/{language}/{160,320,640}.avif` | Book cover, 2:3: catalogue work id, cover from the loaded release's segments (aliases followed) |
 | `/a/{author}/{96,192}.avif` | Open Library author photo, square |
 | `/api/v1/…` | `search`, `works/{id}`, `authors/{id}`, `series/{id}`, `isbn/{isbn}`, `suggest`, `similar/{id}`, `languages`, `catalogue/{language}` |
@@ -71,10 +72,8 @@ leaves out `null` and empty-text fields.
 
 ## Tokens
 
-Browsers: every page loads `turnstile.js`, which runs an invisible Cloudflare Turnstile
-check in the background once, posts its token to `POST /api/turnstile`, and gets the
-server's own token as cookie `__Host-t` (7 days). `localStorage` remembers it for 6 days;
-a 401 from the API runs the check again.
+Browsers need no token: pages are public, and search suggestions come from the public
+`GET /suggest?q=` (same answer as `/api/v1/suggest`).
 
 Apps and scripts, proof of work:
 
@@ -87,7 +86,7 @@ Apps and scripts, proof of work:
 4. Send `Authorization: Bearer <t>`. 401s carry `WWW-Authenticate: Bearer realm="shelf"`.
 
 Tokens: `SHELF_RATE` requests/min, bound to `CF-Connecting-IP` (IPv4 /24, IPv6 /64) and
-`User-Agent`. ≤ 30 solves or Turnstile checks per network and minute. Onion requests
+`User-Agent`. ≤ 30 solves per network and minute. Onion requests
 carry `X-Tor-Gate` (set by Caddy's tor gate, stripped on clearnet; only Caddy reaches the
 socket) and skip the token.
 
@@ -96,7 +95,7 @@ socket) and skip the token.
 No cookie or token in responses, so the URL is the Cloudflare cache key. Pages and JSON
 `max-age=600, s-maxage=86400` + ETag; 3xx/4xx `s-maxage=3600`; all with
 `stale-while-revalidate=86400, stale-if-error=604800`; images and `/s/` assets
-`immutable`; 401/403/429, `/api/pow`, `/api/turnstile`, `/random`, `/health`, 5xx `no-store`. Edge hits need
+`immutable`; 401/403/429, `/api/pow`, `/random`, `/health`, 5xx `no-store`. Edge hits need
 no token. Junk URLs (leading zeros, unknown query keys) 301 to one spelling. CSP
 `default-src 'none'`, `nosniff`, `no-referrer` everywhere.
 
@@ -105,7 +104,6 @@ no token. Junk URLs (leading zeros, unknown query keys) 301 to one spelling. CSP
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `$CREDENTIALS_DIRECTORY/secrets` | required | HMAC key, ≥ 16 bytes |
-| `$CREDENTIALS_DIRECTORY/turnstile` | unset | Turnstile secret; unset → `/api/turnstile` refuses |
 | `SHELF_DATA` | `data` | Release mirror and AVIF cache |
 | `SHELF_LISTEN` | unset | TCP `host:port`; unset → systemd socket fd 3 |
 | `SHELF_DIFFICULTY` | 5 | PoW bits |
