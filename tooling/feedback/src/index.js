@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import PostalMime from "postal-mime";
 
 const REPOSITORY = "tn3w/Shelf";
-const SUBJECT = /^Shelf (\d+\.\d+\.\d+) (bug report|feature request)$/;
+const SUBJECT = /^Shelf (\d+\.\d+\.\d+) (bug report|feature request)(?:: (.+))?$/;
 const MARKER = "Sent from Shelf";
 const LOG_MARKER = "--- log ---";
 const MAIL_SIGNATURE = /^\s*Sent (from|with) \[?Proton ?Mail\b.*$/gim;
@@ -19,13 +19,15 @@ export default {
     if (message.rawSize > MAX_MESSAGE_BYTES) return message.setReject("Message too large");
 
     const email = await PostalMime.parse(message.raw);
-    const kind = email.subject?.trim().match(SUBJECT)?.[2];
+    const subject = email.subject?.replace(/\s+/g, " ").trim() ?? "";
+    const [, version, kind, title] = subject.match(SUBJECT) ?? [];
     const text = stripSignature(email.text ?? "");
     if (!kind || !text.includes(MARKER)) return message.setReject("Not a Shelf report");
 
     if (!(await allowed(env, message.from))) return message.setReject("Too many reports");
 
-    const response = await createIssue(env, issue(email.subject.trim(), kind, text));
+    const report = issue(`Shelf ${version} ${kind}`, kind, title, text);
+    const response = await createIssue(env, report);
     if (!response.ok) return message.forward(env.FALLBACK);
 
     const { html_url: link } = await response.json();
@@ -63,16 +65,16 @@ export class Limiter extends DurableObject {
   }
 }
 
-function issue(subject, kind, text) {
+function issue(subject, kind, title, text) {
   const [report, log = ""] = text.split(LOG_MARKER);
   const description = defuseMentions(report.replace(MARKER, "").trim())
     .slice(0, MAX_DESCRIPTION);
-  const title = description.split("\n")[0].slice(0, 80) || subject;
+  const heading = defuseMentions(title ?? description.split("\n")[0]).slice(0, 100);
   const body = [`> ${subject}`, description, logDetails(log.trim())]
     .filter(Boolean)
     .join("\n\n");
 
-  return { title, body, labels: [LABELS[kind], "from-app"] };
+  return { title: heading || subject, body, labels: [LABELS[kind], "from-app"] };
 }
 
 function defuseMentions(text) {
@@ -101,7 +103,7 @@ function confirmation(message, email, link) {
   const raw = [
     `From: Shelf <${message.to}>`,
     `To: ${message.from}`,
-    `Subject: Re: ${email.subject.trim()}`,
+    `Subject: Re: ${email.subject.replace(/\s+/g, " ").trim()}`,
     `Message-ID: <${crypto.randomUUID()}@shlf.bid>`,
     `In-Reply-To: ${email.messageId}`,
     `References: ${email.messageId}`,

@@ -6,6 +6,8 @@
     <string name="send">送信</string>
     <string name="feature_hint">Shelf をもっと良くするには?</string>
     <string name="problem_hint">何が起きましたか? アプリのバージョンと匿名のエラーログが追加されます。</string>
+    <string name="feedback_title">タイトル</string>
+    <string name="feedback_any_language">どの言語で書いても大丈夫です。</string>
     <string name="about_book">この本について</string>
     <string name="app_language">アプリの言語</string>
     <string name="appearance">外観</string>

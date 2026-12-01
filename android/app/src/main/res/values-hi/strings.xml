@@ -6,6 +6,8 @@
     <string name="send">भेजें</string>
     <string name="feature_hint">Shelf को और बेहतर क्या बनाएगा?</string>
     <string name="problem_hint">क्या गड़बड़ हुई? ऐप का वर्ज़न और एक गुमनाम त्रुटि लॉग जोड़ा जाता है।</string>
+    <string name="feedback_title">शीर्षक</string>
+    <string name="feedback_any_language">किसी भी भाषा में लिखें।</string>
     <string name="about_book">इस किताब के बारे में</string>
     <string name="app_language">ऐप की भाषा</string>
     <string name="appearance">रूप-रंग</string>

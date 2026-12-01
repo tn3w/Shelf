@@ -6,6 +6,8 @@
     <string name="send">Envoyer</string>
     <string name="feature_hint">Qu’est-ce qui améliorerait Shelf ?</string>
     <string name="problem_hint">Qu’est-ce qui n’a pas marché ? La version de l’app et un journal d’erreurs anonyme sont ajoutés.</string>
+    <string name="feedback_title">Titre</string>
+    <string name="feedback_any_language">Écrivez dans la langue de votre choix.</string>
     <string name="about_book">À propos du livre</string>
     <string name="app_language">Langue de l\'appli</string>
     <string name="appearance">Apparence</string>

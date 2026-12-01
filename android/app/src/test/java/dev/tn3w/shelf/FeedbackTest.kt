@@ -9,13 +9,21 @@ import org.junit.Test
 
 class FeedbackTest {
     private val workerSubject =
-        Regex("""^Shelf (\d+\.\d+\.\d+) (bug report|feature request)$""")
+        Regex("""^Shelf (\d+\.\d+\.\d+) (bug report|feature request)(?:: (.+))?$""")
 
     @Test
     fun subjectsMatchTheIssueWorker() {
         FeedbackKind.entries.forEach { kind ->
             assertTrue(workerSubject.matches(subject("3.14.15", kind)))
         }
+    }
+
+    @Test
+    fun subjectCarriesTheTitleOnOneLine() {
+        val subject = subject("3.14.15", FeedbackKind.Problem, " Kein Ton\nbeim Hören ")
+        assertEquals("Shelf 3.14.15 bug report: Kein Ton beim Hören", subject)
+        val title = workerSubject.find(subject)?.groupValues?.get(3)
+        assertEquals("Kein Ton beim Hören", title)
     }
 
     @Test

@@ -6,6 +6,8 @@
     <string name="send">పంపండి</string>
     <string name="feature_hint">Shelf‌ను ఏది మెరుగుపరుస్తుంది?</string>
     <string name="problem_hint">ఏమి తప్పు జరిగింది? యాప్ వెర్షన్, అనామక ఎర్రర్ లాగ్ జోడించబడతాయి.</string>
+    <string name="feedback_title">శీర్షిక</string>
+    <string name="feedback_any_language">ఏ భాషలోనైనా రాయండి.</string>
     <string name="about_book">ఈ పుస్తకం గురించి</string>
     <string name="app_language">యాప్ భాష</string>
     <string name="appearance">రూపం</string>

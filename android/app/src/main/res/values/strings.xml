@@ -7,6 +7,8 @@
     <string name="send">Send</string>
     <string name="feature_hint">What would make Shelf better?</string>
     <string name="problem_hint">What went wrong? The app version and an anonymous error log are added.</string>
+    <string name="feedback_title">Title</string>
+    <string name="feedback_any_language">Write in any language.</string>
     <string name="about_book">About this book</string>
     <string name="app_language">App language</string>
     <string name="appearance">Appearance</string>

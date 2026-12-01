@@ -6,6 +6,8 @@
     <string name="send">Lähetä</string>
     <string name="feature_hint">Mikä tekisi Shelfistä paremman?</string>
     <string name="problem_hint">Mikä meni vikaan? Sovelluksen versio ja nimetön virheloki lisätään.</string>
+    <string name="feedback_title">Otsikko</string>
+    <string name="feedback_any_language">Kirjoita millä tahansa kielellä.</string>
     <string name="about_book">Tietoja kirjasta</string>
     <string name="app_language">Sovelluksen kieli</string>
     <string name="appearance">Ulkoasu</string>

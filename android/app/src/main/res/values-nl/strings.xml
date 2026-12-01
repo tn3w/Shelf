@@ -7,6 +7,8 @@
     <string name="send">Versturen</string>
     <string name="feature_hint">Wat zou Shelf beter maken?</string>
     <string name="problem_hint">Wat ging er mis? De appversie en een anoniem foutenlogboek worden toegevoegd.</string>
+    <string name="feedback_title">Titel</string>
+    <string name="feedback_any_language">Schrijf in elke taal.</string>
     <string name="about_book">Over dit boek</string>
     <string name="app_language">App-taal</string>
     <string name="appearance">Uiterlijk</string>

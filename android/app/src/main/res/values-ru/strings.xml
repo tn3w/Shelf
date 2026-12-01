@@ -6,6 +6,8 @@
     <string name="send">Отправить</string>
     <string name="feature_hint">Что сделало бы Shelf лучше?</string>
     <string name="problem_hint">Что пошло не так? Добавляются версия приложения и анонимный журнал ошибок.</string>
+    <string name="feedback_title">Заголовок</string>
+    <string name="feedback_any_language">Пишите на любом языке.</string>
     <string name="about_book">Об этой книге</string>
     <string name="app_language">Язык приложения</string>
     <string name="appearance">Внешний вид</string>

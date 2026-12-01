@@ -6,6 +6,8 @@
     <string name="send">Saada</string>
     <string name="feature_hint">Mis teeks Shelfi paremaks?</string>
     <string name="problem_hint">Mis läks valesti? Lisatakse rakenduse versioon ja anonüümne vealogi.</string>
+    <string name="feedback_title">Pealkiri</string>
+    <string name="feedback_any_language">Kirjuta mis tahes keeles.</string>
     <string name="about_book">Raamatust</string>
     <string name="app_language">Rakenduse keel</string>
     <string name="appearance">Välimus</string>

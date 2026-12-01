@@ -6,6 +6,8 @@
     <string name="send">Skicka</string>
     <string name="feature_hint">Vad skulle göra Shelf bättre?</string>
     <string name="problem_hint">Vad gick fel? Appversionen och en anonym fellogg läggs till.</string>
+    <string name="feedback_title">Rubrik</string>
+    <string name="feedback_any_language">Skriv på vilket språk som helst.</string>
     <string name="about_book">Om boken</string>
     <string name="app_language">Appens språk</string>
     <string name="appearance">Utseende</string>

@@ -6,6 +6,8 @@
     <string name="send">അയയ്ക്കുക</string>
     <string name="feature_hint">Shelf-നെ എന്ത് മെച്ചപ്പെടുത്തും?</string>
     <string name="problem_hint">എന്താണ് തെറ്റിയത്? ആപ്പ് പതിപ്പും അജ്ഞാതമായ ഒരു പിശക് ലോഗും ചേർക്കും.</string>
+    <string name="feedback_title">തലക്കെട്ട്</string>
+    <string name="feedback_any_language">ഏത് ഭാഷയിലും എഴുതാം.</string>
     <string name="about_book">ഈ പുസ്തകത്തെക്കുറിച്ച്</string>
     <string name="app_language">ആപ്പ് ഭാഷ</string>
     <string name="appearance">രൂപം</string>

@@ -352,15 +352,39 @@ private fun FeedbackRows() {
     LinkRow(stringResource(FeedbackKind.Feature.title)) { writing = FeedbackKind.Feature }
     LinkRow(stringResource(FeedbackKind.Problem.title)) { writing = FeedbackKind.Problem }
     val kind = writing ?: return
-    PromptSheet(
-        stringResource(kind.title),
-        "",
-        { writing = null },
-        hint = stringResource(kind.hint),
-        lines = 4..8,
-        confirm = R.string.send,
-        valid = String::isNotBlank,
-    ) { message -> scope.launch { Feedback.send(context, kind, message.trim()) } }
+    FeedbackSheet(kind, { writing = null }) { title, message ->
+        scope.launch { Feedback.send(context, kind, title, message.trim()) }
+    }
+}
+
+@Composable
+private fun FeedbackSheet(
+    kind: FeedbackKind,
+    onDismiss: () -> Unit,
+    onSend: (String, String) -> Unit,
+) {
+    var title by rememberSaveable { mutableStateOf("") }
+    var message by rememberSaveable { mutableStateOf("") }
+    val ready = title.isNotBlank() && message.isNotBlank()
+    Sheet(onDismiss, stringResource(kind.title)) {
+        Text(
+            stringResource(R.string.feedback_any_language),
+            color = Look.colors.soft,
+            style = Look.type.note,
+        )
+        Field(title, {
+            title = it.take(100)
+        }, hint = stringResource(R.string.feedback_title))
+        Field(message, { message = it }, hint = stringResource(kind.hint), lines = 4..8)
+        SheetButtons {
+            val cancel = stringResource(R.string.cancel)
+            Pill(cancel, Modifier.weight(1f), kind = PillKind.Line, onClick = onDismiss)
+            Pill(stringResource(R.string.send), Modifier.weight(1f), enabled = ready) {
+                onDismiss()
+                onSend(title, message)
+            }
+        }
+    }
 }
 
 @Composable

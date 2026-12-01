@@ -6,6 +6,8 @@
     <string name="send">ಕಳುಹಿಸಿ</string>
     <string name="feature_hint">Shelf ಅನ್ನು ಯಾವುದು ಉತ್ತಮಗೊಳಿಸುತ್ತದೆ?</string>
     <string name="problem_hint">ಏನು ತಪ್ಪಾಯಿತು? ಆ್ಯಪ್ ಆವೃತ್ತಿ ಮತ್ತು ಅನಾಮಧೇಯ ದೋಷ ಲಾಗ್ ಸೇರಿಸಲಾಗುತ್ತದೆ.</string>
+    <string name="feedback_title">ಶೀರ್ಷಿಕೆ</string>
+    <string name="feedback_any_language">ಯಾವುದೇ ಭಾಷೆಯಲ್ಲಿ ಬರೆಯಿರಿ.</string>
     <string name="about_book">ಈ ಪುಸ್ತಕದ ಬಗ್ಗೆ</string>
     <string name="app_language">ಆ್ಯಪ್ ಭಾಷೆ</string>
     <string name="appearance">ನೋಟ</string>

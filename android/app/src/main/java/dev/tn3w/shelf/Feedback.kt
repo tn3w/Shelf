@@ -24,6 +24,7 @@ private const val MARKER = "Sent from Shelf"
 private const val LOG_MARKER = "--- log ---"
 private const val CRASH_FILE = "last-crash.txt"
 private const val LOG_LINES = 300
+private const val MAX_TITLE = 100
 private const val MAX_CRASH = 20_000
 private const val CRASH_MAX_AGE = 7L * 24 * 60 * 60 * 1000
 
@@ -82,7 +83,12 @@ object Feedback {
         }
     }
 
-    suspend fun send(context: Context, kind: FeedbackKind, message: String) {
+    suspend fun send(
+        context: Context,
+        kind: FeedbackKind,
+        title: String,
+        message: String,
+    ) {
         val log = if (kind == FeedbackKind.Problem) {
             withContext(Dispatchers.IO) { collectLog(context) }
         } else {
@@ -90,9 +96,10 @@ object Feedback {
         }
         val details = deviceDetails() + appState(context.applicationContext as ShelfApp)
         val body = report(message, details, log)
+        val subject = subject(BuildConfig.VERSION_NAME, kind, title)
         val email = Intent(Intent.ACTION_SEND)
             .putExtra(Intent.EXTRA_EMAIL, arrayOf(ADDRESS))
-            .putExtra(Intent.EXTRA_SUBJECT, subject(BuildConfig.VERSION_NAME, kind))
+            .putExtra(Intent.EXTRA_SUBJECT, subject)
             .putExtra(Intent.EXTRA_TEXT, body)
             .apply { selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")) }
 
@@ -141,7 +148,11 @@ object Feedback {
     }
 }
 
-fun subject(version: String, kind: FeedbackKind) = "Shelf $version ${kind.subject}"
+fun subject(version: String, kind: FeedbackKind, title: String = ""): String {
+    val line = title.split(Regex("\\s+")).filter(String::isNotEmpty).joinToString(" ")
+    val base = "Shelf $version ${kind.subject}"
+    return if (line.isEmpty()) base else "$base: ${line.take(MAX_TITLE)}"
+}
 
 fun report(message: String, details: List<String>, log: String): String {
     val lines = listOf(message, "") + details + MARKER

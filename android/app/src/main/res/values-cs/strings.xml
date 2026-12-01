@@ -6,6 +6,8 @@
     <string name="send">Odeslat</string>
     <string name="feature_hint">Co by Shelf vylepšilo?</string>
     <string name="problem_hint">Co se pokazilo? Přidá se verze aplikace a anonymní protokol chyb.</string>
+    <string name="feedback_title">Název</string>
+    <string name="feedback_any_language">Pište v jakémkoli jazyce.</string>
     <string name="about_book">O této knize</string>
     <string name="app_language">Jazyk aplikace</string>
     <string name="appearance">Vzhled</string>

@@ -118,6 +118,8 @@
     <string name="send">Enviar</string>
     <string name="feature_hint">O que tornaria o Shelf melhor?</string>
     <string name="problem_hint">O que correu mal? São adicionados a versão da app e um registo de erros anónimo.</string>
+    <string name="feedback_title">Título</string>
+    <string name="feedback_any_language">Escreva em qualquer língua.</string>
     <string name="about_book">Acerca deste livro</string>
     <string name="appearance">Aspeto</string>
     <string name="audience">Faixa etária</string>
