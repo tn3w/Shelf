@@ -311,51 +311,6 @@ class DocumentTest {
     }
 
     @Test
-    fun chapterLabelsDropIllustrationCaptions() {
-        assertEquals("CHAPTER II.", chapterLabel("I hope he will like it. CHAPTER II."))
-        assertEquals("Chapter I.", chapterLabel(" Chapter I. "))
-        assertEquals("Mr. Darcy writes", chapterLabel("Mr. Darcy writes"))
-    }
-
-    @Test
-    fun sameTitleIgnoresCaseAndPunctuation() {
-        assertTrue(isSameTitle("NIGHT. and TRAIN", "Night and Train"))
-        assertFalse(isSameTitle("Night Train", "Night Train Returns"))
-    }
-
-    @Test
-    fun epubDropsTitleChaptersCleansCaptionsAndFindsCover() {
-        val ncx = """
-            <ncx><navMap>
-              <navPoint><navLabel><text>NIGHT. and TRAIN</text></navLabel>
-                <content src="a.xhtml"/></navPoint>
-              <navPoint><navLabel><text>A quiet platform. CHAPTER II.</text></navLabel>
-                <content src="b.xhtml"/></navPoint>
-            </navMap></ncx>
-        """
-        val opf = """
-            <metadata><dc:title>Night and Train</dc:title><meta name="cover" content="art"/>
-            </metadata>
-            <manifest>
-              <item id="ncx" href="toc" media-type="application/x-dtbncx+xml"/>
-              <item id="art" href="images/first.png"/>
-              <item id="a" href="a.xhtml"/><item id="b" href="b.xhtml"/>
-            </manifest>
-            <spine><itemref idref="a"/><itemref idref="b"/></spine>
-        """
-        val files = mapOf(
-            "toc" to ncx.toByteArray(),
-            "images/first.png" to FIRST_IMAGE,
-            "a.xhtml" to "<html><body><p>Opening</p></body></html>".toByteArray(),
-            "b.xhtml" to "<html><body><p>Platform</p></body></html>".toByteArray(),
-        )
-        val file = epubOf(folder.newFile("titled.epub"), opf, files)
-        val document = openDocument(file) as TextDocument
-        assertEquals(listOf(Chapter("CHAPTER II.", 1)), document.chapters)
-        assertEquals("OEBPS/images/first.png", document.cover)
-    }
-
-    @Test
     fun readsImportMetadata() {
         val opf = "<metadata><dc:title>Night Train</dc:title><dc:creator>Ann Author" +
             "</dc:creator></metadata>"

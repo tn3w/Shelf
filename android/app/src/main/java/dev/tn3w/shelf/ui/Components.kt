@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
@@ -412,11 +413,10 @@ fun SectionHeader(title: String, subtitle: String? = null, onMore: (() -> Unit)?
             subtitle?.let { Hint(it, Modifier.padding(top = 2.dp)) }
         }
         if (onMore != null) {
-            Text(
-                stringResource(R.string.see_all),
-                Modifier.padding(start = 12.dp),
-                color = Look.colors.accent,
-                style = Look.type.label,
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                stringResource(R.string.show_all),
+                tint = Look.colors.faint,
             )
         }
     }
@@ -507,7 +507,6 @@ fun BookTile(
     shared: Boolean = true,
     onDismiss: ((Book) -> Unit)? = null,
     selection: Selection? = null,
-    detail: String = book.author,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
     val showMenu = onDismiss?.let { { menu = true } }
@@ -526,12 +525,11 @@ fun BookTile(
             book.title,
             Modifier.padding(top = 10.dp),
             style = Look.type.label,
-            minLines = 2,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            detail,
+            book.author,
             color = Look.colors.soft,
             style = Look.type.note,
             maxLines = 1,
@@ -704,20 +702,23 @@ fun EditableCover(
     onPicked: (Uri) -> Unit,
     modifier: Modifier = Modifier,
     choices: CoverChoices? = null,
-    custom: Boolean = choices?.chosen != null,
     cover: @Composable () -> Unit,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(
+        modifier.clickable(onClickLabel = stringResource(R.string.choose_cover)) {
+            choosing =
+                true
+        },
+    ) {
+        cover()
         Box(
-            Modifier.clickable(onClickLabel = stringResource(R.string.choose_cover)) {
-                choosing = true
-            },
-        ) { cover() }
-        val label = if (custom) R.string.change_cover else R.string.add_cover
-        Pill(stringResource(label), Modifier.padding(top = 8.dp), kind = PillKind.Bare) {
-            choosing = true
-        }
+            Modifier.align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .size(30.dp)
+                .surface(CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Rounded.AddPhotoAlternate, null, Modifier.size(16.dp)) }
     }
     if (choosing) CoverSheet(title, author, choices, { choosing = false }, onPicked)
 }
@@ -989,16 +990,9 @@ private fun LazyGridScope.bookTiles(
     onOpen: (Book, String) -> Unit,
     selection: Selection? = null,
     onDismiss: ((Book) -> Unit)? = null,
-    byYear: Boolean = false,
 ) = items(books, key = { it.work }) {
     val modifier = Modifier.fillMaxWidth().animateItem()
-    val year = it.year.takeIf { year -> year > 0 }?.toString().orEmpty()
-    BookTile(
-        it, origin, onOpen, modifier,
-        onDismiss = onDismiss,
-        selection = selection,
-        detail = if (byYear) year else it.author,
-    )
+    BookTile(it, origin, onOpen, modifier, onDismiss = onDismiss, selection = selection)
 }
 
 @Composable
@@ -1057,7 +1051,7 @@ private fun LazyGridScope.groupedTiles(
             }
         }
         val shown = group.books.filterNot { it.work in hiding.works }
-        bookTiles(shown, origin, onOpen, onDismiss = hiding.hide, byYear = true)
+        bookTiles(shown, origin, onOpen, onDismiss = hiding.hide)
     }
     footer()
 }

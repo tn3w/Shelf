@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.format.TextStyle
 
 private val HOME_TAGS =
@@ -49,11 +50,9 @@ class HomeViewModel(app: ShelfApp) : ShelfViewModel(app) {
         .asState()
     val missing = catalogueState { catalogue.workCount == 0 }
     val wrapped = combine(library.saved, library.activity, dates()) { saved, pages, day ->
-        wrappedYear(day)?.let { recapOf(it, saved, pages) }?.takeIf { it.worthShowing() }
+        wrappedYear(day)?.let { recapOf(it, saved, pages) }?.takeUnless { it.isEmpty }
     }.asState()
-    val habit = combine(library.habit, library.activity) { habit, activity ->
-        habit.takeIf { activity.values.any { it > 0 } }
-    }.asState()
+    val habit = library.habit.asState()
     val progress = library.progress.asState()
     val genres = catalogueState {
         HOME_TAGS.mapNotNull { catalogue.tagBySlug[it] }
@@ -80,11 +79,6 @@ fun HomeScreen(navigator: Navigator) {
     val wrapped by viewModel.wrapped.collectAsStateWithLifecycle()
     val reading = saved.orEmpty().filter { it.shelf == Shelf.Reading }
     val want = saved.orEmpty().filter { it.shelf == Shelf.Want }.map { it.toBook() }
-    val filled = rows.orEmpty().filter { it.books.isNotEmpty() }
-    val unique = remember(want, filled, genres) {
-        val genreBooks = genres.orEmpty().map { it.second }
-        withoutRepeats(listOf(want) + filled.map { it.books } + genreBooks)
-    }
     fun resume(entry: Saved) = scope.launch {
         if (library.hasFile(progress?.get(entry.work))) {
             navigator.reader(entry.work, listen = library.isListening(entry.work))
@@ -109,7 +103,7 @@ fun HomeScreen(navigator: Navigator) {
             item {
                 BookSection(
                     stringResource(R.string.want_to_read),
-                    unique.first(),
+                    want,
                     "want",
                     navigator::book,
                     onMore = navigator::library,
@@ -121,22 +115,22 @@ fun HomeScreen(navigator: Navigator) {
             item { NoCatalogue { navigator.settings(SettingsPage.Catalogue) } }
             return@LazyColumn
         }
-        filled.forEachIndexed { index, row ->
+        rows.orEmpty().filter { it.books.isNotEmpty() }.forEach { row ->
             item(key = row.key) {
                 BookSection(
                     rowTitle(row),
-                    unique[1 + index],
+                    row.books,
                     row.key,
                     navigator::book,
                     onMore = rowMore(row, navigator),
                 )
             }
         }
-        genres.orEmpty().forEachIndexed { index, (tag) ->
+        genres.orEmpty().forEach { (tag, books) ->
             item(key = tag.slug) {
                 BookSection(
                     tag.label,
-                    unique[1 + filled.size + index],
+                    books,
                     tag.slug,
                     navigator::book,
                     onMore = { navigator.tag(tag.id) },
@@ -153,8 +147,10 @@ private fun HomeTitle(navigator: Navigator) {
             .padding(start = ScreenPadding, end = 10.dp, top = 28.dp, bottom = 18.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        val title = stringResource(R.string.home)
-        Text(title, Modifier.weight(1f), style = Look.type.display)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Eyebrow(dateLabel(LocalDate.now()))
+            Text(stringResource(R.string.home), style = Look.type.display)
+        }
         IconAction(
             Icons.Rounded.Insights, stringResource(R.string.stats),
             tint = Look.colors.soft, onClick = navigator::stats,
@@ -264,6 +260,13 @@ private fun rowMore(row: HomeRow, navigator: Navigator): (() -> Unit)? = when {
 
 @Composable
 private fun HabitCard(habit: Habit, onOpen: () -> Unit) {
+    val fraction by animateFloatAsState(
+        (habit.today.toFloat() / habit.goal).coerceIn(0f, 1f),
+        spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow,
+        ),
+    )
     Column(
         Modifier.fillMaxWidth()
             .padding(horizontal = ScreenPadding)
@@ -278,6 +281,10 @@ private fun HabitCard(habit: Habit, onOpen: () -> Unit) {
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 StreakCount(habit.streak)
                 Hint(habitMessage(habit))
+            }
+            Box(contentAlignment = Alignment.Center) {
+                Ring(fraction, size = 46.dp, color = flame())
+                Text("${habit.today}", style = Look.type.label)
             }
         }
         WeekRow(habit)

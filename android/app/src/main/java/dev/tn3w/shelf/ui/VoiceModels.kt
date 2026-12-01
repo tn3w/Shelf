@@ -112,6 +112,7 @@ fun ModelRow(title: String, choices: List<Model>, offline: Boolean) {
         stringResource(state.label),
         paused,
         bytes(model.size),
+        model.licence,
     )
     Row(
         Modifier.fillMaxWidth()

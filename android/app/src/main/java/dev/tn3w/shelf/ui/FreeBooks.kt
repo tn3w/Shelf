@@ -36,11 +36,9 @@ import java.net.URI
 fun FreeBookSettings(navigator: Navigator) {
     val (settings, update) = rememberSettings() ?: return
     val offline = settings.isOffline(LocalContext.current)
-    Hint(
-        stringResource(R.string.online_libraries_hint),
-        Modifier.padding(horizontal = ScreenPadding).padding(top = 8.dp),
-    )
-    SettingsGroup {
+    val hint = "${stringResource(R.string.online_libraries_hint)} " +
+        stringResource(R.string.free_books_note)
+    SettingsGroup(hint = hint) {
         CatalogRows(navigator, settings, update, enabled = !offline)
         shelfViewModel().sources.bundled.forEach {
             ProviderSwitch(Provider(it), settings, update, enabled = !offline)
@@ -71,8 +69,7 @@ fun ProviderSwitch(
     val description = descriptions[language] ?: descriptions["en"]
         ?: stringResource(R.string.provider_own)
     val languages = provider.recipe.languages.map(::nativeName)
-    val site = provider.site.takeIf { descriptions.isEmpty() }
-    val about = listOf(description) + languages + listOfNotNull(site)
+    val about = listOf(description) + languages + provider.site
     SettingRow(
         provider.name,
         about.filter { it.isNotEmpty() }.joinToString(" · "),
@@ -117,6 +114,7 @@ fun FreeBookSheet(book: Book, viewModel: BookViewModel, onDismiss: () -> Unit) {
             Offers(book, query, enabled, settings.onlineCovers, viewModel)
             val covers = settings.onlineCovers
             CatalogOffers(book, query, chosenCatalogs, covers, viewModel)
+            Note(R.string.free_books_rights)
             return@Sheet
         }
         SettingsGroup(hint = stringResource(R.string.free_books_choose)) {
@@ -193,7 +191,7 @@ private fun CatalogSwitch(catalog: Catalog, settings: Settings, update: Settings
         val others = it.providers - catalog.id
         it.copy(providers = if (value) others + catalog.id else others)
     }
-    SettingRow(catalog.name, catalogAbout(catalog), onClick = { toggle(!on) }) {
+    SettingRow(catalog.name, catalog.host, onClick = { toggle(!on) }) {
         Toggle(on, ::toggle)
     }
 }
@@ -265,23 +263,11 @@ private fun ProviderResult(
 }
 
 @Composable
-private fun RetryRow(onRetry: () -> Unit) = SettingRow(
-    stringResource(R.string.free_books_unreachable),
-    stringResource(R.string.free_books_unreachable_hint),
-) {
-    Pill(
-        stringResource(R.string.free_books_retry),
-        kind = PillKind.Bare,
-        onClick = onRetry,
-    )
-}
-
-@Composable
-fun catalogAbout(catalog: Catalog) = when (catalog.id) {
-    "gutenberg" -> stringResource(R.string.catalog_gutenberg_about)
-    "standard-ebooks" -> stringResource(R.string.catalog_standard_ebooks_about)
-    else -> catalog.host
-}
+private fun RetryRow(onRetry: () -> Unit) =
+    SettingRow(stringResource(R.string.free_books_unreachable), onClick = onRetry) {
+        val retry = stringResource(R.string.free_books_retry)
+        Icon(Icons.Rounded.Refresh, retry, tint = Look.colors.accent)
+    }
 
 @Composable
 private fun OfferRow(

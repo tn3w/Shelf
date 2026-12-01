@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -32,7 +31,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import dev.tn3w.shelf.AudiobookPlayer
 import dev.tn3w.shelf.Narration
 import dev.tn3w.shelf.Narrator
@@ -58,7 +56,6 @@ fun ListenSheet(
     title: String,
     narrator: Narrator,
     audiobooks: AudiobookPlayer,
-    cover: ByteArray? = null,
     onSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -79,15 +76,7 @@ fun ListenSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                when {
-                    cover != null -> AsyncImage(
-                        cover,
-                        contentDescription = null,
-                        modifier = Modifier.width(148.dp).clip(Corners.cover),
-                    )
-
-                    book != null -> BookCover(book, 148.dp, lift = 18.dp)
-                }
+                book?.let { BookCover(it, 148.dp, lift = 18.dp) }
                 Header(work, title, state)
                 val failure = if (isAudio) R.string.no_audio else R.string.listen_failed
                 when {
@@ -255,10 +244,10 @@ private fun Progress(state: Narration, playback: Playback) {
         },
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        val locale = LocalConfiguration.current.locales[0]
-        val fraction = state.index.toFloat() / maxOf(1, state.count - 1)
-        Hint(percentText(fraction, locale))
-        Hint(stringResource(R.string.time_left, duration(state.secondsLeft, locale)))
+        val percent = 100 * state.index / maxOf(1, state.count - 1)
+        val left = DateUtils.formatElapsedTime(state.secondsLeft)
+        Hint("$percent %")
+        Hint(stringResource(R.string.time_left, left))
     }
 }
 

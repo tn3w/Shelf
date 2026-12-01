@@ -217,7 +217,7 @@ fun CatalogRows(
         }
         SettingRow(
             catalog.name,
-            catalogAbout(catalog),
+            catalog.host,
             enabled = enabled,
             onClick = { navigator.catalog(catalog.id) },
         ) { if (!catalog.isAudiobookshelf) Toggle(on, ::toggle, enabled) }

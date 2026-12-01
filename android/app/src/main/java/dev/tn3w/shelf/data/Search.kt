@@ -32,7 +32,6 @@ private const val SPARSE_COMPLETIONS = 20
 private const val ONE_TYPO = 0.72
 private const val TWO_TYPOS = 0.5
 private const val RANK_POPULARITY = 0.35
-private const val AUTHOR_QUERY_TITLE = 0.5
 private const val MAX_TOKEN_LENGTH = 24
 val ARTICLES =
     setOf("the", "a", "an", "der", "die", "das", "le", "la", "les", "el", "los", "las")
@@ -330,16 +329,7 @@ class Searcher(private val catalogue: Catalogue) {
         }
     }
 
-    private fun namesAuthor(book: Book, perToken: List<TokenScores>): Boolean {
-        val authorTokens = book.authors.flatMap { tokenize(it.name) }.toSet()
-        return queryOf(book, perToken).all { it in authorTokens }
-    }
-
-    private fun bonus(
-        book: Book,
-        perToken: List<TokenScores>,
-        authorQuery: Boolean,
-    ): Double {
+    private fun bonus(book: Book, perToken: List<TokenScores>): Double {
         val query = queryOf(book, perToken)
         val confidence = perToken.sumOf { it.scores[book.work] ?: 0.0 } / perToken.size
         val lastToken = perToken.last().token
@@ -362,8 +352,7 @@ class Searcher(private val catalogue: Catalogue) {
         val authorTokens = book.authors.flatMap { tokenize(it.name) }.toSet()
         val titleHits = query.count { it in words }
         val authorHits = query.count { it in authorTokens }
-        val titleOnly = authorQuery && authorHits < query.size
-        var bonus = bestTitle * confidence * if (titleOnly) AUTHOR_QUERY_TITLE else 1.0
+        var bonus = bestTitle * confidence
         bonus += COVERAGE * min(1.0, (titleHits + authorHits).toDouble() / query.size)
         if (titleHits in 1 until query.size && query.size <= titleHits + authorHits) {
             bonus += COMBO
@@ -442,9 +431,8 @@ class Searcher(private val catalogue: Catalogue) {
             .take(RERANK_DEPTH)
             .toList()
         val joined = tokens.joinToString(" ")
-        val books = head.mapNotNull(catalogue::book)
-        val authorQuery = books.any { namesAuthor(it, perToken) }
-        val ranked = books
+        val ranked = head
+            .mapNotNull(catalogue::book)
             .map { book ->
                 job?.ensureActive()
                 val matched =
@@ -453,9 +441,8 @@ class Searcher(private val catalogue: Catalogue) {
                 val boost =
                     (RANK_POPULARITY + POPULARITY) * popularityOf(book.work) * matched
                 val penalty = if (book.isCompanion) COMPANION_PENALTY else 0.0
-                val relevance =
-                    scored.getValue(book.work) + bonus(book, perToken, authorQuery)
-                book to relevance + boost + seriesBonus(book, joined) - penalty
+                book to scored.getValue(book.work) + bonus(book, perToken) + boost +
+                    seriesBonus(book, joined) - penalty
             }
             .sortedByDescending { it.second }
             .let { withoutCompanions(it, perToken) }
@@ -532,11 +519,7 @@ class Searcher(private val catalogue: Catalogue) {
             perToken.map { it.keys }.reduce { left, right -> left intersect right }
         return common
             .mapNotNull { perToken.first()[it] }
-            .sortedWith(
-                compareByDescending<Author> { author ->
-                    catalogue.authorWorks(author).sumOf(catalogue::popularity)
-                }.thenBy { tokenize(it.name).size },
-            )
+            .sortedBy { author -> tokenize(author.name).size }
             .take(limit)
     }
 }

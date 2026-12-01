@@ -49,7 +49,7 @@ private val DATA_LICENSES = listOf(
     R.string.dnb_license to "https://data.dnb.de/opendata/",
     R.string.erb_license to "https://doi.org/10.5281/zenodo.8228805",
 )
-private val GOALS = listOf(0, 5, 10, 20, 30, 50)
+private val GOALS = listOf(5, 10, 20, 30, 50)
 private val SPACINGS = mapOf(
     1.35f to R.string.spacing_compact,
     1.55f to R.string.normal,
@@ -413,10 +413,7 @@ private fun GeneralSettings(navigator: Navigator) {
 private fun DisplaySettings(settings: Settings, update: SettingsUpdate) {
     OptionChoice(THEMES, settings.theme) { mode -> update { it.copy(theme = mode) } }
     SwitchRow(
-        R.string.black_theme,
-        R.string.black_theme_hint,
-        settings.blackTheme,
-        enabled = settings.theme != ThemeMode.Light,
+        R.string.black_theme, R.string.black_theme_hint, settings.blackTheme,
     ) { on -> update { it.copy(blackTheme = on) } }
     if (wallpaperColorsSupported) {
         SwitchRow(R.string.wallpaper_colors, null, settings.wallpaperColors) { on ->
@@ -434,7 +431,7 @@ private fun ReadingSettings() {
     SettingsGroup(
         stringResource(R.string.daily_goal), stringResource(R.string.daily_goal_hint),
     ) { GoalChoice(settings.dailyGoal) { goal -> update { it.copy(dailyGoal = goal) } } }
-    SettingsGroup(stringResource(R.string.reader)) {
+    SettingsGroup(stringResource(R.string.reader), stringResource(R.string.reader_hint)) {
         ReaderPreview(settings.copy(fontScale = scale))
         Row(
             Modifier.fillMaxWidth()
@@ -496,17 +493,14 @@ private fun ListeningSettings() {
     val settings = loadedSettings() ?: return
     val installed by viewModel.models.installed.collectAsStateWithLifecycle()
     val detects = remember(installed) { viewModel.models.installed("speaker") != null }
-    val downloadable = usableModels().any { it.kind == "speaker" }
     SettingsGroup(stringResource(R.string.narration)) {
-        if (detects || downloadable) {
-            SwitchRow(
-                R.string.character_voices,
-                R.string.character_voices_model.takeUnless { detects },
-                settings.characterVoices && detects,
-                enabled = detects,
-                onChange = viewModel::setCharacterVoices,
-            )
-        }
+        SwitchRow(
+            R.string.character_voices,
+            R.string.character_voices_model.takeUnless { detects },
+            settings.characterVoices && detects,
+            enabled = detects,
+            onChange = viewModel::setCharacterVoices,
+        )
         LinkRow(stringResource(R.string.system_voices)) {
             runCatching { context.startActivity(Intent(TTS_SETTINGS)) }
         }
@@ -521,13 +515,7 @@ private fun GoalChoice(goal: Int, onChange: (Int) -> Unit) {
     fun select(option: Int?) {
         if (option == null || option == custom) editing = true else onChange(option)
     }
-    Choice(GOALS + custom, goal, ::select) { option ->
-        when (option) {
-            null -> "…"
-            0 -> stringResource(R.string.goal_off)
-            else -> option.toString()
-        }
-    }
+    Choice(GOALS + custom, goal, ::select) { it?.toString() ?: "…" }
     if (!editing) return
     PromptSheet(
         stringResource(R.string.daily_goal),
@@ -805,7 +793,6 @@ fun LanguageChips(
     selected: String,
     @StringRes title: Int? = null,
     installed: Set<String> = emptySet(),
-    autoLanguage: String? = null,
     onSelect: (String) -> Unit,
 ) {
     title?.let { ChoiceTitle(it) }
@@ -816,17 +803,15 @@ fun LanguageChips(
         pinned || option in MAIN_LANGUAGES
     }
     val collapsed = options.filter(main)
-    val rest = (options - collapsed.toSet()).sortedBy(::nativeName)
-    val shown = if (expanded) collapsed + rest else collapsed
-    val autoLabel = autoLanguage?.let { "$auto (${nativeName(it)})" } ?: auto
+    val shown = if (expanded) options else collapsed
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         shown.forEach { option ->
-            val icon = Icons.Rounded.Check.takeIf { option == selected }
-            val label = if (option.isEmpty()) autoLabel else nativeName(option)
+            val icon = Icons.Rounded.DownloadDone.takeIf { option in installed }
+            val label = if (option.isEmpty()) auto else nativeName(option)
             Tag(label, selected = option == selected, icon = icon) { onSelect(option) }
         }
         if (collapsed.size == options.size) return@FlowRow

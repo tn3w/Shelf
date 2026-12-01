@@ -10,32 +10,32 @@
     <string name="feedback_title">Titolo</string>
     <string name="feedback_any_language">Scrivi in qualsiasi lingua.</string>
     <string name="about_book">Informazioni sul libro</string>
-    <string name="app_language">Lingua dell’interfaccia</string>
+    <string name="app_language">Lingua dell’app</string>
     <string name="appearance">Aspetto</string>
     <string name="audience">Fascia d’età</string>
     <string name="back">Indietro</string>
     <string name="backup">Backup</string>
     <string name="backup_hint">Salva scaffali, progressi, impostazioni e file dei libri importati in un file zip.</string>
-    <string name="backup_export">Backup su file</string>
-    <string name="backup_import">Ripristina da file</string>
+    <string name="backup_export">Esporta su file</string>
+    <string name="backup_import">Importa da file</string>
     <string name="backup_done">Libreria unita.</string>
     <string name="backup_failed">Impossibile usare questo file.</string>
     <string name="backup_exported">Backup salvato.</string>
     <string name="bookmarks">Segnalibri</string>
     <string name="export_failed">Impossibile scrivere questo file.</string>
     <string name="auto_backup">Backup automatico</string>
-    <string name="auto_backup_hint">Una volta al giorno qui arriva uno zip datato; vengono conservati i 7 più recenti. Con una cartella di Syncthing progressi, scaffali e note si sincronizzano tra i tuoi dispositivi.</string>
+    <string name="auto_backup_hint">Una volta al giorno, uscendo da Shelf, viene salvato uno zip datato in questa cartella e vengono conservati i 7 più recenti. Scegli una cartella di Syncthing per copiarlo su altri dispositivi. Shelf sincronizza anche progressi, scaffali e note con gli altri dispositivi che usano la stessa cartella.</string>
     <string name="auto_backup_folder">Cartella di backup</string>
     <string name="auto_backup_off">Disattivato</string>
     <string name="watch_folder">Cartella osservata</string>
-    <string name="watch_folder_hint">Ebook e audiolibri messi in questa cartella vengono aggiunti alla tua libreria.</string>
+    <string name="watch_folder_hint">Gli ebook e gli audiolibri che compaiono in questa cartella vengono aggiunti alla tua libreria ogni volta che apri Shelf. I file audio nella stessa sottocartella formano un audiolibro. Scegli una cartella di Syncthing per inviare libri da altri dispositivi.</string>
     <string name="watch_folder_row">Cartella di importazione</string>
     <string name="scan_folder_now">Analizza cartella ora</string>
     <string name="watch_imported">I nuovi libri della cartella osservata sono nella tua libreria</string>
     <string name="born">Nascita: %d</string>
     <string name="catalogue">Catalogo</string>
-    <string name="catalogue_hint">Pacchetti offline e aggiornamenti.</string>
-    <string name="catalogue_language">Libri da mostrare</string>
+    <string name="catalogue_hint">Pacchetti offline, aggiornamenti e fonti proprie.</string>
+    <string name="catalogue_language">Lingua dei libri</string>
     <string name="check_updates">Aggiornamenti dell’app</string>
     <string name="check_updates_hint">Controlla GitHub ogni giorno. Le nuove versioni vengono proposte un giorno dopo l’uscita.</string>
     <string name="choose_packs">Pacchetti extra</string>
@@ -45,9 +45,9 @@
     <string name="continue_reading">Continua a leggere</string>
     <string name="cover_of">Copertina di %s</string>
     <string name="daily_goal">Obiettivo giornaliero</string>
-    <string name="daily_goal_hint">Pagine da leggere ogni giorno per mantenere la serie.</string>
+    <string name="daily_goal_hint">Pagine da leggere ogni giorno per mantenere la serie. 0 nasconde il widget.</string>
     <string name="download">Scarica</string>
-    <string name="download_all">Tutti i pacchetti (%s)</string>
+    <string name="download_all">Tutto (%s)</string>
     <string name="download_item">Scarica %s</string>
     <string name="explore">Esplora</string>
     <string name="finished">Letti</string>
@@ -113,7 +113,7 @@
     <string name="percent_read">%d%% letto</string>
     <string name="popular">Popolari</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_note">Niente tracciamento, pubblicità o account. Shelf va online solo per ciò che attivi o tocchi, e la tua libreria resta su questo dispositivo.</string>
+    <string name="privacy_note">Nessun tracciamento, nessuna pubblicità, nessun account, nessun identificativo. Shelf usa la rete solo per ciò che attivi o tocchi: pacchetti del catalogo da GitHub o dalla tua fonte, aggiornamenti dell’app da GitHub, copertine da Open Library, DNB, DIGAR e Bookbites, foto degli autori da Open Library. La modalità offline blocca tutto. La tua libreria resta su questo dispositivo.</string>
     <string name="reading">In lettura</string>
     <string name="recent">Ricerche recenti</string>
     <string name="remove_bookmark">Rimuovi segnalibro</string>
@@ -139,7 +139,7 @@
     <string name="because_you_read_author">Perché leggi %1$s</string>
     <string name="smaller_text">Testo più piccolo</string>
     <string name="source_code">Codice sorgente</string>
-    <string name="start">Apri il mio file</string>
+    <string name="start">Leggi file</string>
     <string name="storage_used">Scaricato: %s</string>
     <string name="theme_dark">Scuro</string>
     <string name="theme_light">Chiaro</string>
@@ -184,6 +184,11 @@
         <item quantity="one">%d giorno di fila</item>
         <item quantity="many">%d di giorni di fila</item>
         <item quantity="other">%d giorni di fila</item>
+    </plurals>
+    <plurals name="editions">
+        <item quantity="one">%d edizione</item>
+        <item quantity="many">%d di edizioni</item>
+        <item quantity="other">%d edizioni</item>
     </plurals>
     <plurals name="keep_streak">
         <item quantity="one">Leggi %d pagina oggi per non interrompere la serie.</item>
@@ -267,7 +272,7 @@
     <string name="typeface_dyslexic">Dislessia</string>
     <string name="typeface_own">Tuo</string>
     <string name="font_unreadable">Questo file non è un carattere utilizzabile da Android</string>
-    <string name="page_app">Auto</string>
+    <string name="page_app">App</string>
     <string name="page_paper">Carta</string>
     <string name="page_night">Notte</string>
     <string name="justify">Giustifica il testo</string>
@@ -278,6 +283,7 @@
     <string name="volume_keys_hint">I tasti pagina degli e-reader funzionano sempre.</string>
     <string name="brightness_swipe">Scorri per la luminosità</string>
     <string name="brightness_swipe_hint">Scorri in su o in giù sulla pagina. Disattivato: luminosità di sistema.</string>
+    <string name="reader_hint">Le opzioni del testo valgono per EPUB, FB2, TXT e HTML. PDF e fumetti mantengono il proprio layout.</string>
     <string name="pages_suffix">pagine</string>
     <string name="reader_sample">Alice cominciava a sentirsi assai stanca di sedere sul poggio, accanto a sua sorella, senza far nulla: una o due volte aveva gettato lo sguardo sul libro che la sorella stava leggendo, ma non v’erano né figure né dialoghi, “e a che serve un libro”, pensò Alice, “senza figure e senza dialoghi?”</string>
     <string name="download_all_short">Scarica tutto</string>
@@ -288,8 +294,8 @@
     <string name="offline_mode_hint">Nessuna rete: niente aggiornamenti, niente aggiornamento del catalogo, niente immagini.</string>
     <string name="start_offline">Continua offline</string>
     <string name="import_book">Importa libro</string>
-    <string name="own_book">Aggiungi un libro a mano</string>
-    <string name="add_own_book">Aggiungi «%s» a mano</string>
+    <string name="own_book">Aggiungi un tuo libro</string>
+    <string name="add_own_book">Aggiungi “%s” come tuo libro</string>
     <string name="title">Titolo</string>
     <string name="author">Autore</string>
     <string name="add">Aggiungi</string>
@@ -340,6 +346,7 @@
     <string name="clear_filters">Cancella filtri</string>
     <string name="sort_filter">Ordina e filtra</string>
     <string name="view">Vista</string>
+    <string name="free_books_note">Disattivato per impostazione predefinita. Una fonte viene contattata solo quando cerchi un ebook gratuito nella pagina di un libro. I libri vengono salvati come file importati.</string>
     <string name="free_books_choose">Scegli dove cercare. Le fonti vengono contattate solo quando cerchi.</string>
     <string name="free_books_sources">Fonti</string>
     <string name="free_books_none">Nessun risultato</string>
@@ -348,6 +355,7 @@
     <string name="transfers">Download e importazioni</string>
     <string name="transfer_running">Completamento di download o importazione</string>
     <string name="free_books_no_source">Nessuna fonte scelta ha libri in questa lingua.</string>
+    <string name="free_books_rights">Il pubblico dominio varia da paese a paese. Verifica le leggi locali.</string>
     <string name="free_ebook">Ebook gratuito</string>
     <string name="free_books_retry">Riprova</string>
     <string name="provider_own">Fonte propria</string>
@@ -355,7 +363,7 @@
     <string name="free_books_own_hint">Qualsiasi sito, server locale o API, descritto come dati: ricerca, estrazione, altre richieste, download. Nessuno script viene eseguito. Salvato solo su questo dispositivo; i file esportati includono intestazioni come le chiavi API.</string>
     <string name="online_libraries">Biblioteche online</string>
     <string name="online_libraries_summary">I tuoi server OPDS, classici gratuiti e fonti proprie</string>
-    <string name="online_libraries_hint">Fonti di ebook gratuiti, contattate solo quando cerchi dalla pagina di un libro.</string>
+    <string name="online_libraries_hint">Sfoglia il tuo server o una biblioteca gratuita e scarica i libri direttamente in Shelf. Funziona con qualsiasi catalogo OPDS. Le credenziali restano su questo dispositivo.</string>
     <string name="online_library_add">Aggiungi biblioteca</string>
     <string name="online_library_edit">Modifica biblioteca</string>
     <string name="online_library_url">Indirizzo OPDS</string>
@@ -539,7 +547,7 @@
     <string name="fast_forward">Avanti di 10 secondi</string>
     <string name="no_audio">Nessun audio riproducibile trovato.</string>
     <string name="voice_models">Modelli vocali</string>
-    <string name="voice_models_hint">Download facoltativi per voci naturali e riconoscimento dei parlanti.</string>
+    <string name="voice_models_hint">Download facoltativi per voci naturali e riconoscimento dei parlanti. Ogni file viene verificato con SHA-256 prima dell’uso.</string>
     <string name="model_speaker">Riconoscimento dei parlanti</string>
     <string name="dictionaries">Dizionari</string>
     <string name="dictionaries_hint">Cerca le parole offline: tieni premuta una parola durante la lettura e tocca l’icona del libro.</string>
@@ -561,7 +569,7 @@
     <string name="listening">Ascolto</string>
     <string name="listening_hint">Voci, lettura ad alta voce e audiolibri</string>
     <string name="narration">Narrazione</string>
-    <string name="character_voices_model">Scarica Riconoscimento dei parlanti in Modelli vocali, qui sotto</string>
+    <string name="character_voices_model">Scarica qui sotto il riconoscimento dei parlanti per usarlo</string>
     <string name="system_voices">Voci di sistema</string>
     <string name="quality_standard">Standard</string>
     <string name="quality_high">Alta qualità</string>
@@ -575,19 +583,4 @@
     <string name="widget_shelf_text">Tutti i libri che stai leggendo, a un tocco</string>
     <string name="widget_empty">Inizia un libro in Shelf per vederlo qui</string>
     <string name="widget_no_goal">Imposta un obiettivo giornaliero in Shelf per seguire la serie</string>
-    <string name="choose_packs_hint">Altri libri per genere: fantasy, gialli, rosa e altro</string>
-    <string name="voice_models_short">Voci naturali per la lettura ad alta voce, da scaricare a parte</string>
-    <string name="download_packs">Scarica %1$d (%2$s)</string>
-    <string name="goal_off">No</string>
-    <string name="see_all">Vedi tutto</string>
-    <string name="add_cover">Aggiungi copertina</string>
-    <string name="change_cover">Cambia copertina</string>
-    <string name="more_options">Altre opzioni</string>
-    <string name="more_tags">Altro</string>
-    <string name="free_books_unreachable_hint">Potrebbe essere bloccato nel tuo paese, oppure sei offline.</string>
-    <string name="catalog_gutenberg_about">Classici di pubblico dominio in molte lingue</string>
-    <string name="catalog_standard_ebooks_about">Classici inglesi curati con attenzione</string>
-    <string name="notifications_title">Controlli di riproduzione</string>
-    <string name="notifications_rationale">Consenti le notifiche per mettere in pausa, saltare e vedere cosa è in riproduzione dalla schermata di blocco mentre Shelf legge ad alta voce.</string>
-    <string name="allow">Consenti</string>
 </resources>

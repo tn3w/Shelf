@@ -82,15 +82,9 @@ fun StatsScreen(navigator: Navigator) {
             }
             return@LazyColumn
         }
-        item { Totals(current) }
-        if (wrappedYear(LocalDate.now()) == year && current.worthShowing()) {
-            item { WrappedBanner(current) { navigator.wrapped(year) } }
-        }
-        val active = current.months.count { it.pages > 0 || it.allBooks.isNotEmpty() }
-        if (active > 1) {
-            item { SectionHeader(stringResource(R.string.month_by_month)) }
-            item { MonthSection(current) }
-        }
+        item { WrappedBanner(current) { navigator.wrapped(year) } }
+        item { SectionHeader(stringResource(R.string.month_by_month)) }
+        item { MonthSection(current) }
         if (current.genres.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.genres)) }
             item { GenreBars(current.genres) }
@@ -146,29 +140,6 @@ private fun YearChips(years: List<Int>, selected: Int, onSelect: (Int) -> Unit) 
     FilterRow {
         years.forEach { year ->
             Tag("$year", selected = year == selected) { onSelect(year) }
-        }
-    }
-}
-
-@Composable
-private fun Totals(recap: Recap) {
-    val books = recap.allBooks.size
-    val streak = recap.longestStreak
-    val totals = listOf(
-        pluralStringResource(R.plurals.books, books, books),
-        pluralStringResource(R.plurals.pages_count, recap.pages, recap.pages),
-        pluralStringResource(R.plurals.days_count, streak, streak),
-    )
-    val labels = listOf("", "", stringResource(R.string.longest_streak))
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        totals.zip(labels).forEach { (total, label) ->
-            Column(Modifier.weight(1f).surface().padding(14.dp)) {
-                Text(total, style = Look.type.subhead)
-                if (label.isNotEmpty()) Hint(label)
-            }
         }
     }
 }

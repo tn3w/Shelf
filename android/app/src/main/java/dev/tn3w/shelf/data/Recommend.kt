@@ -251,7 +251,6 @@ private val STOPWORDS = mapOf(
     "pl" to setOf("i", "w", "z", "na", "nie", "do", "się", "jak"),
     "cs" to setOf("a", "v", "z", "na", "se", "do", "je", "pro", "ve"),
     "et" to setOf("ja", "ning", "kui", "see"),
-    "pt" to setOf("um", "uma", "os", "dos", "das", "com", "para", "não", "ao"),
 )
 
 /**
@@ -266,11 +265,6 @@ internal fun isLocalTitle(title: String, language: String): Boolean {
     if (words.any { it in STOPWORDS[language].orEmpty() }) return true
     val foreign = STOPWORDS.filterKeys { it != language }.values
     return foreign.none { stopwords -> words.any(stopwords::contains) }
-}
-
-fun withoutRepeats(rows: List<List<Book>>): List<List<Book>> {
-    val seen = mutableSetOf<Int>()
-    return rows.map { books -> books.filter { seen.add(it.work) } }
 }
 
 /** Star rating pulled towards a prior mean, so few ratings count for little. */
@@ -1205,9 +1199,7 @@ class Recommender(
                 catalogue.popularityOf(work)?.let(::smoothedRating) ?: 0.0
             }
         }
-        return ordered.mapNotNull(picker::accept)
-            .sortedBy { !isLocalTitle(it.title, catalogue.language) }
-            .take(limit)
+        return ordered.mapNotNull(picker::accept).take(limit)
     }
 
     private fun sharedWorks(tags: List<Tag>): IntArray {

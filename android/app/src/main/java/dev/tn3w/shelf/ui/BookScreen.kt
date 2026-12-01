@@ -9,12 +9,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -162,17 +160,15 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
         LazyColumn(Modifier.fillMaxSize().glow(), contentPadding = screenInsets()) {
             item {
                 BackBar(navigator::back) {
-                    if (book == null) return@BackBar
-                    val hideable = entry == null
-                    val removable = book.isLocal || entry != null || position != null
-                    if (!hideable && !removable) return@BackBar
-                    BookMenu(
-                        onHide = {
-                            viewModel.setHidden(book, !hidden)
-                        }.takeIf { hideable },
-                        hidden = hidden,
-                        onDelete = { confirmDelete = true }.takeIf { removable },
-                    )
+                    if (entry == null && book != null) HideAction(book, hidden, viewModel)
+                    val removable = book?.isLocal == true || entry != null
+                    if (!removable && position == null) return@BackBar
+                    val label = stringResource(R.string.delete_book)
+                    IconAction(
+                        Icons.Rounded.DeleteOutline,
+                        label,
+                        tint = Look.colors.soft,
+                    ) { confirmDelete = true }
                 }
             }
             if (book == null) return@LazyColumn
@@ -250,37 +246,13 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
 }
 
 @Composable
-private fun BookMenu(onHide: (() -> Unit)?, hidden: Boolean, onDelete: (() -> Unit)?) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        val label = stringResource(R.string.more_options)
-        IconAction(Icons.Rounded.MoreVert, label, tint = Look.colors.soft) { open = true }
-        DropdownMenu(open, { open = false }) {
-            if (onHide != null) {
-                val icon = if (hidden) Icons.Rounded.Visibility else Icons.Rounded.Block
-                val text = if (hidden) R.string.show_again else R.string.not_for_me
-                MenuItem(icon, text) {
-                    open = false
-                    onHide()
-                }
-            }
-            if (onDelete != null) {
-                MenuItem(Icons.Rounded.DeleteOutline, R.string.delete_book) {
-                    open = false
-                    onDelete()
-                }
-            }
-        }
+private fun HideAction(book: Book, hidden: Boolean, viewModel: BookViewModel) {
+    val icon = if (hidden) Icons.Rounded.Visibility else Icons.Rounded.Block
+    val label = stringResource(if (hidden) R.string.show_again else R.string.not_for_me)
+    IconAction(icon, label, tint = Look.colors.soft) {
+        viewModel.setHidden(book, !hidden)
     }
 }
-
-@Composable
-private fun MenuItem(icon: ImageVector, text: Int, onClick: () -> Unit) =
-    DropdownMenuItem(
-        text = { Text(stringResource(text)) },
-        onClick = onClick,
-        leadingIcon = { Icon(icon, null) },
-    )
 
 @Composable
 private fun DeleteSheet(
@@ -386,16 +358,15 @@ private fun BookHeader(
             )
         }
         Hint(facts(book), textAlign = TextAlign.Center)
-        val wide = Modifier.fillMaxWidth()
-        val readModifier = wide.padding(top = 22.dp)
-        ReadButton(book, position, hasFile, navigator, viewModel, readModifier)
         Row(
-            wide.padding(top = 10.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            SecondaryAction(Icons.Rounded.Headphones, R.string.listen, ::listen)
+            ReadButton(book, position, hasFile, navigator, viewModel, Modifier.weight(1f))
+            RoundAction(Icons.Rounded.Headphones, R.string.listen, ::listen)
             if (online && !hasFile) {
-                SecondaryAction(Icons.Rounded.CloudDownload, R.string.free_ebook) {
+                RoundAction(Icons.Rounded.CloudDownload, R.string.free_ebook) {
                     findFree = true
                 }
             }
@@ -415,14 +386,12 @@ private fun BookHeader(
 }
 
 @Composable
-private fun RowScope.SecondaryAction(icon: ImageVector, label: Int, onClick: () -> Unit) =
-    Pill(
-        stringResource(label),
-        Modifier.weight(1f),
-        icon,
-        PillKind.Line,
-        onClick = onClick,
-    )
+private fun RoundAction(icon: ImageVector, label: Int, onClick: () -> Unit) = IconAction(
+    icon,
+    stringResource(label),
+    Modifier.surface(CircleShape, Look.colors.wash).padding(2.dp),
+    onClick = onClick,
+)
 
 @Composable
 private fun ReadButton(
@@ -458,6 +427,10 @@ private fun facts(book: Book): String {
             ?.readers
             ?.takeIf { it > 0 }
             ?.let { pluralStringResource(R.plurals.readers, it, it) },
+        popularity
+            ?.editions
+            ?.takeIf { it > 1 }
+            ?.let { pluralStringResource(R.plurals.editions, it, it) },
     ).joinToString("  ·  ")
 }
 
@@ -482,18 +455,9 @@ private fun DescriptionText(description: Description) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TagFlow(tags: List<Pair<Int, String>>, navigator: Navigator) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val shown = if (expanded) tags else tags.take(SHOWN_TAGS)
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = ScreenPadding).padding(top = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        shown.forEach { (id, label) -> Tag(label) { navigator.tag(id) } }
-        if (shown.size < tags.size) {
-            Tag(stringResource(R.string.more_tags)) { expanded = true }
-        }
-    }
+    ) { tags.forEach { (id, label) -> Tag(label) { navigator.tag(id) } } }
 }
-
-private const val SHOWN_TAGS = 3
