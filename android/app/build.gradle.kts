@@ -36,7 +36,7 @@ val distributions = mapOf(
 android {
     namespace = "dev.tn3w.shelf"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     ndkVersion = "30.0.16248370"

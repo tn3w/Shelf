@@ -18,7 +18,7 @@ import java.io.File
 import java.util.Locale
 
 const val TRAIL_TAG = "Shelf"
-private const val ADDRESS = "shelf-feedback@tn3w.dev"
+private const val ADDRESS = "feedback@shlf.bid"
 private const val ISSUES_URL = "https://github.com/tn3w/Shelf/issues/new"
 private const val MARKER = "Sent from Shelf"
 private const val LOG_MARKER = "--- log ---"
