@@ -1,3 +1,3 @@
 {% extends "base.html" %}
 {% block title %}{{ name }} – Shelf{% endblock %}
-{% block body %}<main><h1>{{ name }}</h1><p class=muted>{{ note }}</p>{% include "rows.html" %}{% include "pager.html" %}</main>{% endblock %}
+{% block body %}<main><h1>{{ name }}</h1><p class=muted>{{ note }}</p>{% if start > 0 %}<ol class=ranked start={{ start }}>{% else %}<ul>{% endif %}{% include "rows.html" %}{% if start > 0 %}</ol>{% else %}</ul>{% endif %}{% include "pager.html" %}</main>{% endblock %}

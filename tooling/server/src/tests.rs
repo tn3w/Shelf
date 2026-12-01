@@ -62,6 +62,17 @@ fn popularity(id: u32, score: f32) -> Popularity {
     Popularity { id, score, readers: 0, ratings: 0, mean_rating: 0.0, editions: 1 }
 }
 
+fn rated(id: u32, score: f32) -> Popularity {
+    let found = popularity(id, score);
+    Popularity {
+        readers: 12_345,
+        ratings: 1_500,
+        mean_rating: 4.47,
+        editions: 34,
+        ..found
+    }
+}
+
 fn tag(slug: &str) -> u8 {
     builder::tags::tag(slug)
 }
@@ -179,7 +190,7 @@ fn write_release(directory: &Path) {
     let english = Language {
         code: "en",
         ranks: vec![
-            popularity(10, 900.0),
+            rated(10, 900.0),
             popularity(11, 500.0),
             popularity(12, 800.0),
             popularity(13, 300.0),
@@ -530,10 +541,10 @@ async fn pages_render_the_catalogue() {
     let root = redirect(&app, "/", Some(&token)).await;
     assert_eq!(root, (StatusCode::PERMANENT_REDIRECT, "/books".to_string()));
     let home = page(&app, "/books", &token).await;
-    assert!(
-        home.contains("<a href=/l/en>English</a>")
-            && home.contains("<a href=/l/de>German")
-    );
+    assert!(home.contains("<a href=/l/en lang=en><b>English</b><small>"));
+    assert!(home.contains("<b>Deutsch</b><small>German · "));
+    assert!(home.contains("languages") && home.contains("Popular today"));
+    assert!(home.contains("<footer>") && home.contains("href=/random"));
     assert!(home.contains("9 books") && home.contains("/b/10/en/160.avif"));
     let results = page(&app, "/s?q=dune", &token).await;
     assert!(
@@ -549,6 +560,8 @@ async fn pages_render_the_catalogue() {
     assert!(stone.contains("rel=icon href=/b/10/en/160.avif"));
     assert!(stone.contains("A boy learns he is a wizard.") && stone.contains("Fantasy"));
     assert!(stone.contains("<a href=/a/100/en>J. K. Rowling</a>"));
+    let stats = "★ 4.5 from 1,500 ratings · 12,345 readers · 34 editions";
+    assert!(stone.contains(&format!("<p class=stats>{stats}</p>")));
     let german_link =
         "<b><a href=/b/10/de>German</a></b> Harry Potter und der Stein der Weisen";
     assert!(stone.contains(german_link) && stone.contains("<b>French</b><br>Un garçon"));
@@ -589,7 +602,7 @@ async fn pages_render_the_catalogue() {
     let dune = page(&app, "/b/12", &token).await;
     assert!(!dune.contains("Sandvärlden"));
     assert!(page(&app, "/b/12/sv", &token).await.contains("Sandvärlden</a>"));
-    assert!(dune.contains("Similar books") && dune.contains("<a href=/b/13/en"));
+    assert!(dune.contains("You might also like") && dune.contains("<a href=/b/13/en"));
     for missing in
         ["/b/10/fr", "/b/10/xx", "/a/999", "/series/12", "/l/fr", "/isbn/9780000000002"]
     {
@@ -616,8 +629,10 @@ async fn pages_render_the_catalogue() {
     );
     let english = page(&app, "/l/en", &token).await;
     assert!(
-        english.contains("English books") && english.contains("5 books, most read first")
+        english.contains("English books")
+            && english.contains("5 books in English, most read first")
     );
+    assert!(english.contains("<ol class=ranked start=1>") && english.contains("★ 4.5"));
     let first = english.find("Philosopher").unwrap();
     assert!(first < english.find("Dune").unwrap() && english.contains("Foundation"));
 }

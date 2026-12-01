@@ -4,7 +4,9 @@
 use crate::images::cover_url;
 use builder::LANGUAGES;
 use builder::reader::Series as ListedSeries;
-use builder::reader::{Book, Catalogue, Description, Ranks, Segment, current_segments};
+use builder::reader::{
+    Book, Catalogue, Description, Popularity, Ranks, Segment, current_segments,
+};
 use builder::search::{Hit, search_all};
 use builder::sidecar::{EXTRAS, Extras, PEOPLE, Person, Sidecar};
 use builder::works::Works;
@@ -106,28 +108,52 @@ fn fill(mut merged: Extras, extras: Extras) -> Extras {
     merged
 }
 
+const LANGUAGE_NAMES: [(&str, &str, &str); 32] = [
+    ("en", "English", "English"),
+    ("de", "German", "Deutsch"),
+    ("fr", "French", "Français"),
+    ("es", "Spanish", "Español"),
+    ("et", "Estonian", "Eesti"),
+    ("sv", "Swedish", "Svenska"),
+    ("pl", "Polish", "Polski"),
+    ("cs", "Czech", "Čeština"),
+    ("ko", "Korean", "한국어"),
+    ("fi", "Finnish", "Suomi"),
+    ("ja", "Japanese", "日本語"),
+    ("lv", "Latvian", "Latviešu"),
+    ("lt", "Lithuanian", "Lietuvių"),
+    ("it", "Italian", "Italiano"),
+    ("nl", "Dutch", "Nederlands"),
+    ("pt", "Portuguese", "Português"),
+    ("ru", "Russian", "Русский"),
+    ("zh", "Chinese", "中文"),
+    ("da", "Danish", "Dansk"),
+    ("no", "Norwegian", "Norsk"),
+    ("hu", "Hungarian", "Magyar"),
+    ("uk", "Ukrainian", "Українська"),
+    ("tr", "Turkish", "Türkçe"),
+    ("el", "Greek", "Ελληνικά"),
+    ("ar", "Arabic", "العربية"),
+    ("he", "Hebrew", "עברית"),
+    ("hi", "Hindi", "हिन्दी"),
+    ("te", "Telugu", "తెలుగు"),
+    ("ta", "Tamil", "தமிழ்"),
+    ("kn", "Kannada", "ಕನ್ನಡ"),
+    ("ml", "Malayalam", "മലയാളം"),
+    ("bn", "Bengali", "বাংলা"),
+];
+
 pub fn language_name(code: &str) -> &'static str {
-    match code {
-        "en" => "English",
-        "de" => "German",
-        "fr" => "French",
-        "es" => "Spanish",
-        "et" => "Estonian",
-        "sv" => "Swedish",
-        "pl" => "Polish",
-        "cs" => "Czech",
-        "ko" => "Korean",
-        "fi" => "Finnish",
-        "ja" => "Japanese",
-        "lv" => "Latvian",
-        "lt" => "Lithuanian",
-        "it" => "Italian",
-        "nl" => "Dutch",
-        "pt" => "Portuguese",
-        "ru" => "Russian",
-        "zh" => "Chinese",
-        _ => "Other",
-    }
+    names(code).map_or("Other", |(english, _)| english)
+}
+
+pub fn native_name(code: &str) -> &'static str {
+    names(code).map_or("Other", |(_, native)| native)
+}
+
+fn names(code: &str) -> Option<(&'static str, &'static str)> {
+    let found = LANGUAGE_NAMES.iter().find(|(known, _, _)| *known == code)?;
+    Some((found.1, found.2))
 }
 
 pub fn shortened(query: &str) -> &str {
@@ -669,6 +695,10 @@ impl Library {
             let book = catalogue.book_of_isbn(key)?;
             Some(Member { language, work: book.work })
         })
+    }
+
+    pub fn popularity(&self, member: Member) -> Option<Popularity> {
+        self.catalogues.get(member.language)?.ranks.as_ref()?.popularity(member.work)
     }
 
     pub fn popular(&self, language: usize) -> Vec<u32> {

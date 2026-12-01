@@ -1,6 +1,6 @@
 use crate::http::{CACHE_DAILY, NO_STORE, with_cache};
 use crate::images::cover_url;
-use crate::library::{Choice, Library, Member, isbn_key, language_name};
+use crate::library::{Choice, Library, Member, isbn_key, language_name, native_name};
 use crate::{App, blocking, number};
 use askama::Template;
 use axum::extract::{Path, Query, State};
@@ -20,6 +20,7 @@ const LIST_PER_PAGE: usize = 50;
 const MAX_PAGE: usize = 50;
 const MAX_SEARCH_PAGE: usize = 11;
 const SHELF_BOOKS: usize = 12;
+const MIN_RATINGS: u32 = 5;
 const SIMILAR_BOOKS: usize = 8;
 const DAILY_PICKS: usize = 12;
 const SEARCH_AUTHORS: usize = 3;
@@ -38,7 +39,9 @@ pub struct Row {
     pub link: String,
     pub title: String,
     pub subtitle: String,
+    pub author: String,
     pub detail: String,
+    pub rating: String,
     pub cover: String,
 }
 
@@ -78,6 +81,8 @@ struct AuthorHit {
 struct LanguageLink {
     code: String,
     name: &'static str,
+    native: &'static str,
+    books: String,
 }
 
 #[derive(Template)]
@@ -85,6 +90,7 @@ struct LanguageLink {
 struct Home {
     works: String,
     authors: String,
+    release: String,
     languages: Vec<LanguageLink>,
     rows: Vec<Row>,
 }
@@ -115,6 +121,7 @@ struct BookPage {
     icon: String,
     authors: Vec<(u32, String)>,
     overview: String,
+    stats: String,
     links: Vec<Link>,
     description: String,
     translated: bool,
@@ -148,6 +155,7 @@ struct AuthorPage {
 struct ListPage {
     name: String,
     note: String,
+    start: usize,
     rows: Vec<Row>,
     previous: Option<String>,
     next: Option<String>,
@@ -213,7 +221,9 @@ pub fn book_row(library: &Library, member: Member, book: &Book) -> Row {
         link: book_link(library, member),
         title: book.title.clone(),
         subtitle: book.subtitle.clone(),
+        author: book.authors.first().map(|a| a.name.clone()).unwrap_or_default(),
         detail: detail.join(" · "),
+        rating: rating(library, member),
         cover: cover_path(book, THUMBNAIL).unwrap_or_default(),
     }
 }
@@ -281,6 +291,38 @@ fn format_names(format: u8) -> String {
     names.collect::<Vec<_>>().join(", ")
 }
 
+fn rating(library: &Library, member: Member) -> String {
+    let rated = library.popularity(member).filter(|found| found.ratings >= MIN_RATINGS);
+    rated.map(|found| format!("★ {:.1}", found.rating)).unwrap_or_default()
+}
+
+fn grouped(count: u32) -> String {
+    let digits = count.to_string();
+    let mut grouped = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    grouped
+}
+
+fn stats(library: &Library, member: Member) -> String {
+    let Some(found) = library.popularity(member) else { return String::new() };
+    let plural = |count: u32, word: &str| {
+        let suffix = if count == 1 { "" } else { "s" };
+        format!("{} {word}{suffix}", grouped(count))
+    };
+    let rating = (found.ratings >= MIN_RATINGS).then(|| {
+        format!("★ {:.1} from {}", found.rating, plural(found.ratings, "rating"))
+    });
+    let readers = (found.readers > 0).then(|| plural(found.readers, "reader"));
+    let editions = (found.editions > 1).then(|| plural(found.editions, "edition"));
+    let parts = [rating, readers, editions].into_iter().flatten();
+    parts.collect::<Vec<_>>().join(" · ")
+}
+
 fn millions(count: usize) -> String {
     match count {
         1_000_000.. => format!("{:.1} million", count as f64 / 1e6),
@@ -299,10 +341,13 @@ pub async fn home(State(app): Shared) -> Response {
         let languages = library.catalogues.iter().map(|catalogue| LanguageLink {
             code: catalogue.language.clone(),
             name: language_name(&catalogue.language),
+            native: native_name(&catalogue.language),
+            books: millions(catalogue.work_count() as usize),
         });
         let home = Home {
             works: millions(library.work_count),
             authors: millions(library.author_count),
+            release: library.release.clone(),
             languages: languages.collect(),
             rows: rows(library, &library.daily(day, DAILY_PICKS)),
         };
@@ -572,6 +617,7 @@ fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
             .map(|a| (library.author_of(a.number), a.name.clone()))
             .collect(),
         overview: overview.into_iter().flatten().collect::<Vec<_>>().join(" · "),
+        stats: stats(library, member),
         links: external_links(&extras.identifiers),
         tags: tags(library, id, member, &book),
         facts: facts(&book, &extras),
@@ -694,6 +740,7 @@ async fn series_page(
         let (previous, next) = page_links(&format!("/series/{id}{suffix}"), page, more);
         render(ListPage {
             note: format!("{total} books in reading order"),
+            start: 0,
             name: series.name,
             rows: rows(library, &shown),
             previous,
@@ -718,8 +765,13 @@ pub async fn catalogue(
         let (previous, next) = page_links(&format!("/l/{code}"), page, more);
         let total = library.catalogues[language].work_count();
         render(ListPage {
-            name: format!("{} books", language_name(&code)),
-            note: format!("{total} books, most read first"),
+            name: format!("{} books", native_name(&code)),
+            note: format!(
+                "{} books in {}, most read first",
+                grouped(total),
+                language_name(&code)
+            ),
+            start: page * LIST_PER_PAGE + 1,
             rows: rows(library, &shown),
             previous,
             next,

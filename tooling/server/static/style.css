@@ -308,8 +308,64 @@ nav {
 }
 
 .languages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.6rem;
+}
+
+.languages a {
+  padding: 0.6rem 0.9rem;
+  color: inherit;
+  background: var(--tint);
+  border-radius: 0.8rem;
+}
+
+.languages small,
+.shelf small {
+  display: block;
+}
+
+header > a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+header img {
+  width: 1.5rem;
+  height: 1.5rem;
+  background: none;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranked li::before {
+  content: counter(list-item);
+  min-width: 1.6rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats,
+.rating {
+  color: var(--link);
+}
+
+footer {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.3rem 0.8rem;
+  gap: 0.4rem 1.5rem;
+  margin: 3rem 0 1rem;
+  padding-top: 1rem;
+  font-size: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+footer a {
+  color: var(--muted);
 }
