@@ -104,8 +104,8 @@ h2 {
 .home {
   display: grid;
   grid-template-columns: minmax(0, 36rem);
-  min-height: 60vh;
   place-content: center;
+  padding: 3rem 0 1rem;
   text-align: center;
 }
 
@@ -325,6 +325,10 @@ nav {
   display: block;
 }
 
+header {
+  margin-bottom: 1.5rem;
+}
+
 header > a {
   display: flex;
   align-items: center;
@@ -344,8 +348,12 @@ ol {
   list-style: none;
 }
 
+.ranked li {
+  counter-increment: rank;
+}
+
 .ranked li::before {
-  content: counter(list-item);
+  content: counter(rank);
   min-width: 1.6rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;

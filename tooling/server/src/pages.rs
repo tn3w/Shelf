@@ -342,7 +342,7 @@ pub async fn home(State(app): Shared) -> Response {
             code: catalogue.language.clone(),
             name: language_name(&catalogue.language),
             native: native_name(&catalogue.language),
-            books: millions(catalogue.work_count() as usize),
+            books: grouped(catalogue.work_count()),
         });
         let home = Home {
             works: millions(library.work_count),
@@ -765,7 +765,7 @@ pub async fn catalogue(
         let (previous, next) = page_links(&format!("/l/{code}"), page, more);
         let total = library.catalogues[language].work_count();
         render(ListPage {
-            name: format!("{} books", native_name(&code)),
+            name: native_name(&code).to_string(),
             note: format!(
                 "{} books in {}, most read first",
                 grouped(total),
