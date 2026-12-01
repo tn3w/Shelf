@@ -27,6 +27,7 @@
     <string name="watch_folder">గమనించే ఫోల్డర్</string>
     <string name="watch_folder_hint">ఈ ఫోల్డర్‌లో కనిపించే ఈబుక్‌లు, ఆడియోబుక్‌లు మీరు Shelf తెరిచినప్పుడల్లా మీ లైబ్రరీకి జోడించబడతాయి. ఒకే సబ్‌ఫోల్డర్‌లోని ఆడియో ఫైళ్లు ఒక ఆడియోబుక్ అవుతాయి. ఇతర పరికరాల నుండి పుస్తకాలు పంపడానికి Syncthing ఫోల్డర్‌ను ఎంచుకోండి.</string>
     <string name="watch_folder_row">దిగుమతి ఫోల్డర్</string>
+    <string name="scan_folder_now">ఫోల్డర్‌ను ఇప్పుడు స్కాన్ చేయండి</string>
     <string name="watch_imported">మీ గమనించే ఫోల్డర్ నుండి కొత్త పుస్తకాలు మీ లైబ్రరీలో ఉన్నాయి</string>
     <string name="born">జననం %d</string>
     <string name="catalogue">కేటలాగ్</string>

@@ -89,6 +89,9 @@ fun SearchScreen(navigator: Navigator) {
     var tag by rememberSaveable { mutableStateOf<Int?>(null) }
     var era by rememberSaveable { mutableStateOf<Int?>(null) }
     var sort by rememberSaveable { mutableStateOf(ResultSort.Relevance) }
+    var onlyReadable by rememberSaveable { mutableStateOf(false) }
+    val readable by viewModel.readable.collectAsStateWithLifecycle()
+    val readableOnly = readable.orEmpty().takeIf { onlyReadable }
     val filter = SearchFilter(tag, era?.let(ERAS::get), sort)
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
@@ -117,9 +120,12 @@ fun SearchScreen(navigator: Navigator) {
         tag = null
         era = null
         sort = ResultSort.Relevance
+        onlyReadable = false
     }
 
-    val owned = saved.orEmpty().filtered(query).take(LIBRARY_LIMIT)
+    val owned = saved.orEmpty()
+        .filtered(query, readable = readableOnly)
+        .take(LIBRARY_LIMIT)
         .takeIf { query.isNotBlank() }
         .orEmpty()
 
@@ -140,6 +146,8 @@ fun SearchScreen(navigator: Navigator) {
                 onTag = { tag = it },
                 onEra = { era = it },
                 onSort = { sort = it },
+                onlyReadable = onlyReadable,
+                onReadable = { onlyReadable = it },
             )
         }
         LazyColumn(contentPadding = PaddingValues(bottom = bottomSpace())) {
@@ -151,8 +159,13 @@ fun SearchScreen(navigator: Navigator) {
             }
             val nothing = current.authors.isEmpty() && current.books.isEmpty() &&
                 current.wish.isEmpty()
-            if (nothing && owned.isEmpty()) {
-                item { NoResults(filter.narrows, ::clearFilters) }
+            val ownedWorks = owned.map { it.work }.toSet()
+            val found = current.books.filter { book ->
+                book.work !in ownedWorks &&
+                    (readableOnly == null || book.work in readableOnly)
+            }
+            if (found.isEmpty() && owned.isEmpty() && (nothing || onlyReadable)) {
+                item { NoResults(filter.narrows || onlyReadable, ::clearFilters) }
             }
             if (current.wish.isNotEmpty()) {
                 item(key = "wish") {
@@ -188,8 +201,6 @@ fun SearchScreen(navigator: Navigator) {
                 saveQuery()
                 navigator.book(opened, origin)
             }
-            val ownedWorks = owned.map { it.work }.toSet()
-            val found = current.books.filter { it.work !in ownedWorks }
             val ownedBooks = owned.map { it.toBook() }
             books(R.string.in_library, ownedBooks, "owned", selection, openBook)
             val catalogue = R.string.catalogue.takeIf { owned.isNotEmpty() }
@@ -238,9 +249,16 @@ private fun ResultFilters(
     onTag: (Int?) -> Unit,
     onEra: (Int?) -> Unit,
     onSort: (ResultSort) -> Unit,
+    onlyReadable: Boolean,
+    onReadable: (Boolean) -> Unit,
 ) {
     val sorts = ResultSort.entries.map { stringResource(it.label) to it }
-    FilterRow(actions = { SortMenu(sorts, filter.sort, onSort) }) {
+    FilterRow(
+        actions = {
+            ReadyButton(onlyReadable, onReadable)
+            SortMenu(sorts, filter.sort, onSort)
+        },
+    ) {
         if (facets.isNotEmpty()) GenreChip(facets, filter.tag, onTag)
         FilterMenuChip(
             stringResource(R.string.published),

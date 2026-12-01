@@ -26,6 +26,7 @@
     <string name="watch_folder">Seurattu kansio</string>
     <string name="watch_folder_hint">Tähän kansioon ilmestyvät e-kirjat ja äänikirjat lisätään kirjastoosi aina, kun avaat Shelfin. Saman alikansion äänitiedostoista tulee yksi äänikirja. Valitse Syncthing-kansio, niin voit lähettää kirjoja muilta laitteilta.</string>
     <string name="watch_folder_row">Tuontikansio</string>
+    <string name="scan_folder_now">Tarkista kansio nyt</string>
     <string name="watch_imported">Seuratun kansion uudet kirjat ovat kirjastossasi</string>
     <string name="born">Syntynyt %d</string>
     <string name="catalogue">Luettelo</string>

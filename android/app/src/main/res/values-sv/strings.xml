@@ -26,6 +26,7 @@
     <string name="watch_folder">Bevakad mapp</string>
     <string name="watch_folder_hint">E-böcker och ljudböcker som dyker upp i mappen läggs till i biblioteket varje gång du öppnar Shelf. Ljudfiler i samma undermapp blir en ljudbok. Välj en Syncthing-mapp för att skicka böcker från andra enheter.</string>
     <string name="watch_folder_row">Importmapp</string>
+    <string name="scan_folder_now">Sök igenom mappen nu</string>
     <string name="watch_imported">Nya böcker från din bevakade mapp finns i biblioteket</string>
     <string name="born">Född %d</string>
     <string name="catalogue">Katalog</string>

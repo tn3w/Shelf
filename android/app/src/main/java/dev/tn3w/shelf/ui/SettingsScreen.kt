@@ -261,6 +261,8 @@ class SettingsViewModel(app: ShelfApp) : ShelfViewModel(app) {
         app.importFromFolder()
     }
 
+    fun scanWatchFolder() = app.importFromFolder()
+
     fun importCsv(uri: Uri) = runAction(SettingsAction.CsvImport) {
         val catalogue = loaded.value
         val report = transfer({ _csvProgress.value = it }) { progress ->

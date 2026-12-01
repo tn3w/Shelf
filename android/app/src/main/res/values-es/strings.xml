@@ -26,6 +26,7 @@
     <string name="watch_folder">Carpeta vigilada</string>
     <string name="watch_folder_hint">Los ebooks y audiolibros que aparezcan en esta carpeta se añaden a tu biblioteca cada vez que abres Shelf. Los archivos de audio de una misma subcarpeta forman un audiolibro. Elige una carpeta de Syncthing para enviar libros desde otros dispositivos.</string>
     <string name="watch_folder_row">Carpeta de importación</string>
+    <string name="scan_folder_now">Buscar en la carpeta ahora</string>
     <string name="watch_imported">Los libros nuevos de tu carpeta vigilada ya están en tu biblioteca</string>
     <string name="born">Nació en %d</string>
     <string name="catalogue">Catálogo</string>

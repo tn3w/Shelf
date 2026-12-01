@@ -27,6 +27,7 @@
     <string name="watch_folder">നിരീക്ഷിക്കുന്ന ഫോൾഡർ</string>
     <string name="watch_folder_hint">ഈ ഫോൾഡറിൽ വരുന്ന ഇ-ബുക്കുകളും ഓഡിയോബുക്കുകളും നിങ്ങൾ Shelf തുറക്കുമ്പോഴെല്ലാം ലൈബ്രറിയിൽ ചേർക്കപ്പെടും. ഒരേ ഉപഫോൾഡറിലെ ഓഡിയോ ഫയലുകൾ ഒരു ഓഡിയോബുക്കാകും. മറ്റ് ഉപകരണങ്ങളിൽ നിന്ന് പുസ്തകങ്ങൾ അയയ്ക്കാൻ ഒരു Syncthing ഫോൾഡർ തിരഞ്ഞെടുക്കുക.</string>
     <string name="watch_folder_row">ഇമ്പോർട്ട് ഫോൾഡർ</string>
+    <string name="scan_folder_now">ഇപ്പോൾ ഫോൾഡർ സ്കാൻ ചെയ്യുക</string>
     <string name="watch_imported">നിരീക്ഷിക്കുന്ന ഫോൾഡറിലെ പുതിയ പുസ്തകങ്ങൾ നിങ്ങളുടെ ലൈബ്രറിയിലുണ്ട്</string>
     <string name="born">ജനനം %d</string>
     <string name="catalogue">കാറ്റലോഗ്</string>

@@ -26,6 +26,7 @@
     <string name="watch_folder">감시 폴더</string>
     <string name="watch_folder_hint">이 폴더에 새로 생긴 전자책과 오디오북은 Shelf를 열 때마다 서재에 추가됩니다. 같은 하위 폴더의 오디오 파일은 하나의 오디오북이 됩니다. Syncthing 폴더를 고르면 다른 기기에서 책을 보낼 수 있습니다.</string>
     <string name="watch_folder_row">가져오기 폴더</string>
+    <string name="scan_folder_now">지금 폴더 검색</string>
     <string name="watch_imported">감시 폴더의 새 책이 서재에 추가되었습니다</string>
     <string name="born">%d년 출생</string>
     <string name="catalogue">카탈로그</string>

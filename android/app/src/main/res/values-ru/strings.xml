@@ -26,6 +26,7 @@
     <string name="watch_folder">Отслеживаемая папка</string>
     <string name="watch_folder_hint">Электронные и аудиокниги, появившиеся в этой папке, добавляются в библиотеку при каждом открытии Shelf. Аудиофайлы из одной подпапки становятся одной аудиокнигой. Выберите папку Syncthing, чтобы отправлять книги с других устройств.</string>
     <string name="watch_folder_row">Папка импорта</string>
+    <string name="scan_folder_now">Проверить папку сейчас</string>
     <string name="watch_imported">Новые книги из отслеживаемой папки добавлены в библиотеку</string>
     <string name="born">Род. %d</string>
     <string name="catalogue">Каталог</string>

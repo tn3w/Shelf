@@ -26,6 +26,7 @@
     <string name="watch_folder">Sledovaná složka</string>
     <string name="watch_folder_hint">E-knihy a audioknihy, které se v této složce objeví, se při otevření Shelf přidají do knihovny. Zvukové soubory ve stejné podsložce tvoří jednu audioknihu. Se složkou Syncthing můžete posílat knihy z jiných zařízení.</string>
     <string name="watch_folder_row">Složka pro import</string>
+    <string name="scan_folder_now">Prohledat složku</string>
     <string name="watch_imported">Nové knihy ze sledované složky jsou v knihovně</string>
     <string name="born">Nar. %d</string>
     <string name="catalogue">Katalog</string>

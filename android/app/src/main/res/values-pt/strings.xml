@@ -28,6 +28,7 @@
     <string name="watch_folder">Pasta monitorada</string>
     <string name="watch_folder_hint">Ebooks e audiolivros que aparecem nesta pasta são adicionados à sua biblioteca sempre que você abre o Shelf. Arquivos de áudio na mesma subpasta formam um audiolivro. Escolha uma pasta do Syncthing para enviar livros de outros dispositivos.</string>
     <string name="watch_folder_row">Pasta de importação</string>
+    <string name="scan_folder_now">Verificar pasta agora</string>
     <string name="watch_imported">Os livros novos da pasta monitorada estão na sua biblioteca</string>
     <string name="born">Nascimento: %d</string>
     <string name="catalogue">Catálogo</string>

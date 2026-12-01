@@ -28,6 +28,7 @@
     <string name="watch_folder">Cartella osservata</string>
     <string name="watch_folder_hint">Gli ebook e gli audiolibri che compaiono in questa cartella vengono aggiunti alla tua libreria ogni volta che apri Shelf. I file audio nella stessa sottocartella formano un audiolibro. Scegli una cartella di Syncthing per inviare libri da altri dispositivi.</string>
     <string name="watch_folder_row">Cartella di importazione</string>
+    <string name="scan_folder_now">Analizza cartella ora</string>
     <string name="watch_imported">I nuovi libri della cartella osservata sono nella tua libreria</string>
     <string name="born">Nascita: %d</string>
     <string name="catalogue">Catalogo</string>

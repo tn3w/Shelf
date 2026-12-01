@@ -40,8 +40,6 @@ class LibraryViewModel(app: ShelfApp) : ShelfViewModel(app) {
         saved.associate { it.work to current.catalogue.facts(it.work)?.tags?.toList() }
     }.asState()
     val catalogueTags = catalogueState { catalogue.tags }
-    val readable =
-        combine(library.progress, library.audiobooks, ::readableWorks).asState()
 
     fun importFile(uri: Uri) {
         detached { app.open(library.importFile(uri, app::findInCatalogue)) }

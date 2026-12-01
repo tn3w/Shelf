@@ -26,6 +26,7 @@
     <string name="watch_folder">Überwachter Ordner</string>
     <string name="watch_folder_hint">E-Books und Hörbücher, die in diesem Ordner auftauchen, landen beim Öffnen von Shelf in deiner Bibliothek. Audiodateien im selben Unterordner werden ein Hörbuch. Mit einem Syncthing-Ordner schickst du Bücher von anderen Geräten.</string>
     <string name="watch_folder_row">Importordner</string>
+    <string name="scan_folder_now">Ordner jetzt durchsuchen</string>
     <string name="watch_imported">Neue Bücher aus deinem überwachten Ordner sind in deiner Bibliothek</string>
     <string name="born">Geboren %d</string>
     <string name="catalogue">Katalog</string>

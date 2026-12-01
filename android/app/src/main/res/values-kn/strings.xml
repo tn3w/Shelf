@@ -27,6 +27,7 @@
     <string name="watch_folder">ವೀಕ್ಷಿಸುವ ಫೋಲ್ಡರ್</string>
     <string name="watch_folder_hint">ಈ ಫೋಲ್ಡರ್‌ನಲ್ಲಿ ಕಾಣಿಸುವ ಇಬುಕ್‌ಗಳು ಮತ್ತು ಆಡಿಯೋಬುಕ್‌ಗಳು ನೀವು Shelf ತೆರೆದಾಗಲೆಲ್ಲ ನಿಮ್ಮ ಲೈಬ್ರರಿಗೆ ಸೇರುತ್ತವೆ. ಒಂದೇ ಉಪಫೋಲ್ಡರ್‌ನ ಆಡಿಯೋ ಫೈಲ್‌ಗಳು ಒಂದು ಆಡಿಯೋಬುಕ್ ಆಗುತ್ತವೆ. ಇತರ ಸಾಧನಗಳಿಂದ ಪುಸ್ತಕಗಳನ್ನು ಕಳುಹಿಸಲು Syncthing ಫೋಲ್ಡರ್ ಆಯ್ಕೆಮಾಡಿ.</string>
     <string name="watch_folder_row">ಆಮದು ಫೋಲ್ಡರ್</string>
+    <string name="scan_folder_now">ಈಗ ಫೋಲ್ಡರ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ</string>
     <string name="watch_imported">ವೀಕ್ಷಿಸುವ ಫೋಲ್ಡರ್‌ನ ಹೊಸ ಪುಸ್ತಕಗಳು ನಿಮ್ಮ ಲೈಬ್ರರಿಯಲ್ಲಿವೆ</string>
     <string name="born">ಜನನ %d</string>
     <string name="catalogue">ಕ್ಯಾಟಲಾಗ್</string>

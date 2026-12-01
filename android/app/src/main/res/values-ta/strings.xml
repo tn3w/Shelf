@@ -27,6 +27,7 @@
     <string name="watch_folder">கண்காணிக்கும் கோப்புறை</string>
     <string name="watch_folder_hint">இந்தக் கோப்புறையில் தோன்றும் மின்னூல்களும் ஒலிநூல்களும் நீங்கள் Shelf-ஐத் திறக்கும்போதெல்லாம் உங்கள் நூலகத்தில் சேர்க்கப்படும். ஒரே துணைக்கோப்புறையில் உள்ள ஒலிக் கோப்புகள் ஒரு ஒலிநூலாகும். பிற சாதனங்களிலிருந்து புத்தகங்களை அனுப்ப Syncthing கோப்புறையைத் தேர்ந்தெடு.</string>
     <string name="watch_folder_row">இறக்குமதி கோப்புறை</string>
+    <string name="scan_folder_now">கோப்புறையை இப்போது ஸ்கேன் செய்</string>
     <string name="watch_imported">கண்காணிக்கும் கோப்புறையிலிருந்து புதிய புத்தகங்கள் உங்கள் நூலகத்தில் உள்ளன</string>
     <string name="born">பிறப்பு %d</string>
     <string name="catalogue">அட்டவணை</string>

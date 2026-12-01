@@ -22,6 +22,9 @@ open class ShelfViewModel(protected val app: ShelfApp) : ViewModel() {
     val recognizer
         get() = app.recognizer
     val saved by lazy { library.saved.asState() }
+    val readable by lazy {
+        combine(library.progress, library.audiobooks, ::readableWorks).asState()
+    }
 
     fun bookLanguage(settings: Settings) = app.bookLanguage(settings)
 

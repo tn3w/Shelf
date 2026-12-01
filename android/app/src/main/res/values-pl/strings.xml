@@ -26,6 +26,7 @@
     <string name="watch_folder">Obserwowany folder</string>
     <string name="watch_folder_hint">E-booki i audiobooki, które pojawią się w tym folderze, trafiają do biblioteki przy każdym otwarciu Shelf. Pliki audio z jednego podfolderu tworzą jeden audiobook. Wybierz folder Syncthing, aby wysyłać książki z innych urządzeń.</string>
     <string name="watch_folder_row">Folder importu</string>
+    <string name="scan_folder_now">Przeszukaj folder teraz</string>
     <string name="watch_imported">Nowe książki z obserwowanego folderu są w bibliotece</string>
     <string name="born">Ur. %d</string>
     <string name="catalogue">Katalog</string>

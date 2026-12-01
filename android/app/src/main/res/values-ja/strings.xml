@@ -27,6 +27,7 @@
     <string name="watch_folder">監視フォルダー</string>
     <string name="watch_folder_hint">このフォルダーに現れた電子書籍とオーディオブックは、Shelf を開くたびにライブラリーに追加されます。同じサブフォルダー内の音声ファイルは 1 冊のオーディオブックになります。Syncthing のフォルダーを選ぶと他の端末から本を送れます。</string>
     <string name="watch_folder_row">インポートフォルダー</string>
+    <string name="scan_folder_now">今すぐフォルダをスキャン</string>
     <string name="watch_imported">監視フォルダーの新しい本がライブラリーに追加されました</string>
     <string name="born">%d年生まれ</string>
     <string name="catalogue">カタログ</string>

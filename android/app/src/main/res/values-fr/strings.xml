@@ -26,6 +26,7 @@
     <string name="watch_folder">Dossier surveillé</string>
     <string name="watch_folder_hint">Les livres numériques et audio qui apparaissent dans ce dossier sont ajoutés à votre bibliothèque à chaque ouverture de Shelf. Les fichiers audio d\'un même sous-dossier forment un livre audio. Choisissez un dossier Syncthing pour envoyer des livres depuis d\'autres appareils.</string>
     <string name="watch_folder_row">Dossier d\'import</string>
+    <string name="scan_folder_now">Analyser le dossier maintenant</string>
     <string name="watch_imported">Les nouveaux livres de votre dossier surveillé sont dans votre bibliothèque</string>
     <string name="born">Naissance : %d</string>
     <string name="catalogue">Catalogue</string>

@@ -27,6 +27,7 @@
     <string name="watch_folder">निगरानी वाला फ़ोल्डर</string>
     <string name="watch_folder_hint">इस फ़ोल्डर में आने वाली ई-बुक और ऑडियोबुक हर बार Shelf खोलने पर आपकी लाइब्रेरी में जुड़ जाती हैं। एक ही सबफ़ोल्डर की ऑडियो फ़ाइलें एक ऑडियोबुक बनती हैं। दूसरे डिवाइस से किताबें भेजने के लिए Syncthing फ़ोल्डर चुनें।</string>
     <string name="watch_folder_row">आयात फ़ोल्डर</string>
+    <string name="scan_folder_now">फ़ोल्डर अभी स्कैन करें</string>
     <string name="watch_imported">आपके निगरानी वाले फ़ोल्डर की नई किताबें आपकी लाइब्रेरी में हैं</string>
     <string name="born">जन्म %d</string>
     <string name="catalogue">कैटलॉग</string>

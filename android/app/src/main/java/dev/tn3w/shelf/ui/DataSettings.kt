@@ -107,6 +107,11 @@ private fun WatchFolderRow() {
         settings.watchFolder,
         viewModel::chooseWatchFolder,
     )
+    if (settings.watchFolder.isEmpty()) return
+    SettingRow(
+        stringResource(R.string.scan_folder_now),
+        onClick = { viewModel.scanWatchFolder() },
+    )
 }
 
 @Composable
