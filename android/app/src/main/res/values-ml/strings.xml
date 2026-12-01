@@ -200,6 +200,15 @@
     <string name="because_you_read">നിങ്ങൾ %1$s വായിച്ചതിനാൽ</string>
     <string name="next_in_series">നിങ്ങളുടെ പരമ്പരയിൽ അടുത്തത്</string>
     <string name="not_for_me">എനിക്ക് വേണ്ട</string>
+    <string name="show_again">വീണ്ടും കാണിക്കുക</string>
+    <string name="unhide_all">എല്ലാം വീണ്ടും കാണിക്കുക</string>
+    <string name="hidden_books">മറച്ച പുസ്തകങ്ങൾ</string>
+    <string name="hidden_books_hint">എനിക്കുള്ളതല്ല എന്ന് അടയാളപ്പെടുത്തിയ പുസ്തകങ്ങൾ ശുപാർശകളിലും വിഭാഗങ്ങളിലും സമാന പുസ്തകങ്ങളിലും കാണില്ല. തിരയലിൽ അവ ഇപ്പോഴും കിട്ടും.</string>
+    <string name="review_hidden">മറച്ച പുസ്തകങ്ങൾ കാണുക</string>
+    <plurals name="hidden_count">
+        <item quantity="one">മറച്ച %d പുസ്തകം</item>
+        <item quantity="other">മറച്ച %d പുസ്തകങ്ങൾ</item>
+    </plurals>
     <string name="machine_translated">യന്ത്ര വിവർത്തനം</string>
     <string name="catalogue_updates">കാറ്റലോഗ് അപ്‌ഡേറ്റുകൾ</string>
     <string name="catalogue_updates_hint">പുതിയ കാറ്റലോഗ് പാക്കുകൾക്കും ചെറിയ അപ്‌ഡേറ്റുകൾക്കുമായി എല്ലാ മാസവും പരിശോധിക്കുക.</string>

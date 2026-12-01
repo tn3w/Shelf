@@ -179,6 +179,14 @@
     <string name="because_you_read">%1$s을(를) 읽으셨기 때문에</string>
     <string name="next_in_series">내 시리즈의 다음 책</string>
     <string name="not_for_me">관심 없음</string>
+    <string name="show_again">다시 표시</string>
+    <string name="unhide_all">모두 다시 표시</string>
+    <string name="hidden_books">숨긴 책</string>
+    <string name="hidden_books_hint">관심 없음으로 표시한 책은 추천, 장르, 비슷한 책에 나타나지 않습니다. 검색에서는 계속 찾을 수 있습니다.</string>
+    <string name="review_hidden">숨긴 책 보기</string>
+    <plurals name="hidden_count">
+        <item quantity="other">숨긴 책 %d권</item>
+    </plurals>
     <string name="machine_translated">기계 번역</string>
     <string name="catalogue_updates">카탈로그 업데이트</string>
     <string name="catalogue_updates_hint">매달 새 카탈로그 팩과 작은 업데이트를 확인합니다.</string>

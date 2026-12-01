@@ -70,6 +70,20 @@ val LocalDock = compositionLocalOf { 0.dp }
 val LocalSharedScope = compositionLocalOf<SharedTransitionScope?> { null }
 val LocalAnimatedScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
+class Hiding(val works: Set<Int> = emptySet(), val hide: (Book) -> Unit = {})
+
+val LocalHiding = compositionLocalOf { Hiding() }
+
+@Composable
+private fun curation(
+    books: List<Book>?,
+    curated: Boolean,
+): Pair<List<Book>?, ((Book) -> Unit)?> {
+    if (!curated) return books to null
+    val hiding = LocalHiding.current
+    return books?.filterNot { it.work in hiding.works } to hiding.hide
+}
+
 @Composable
 fun statusBarHeight() = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
@@ -537,18 +551,19 @@ fun BookRow(
     origin: String,
     onOpen: (Book, String) -> Unit,
     shared: Boolean = true,
-    onDismiss: ((Book) -> Unit)? = null,
+    curated: Boolean = true,
 ) {
+    val (shown, onDismiss) = curation(books, curated)
     LazyRow(
         contentPadding = PaddingValues(horizontal = ScreenPadding),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        userScrollEnabled = books != null,
+        userScrollEnabled = shown != null,
     ) {
-        if (books == null) {
+        if (shown == null) {
             items(6) { SkeletonTile() }
             return@LazyRow
         }
-        items(books, key = { it.work }) {
+        items(shown, key = { it.work }) {
             Box(Modifier.animateItem()) {
                 BookTile(it, origin, onOpen, shared = shared, onDismiss = onDismiss)
             }
@@ -565,10 +580,11 @@ fun BookSection(
     subtitle: String? = null,
     onMore: (() -> Unit)? = null,
     shared: Boolean = true,
-    onDismiss: ((Book) -> Unit)? = null,
+    curated: Boolean = true,
 ) {
+    if (curation(books, curated).first?.isEmpty() == true) return
     SectionHeader(title, subtitle, onMore)
-    BookRow(books, origin, onOpen, shared, onDismiss)
+    BookRow(books, origin, onOpen, shared, curated)
 }
 
 @Composable
@@ -973,9 +989,10 @@ private fun LazyGridScope.bookTiles(
     origin: String,
     onOpen: (Book, String) -> Unit,
     selection: Selection? = null,
+    onDismiss: ((Book) -> Unit)? = null,
 ) = items(books, key = { it.work }) {
     val modifier = Modifier.fillMaxWidth().animateItem()
-    BookTile(it, origin, onOpen, modifier, selection = selection)
+    BookTile(it, origin, onOpen, modifier, onDismiss = onDismiss, selection = selection)
 }
 
 @Composable
@@ -986,10 +1003,18 @@ fun BookGrid(
     selection: Selection? = null,
     header: LazyGridScope.() -> Unit = {},
     footer: LazyGridScope.() -> Unit = {},
-) = TileGrid {
-    header()
-    if (books == null) skeletonTiles() else bookTiles(books, origin, onOpen, selection)
-    footer()
+    curated: Boolean = true,
+) {
+    val (shown, onDismiss) = curation(books, curated)
+    TileGrid {
+        header()
+        if (shown == null) {
+            skeletonTiles()
+        } else {
+            bookTiles(shown, origin, onOpen, selection, onDismiss)
+        }
+        footer()
+    }
 }
 
 @Composable
@@ -999,9 +1024,21 @@ fun GroupedBookGrid(
     onOpen: (Book, String) -> Unit,
     header: LazyGridScope.() -> Unit = {},
     footer: LazyGridScope.() -> Unit = {},
-) = TileGrid {
+) {
+    val hiding = LocalHiding.current
+    TileGrid { groupedTiles(groups, origin, onOpen, hiding, header, footer) }
+}
+
+private fun LazyGridScope.groupedTiles(
+    groups: List<AuthorGroup>?,
+    origin: String,
+    onOpen: (Book, String) -> Unit,
+    hiding: Hiding,
+    header: LazyGridScope.() -> Unit,
+    footer: LazyGridScope.() -> Unit,
+) {
     header()
-    if (groups == null) return@TileGrid skeletonTiles()
+    if (groups == null) return skeletonTiles()
     val labelled = groups.size > 1 || groups.firstOrNull()?.series != null
     groups.forEach { group ->
         if (labelled) {
@@ -1013,7 +1050,8 @@ fun GroupedBookGrid(
                 )
             }
         }
-        bookTiles(group.books, origin, onOpen)
+        val shown = group.books.filterNot { it.work in hiding.works }
+        bookTiles(shown, origin, onOpen, onDismiss = hiding.hide)
     }
     footer()
 }

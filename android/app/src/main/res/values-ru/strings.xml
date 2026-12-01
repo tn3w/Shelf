@@ -206,6 +206,17 @@
     <string name="because_you_read">Потому что вы прочитали «%1$s»</string>
     <string name="next_in_series">Следующее в ваших сериях</string>
     <string name="not_for_me">Не для меня</string>
+    <string name="show_again">Показать снова</string>
+    <string name="unhide_all">Показать все снова</string>
+    <string name="hidden_books">Скрытые книги</string>
+    <string name="hidden_books_hint">Книги с отметкой «Не для меня» не появляются в рекомендациях, жанрах и похожих книгах. Поиск по-прежнему их находит.</string>
+    <string name="review_hidden">Просмотреть скрытые книги</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%d скрытая книга</item>
+        <item quantity="few">%d скрытые книги</item>
+        <item quantity="many">%d скрытых книг</item>
+        <item quantity="other">%d скрытой книги</item>
+    </plurals>
     <string name="machine_translated">Машинный перевод</string>
     <string name="catalogue_updates">Обновления каталога</string>
     <string name="catalogue_updates_hint">Раз в месяц проверять новые пакеты каталога и небольшие обновления.</string>

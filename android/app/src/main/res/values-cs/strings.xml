@@ -206,6 +206,17 @@
     <string name="because_you_read">Protože jste četli %1$s</string>
     <string name="next_in_series">Další ve vašich sériích</string>
     <string name="not_for_me">Není pro mě</string>
+    <string name="show_again">Znovu zobrazit</string>
+    <string name="unhide_all">Znovu zobrazit vše</string>
+    <string name="hidden_books">Skryté knihy</string>
+    <string name="hidden_books_hint">Knihy označené Nic pro mě se nezobrazí v doporučeních, žánrech ani podobných knihách. Vyhledávání je stále najde.</string>
+    <string name="review_hidden">Zkontrolovat skryté knihy</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%d skrytá kniha</item>
+        <item quantity="few">%d skryté knihy</item>
+        <item quantity="many">%d skrytých knih</item>
+        <item quantity="other">%d skrytých knih</item>
+    </plurals>
     <string name="machine_translated">Strojově přeloženo</string>
     <string name="catalogue_updates">Aktualizace katalogu</string>
     <string name="catalogue_updates_hint">Každý měsíc hledat nové balíčky katalogu a drobné aktualizace.</string>

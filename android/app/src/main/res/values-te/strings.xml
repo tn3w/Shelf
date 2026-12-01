@@ -200,6 +200,15 @@
     <string name="because_you_read">మీరు %1$s చదివినందున</string>
     <string name="next_in_series">మీ సిరీస్‌లో తదుపరిది</string>
     <string name="not_for_me">నాకు వద్దు</string>
+    <string name="show_again">మళ్లీ చూపించు</string>
+    <string name="unhide_all">అన్నీ మళ్లీ చూపించు</string>
+    <string name="hidden_books">దాచిన పుస్తకాలు</string>
+    <string name="hidden_books_hint">నాకు కాదు అని గుర్తించిన పుస్తకాలు సిఫార్సులు, శైలులు, ఇలాంటి పుస్తకాల్లో కనిపించవు. శోధనలో అవి ఇంకా దొరుకుతాయి.</string>
+    <string name="review_hidden">దాచిన పుస్తకాలు చూడండి</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%d దాచిన పుస్తకం</item>
+        <item quantity="other">%d దాచిన పుస్తకాలు</item>
+    </plurals>
     <string name="machine_translated">యంత్ర అనువాదం</string>
     <string name="catalogue_updates">కేటలాగ్ అప్‌డేట్‌లు</string>
     <string name="catalogue_updates_hint">కొత్త కేటలాగ్ ప్యాక్‌లు, చిన్న అప్‌డేట్‌ల కోసం ప్రతి నెలా తనిఖీ చేయండి.</string>

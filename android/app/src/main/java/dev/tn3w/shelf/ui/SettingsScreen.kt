@@ -113,6 +113,16 @@ class SettingsViewModel(app: ShelfApp) : ShelfViewModel(app) {
     private val _actions = MutableStateFlow<Map<SettingsAction, ActionStatus>>(emptyMap())
     val actions = _actions.asStateFlow()
     val packRevision = app.packs.revision
+    val hiddenBooks = combine(library.dismissed, loaded.filterNotNull()) {
+            works,
+            current,
+        ->
+        works.mapNotNull(current::book)
+    }.asState()
+
+    fun unhide(works: Set<Int>) {
+        detached { library.undismiss(works) }
+    }
     private val _release = MutableStateFlow<Release?>(null)
     val release = _release.asStateFlow()
     private val _completeLanguage = MutableStateFlow<String?>(null)

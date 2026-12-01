@@ -190,6 +190,14 @@
     <string name="because_you_read">%1$s を読んだあなたに</string>
     <string name="next_in_series">シリーズの続き</string>
     <string name="not_for_me">興味なし</string>
+    <string name="show_again">再表示</string>
+    <string name="unhide_all">すべて再表示</string>
+    <string name="hidden_books">非表示の本</string>
+    <string name="hidden_books_hint">「興味なし」にした本は、おすすめ、ジャンル、似ている本に表示されません。検索では引き続き見つかります。</string>
+    <string name="review_hidden">非表示の本を確認</string>
+    <plurals name="hidden_count">
+        <item quantity="other">非表示の本 %d 冊</item>
+    </plurals>
     <string name="machine_translated">機械翻訳</string>
     <string name="catalogue_updates">カタログの更新</string>
     <string name="catalogue_updates_hint">新しいカタログパックと小さな更新を毎月確認します。</string>

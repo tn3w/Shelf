@@ -211,6 +211,16 @@
     <string name="because_you_read">Jo lasījāt %1$s</string>
     <string name="next_in_series">Nākamās jūsu sērijās</string>
     <string name="not_for_me">Nav man</string>
+    <string name="show_again">Rādīt atkal</string>
+    <string name="unhide_all">Rādīt visas atkal</string>
+    <string name="hidden_books">Paslēptās grāmatas</string>
+    <string name="hidden_books_hint">Grāmatas, kas atzīmētas kā Nav man, neparādās ieteikumos, žanros un līdzīgās grāmatās. Meklēšana tās joprojām atrod.</string>
+    <string name="review_hidden">Skatīt paslēptās grāmatas</string>
+    <plurals name="hidden_count">
+        <item quantity="zero">%d paslēptu grāmatu</item>
+        <item quantity="one">%d paslēpta grāmata</item>
+        <item quantity="other">%d paslēptas grāmatas</item>
+    </plurals>
     <string name="machine_translated">Mašīntulkots</string>
     <string name="catalogue_updates">Kataloga atjauninājumi</string>
     <string name="catalogue_updates_hint">Katru mēnesi pārbaudīt jaunas kataloga pakas un nelielus atjauninājumus.</string>

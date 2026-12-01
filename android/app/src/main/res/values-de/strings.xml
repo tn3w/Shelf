@@ -188,6 +188,15 @@
     <string name="because_you_read">Weil du %1$s gelesen hast</string>
     <string name="next_in_series">Als Nächstes in deinen Reihen</string>
     <string name="not_for_me">Nichts für mich</string>
+    <string name="show_again">Wieder anzeigen</string>
+    <string name="unhide_all">Alle wieder anzeigen</string>
+    <string name="hidden_books">Ausgeblendete Bücher</string>
+    <string name="hidden_books_hint">Mit Nichts für mich markierte Bücher erscheinen nicht mehr in Empfehlungen, Genres und ähnlichen Büchern. Die Suche findet sie weiterhin.</string>
+    <string name="review_hidden">Ausgeblendete Bücher ansehen</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%d ausgeblendetes Buch</item>
+        <item quantity="other">%d ausgeblendete Bücher</item>
+    </plurals>
     <string name="machine_translated">Maschinell übersetzt</string>
     <string name="catalogue_updates">Katalog-Updates</string>
     <string name="catalogue_updates_hint">Monatlich nach neuen Paketen und kleinen Updates suchen.</string>

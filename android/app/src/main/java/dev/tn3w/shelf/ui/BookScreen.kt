@@ -93,6 +93,11 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
         detached { library.logPage(work, page) }
     }
 
+    fun setHidden(book: Book, hidden: Boolean) {
+        val works = setOf(book.work)
+        detached { if (hidden) library.dismiss(book.work) else library.undismiss(works) }
+    }
+
     fun delete(book: Book, keepShelves: Boolean) {
         detached { library.deleteBook(book.work, keepShelves) }
     }
@@ -148,11 +153,14 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
     val book = details?.book ?: entry?.toBook()
     val position = progress[work]
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val dismissed by viewModel.library.dismissed.collectAsStateWithLifecycle(emptySet())
+    val hidden = work in dismissed
 
     CoverTheme(coverTone(book)) {
         LazyColumn(Modifier.fillMaxSize().glow(), contentPadding = screenInsets()) {
             item {
                 BackBar(navigator::back) {
+                    if (entry == null && book != null) HideAction(book, hidden, viewModel)
                     val removable = book?.isLocal == true || entry != null
                     if (!removable && position == null) return@BackBar
                     val label = stringResource(R.string.delete_book)
@@ -195,7 +203,7 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
                     val more = { navigator.series(work) }
                     BookSection(
                         name, books, "series", navigator::book,
-                        count, more, shared = false,
+                        count, more, shared = false, curated = false,
                     )
                 }
             }
@@ -234,6 +242,15 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
             viewModel.delete(book, keepShelves)
             if (!keepShelves) navigator.back()
         }
+    }
+}
+
+@Composable
+private fun HideAction(book: Book, hidden: Boolean, viewModel: BookViewModel) {
+    val icon = if (hidden) Icons.Rounded.Visibility else Icons.Rounded.Block
+    val label = stringResource(if (hidden) R.string.show_again else R.string.not_for_me)
+    IconAction(icon, label, tint = Look.colors.soft) {
+        viewModel.setHidden(book, !hidden)
     }
 }
 

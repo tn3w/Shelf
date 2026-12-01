@@ -52,6 +52,36 @@ fun CatalogueSettings() {
     SettingsGroup(
         stringResource(R.string.own_sources), stringResource(R.string.own_sources_hint),
     ) { SourceRows(language, settings) }
+    HiddenBooks()
+}
+
+@Composable
+private fun HiddenBooks() {
+    val viewModel = settingsViewModel()
+    val books = viewModel.hiddenBooks.collectAsStateWithLifecycle().value.orEmpty()
+    var open by rememberSaveable { mutableStateOf(false) }
+    val count = pluralStringResource(R.plurals.hidden_count, books.size, books.size)
+    val title = stringResource(R.string.hidden_books)
+    SettingsGroup(title, stringResource(R.string.hidden_books_hint)) {
+        if (books.isEmpty()) return@SettingsGroup SettingRow(count)
+        LinkRow(stringResource(R.string.review_hidden), count) { open = true }
+    }
+    if (!open || books.isEmpty()) return
+    val showAll: @Composable () -> Unit = {
+        Pill(stringResource(R.string.unhide_all), kind = PillKind.Bare) {
+            viewModel.unhide(books.map { it.work }.toSet())
+        }
+    }
+    Sheet({ open = false }, title, padded = false, action = showAll) {
+        books.forEach { book ->
+            SettingRow(book.title, book.author) {
+                val label = stringResource(R.string.show_again)
+                IconAction(Icons.Rounded.Visibility, label) {
+                    viewModel.unhide(setOf(book.work))
+                }
+            }
+        }
+    }
 }
 
 @Composable

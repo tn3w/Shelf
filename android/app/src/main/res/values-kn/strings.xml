@@ -200,6 +200,15 @@
     <string name="because_you_read">ನೀವು %1$s ಓದಿದ್ದರಿಂದ</string>
     <string name="next_in_series">ನಿಮ್ಮ ಸರಣಿಯಲ್ಲಿ ಮುಂದಿನದು</string>
     <string name="not_for_me">ನನಗಲ್ಲ</string>
+    <string name="show_again">ಮತ್ತೆ ತೋರಿಸಿ</string>
+    <string name="unhide_all">ಎಲ್ಲವನ್ನೂ ಮತ್ತೆ ತೋರಿಸಿ</string>
+    <string name="hidden_books">ಮರೆಮಾಡಿದ ಪುಸ್ತಕಗಳು</string>
+    <string name="hidden_books_hint">ನನಗಲ್ಲ ಎಂದು ಗುರುತಿಸಿದ ಪುಸ್ತಕಗಳು ಶಿಫಾರಸುಗಳು, ಪ್ರಕಾರಗಳು ಮತ್ತು ಇದೇ ರೀತಿಯ ಪುಸ್ತಕಗಳಲ್ಲಿ ಕಾಣಿಸುವುದಿಲ್ಲ. ಹುಡುಕಾಟದಲ್ಲಿ ಅವು ಇನ್ನೂ ಸಿಗುತ್ತವೆ.</string>
+    <string name="review_hidden">ಮರೆಮಾಡಿದ ಪುಸ್ತಕಗಳನ್ನು ನೋಡಿ</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%d ಮರೆಮಾಡಿದ ಪುಸ್ತಕ</item>
+        <item quantity="other">%d ಮರೆಮಾಡಿದ ಪುಸ್ತಕಗಳು</item>
+    </plurals>
     <string name="machine_translated">ಯಂತ್ರ ಅನುವಾದ</string>
     <string name="catalogue_updates">ಕ್ಯಾಟಲಾಗ್ ಅಪ್‌ಡೇಟ್‌ಗಳು</string>
     <string name="catalogue_updates_hint">ಹೊಸ ಕ್ಯಾಟಲಾಗ್ ಪ್ಯಾಕ್‌ಗಳು ಮತ್ತು ಸಣ್ಣ ಅಪ್‌ಡೇಟ್‌ಗಳಿಗಾಗಿ ಪ್ರತಿ ತಿಂಗಳು ಪರಿಶೀಲಿಸಿ.</string>

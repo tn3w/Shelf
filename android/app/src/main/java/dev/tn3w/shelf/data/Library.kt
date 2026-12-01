@@ -1077,6 +1077,9 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
     suspend fun dismiss(work: Int) =
         libraryStore.change { it.copy(dismissed = it.dismissed + work) }
 
+    suspend fun undismiss(works: Set<Int>) =
+        libraryStore.change { it.copy(dismissed = it.dismissed - works) }
+
     suspend fun exportTo(uri: Uri): Boolean {
         val backup = backupOf(state.first(), reading.first())
         return context.writeTo(uri) { writeArchive(it, backup) }

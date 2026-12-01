@@ -213,6 +213,13 @@ class MainViewModel(app: ShelfApp) : ShelfViewModel(app) {
 
     fun openWork(work: Int) = app.open(work)
 
+    val dismissed =
+        library.dismissed.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    fun dismiss(book: Book) {
+        detached { library.dismiss(book.work) }
+    }
+
     fun consumeOpenedWork() = app.consumeOpenedWork()
 
     suspend fun hasText(work: Int) = library.hasFile(library.progressOf(work))
@@ -432,7 +439,9 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
             rail -> if (listening) DockSpace else 0.dp
             else -> DockSpace + if (listening) PlayerSpace else 0.dp
         }
-        CompositionLocalProvider(LocalDock provides dock) {
+        val dismissed by viewModel.dismissed.collectAsStateWithLifecycle()
+        val hiding = remember(dismissed) { Hiding(dismissed, viewModel::dismiss) }
+        CompositionLocalProvider(LocalDock provides dock, LocalHiding provides hiding) {
             Row {
                 if (rail && !hidden) Rail(selected, ::open)
                 SharedTransitionLayout(Modifier.weight(1f)) {

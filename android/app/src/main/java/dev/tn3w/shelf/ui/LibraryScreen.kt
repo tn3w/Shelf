@@ -160,6 +160,7 @@ fun LibraryScreen(navigator: Navigator) {
                 header = {
                     if (showLists) fullBleed { ListsRow(lists, navigator::list) }
                 },
+                curated = false,
             )
         }
     }

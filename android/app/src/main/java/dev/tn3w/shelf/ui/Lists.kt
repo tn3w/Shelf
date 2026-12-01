@@ -76,6 +76,7 @@ fun ListScreen(initialName: String, navigator: Navigator) {
                 "list",
                 navigator::book,
                 header = { fullWidth { ListHeader(name, listed.orEmpty()) } },
+                curated = false,
             )
         }
     }

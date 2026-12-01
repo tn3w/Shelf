@@ -35,6 +35,15 @@ class RecommendTest {
     }
 
     @Test
+    fun popularRowForNewReadersSkipsHidden() {
+        val popular = recommender.rows(emptyList()).single().books.map { it.work }
+        val hidden = popular.take(2).toSet()
+        val rows = recommender.rows(emptyList(), hidden = hidden)
+        assertEquals(RowKind.Popular, rows.single().kind)
+        assertTrue(rows.single().books.none { it.work in hidden })
+    }
+
+    @Test
     fun seriesRowOffersNextUnreadVolume() {
         fun series(hidden: Set<Int>) =
             rows(hidden).works().first { it.first == RowKind.Series }.second

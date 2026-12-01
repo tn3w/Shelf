@@ -59,10 +59,6 @@ class HomeViewModel(app: ShelfApp) : ShelfViewModel(app) {
             .map { it to recommender.popular(12, it.id) }
     }
 
-    fun dismiss(book: Book) {
-        detached { library.dismiss(book.work) }
-    }
-
     fun resumeAudio(entry: Saved) = detached {
         if (app.audiobooks.open(entry.work, entry.title)) app.audiobooks.play()
     }
@@ -79,7 +75,6 @@ fun HomeScreen(navigator: Navigator) {
     val scope = rememberCoroutineScope()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val missing by viewModel.missing.collectAsStateWithLifecycle()
-    fun dismiss(book: Book) = viewModel.dismiss(book)
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val wrapped by viewModel.wrapped.collectAsStateWithLifecycle()
     val reading = saved.orEmpty().filter { it.shelf == Shelf.Reading }
@@ -112,6 +107,7 @@ fun HomeScreen(navigator: Navigator) {
                     "want",
                     navigator::book,
                     onMore = navigator::library,
+                    curated = false,
                 )
             }
         }
@@ -127,7 +123,6 @@ fun HomeScreen(navigator: Navigator) {
                     row.key,
                     navigator::book,
                     onMore = rowMore(row, navigator),
-                    onDismiss = ::dismiss,
                 )
             }
         }

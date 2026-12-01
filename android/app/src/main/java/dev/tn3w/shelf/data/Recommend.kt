@@ -1095,7 +1095,7 @@ class Recommender(
     ): List<HomeRow> {
         val profile = buildProfile(entries, hidden)
         if (profile.clusters.isEmpty()) {
-            return listOf(HomeRow(RowKind.Popular, popular(size)))
+            return listOf(HomeRow(RowKind.Popular, popular(size, hidden = hidden)))
         }
         val random = Random(seed)
         val taken = profile.seen.toMutableSet()
@@ -1188,8 +1188,9 @@ class Recommender(
         limit: Int = 20,
         tag: Int? = null,
         sort: TagSort = TagSort.Popular,
+        hidden: Set<Int> = emptySet(),
     ): List<Book> {
-        val picker = Picker()
+        val picker = Picker(hidden = hidden)
         val works = catalogue.popularWorks(limit * 6, tag)
         val ordered = when (sort) {
             TagSort.Popular -> works

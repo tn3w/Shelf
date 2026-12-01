@@ -201,6 +201,15 @@
     <string name="because_you_read">Omdat je %1$s hebt gelezen</string>
     <string name="next_in_series">Volgende in je reeksen</string>
     <string name="not_for_me">Niets voor mij</string>
+    <string name="show_again">Weer tonen</string>
+    <string name="unhide_all">Alles weer tonen</string>
+    <string name="hidden_books">Verborgen boeken</string>
+    <string name="hidden_books_hint">Boeken die je als Niets voor mij markeert, verschijnen niet meer in aanbevelingen, genres en vergelijkbare boeken. Zoeken vindt ze nog steeds.</string>
+    <string name="review_hidden">Verborgen boeken bekijken</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%d verborgen boek</item>
+        <item quantity="other">%d verborgen boeken</item>
+    </plurals>
     <string name="machine_translated">Machinaal vertaald</string>
     <string name="catalogue_updates">Catalogusupdates</string>
     <string name="catalogue_updates_hint">Maandelijks zoeken naar nieuwe cataloguspakketten en kleine updates.</string>

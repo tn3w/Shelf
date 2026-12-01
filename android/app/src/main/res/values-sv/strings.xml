@@ -188,6 +188,15 @@
     <string name="because_you_read">Eftersom du läste %1$s</string>
     <string name="next_in_series">Nästa i dina serier</string>
     <string name="not_for_me">Inte för mig</string>
+    <string name="show_again">Visa igen</string>
+    <string name="unhide_all">Visa alla igen</string>
+    <string name="hidden_books">Dolda böcker</string>
+    <string name="hidden_books_hint">Böcker som markerats som Inte för mig visas inte i rekommendationer, genrer och liknande böcker. Sökningen hittar dem fortfarande.</string>
+    <string name="review_hidden">Visa dolda böcker</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%d dold bok</item>
+        <item quantity="other">%d dolda böcker</item>
+    </plurals>
     <string name="machine_translated">Maskinöversatt</string>
     <string name="catalogue_updates">Kataloguppdateringar</string>
     <string name="catalogue_updates_hint">Leta varje månad efter nya katalogpaket och små uppdateringar.</string>

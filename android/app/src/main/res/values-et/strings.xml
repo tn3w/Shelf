@@ -188,6 +188,15 @@
     <string name="because_you_read">Kuna lugesid raamatut %1$s</string>
     <string name="next_in_series">Järgmine sinu sarjades</string>
     <string name="not_for_me">Pole minu jaoks</string>
+    <string name="show_again">Näita uuesti</string>
+    <string name="unhide_all">Näita kõiki uuesti</string>
+    <string name="hidden_books">Peidetud raamatud</string>
+    <string name="hidden_books_hint">Raamatud, mille märkisid Pole minu jaoks, ei ilmu soovitustes, žanrites ega sarnastes raamatutes. Otsing leiab need endiselt.</string>
+    <string name="review_hidden">Vaata peidetud raamatuid</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%d peidetud raamat</item>
+        <item quantity="other">%d peidetud raamatut</item>
+    </plurals>
     <string name="machine_translated">Masintõlge</string>
     <string name="catalogue_updates">Kataloogi uuendused</string>
     <string name="catalogue_updates_hint">Kontrolli kord kuus uusi kataloogipakette ja väikesi uuendusi.</string>

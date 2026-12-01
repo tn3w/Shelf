@@ -211,6 +211,16 @@
     <string name="because_you_read">Perché hai letto %1$s</string>
     <string name="next_in_series">Prossimi nelle tue saghe</string>
     <string name="not_for_me">Non fa per me</string>
+    <string name="show_again">Mostra di nuovo</string>
+    <string name="unhide_all">Mostra di nuovo tutti</string>
+    <string name="hidden_books">Libri nascosti</string>
+    <string name="hidden_books_hint">I libri segnati come Non fa per me non compaiono più in consigli, generi e libri simili. La ricerca li trova comunque.</string>
+    <string name="review_hidden">Rivedi i libri nascosti</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%d libro nascosto</item>
+        <item quantity="many">%d libri nascosti</item>
+        <item quantity="other">%d libri nascosti</item>
+    </plurals>
     <string name="machine_translated">Traduzione automatica</string>
     <string name="catalogue_updates">Aggiornamenti del catalogo</string>
     <string name="catalogue_updates_hint">Controlla ogni mese nuovi pacchetti del catalogo e piccoli aggiornamenti.</string>

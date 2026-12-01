@@ -211,6 +211,16 @@
     <string name="because_you_read">Porque você leu %1$s</string>
     <string name="next_in_series">Próximos nas suas séries</string>
     <string name="not_for_me">Não é para mim</string>
+    <string name="show_again">Mostrar de novo</string>
+    <string name="unhide_all">Mostrar todos de novo</string>
+    <string name="hidden_books">Livros ocultos</string>
+    <string name="hidden_books_hint">Livros marcados como Não é para mim não aparecem em recomendações, gêneros e livros parecidos. A busca ainda os encontra.</string>
+    <string name="review_hidden">Ver livros ocultos</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%d livro oculto</item>
+        <item quantity="many">%d livros ocultos</item>
+        <item quantity="other">%d livros ocultos</item>
+    </plurals>
     <string name="machine_translated">Tradução automática</string>
     <string name="catalogue_updates">Atualizações do catálogo</string>
     <string name="catalogue_updates_hint">Verifica mensalmente novos pacotes do catálogo e pequenas atualizações.</string>

@@ -206,6 +206,17 @@
     <string name="because_you_read">Po lekturze: %1$s</string>
     <string name="next_in_series">Dalej w twoich seriach</string>
     <string name="not_for_me">Nie dla mnie</string>
+    <string name="show_again">Pokaż ponownie</string>
+    <string name="unhide_all">Pokaż wszystkie ponownie</string>
+    <string name="hidden_books">Ukryte książki</string>
+    <string name="hidden_books_hint">Książki oznaczone jako Nie dla mnie nie pojawiają się w polecanych, gatunkach ani podobnych książkach. Wyszukiwarka nadal je znajduje.</string>
+    <string name="review_hidden">Przejrzyj ukryte książki</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%d ukryta książka</item>
+        <item quantity="few">%d ukryte książki</item>
+        <item quantity="many">%d ukrytych książek</item>
+        <item quantity="other">%d ukrytej książki</item>
+    </plurals>
     <string name="machine_translated">Przetłumaczone maszynowo</string>
     <string name="catalogue_updates">Aktualizacje katalogu</string>
     <string name="catalogue_updates_hint">Co miesiąc sprawdzaj nowe pakiety katalogu i drobne aktualizacje.</string>
