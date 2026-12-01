@@ -64,6 +64,8 @@ class LibraryViewModel(app: ShelfApp) : ShelfViewModel(app) {
     }
 }
 
+private const val ANY_FILE = "*/*"
+
 @Composable
 fun libraryViewModel() = shelfViewModel(create = ::LibraryViewModel)
 
@@ -143,9 +145,11 @@ fun LibraryScreen(navigator: Navigator) {
         }
         val filtering = query.isNotBlank() || shelf != null || tag != null || onlyReadable
         val showLists = lists.isNotEmpty() && !filtering
-        if (shown?.isEmpty() == true) {
-            val text = if (empty) R.string.library_empty else R.string.no_results
-            EmptyState(Icons.Rounded.CollectionsBookmark, stringResource(text))
+        val noResults = R.string.no_results
+        when {
+            shown?.isEmpty() != true -> Unit
+            empty -> EmptyLibrary(navigator::explore) { picker.launch(arrayOf(ANY_FILE)) }
+            else -> EmptyState(Icons.Rounded.SearchOff, stringResource(noResults))
         }
         if (listView) {
             LibraryList(shown.orEmpty(), navigator, selection) {
@@ -185,6 +189,20 @@ fun LibraryScreen(navigator: Navigator) {
         onList = { chosen -> change { it.copy(libraryList = chosen) } },
         onDismiss = { options = false },
     )
+}
+
+@Composable
+private fun EmptyLibrary(onExplore: () -> Unit, onImport: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        val text = stringResource(R.string.library_empty)
+        EmptyState(Icons.Rounded.CollectionsBookmark, text)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val explore = stringResource(R.string.explore)
+            Pill(explore, kind = PillKind.Line, onClick = onExplore)
+            val importFile = stringResource(R.string.import_book)
+            Pill(importFile, kind = PillKind.Line, onClick = onImport)
+        }
+    }
 }
 
 @Composable
@@ -374,7 +392,7 @@ private fun OwnCover(
     author: String,
     image: Uri?,
     onImage: (Uri) -> Unit,
-) = EditableCover(title, author, onImage) {
+) = EditableCover(title, author, onImage, custom = image != null) {
     if (image == null) return@EditableCover BookCover(preview, 112.dp, lift = 10.dp)
     AsyncImage(
         model = image,

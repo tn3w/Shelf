@@ -162,6 +162,7 @@ class RecommendSeedTest {
         assertTrue(isLocalTitle("Die Therapie", "de"))
         assertTrue(isLocalTitle("Sakrileg", "de"))
         assertFalse(isLocalTitle("The Silent Patient", "de"))
+        assertFalse(isLocalTitle("Um casamento arranjado", "en"))
         assertTrue(isLocalTitle("채식주의자", "ko"))
         assertFalse(isLocalTitle("Catching Fire", "ko"))
         assertTrue(isLocalTitle("The Hobbit", "en"))

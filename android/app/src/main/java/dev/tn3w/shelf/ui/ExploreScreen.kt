@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.LibraryAdd
@@ -302,21 +301,9 @@ private fun GenreTitle(genre: Genre, style: TextStyle) =
 
 @Composable
 fun CardTitle(label: String, count: Int, style: TextStyle) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(top = 4.dp)) {
-            Text(
-                label,
-                style = style,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Hint(pluralStringResource(R.plurals.books, count, count))
-        }
-        Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            null,
-            tint = Look.colors.faint,
-        )
+    Column(Modifier.padding(top = 4.dp)) {
+        Text(label, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Hint(pluralStringResource(R.plurals.books, count, count))
     }
 }
 

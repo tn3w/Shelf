@@ -45,6 +45,7 @@ fun CatalogueSettings() {
             listOf("") + LANGUAGES,
             settings.language,
             installed = installedLanguages(),
+            autoLanguage = language,
         ) { chosen -> update { it.copy(language = chosen) } }
     }
 

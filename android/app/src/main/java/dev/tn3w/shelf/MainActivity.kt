@@ -33,7 +33,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
@@ -116,8 +118,9 @@ private val tabs = listOf(
     Tab(R.string.explore, Icons.Rounded.Explore, ExploreRoute),
     Tab(R.string.search, Icons.Rounded.Search, SearchRoute),
 )
-private val DockSpace = 70.dp
-private val PlayerSpace = 48.dp
+private val BarGap = 12.dp
+private const val SCRIM_ALPHA = 0.94f
+private val SCRIMLESS = listOf(BookRoute::class, SeriesRoute::class, ListRoute::class)
 private val DockShape = RoundedCornerShape(29.dp)
 private val RailWidth = 84.dp
 
@@ -168,6 +171,8 @@ class Navigator(
         controller.navigate(CatalogRoute(id, url, title))
 
     fun library() = tab(LibraryRoute, reselected = false)
+
+    fun explore() = tab(ExploreRoute, reselected = false)
 
     fun back() = stack.popBackStack()
 
@@ -395,7 +400,12 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
     LaunchedEffect(paneEntry) {
         paneEntry?.let { Log.i(TRAIL_TAG, "pane ${screenLog(it)}") }
     }
-    val listening = !hidden && playing != null
+    val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val onHome = entry?.destination?.hasRoute(HomeRoute::class) == true
+    val shownOnHome = onHome && saved.orEmpty().any {
+        it.work == playing?.work && it.shelf == Shelf.Reading
+    }
+    val listening = !hidden && playing != null && !shownOnHome
     val scope = rememberCoroutineScope()
     fun openPlaying() {
         val work = playing?.work ?: return
@@ -434,10 +444,15 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
     ConfirmInstall(viewModel)
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     Box(Modifier.fillMaxSize().windowInsetsPadding(sides)) {
+        var barHeight by remember { mutableStateOf(0.dp) }
+        val density = LocalDensity.current
+        val measured = Modifier.onSizeChanged {
+            barHeight = with(density) { it.height.toDp() } + BarGap
+        }
         val dock = when {
             hidden -> 0.dp
-            rail -> if (listening) DockSpace else 0.dp
-            else -> DockSpace + if (listening) PlayerSpace else 0.dp
+            rail && !listening -> 0.dp
+            else -> barHeight
         }
         val dismissed by viewModel.dismissed.collectAsStateWithLifecycle()
         val hiding = remember(dismissed) { Hiding(dismissed, viewModel::dismiss) }
@@ -457,6 +472,14 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
                 BookPane(controller, pane, width)
             }
         }
+        val glowing = SCRIMLESS.any { entry?.destination?.hasRoute(it) == true }
+        if (!reading && !glowing) {
+            Box(
+                Modifier.fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(Look.colors.paper.copy(alpha = SCRIM_ALPHA)),
+            )
+        }
         val player: @Composable () -> Unit = {
             NowPlaying(viewModel.narrator, viewModel.audiobooks, ::openPlaying)
         }
@@ -465,7 +488,8 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
             return@Box Box(
                 Modifier.align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = 12.dp)
+                    .padding(bottom = BarGap)
+                    .then(measured)
                     .widthIn(max = 420.dp)
                     .floatingBar(),
             ) { player() }
@@ -475,7 +499,7 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
             Modifier.align(Alignment.BottomCenter),
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
-        ) { Dock(selected, ::open, player.takeIf { listening }) }
+        ) { Dock(selected, ::open, player.takeIf { listening }, measured) }
     }
 }
 
@@ -501,8 +525,12 @@ private fun Dock(
     selected: Int,
     onSelect: (Int) -> Unit,
     player: (@Composable () -> Unit)?,
+    measured: Modifier,
 ) {
-    val bar = Modifier.navigationBarsPadding().padding(bottom = 12.dp).floatingBar()
+    val bar = Modifier.navigationBarsPadding()
+        .padding(bottom = BarGap)
+        .then(measured)
+        .floatingBar()
     val content = @Composable {
         DockTabs(selected, onSelect)
         if (player != null) player()

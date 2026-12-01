@@ -119,13 +119,18 @@ fun Modifier.wordSelection(
     }
 }
 
+internal fun barLeft(center: Float, bar: Int, width: Int, margin: Float): Float {
+    val right = width - bar - margin
+    if (right < margin) return maxOf(0f, (width - bar) / 2f)
+    return (center - bar / 2f).coerceIn(margin, right)
+}
+
 private fun Modifier.floating(anchor: Rect, gap: Float) = layout { measurable, limits ->
     val bar = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
     val above = anchor.top - gap - bar.height
     val top = if (above >= 0) above else anchor.bottom + gap
     val y = top.coerceIn(0f, maxOf(0, limits.maxHeight - bar.height).toFloat())
-    val x = (anchor.center.x - bar.width / 2)
-        .coerceIn(0f, maxOf(0, limits.maxWidth - bar.width).toFloat())
+    val x = barLeft(anchor.center.x, bar.width, limits.maxWidth, gap)
     layout(limits.maxWidth, limits.maxHeight) {
         bar.place(x.roundToInt(), y.roundToInt())
     }

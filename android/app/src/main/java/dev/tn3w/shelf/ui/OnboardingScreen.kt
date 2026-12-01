@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -111,7 +113,6 @@ fun OnboardingScreen() {
                     OnboardingVoices(language)
                 }
             }
-            SettingsGroup { OfflineRow(settings, update) }
         }
         Rule()
         if (offline) {
@@ -135,11 +136,15 @@ fun OnboardingScreen() {
 }
 
 @Composable
-private fun ExpandRow(@StringRes title: Int, expanded: Boolean, onToggle: () -> Unit) =
-    SettingRow(stringResource(title), onClick = onToggle) {
-        val icon = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore
-        Icon(icon, null, tint = Look.colors.faint)
-    }
+private fun ExpandRow(
+    @StringRes title: Int,
+    @StringRes summary: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) = SettingRow(stringResource(title), stringResource(summary), onClick = onToggle) {
+    val icon = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore
+    Icon(icon, null, tint = Look.colors.faint)
+}
 
 @Composable
 private fun ExtraPacks(
@@ -149,7 +154,9 @@ private fun ExtraPacks(
     onToggle: (String) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    ExpandRow(R.string.choose_packs, expanded) { expanded = !expanded }
+    ExpandRow(R.string.choose_packs, R.string.choose_packs_hint, expanded) {
+        expanded = !expanded
+    }
     if (!expanded) return
     if (packs == null) return LoadingBar()
     packs
@@ -160,16 +167,29 @@ private fun ExtraPacks(
                 stringResource(PACKS.getValue(info.pack)),
                 size,
                 onClick = { onToggle(info.pack) },
-            ) { Check(info.pack in selected) }
+            ) { PackCheckbox(info.pack in selected) }
         }
 }
+
+@Composable
+private fun PackCheckbox(checked: Boolean) = Checkbox(
+    checked,
+    onCheckedChange = null,
+    colors = CheckboxDefaults.colors(
+        checkedColor = Look.colors.accent,
+        uncheckedColor = Look.colors.faint,
+        checkmarkColor = Look.colors.onAccent,
+    ),
+)
 
 @Composable
 private fun OnboardingVoices(language: String) {
     val usable = usableModels()
     if (usable.isEmpty()) return
     var expanded by rememberSaveable { mutableStateOf(false) }
-    ExpandRow(R.string.voice_models, expanded) { expanded = !expanded }
+    ExpandRow(R.string.voice_models, R.string.voice_models_short, expanded) {
+        expanded = !expanded
+    }
     if (expanded) VoiceModelRows(usable, language, offline = false, showOthers = false)
 }
 
@@ -205,9 +225,9 @@ private fun OnboardingActions(
                 onClick = onSkip,
             )
         }
-        Pill(stringResource(R.string.download), Modifier.weight(1f), enabled = !waiting) {
-            onDownload(pending)
-        }
+        val size = bytes(available.filter { it.pack in pending }.sumOf { it.bytes })
+        val label = stringResource(R.string.download_packs, pending.size, size)
+        Pill(label, Modifier.weight(1f), enabled = !waiting) { onDownload(pending) }
     }
 }
 

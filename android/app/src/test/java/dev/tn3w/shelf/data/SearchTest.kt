@@ -209,4 +209,31 @@ class SearchTest {
             searcher.authors(lookup, job = cancelled)
         }
     }
+
+    @Test
+    fun authorQueryPrefersAuthorsPopularBooksOverTitleMatch() {
+        val people = Searcher(
+            catalogue(
+                listOf(
+                    Fixture(1, "Tolkien", "Ann Writer", score = 6),
+                    Fixture(2, "The Hobbit", "J R R Tolkien", score = 9),
+                    Fixture(3, "The Silmarillion", "J R R Tolkien", score = 8),
+                    Fixture(4, "Unfinished Tales", "Chris Tolkien", score = 2),
+                ),
+            ),
+        )
+        assertEquals(2, people.search("tolkien").first().work)
+        val authors = people.authors(people.lookup("tolkien")).map { it.name }
+        assertEquals(listOf("J R R Tolkien", "Chris Tolkien"), authors)
+    }
+
+    @Test
+    fun rowsSkipBooksShownInEarlierRows() {
+        val first = listOf(Book(1, "One"), Book(2, "Two"))
+        val second = listOf(Book(2, "Two"), Book(3, "Three"))
+        val rows = withoutRepeats(listOf(first, second)).map { row ->
+            row.map { it.work }
+        }
+        assertEquals(listOf(listOf(1, 2), listOf(3)), rows)
+    }
 }

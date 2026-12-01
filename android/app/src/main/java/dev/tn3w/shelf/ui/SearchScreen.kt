@@ -342,8 +342,13 @@ fun SearchField(
                 onChange("")
             }
         } else if (onScan != null) {
-            val label = stringResource(R.string.scan)
-            IconAction(Icons.Rounded.CenterFocusWeak, label, onClick = onScan)
+            Pill(
+                stringResource(R.string.scan),
+                Modifier.padding(end = 4.dp),
+                icon = Icons.Rounded.CenterFocusWeak,
+                kind = PillKind.Bare,
+                onClick = onScan,
+            )
         }
     },
 )

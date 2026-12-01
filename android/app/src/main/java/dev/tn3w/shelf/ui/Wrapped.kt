@@ -3,7 +3,6 @@ package dev.tn3w.shelf.ui
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -154,7 +153,6 @@ private fun Story(recap: Recap, author: Author?, onClose: () -> Unit) {
         progress.animateTo(1f, tween(left, easing = LinearEasing))
         step(1)
     }
-    BackHandler(index > 0) { step(-1) }
     val slide = slides[index.coerceAtMost(slides.lastIndex)]
     val next = stringResource(R.string.next_slide)
     val previous = stringResource(R.string.previous_slide)
@@ -876,6 +874,10 @@ private suspend fun Context.shareImage(image: ImageBitmap, recap: Recap, text: S
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     startActivity(Intent.createChooser(send, null))
 }
+
+private const val RECAP_MIN_PAGES = 100
+
+internal fun Recap.worthShowing() = books.isNotEmpty() || pages >= RECAP_MIN_PAGES
 
 @Composable
 fun WrappedBanner(recap: Recap, onPlay: () -> Unit) {

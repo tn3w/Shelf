@@ -47,6 +47,12 @@ private val HEADING = Regex("h([1-6])")
 private val FRONT_MATTER =
     Regex("(?<!\\p{L})(copyright|colophon|imprint|toc|contents|titlepage)(?!\\p{L})")
 private val WHITESPACE = Regex("\\s+")
+private val CAPTIONED_HEADING = Regex(
+    "^.+?[.!?\"”’)]\\s+((?:chapter|part|book|volume|letter|kapitel|chapitre|" +
+        "cap[ií]tulo|capitolo|hoofdstuk|rozdział|глава)\\b.*)$",
+    RegexOption.IGNORE_CASE,
+)
+private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
 private val NOTE_MARK = Regex("[\\[(]?(\\d{1,3}[a-z]?|[*†‡§]+)[\\])]?")
 private const val JP2_SIGNATURE = "\u0000\u0000\u0000\u000CjP  \r\n\u0087\n"
 private const val CHUNK_SIZE = 1 shl 22
@@ -134,6 +140,7 @@ class TextDocument(
     val sections: List<List<Block>>,
     val chapters: List<Chapter>,
     private val resources: Resources = Resources { null },
+    val cover: String? = null,
 ) : Document {
     fun image(path: String) = runCatching { resources.bytes(path) }.getOrNull()
 
@@ -461,9 +468,16 @@ internal fun decodeText(bytes: ByteArray): String = try {
     String(bytes, WINDOWS_1252)
 }
 
+internal fun chapterLabel(label: String) =
+    CAPTIONED_HEADING.matchEntire(label.trim())?.groupValues?.get(1) ?: label.trim()
+
+fun isSameTitle(first: String, second: String) =
+    first.replace(NOT_WORD, "").equals(second.replace(NOT_WORD, ""), ignoreCase = true)
+
 internal fun assemble(
     parts: List<Pair<String?, List<Block>>>,
     resources: Resources = Resources { null },
+    cover: String? = null,
 ): TextDocument {
     val sections = mutableListOf<List<Block>>()
     val chapters = mutableListOf<Chapter>()
@@ -471,7 +485,7 @@ internal fun assemble(
         title?.takeIf { it.isNotBlank() }?.let { chapters += Chapter(it, sections.size) }
         sections += split(blocks)
     }
-    return TextDocument(sections, chapters, resources)
+    return TextDocument(sections, chapters, resources, cover)
 }
 
 private fun split(blocks: List<Block>): List<List<Block>> {
@@ -684,7 +698,9 @@ private class ZipBook(file: File) : Resources {
         val toc = navs.firstOrNull { it.attr("epub:type") == "toc" } ?: navs.firstOrNull()
         val links = toc?.select("a[href]").orEmpty()
         if (navPath != null && links.isNotEmpty()) {
-            return links.map { target(navPath, it.attr("href")) to it.text() }
+            return links.map {
+                target(navPath, it.attr("href")) to chapterLabel(it.text())
+            }
         }
         val ncx =
             items.firstOrNull { it.attr("media-type") == "application/x-dtbncx+xml" }
@@ -693,7 +709,7 @@ private class ZipBook(file: File) : Resources {
         return xml(ncxPath)?.select("navPoint").orEmpty().map { point ->
             val source = point.selectFirst("content")?.attr("src").orEmpty()
             target(ncxPath, source) to
-                point.selectFirst("navLabel text")?.text().orEmpty()
+                chapterLabel(point.selectFirst("navLabel text")?.text().orEmpty())
         }
     }
 
@@ -729,7 +745,11 @@ private fun noteOf(link: Element, path: String, page: (String) -> Element?): Str
 private fun readEpub(epub: ZipBook, opfPath: String): TextDocument {
     val opf = epub.xml(opfPath) ?: return assemble(emptyList(), epub)
     val manifest = opf.select("manifest > item").associateBy { it.attr("id") }
+    val bookTitle = opf.selectFirst("dc|title")?.text().orEmpty()
     val contents = epub.tableOfContents(manifest.values.toList(), opfPath)
+        .map { (target, label) ->
+            target to label.takeUnless { isSameTitle(it, bookTitle) }
+        }
     val noteFiles = mutableMapOf<String, Element?>()
     fun page(path: String) =
         epub.bytes(path)?.let { Jsoup.parse(it.inputStream(), null, "").body() }
@@ -755,12 +775,24 @@ private fun readEpub(epub: ZipBook, opfPath: String): TextDocument {
             },
         )
     }
-    return assemble(parts, epub)
+    return assemble(parts, epub, coverOf(opf, manifest, opfPath)?.takeIf(epub::has))
+}
+
+private fun coverOf(
+    opf: Element,
+    manifest: Map<String, Element>,
+    opfPath: String,
+): String? {
+    val declared = opf.selectFirst("meta[name=cover]")?.attr("content")
+    val item = declared?.let(manifest::get)
+        ?: manifest.values.firstOrNull { "cover-image" in it.attr("properties") }
+        ?: return null
+    return resolvePath(opfPath, item.attr("href"))
 }
 
 private fun anchoredParts(
     body: Element,
-    entries: List<Pair<String, String>>,
+    entries: List<Pair<String, String?>>,
     imagePath: (String) -> String?,
     noteOf: (Element) -> String?,
 ): List<Pair<String?, List<Block>>> {

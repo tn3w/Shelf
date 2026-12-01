@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 private val SCREEN = Size(1000f, 2000f)
 
@@ -173,5 +174,27 @@ class ReaderTest {
         assertEquals(TextRange(4, 15), movedEdge(selected, start = true, before))
         assertEquals(TextRange(10, 24), movedEdge(selected, start = false, after))
         assertEquals(TextRange(14, 15), movedEdge(selected, start = true, after))
+    }
+
+    @Test
+    fun formatsPercentWithoutStraySpace() {
+        assertEquals("0%", percentText(0f, Locale.US))
+        assertEquals("50%", percentText(0.5f, Locale.US))
+        assertEquals("100%", percentText(2f, Locale.US))
+    }
+
+    @Test
+    fun savesPagesTurnedByHandWhileNarrating() {
+        assertTrue(readerOwnsPage(narrating = true, page = 38, spokenPage = 3))
+        assertTrue(readerOwnsPage(narrating = false, page = 3, spokenPage = 3))
+        assertEquals(false, readerOwnsPage(narrating = true, page = 3, spokenPage = 3))
+    }
+
+    @Test
+    fun keepsSelectionBarOffTheScreenEdge() {
+        assertEquals(20f, barLeft(center = 0f, bar = 300, width = 1000, margin = 20f))
+        assertEquals(680f, barLeft(center = 1000f, bar = 300, width = 1000, margin = 20f))
+        assertEquals(350f, barLeft(center = 500f, bar = 300, width = 1000, margin = 20f))
+        assertEquals(0f, barLeft(center = 0f, bar = 1000, width = 1000, margin = 20f))
     }
 }

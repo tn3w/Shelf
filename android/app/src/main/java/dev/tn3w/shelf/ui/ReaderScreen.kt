@@ -81,6 +81,7 @@ import dev.tn3w.shelf.data.*
 import dev.tn3w.shelf.sourceOf
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 import android.provider.Settings.System as SystemSettings
@@ -90,6 +91,7 @@ private val HEADING_SCALE = mapOf(1 to 1.6f, 2 to 1.4f, 3 to 1.25f, 4 to 1.1f)
 private const val SEARCH_DELAY = 250L
 private const val SPOKEN_ALPHA = 0.22f
 private const val NOTE = "note"
+private val PARAGRAPH_INDENT = 1.5.em
 private val SEARCH_MATCH = Color(0x669575CD)
 
 private data class TextPage(
@@ -238,9 +240,13 @@ class ReaderViewModel(app: ShelfApp, val work: Int, listen: Boolean) :
         return resume
     }
 
-    fun save(progress: Progress, pagesRead: Int) {
+    var spokenPage: Int? = null
+    var cover by mutableStateOf<ByteArray?>(null)
+
+    fun save(progress: Progress, pagesRead: Int, page: Int = progress.page) {
         val narration = narrator.state.value
-        if (narration.playing && narration.work == work) return
+        val narrating = narration.playing && narration.work == work
+        if (!readerOwnsPage(narrating, page, spokenPage)) return
         detached {
             library.saveProgress(work, progress, pagesRead)
             if (pagesRead > 0 && !isHeard()) {
@@ -361,6 +367,12 @@ data class Pace(val seconds: Long = 0, val pages: Int = 0) {
     fun secondsFor(pagesLeft: Int) =
         if (pages < PACE_PAGES) null else seconds * pagesLeft / pages
 }
+
+internal fun percentText(fraction: Float, locale: Locale): String =
+    NumberFormat.getPercentInstance(locale).format(fraction.coerceIn(0f, 1f))
+
+internal fun readerOwnsPage(narrating: Boolean, page: Int, spokenPage: Int?) =
+    !narrating || page != spokenPage
 
 internal fun chapterEnd(starts: List<Int>, page: Int, count: Int) =
     starts.filter { it > page }.minOrNull() ?: count
@@ -526,7 +538,9 @@ private fun OpenFailed(navigator: Navigator) {
 private fun AnnotatedString.Builder.appendBlock(block: Block, layout: PageLayout) {
     val fontSize = layout.style.fontSize.value
     val alignment = if (block.centered) TextAlign.Center else TextAlign.Unspecified
-    withStyle(ParagraphStyle(textAlign = alignment)) {
+    val plain = !block.centered && block.heading == 0
+    val indent = TextIndent(PARAGRAPH_INDENT).takeIf { plain }
+    withStyle(ParagraphStyle(textAlign = alignment, textIndent = indent)) {
         val start = length
         val heading = HEADING_SCALE[block.heading]?.let {
             SpanStyle(fontSize = (fontSize * it).sp, fontWeight = FontWeight.Bold)
@@ -718,6 +732,10 @@ private fun TextReader(
     var position by rememberSaveable(stateSaver = jsonSaver()) {
         mutableStateOf(progress)
     }
+    LaunchedEffect(document) {
+        val path = document.cover ?: return@LaunchedEffect
+        viewModel.cover = withContext(Dispatchers.IO) { document.image(path) }
+    }
 
     BoxWithConstraints(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars),
@@ -774,6 +792,7 @@ private fun TextReader(
             } else {
                 null
             }
+            viewModel.spokenPage = spokenPage
             LaunchedEffect(spokenPage) {
                 spokenPage?.let {
                     if (it != pager.currentPage) pager.animateScrollToPage(it)
@@ -1147,6 +1166,7 @@ private fun PagedReader(state: ReaderState, document: PagedDocument, progress: P
     val spoken = narration.section.takeIf {
         narration.playing && narration.work == state.viewModel.work
     }
+    state.viewModel.spokenPage = spoken
     LaunchedEffect(spoken) {
         spoken?.let { if (it != pager.currentPage) pager.animateScrollToPage(it) }
     }
@@ -1361,7 +1381,7 @@ private fun Pages(
     LaunchedEffect(pager.settledPage) {
         val settled = pager.settledPage
         val read = newPagesRead(previous, settled, furthest)
-        viewModel.save(save(settled), read)
+        viewModel.save(save(settled), read, settled)
         viewModel.settle(forward = settled - previous == 1)
         furthest = maxOf(furthest, settled)
         previous = settled
@@ -1456,12 +1476,7 @@ private fun Pages(
                     onSearch = onSearch,
                     contents = contents,
                     onContents = { showChapters = true },
-                    onListen = onListen?.let { start ->
-                        {
-                            askNotifications()
-                            start()
-                        }
-                    },
+                    onListen = onListen?.let { start -> { askNotifications(start) } },
                     rightToLeft = rightToLeft,
                     onDirection = onDirection,
                 )
@@ -1505,6 +1520,7 @@ private fun Pages(
                 state.title,
                 viewModel.narrator,
                 viewModel.audiobooks,
+                cover = viewModel.cover,
                 onSettings = { state.navigator.settings(SettingsPage.Listening) },
             ) { viewModel.showListen = false }
         }
@@ -1523,13 +1539,32 @@ private fun Modifier.floating(shape: Shape): Modifier {
 }
 
 @Composable
-private fun rememberNotificationRequest(): () -> Unit {
+private fun rememberNotificationRequest(): (() -> Unit) -> Unit {
     val context = LocalContext.current
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var asked by rememberSaveable { mutableStateOf(false) }
     val request = rememberLauncherForActivityResult(RequestPermission()) {}
-    return {
+    pending?.let { then ->
+        ConfirmSheet(
+            stringResource(R.string.notifications_title),
+            stringResource(R.string.notifications_rationale),
+            stringResource(R.string.allow),
+            onDismiss = {
+                pending = null
+                then()
+            },
+            danger = false,
+        ) { request.launch(POST_NOTIFICATIONS) }
+    }
+    return { then ->
         val needed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(POST_NOTIFICATIONS) != PERMISSION_GRANTED
-        if (needed) request.launch(POST_NOTIFICATIONS)
+        if (needed && !asked) {
+            asked = true
+            pending = then
+        } else {
+            then()
+        }
     }
 }
 
@@ -1573,7 +1608,6 @@ private fun ReaderTopBar(
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            state.book?.let { BookCover(it, 24.dp, lift = 0.dp) }
             Text(
                 state.title,
                 Modifier.padding(horizontal = 10.dp),
@@ -1645,8 +1679,9 @@ private fun ReaderBottomBar(
                 IconAction(Icons.Rounded.TextDecrease, smaller) { it(-0.1f) }
             }
             val shown = (dragging?.roundToInt() ?: pager.currentPage) + 1
+            val locale = LocalConfiguration.current.locales[0]
             Hint(
-                stringResource(R.string.page_of, shown, pager.pageCount),
+                percentText(shown.toFloat() / maxOf(1, pager.pageCount), locale),
                 Modifier.weight(1f),
                 textAlign = TextAlign.Center,
             )
@@ -1895,7 +1930,10 @@ private fun SearchResults(
                         Modifier.weight(1f),
                         Look.colors.accent,
                     )
-                    PageNumber(page)
+                    Hint(
+                        stringResource(R.string.page_number, page + 1),
+                        color = Look.colors.faint,
+                    )
                 }
                 Text(
                     snippet(match),

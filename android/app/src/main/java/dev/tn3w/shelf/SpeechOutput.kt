@@ -98,8 +98,7 @@ class TtsOutput(
     )
 
     override val voices = system.mapIndexed { index, voice ->
-        val place = voice.locale.displayCountry.ifBlank { voice.locale.displayLanguage }
-        SpeechVoice(voice.name, "${index + 1} · $place")
+        SpeechVoice(voice.name, "${voice.locale.displayName} ${index + 1}")
     }
 
     override val narrator get() = caster.narrator.id
