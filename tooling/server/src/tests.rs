@@ -632,7 +632,10 @@ async fn pages_render_the_catalogue() {
         english.contains("<h1>English</h1>")
             && english.contains("5 books in English, most read first")
     );
-    assert!(english.contains("<ol class=ranked style=\"counter-reset:rank 0\">") && english.contains("★ 4.5"));
+    assert!(
+        english.contains("<ol class=ranked style=\"counter-reset:rank 0\">")
+            && english.contains("★ 4.5")
+    );
     let first = english.find("Philosopher").unwrap();
     assert!(first < english.find("Dune").unwrap() && english.contains("Foundation"));
 }
