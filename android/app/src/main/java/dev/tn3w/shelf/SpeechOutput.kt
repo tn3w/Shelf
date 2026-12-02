@@ -28,7 +28,9 @@ private const val POLL_MILLIS = 40L
 private const val RETRY_MILLIS = 10L
 private const val PARAGRAPH_PAUSE = 0.25f
 
-data class SpeechVoice(val name: String, val label: String)
+data class SpeechVoice(val name: String, val label: String, val group: String = "") {
+    val title get() = listOf(label, group).filter(String::isNotBlank).joinToString(" · ")
+}
 
 internal fun voiceLabel(id: String) =
     id.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
@@ -98,8 +100,8 @@ class TtsOutput(
     )
 
     override val voices = system.mapIndexed { index, voice ->
-        val place = voice.locale.displayCountry.ifBlank { voice.locale.displayLanguage }
-        SpeechVoice(voice.name, "${index + 1} · $place")
+        val country = voice.locale.displayCountry.ifBlank { voice.locale.displayName }
+        SpeechVoice(voice.name, "${index + 1}", country)
     }
 
     override val narrator get() = caster.narrator.id

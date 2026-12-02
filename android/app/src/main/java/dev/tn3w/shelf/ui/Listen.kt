@@ -3,11 +3,14 @@ package dev.tn3w.shelf.ui
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
-import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -22,7 +25,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -36,6 +46,7 @@ import dev.tn3w.shelf.Narration
 import dev.tn3w.shelf.Narrator
 import dev.tn3w.shelf.Playback
 import dev.tn3w.shelf.R
+import dev.tn3w.shelf.SpeechVoice
 import dev.tn3w.shelf.data.AudioBookmark
 import dev.tn3w.shelf.data.Audiobook
 import dev.tn3w.shelf.data.SLEEP_MINUTES
@@ -67,8 +78,14 @@ fun ListenSheet(
     val picker = rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) audiobooks.attach(work, title, uris)
     }
-    val saved by shelfViewModel().saved.collectAsStateWithLifecycle()
+    val viewModel = shelfViewModel()
+    val saved by viewModel.saved.collectAsStateWithLifecycle()
     val book = remember(saved, work) { saved?.firstOrNull { it.work == work }?.toBook() }
+    val library = viewModel.library
+    val ownCover by produceState<ByteArray?>(null, work) {
+        value = library.ownCover(work)
+    }
+    var menu by rememberSaveable { mutableStateOf(false) }
     CoverTheme(coverTone(book)) {
         Sheet(onDismiss) {
             Column(
@@ -76,7 +93,15 @@ fun ListenSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                book?.let { BookCover(it, 148.dp, lift = 18.dp) }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    book?.let { BookCover(it, 148.dp, lift = 18.dp, image = ownCover) }
+                    IconAction(
+                        Icons.Rounded.MoreVert,
+                        stringResource(R.string.more_options),
+                        Modifier.align(Alignment.TopEnd),
+                        tint = Look.colors.soft,
+                    ) { menu = true }
+                }
                 Header(work, title, state)
                 val failure = if (isAudio) R.string.no_audio else R.string.listen_failed
                 when {
@@ -92,21 +117,33 @@ fun ListenSheet(
 
                     else -> Player(state, playback, isAudio)
                 }
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                    SheetAction(Icons.Rounded.Tune, R.string.voice_settings) {
+            }
+        }
+        if (!menu) return@CoverTheme
+        Sheet({ menu = false }, title, padded = false) {
+            fun choose(action: () -> Unit) {
+                menu = false
+                action()
+            }
+            val settings = stringResource(R.string.voice_settings)
+            OptionRow(settings, icon = Icons.Rounded.Tune) {
+                choose {
+                    onDismiss()
+                    onSettings()
+                }
+            }
+            if (isAudio) {
+                val remove = stringResource(R.string.remove_audiobook)
+                OptionRow(remove, icon = Icons.Rounded.LinkOff) {
+                    choose {
+                        audiobooks.detach(work)
                         onDismiss()
-                        onSettings()
                     }
-                    if (isAudio) {
-                        SheetAction(Icons.Rounded.LinkOff, R.string.remove_audiobook) {
-                            audiobooks.detach(work)
-                            onDismiss()
-                        }
-                    } else {
-                        SheetAction(Icons.Rounded.Headphones, R.string.add_audiobook) {
-                            picker.launch(arrayOf("audio/*"))
-                        }
-                    }
+                }
+            } else {
+                val add = stringResource(R.string.add_audiobook)
+                OptionRow(add, icon = Icons.Rounded.Headphones) {
+                    choose { picker.launch(arrayOf("audio/*")) }
                 }
             }
         }
@@ -115,55 +152,44 @@ fun ListenSheet(
 
 /** What is being read aloud, shown in the dock: tap it to go back into the book. */
 @Composable
-fun NowPlaying(narrator: Narrator, audiobooks: AudiobookPlayer, onOpen: () -> Unit) {
+fun MiniPlayer(narrator: Narrator, audiobooks: AudiobookPlayer, onOpen: () -> Unit) {
     val speech by narrator.state.collectAsStateWithLifecycle()
     val audio by audiobooks.state.collectAsStateWithLifecycle()
-    val isAudio = audio.busy
-    val state = if (isAudio) audio else speech
+    val state = if (audio.busy) audio else speech
     if (!state.busy) return
-    val playback = if (isAudio) audiobooks else narrator
+    val playback = if (audio.busy) audiobooks else narrator
     val saved by shelfViewModel().saved.collectAsStateWithLifecycle()
     val book = remember(saved, state.work) {
         saved?.firstOrNull { it.work == state.work }?.toBook()
     }
-    Row(
-        Modifier.fillMaxWidth()
-            .height(48.dp)
+    val colors = Look.colors
+    val ring by animateColorAsState(if (state.playing) colors.accent else colors.faint)
+    val progress = if (state.count > 0) state.index / state.count.toFloat() else 0f
+    val sweep by animateFloatAsState(progress * 360f)
+    val toggle = if (state.playing) R.string.pause else R.string.play
+    Box(
+        Modifier.size(48.dp)
             .clip(CircleShape)
-            .clickable(onClick = onOpen)
-            .padding(start = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        book?.let { BookCover(it, 26.dp, lift = 0.dp) }
-        Column(Modifier.weight(1f)) {
-            Text(
-                state.title,
-                style = Look.type.label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            .combinedClickable(
+                onClickLabel = stringResource(toggle),
+                onLongClickLabel = stringResource(R.string.open_player),
+                onLongClick = onOpen,
+                onDoubleClick = onOpen,
+                onClick = playback::toggle,
             )
-            if (state.chapter.isNotBlank()) {
-                Text(
-                    state.chapter,
-                    color = Look.colors.soft,
-                    style = Look.type.note,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        val playing = state.playing
-        IconAction(
-            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            stringResource(if (playing) R.string.pause else R.string.play),
-            tint = Look.colors.soft,
-            onClick = playback::toggle,
-        )
-        val stop = stringResource(R.string.stop)
-        val soft = Look.colors.soft
-        IconAction(Icons.Rounded.Close, stop, tint = soft, onClick = playback::stop)
-    }
+            .drawBehind { progressRing(colors.line, ring, sweep) },
+        contentAlignment = Alignment.Center,
+    ) { book?.let { BookCover(it, 20.dp, lift = 0.dp) } }
+}
+
+private fun DrawScope.progressRing(track: Color, ring: Color, sweep: Float) {
+    val stroke = 2.5.dp.toPx()
+    val inset = stroke / 2 + 2.dp.toPx()
+    val topLeft = Offset(inset, inset)
+    val area = Size(size.width - inset * 2, size.height - inset * 2)
+    drawArc(track, 0f, 360f, false, topLeft, area, style = Stroke(stroke))
+    val line = Stroke(stroke, cap = StrokeCap.Round)
+    drawArc(ring, -90f, sweep, false, topLeft, area, style = line)
 }
 
 @Composable
@@ -180,10 +206,6 @@ private fun Header(work: Int, title: String, state: Narration) {
         if (chapter != null) Hint(title, textAlign = TextAlign.Center)
     }
 }
-
-@Composable
-private fun SheetAction(icon: ImageVector, @StringRes label: Int, onClick: () -> Unit) =
-    Pill(stringResource(label), icon = icon, kind = PillKind.Bare, onClick = onClick)
 
 @Composable
 private fun Player(state: Narration, playback: Playback, isAudio: Boolean) {
@@ -245,9 +267,9 @@ private fun Progress(state: Narration, playback: Playback) {
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         val percent = 100 * state.index / maxOf(1, state.count - 1)
-        val left = DateUtils.formatElapsedTime(state.secondsLeft)
-        Hint("$percent %")
-        Hint(stringResource(R.string.time_left, left))
+        val locale = LocalConfiguration.current.locales[0]
+        Hint("$percent%")
+        Hint(stringResource(R.string.time_left, duration(state.secondsLeft, locale)))
     }
 }
 
@@ -324,7 +346,7 @@ private fun Options(state: Narration, playback: Playback) {
         }
         if (voices.isNotEmpty()) {
             val current = voices.firstOrNull { it.name == state.voice }
-            val label = current?.label ?: stringResource(R.string.voice)
+            val label = current?.title ?: stringResource(R.string.voice)
             val icon = Icons.Rounded.RecordVoiceOver
             Tag(label, selected = choosing == Choosing.Voice, icon = icon) {
                 toggle(Choosing.Voice)
@@ -341,9 +363,7 @@ private fun Options(state: Narration, playback: Playback) {
                 playback.setSleep(it)
             }
 
-        Choosing.Voice -> Choices(voices, { it.name == state.voice }, { it.label }) {
-            (playback as? Narrator)?.setVoice(it.name)
-        }
+        Choosing.Voice -> (playback as? Narrator)?.let { VoiceList(voices, state, it) }
 
         Choosing.Bookmarks -> (playback as? AudiobookPlayer)?.let { Bookmarks(state, it) }
 
@@ -466,6 +486,54 @@ private fun <T> Choices(
     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) { options.forEach { Tag(label(it), selected = isSelected(it)) { onSelect(it) } } }
+
+@Composable
+private fun VoiceList(voices: List<SpeechVoice>, state: Narration, narrator: Narrator) {
+    val word = stringResource(R.string.voice)
+    val sample = stringResource(R.string.play)
+    Column(
+        Modifier.fillMaxWidth().surface(Corners.well, Look.colors.sunken).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        voices.groupBy { it.group }.forEach { (group, members) ->
+            if (group.isNotBlank()) {
+                Eyebrow(group, Modifier.padding(start = 10.dp, top = 8.dp, bottom = 4.dp))
+            }
+            members.forEach { voice ->
+                val numbered = voice.label.all(Char::isDigit)
+                val name = if (numbered) "$word ${voice.label}" else voice.label
+                val select = { narrator.setVoice(voice.name) }
+                VoiceRow(name, sample, voice.name == state.voice, select) {
+                    select()
+                    if (!state.playing) narrator.play()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VoiceRow(
+    name: String,
+    sample: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onSample: () -> Unit,
+) {
+    val colors = Look.colors
+    val content = if (selected) colors.paper else colors.ink
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(CircleShape)
+            .background(if (selected) colors.ink else Color.Transparent)
+            .selectable(selected, role = Role.Button, onClick = onSelect)
+            .padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, Modifier.weight(1f), content, style = Look.type.label, maxLines = 1)
+        IconAction(Icons.Rounded.PlayArrow, sample, tint = content, onClick = onSample)
+    }
+}
 
 private fun rateLabel(rate: Float) = "${rate.toString().removeSuffix(".0")}×"
 

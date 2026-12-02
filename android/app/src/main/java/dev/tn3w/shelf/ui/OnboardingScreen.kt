@@ -1,13 +1,9 @@
 package dev.tn3w.shelf.ui
 
-import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -73,6 +69,8 @@ fun OnboardingScreen() {
         ?: !BuildConfig.BUNDLED_CATALOGUE
     val coreDownload = downloads["$language-core"]
     var started by rememberSaveable(language) { mutableStateOf(false) }
+    var voices by rememberSaveable(language) { mutableStateOf(emptyList<String>()) }
+    val pickedVoices = usableModels().filter { it.id in voices }
     fun finish(chosen: String = language) {
         if (chosen != language) viewModel.reload(chosen)
         val now = System.currentTimeMillis()
@@ -100,18 +98,15 @@ fun OnboardingScreen() {
                     viewModel.reload(it)
                 }
             }
-            if (!offline) {
-                SettingsGroup(stringResource(R.string.catalogue)) {
+            SettingsGroup(stringResource(R.string.catalogue)) {
+                if (!offline) {
                     if (required) CoreRow(core, coreDownload)
                     val skip = if (required) "core" else null
-                    ExtraPacks(packs, selected, skip) { pack ->
-                        selected =
-                            if (pack in selected) selected - pack else selected + pack
-                    }
-                    OnboardingVoices(language)
+                    ExtraPacks(packs, selected, skip) { selected = selected.toggled(it) }
+                    OnboardingVoices(language, voices) { voices = it }
                 }
+                OfflineRow(settings, update)
             }
-            SettingsGroup { OfflineRow(settings, update) }
         }
         Rule()
         if (offline) {
@@ -124,22 +119,29 @@ fun OnboardingScreen() {
         OnboardingActions(
             available = packs.orEmpty().filter { it.state == PackState.Available },
             selected = if (required) listOf("core") + selected else selected,
+            voiceBytes = pickedVoices.sumOf { it.size },
             canSkip = !required || core?.state == PackState.Installed,
             waiting = started && coreDownload !is Download.Failed,
             onSkip = { finish() },
         ) { chosen ->
             chosen.forEach { viewModel.downloadPack(language, it) }
+            pickedVoices.forEach(viewModel::downloadModel)
             started = true
         }
     }
 }
 
 @Composable
-private fun ExpandRow(@StringRes title: Int, expanded: Boolean, onToggle: () -> Unit) =
-    SettingRow(stringResource(title), onClick = onToggle) {
-        val icon = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore
-        Icon(icon, null, tint = Look.colors.faint)
+private fun DoneButton(count: Int, total: Long, onClick: () -> Unit) {
+    val selection = pluralStringResource(R.plurals.selected_count, count, count)
+    val label = if (count == 0) {
+        stringResource(R.string.done)
+    } else {
+        stringResource(R.string.done_selection, selection, bytes(total))
     }
+    val modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
+    Pill(label, modifier, onClick = onClick)
+}
 
 @Composable
 private fun ExtraPacks(
@@ -148,35 +150,76 @@ private fun ExtraPacks(
     skip: String?,
     onToggle: (String) -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    ExpandRow(R.string.choose_packs, expanded) { expanded = !expanded }
-    if (!expanded) return
-    if (packs == null) return LoadingBar()
-    packs
+    val extras = packs.orEmpty()
         .filter { it.state == PackState.Available && it.pack != skip }
-        .forEach { info ->
-            val size = if (info.bytes > 0) bytes(info.bytes) else "–"
-            SettingRow(
-                stringResource(PACKS.getValue(info.pack)),
-                size,
-                onClick = { onToggle(info.pack) },
-            ) { Check(info.pack in selected) }
+    val chosen = extras.filter { it.pack in selected }
+    val shown = chosen.ifEmpty { extras }
+    val names = shown.map { stringResource(PACKS.getValue(it.pack)) }
+    val more = if (names.size > 3) "…" else ""
+    val summary = listOfNotNull(
+        names.take(3).joinToString(", ").ifEmpty { null }?.plus(more),
+        shown.sumOf { it.bytes }.takeIf { it > 0 }?.let { bytes(it) },
+    )
+    val title = stringResource(R.string.choose_packs)
+    val count = chosen.size
+    PickSheetRow(title, summary.joinToString(" · "), count, chosen.sumOf { it.bytes }) {
+        if (packs == null) return@PickSheetRow LoadingBar()
+        extras.forEach { info ->
+            val name = stringResource(PACKS.getValue(info.pack))
+            TickRow(name, packSize(info), info.pack in selected) { onToggle(info.pack) }
         }
+    }
 }
 
 @Composable
-private fun OnboardingVoices(language: String) {
+private fun PickSheetRow(
+    title: String,
+    summary: String,
+    count: Int,
+    bytes: Long,
+    rows: @Composable () -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    LinkRow(title, summary) { open = true }
+    if (!open) return
+    Sheet({ open = false }, title, stringResource(R.string.pick_many), padded = false) {
+        rows()
+        DoneButton(count, bytes) { open = false }
+    }
+}
+
+@Composable
+private fun OnboardingVoices(
+    language: String,
+    picked: List<String>,
+    onPick: (List<String>) -> Unit,
+) {
     val usable = usableModels()
     if (usable.isEmpty()) return
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    ExpandRow(R.string.voice_models, expanded) { expanded = !expanded }
-    if (expanded) VoiceModelRows(usable, language, offline = false, showOthers = false)
+    val models = usable.filter { it.id in picked }
+    val labels = models.map { modelLabel(it) }
+    val total = models.sumOf { it.size }
+    val summary = (labels + bytes(total)).joinToString(" · ")
+        .takeIf { models.isNotEmpty() } ?: stringResource(R.string.voice_models_hint)
+    val title = stringResource(R.string.voice_models)
+    PickSheetRow(title, summary, models.size, total) {
+        VoiceModelRows(usable, language, false, showOthers = false, picked, onPick)
+    }
+}
+
+@Composable
+private fun modelLabel(model: Model): String {
+    if (model.kind == "speaker") return stringResource(R.string.model_speaker)
+    val high = model.quality == "high"
+    val quality = if (high) R.string.quality_high else R.string.quality_standard
+    return nativeName(model.language) + " · " + stringResource(quality)
 }
 
 @Composable
 private fun OnboardingActions(
     available: List<PackInfo>,
     selected: List<String>,
+    voiceBytes: Long,
     canSkip: Boolean,
     waiting: Boolean,
     onSkip: () -> Unit,
@@ -196,7 +239,7 @@ private fun OnboardingActions(
                 enabled = !waiting,
             ) { onDownload(available.map { it.pack }) }
         }
-        if (pending.isEmpty()) {
+        if (pending.isEmpty() && voiceBytes == 0L) {
             val next = stringResource(R.string.next)
             return@Row Pill(
                 next,
@@ -205,9 +248,9 @@ private fun OnboardingActions(
                 onClick = onSkip,
             )
         }
-        Pill(stringResource(R.string.download), Modifier.weight(1f), enabled = !waiting) {
-            onDownload(pending)
-        }
+        val size = available.filter { it.pack in pending }.sumOf { it.bytes } + voiceBytes
+        val label = stringResource(R.string.continue_size, bytes(size))
+        Pill(label, Modifier.weight(1f), enabled = !waiting) { onDownload(pending) }
     }
 }
 

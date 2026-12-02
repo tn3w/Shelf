@@ -3,11 +3,9 @@ package dev.tn3w.shelf.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
@@ -74,6 +72,11 @@ fun LibraryScreen(navigator: Navigator) {
     val settings = loadedSettings()
     var query by rememberSaveable { mutableStateOf("") }
     var shelf by rememberSaveable { mutableStateOf<Shelf?>(null) }
+    val requestedShelf by navigator.requestedShelf.collectAsStateWithLifecycle()
+    LaunchedEffect(requestedShelf) {
+        shelf = requestedShelf ?: return@LaunchedEffect
+        navigator.requestedShelf.value = null
+    }
     var tag by rememberSaveable { mutableStateOf<Int?>(null) }
     var onlyReadable by rememberSaveable { mutableStateOf(false) }
     val readable by viewModel.readable.collectAsStateWithLifecycle()
@@ -96,6 +99,7 @@ fun LibraryScreen(navigator: Navigator) {
         uri?.let(viewModel::importFile)
     }
     var addingOwn by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     var options by rememberSaveable { mutableStateOf(false) }
     var addingToList by rememberSaveable { mutableStateOf(false) }
     val selection = rememberSelection()
@@ -115,25 +119,14 @@ fun LibraryScreen(navigator: Navigator) {
                 }
             },
         ) {
-            val soft = Look.colors.soft
-            val online = stringResource(R.string.online_libraries)
-            IconAction(Icons.Rounded.Public, online, tint = soft) {
-                navigator.onlineLibraries()
-            }
-            IconAction(
-                Icons.Rounded.FileOpen, stringResource(R.string.import_book), tint = soft,
-            ) { picker.launch(arrayOf("*/*")) }
-            IconAction(Icons.Rounded.Add, stringResource(R.string.own_book)) {
-                addingOwn = true
+            IconAction(Icons.Rounded.Add, stringResource(R.string.add_books)) {
+                adding = true
             }
         }
         if (!empty) {
             SearchField(query, { query = it }, stringResource(R.string.search_library))
-            val filterActions = @Composable {
-                ReadyButton(onlyReadable) { onlyReadable = it }
-                OptionsButton(tag != null) { options = true }
-            }
-            FilterRow(actions = { filterActions() }) {
+            FilterRow {
+                FilterChip(tag != null || onlyReadable) { options = true }
                 Shelf.entries.forEach { value ->
                     Tag(stringResource(value.label), selected = value == shelf) {
                         shelf = value.takeIf { it != shelf }
@@ -143,9 +136,11 @@ fun LibraryScreen(navigator: Navigator) {
         }
         val filtering = query.isNotBlank() || shelf != null || tag != null || onlyReadable
         val showLists = lists.isNotEmpty() && !filtering
-        if (shown?.isEmpty() == true) {
-            val text = if (empty) R.string.library_empty else R.string.no_results
-            EmptyState(Icons.Rounded.CollectionsBookmark, stringResource(text))
+        if (empty && shown != null) {
+            EmptyLibrary(navigator::explore) { picker.launch(arrayOf("*/*")) }
+        } else if (shown?.isEmpty() == true) {
+            val text = stringResource(R.string.no_results)
+            EmptyState(Icons.Rounded.CollectionsBookmark, text)
         }
         if (listView) {
             LibraryList(shown.orEmpty(), navigator, selection) {
@@ -165,6 +160,14 @@ fun LibraryScreen(navigator: Navigator) {
         }
     }
     if (addingOwn) OwnBookSheet("", navigator) { addingOwn = false }
+    if (adding) {
+        AddBooksSheet(
+            onDismiss = { adding = false },
+            onOnline = navigator::onlineLibraries,
+            onImport = { picker.launch(arrayOf("*/*")) },
+            onOwn = { addingOwn = true },
+        )
+    }
     if (addingToList && selection.active) {
         val chosen = saved.orEmpty().filter { it.work in selection.works }
         ListSheet(
@@ -181,6 +184,8 @@ fun LibraryScreen(navigator: Navigator) {
         genres = genres,
         tag = tag,
         onTag = { chosen -> tag = chosen.takeIf { it != tag } },
+        onlyReadable = onlyReadable,
+        onReadable = { onlyReadable = it },
         list = listView,
         onList = { chosen -> change { it.copy(libraryList = chosen) } },
         onDismiss = { options = false },
@@ -188,32 +193,11 @@ fun LibraryScreen(navigator: Navigator) {
 }
 
 @Composable
-fun ReadyButton(selected: Boolean, onSelect: (Boolean) -> Unit) {
-    val colors = Look.colors
-    IconAction(
-        Icons.Rounded.DownloadDone,
-        stringResource(R.string.ready_to_read),
-        tint = if (selected) colors.accent else colors.soft,
-    ) { onSelect(!selected) }
-}
-
-@Composable
-private fun OptionsButton(active: Boolean, onClick: () -> Unit) {
-    Box {
-        IconAction(
-            Icons.Rounded.Tune,
-            stringResource(R.string.sort_filter),
-            onClick = onClick,
-        )
-        if (!active) return@Box
-        Box(
-            Modifier.align(Alignment.TopEnd)
-                .padding(8.dp)
-                .size(8.dp)
-                .background(Look.colors.accent, CircleShape),
-        )
-    }
-}
+fun ReadyChip(selected: Boolean, onSelect: (Boolean) -> Unit) = Tag(
+    stringResource(R.string.ready_to_read),
+    selected = selected,
+    icon = Icons.Rounded.DownloadDone,
+) { onSelect(!selected) }
 
 @Composable
 private fun LibraryOptions(
@@ -222,39 +206,41 @@ private fun LibraryOptions(
     genres: List<Tag>,
     tag: Int?,
     onTag: (Int) -> Unit,
+    onlyReadable: Boolean,
+    onReadable: (Boolean) -> Unit,
     list: Boolean,
     onList: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) = Sheet(onDismiss, stringResource(R.string.sort_filter)) {
     val sorts = LibrarySort.entries.map { stringResource(it.label) to it }
-    TagGroup(stringResource(R.string.sort), sorts, sort, onSort)
+    ChoiceGroup(stringResource(R.string.sort), sorts, sort, onSort)
+    ReadyChip(onlyReadable, onReadable)
     if (genres.isNotEmpty()) {
         val labels = genres.map { it.label to it.id }
-        TagGroup(stringResource(R.string.genre), labels, tag, onTag)
+        ChoiceGroup(stringResource(R.string.genre), labels, tag, onTag)
     }
     val views = listOf(
         stringResource(R.string.grid_view) to false,
         stringResource(R.string.list_view) to true,
     )
-    TagGroup(stringResource(R.string.view), views, list, onList)
+    ChoiceGroup(stringResource(R.string.view), views, list, onList)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> TagGroup(
-    title: String,
-    options: List<Pair<String, T>>,
-    current: T?,
-    onSelect: (T) -> Unit,
-) {
-    Eyebrow(title, Modifier.padding(top = 6.dp))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        options.forEach { (label, value) ->
-            Tag(label, selected = value == current) { onSelect(value) }
-        }
+private fun AddBooksSheet(
+    onDismiss: () -> Unit,
+    onOnline: () -> Unit,
+    onImport: () -> Unit,
+    onOwn: () -> Unit,
+) = Sheet(onDismiss, stringResource(R.string.add_books), padded = false) {
+    Column {
+        val online = R.string.online_libraries
+        val globe = Icons.Rounded.Public
+        SheetChoice(online, R.string.online_hint, globe, onDismiss, onOnline)
+        val file = Icons.Rounded.FileOpen
+        SheetChoice(R.string.import_book, R.string.import_hint, file, onDismiss, onImport)
+        val own = R.string.own_book
+        SheetChoice(own, R.string.own_book_hint, Icons.Rounded.Add, onDismiss, onOwn)
     }
 }
 
@@ -368,13 +354,29 @@ fun OwnBookSheet(query: String, navigator: Navigator, onDismiss: () -> Unit) {
 }
 
 @Composable
+private fun EmptyLibrary(onExplore: () -> Unit, onImport: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val text = stringResource(R.string.library_empty)
+        EmptyState(Icons.Rounded.CollectionsBookmark, text)
+        val explore = stringResource(R.string.browse_explore)
+        Pill(explore, kind = PillKind.Line, onClick = onExplore)
+        val importFile = stringResource(R.string.import_book)
+        Pill(importFile, kind = PillKind.Line, onClick = onImport)
+    }
+}
+
+@Composable
 private fun OwnCover(
     preview: Book,
     title: String,
     author: String,
     image: Uri?,
     onImage: (Uri) -> Unit,
-) = EditableCover(title, author, onImage) {
+) = EditableCover(title, author, onImage, changing = image != null) {
     if (image == null) return@EditableCover BookCover(preview, 112.dp, lift = 10.dp)
     AsyncImage(
         model = image,

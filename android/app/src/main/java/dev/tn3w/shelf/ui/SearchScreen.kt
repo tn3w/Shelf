@@ -12,10 +12,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -67,7 +65,6 @@ private fun Loaded.results(query: String, filter: SearchFilter, job: Job): Resul
 }
 
 class SearchViewModel(app: ShelfApp) : ShelfViewModel(app) {
-    val trending = catalogueState { recommender.popular(8) }
     val recent = library.recentSearches.asState()
     var results by mutableStateOf<Results?>(null)
     var searched: Any? = null
@@ -95,7 +92,6 @@ fun SearchScreen(navigator: Navigator) {
     val filter = SearchFilter(tag, era?.let(ERAS::get), sort)
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
-    val trending by viewModel.trending.collectAsStateWithLifecycle()
     var addingOwn by rememberSaveable { mutableStateOf(false) }
     val selection = rememberSelection()
 
@@ -129,6 +125,8 @@ fun SearchScreen(navigator: Navigator) {
         .takeIf { query.isNotBlank() }
         .orEmpty()
 
+    val onScan = scan(navigator)
+
     Column(Modifier.padding(top = statusBarHeight()).imePadding()) {
         SelectableTitle(stringResource(R.string.search), selection, navigator)
         SearchField(
@@ -136,7 +134,7 @@ fun SearchScreen(navigator: Navigator) {
             onChange = { query = it },
             hint = stringResource(R.string.search_hint),
             onSubmit = { saveQuery() },
-            onScan = scan(navigator),
+            onScan = onScan,
         )
         val current = viewModel.results
         if (current != null) {
@@ -152,7 +150,8 @@ fun SearchScreen(navigator: Navigator) {
         }
         LazyColumn(contentPadding = PaddingValues(bottom = bottomSpace())) {
             if (current == null) {
-                suggestions(recent.orEmpty(), trending.orEmpty(), { query = it }) {
+                onScan?.let { scanRow(it) }
+                recentSearches(recent.orEmpty(), { query = it }) {
                     viewModel.clearSearches()
                 }
                 return@LazyColumn
@@ -236,6 +235,14 @@ private fun LazyListScope.books(
 }
 
 @Composable
+fun EraChip(era: Int?, onEra: (Int?) -> Unit) = FilterMenuChip(
+    stringResource(R.string.published),
+    ERAS.mapIndexed { index, range -> eraLabel(range) to index },
+    era,
+    onEra,
+)
+
+@Composable
 private fun eraLabel(era: IntRange) = when {
     era.first <= 1 -> stringResource(R.string.before_year, era.last + 1)
     era.last >= 9999 -> stringResource(R.string.since_year, era.first)
@@ -252,20 +259,17 @@ private fun ResultFilters(
     onlyReadable: Boolean,
     onReadable: (Boolean) -> Unit,
 ) {
-    val sorts = ResultSort.entries.map { stringResource(it.label) to it }
-    FilterRow(
-        actions = {
-            ReadyButton(onlyReadable, onReadable)
-            SortMenu(sorts, filter.sort, onSort)
-        },
-    ) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    FilterRow {
+        FilterChip(filter.sort != ResultSort.Relevance || onlyReadable) { open = true }
         if (facets.isNotEmpty()) GenreChip(facets, filter.tag, onTag)
-        FilterMenuChip(
-            stringResource(R.string.published),
-            ERAS.mapIndexed { index, era -> eraLabel(era) to index },
-            filter.era?.let(ERAS::indexOf),
-            onEra,
-        )
+        EraChip(filter.era?.let(ERAS::indexOf), onEra)
+    }
+    if (!open) return
+    Sheet({ open = false }, stringResource(R.string.sort_filter)) {
+        val sorts = ResultSort.entries.map { stringResource(it.label) to it }
+        ChoiceGroup(stringResource(R.string.sort), sorts, filter.sort, onSort)
+        ReadyChip(onlyReadable, onReadable)
     }
 }
 
@@ -348,36 +352,32 @@ fun SearchField(
     },
 )
 
-private fun LazyListScope.suggestions(
+private fun LazyListScope.scanRow(onScan: () -> Unit) = item(key = "scan") {
+    val text = stringResource(R.string.scan_suggestion)
+    IconSuggestionRow(Icons.Rounded.CenterFocusWeak, text, onClick = onScan)
+}
+
+private fun LazyListScope.recentSearches(
     recent: List<String>,
-    trending: List<Book>,
     onQuery: (String) -> Unit,
     onClear: () -> Unit,
 ) {
-    if (recent.isNotEmpty()) {
-        item {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f)) {
-                    SectionHeader(stringResource(R.string.recent))
-                }
-                Pill(
-                    stringResource(R.string.clear),
-                    Modifier.padding(end = 10.dp, bottom = 4.dp),
-                    kind = PillKind.Bare,
-                    onClick = onClear,
-                )
+    if (recent.isEmpty()) return
+    item {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                SectionHeader(stringResource(R.string.recent))
             }
-        }
-        items(recent, key = { "recent-$it" }) {
-            IconSuggestionRow(Icons.Rounded.History, it) { onQuery(it) }
+            Pill(
+                stringResource(R.string.clear),
+                Modifier.padding(end = 10.dp, bottom = 4.dp),
+                kind = PillKind.Bare,
+                onClick = onClear,
+            )
         }
     }
-    if (trending.isEmpty()) return
-    item { SectionHeader(stringResource(R.string.trending)) }
-    items(trending, key = { it.work }) {
-        IconSuggestionRow(Icons.AutoMirrored.Rounded.TrendingUp, it.title) {
-            onQuery(it.title)
-        }
+    items(recent, key = { "recent-$it" }) {
+        IconSuggestionRow(Icons.Rounded.Search, it) { onQuery(it) }
     }
 }
 

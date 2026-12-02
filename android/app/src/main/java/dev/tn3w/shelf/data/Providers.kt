@@ -29,8 +29,10 @@ import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
 import java.net.URI
 import java.net.URLEncoder
+import java.net.UnknownHostException
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -573,4 +575,14 @@ class Sources(private val context: Context) {
             _own.value = next
         }
     }
+}
+
+enum class Unreachable { Offline, Blocked, Down }
+
+private val BLOCKED_CODES = setOf(403, 451)
+
+fun unreachable(error: Throwable?) = when {
+    error is HttpException && error.code in BLOCKED_CODES -> Unreachable.Blocked
+    error is UnknownHostException || error is ConnectException -> Unreachable.Offline
+    else -> Unreachable.Down
 }

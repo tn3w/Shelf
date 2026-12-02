@@ -129,6 +129,18 @@ private fun SheetHeader(
 }
 
 @Composable
+fun SheetChoice(
+    @StringRes title: Int,
+    @StringRes hint: Int,
+    icon: ImageVector,
+    onDismiss: () -> Unit,
+    action: () -> Unit,
+) = SettingRow(stringResource(title), stringResource(hint), icon, onClick = {
+    onDismiss()
+    action()
+})
+
+@Composable
 fun SheetButtons(content: @Composable RowScope.() -> Unit) = Row(
     Modifier.fillMaxWidth().padding(top = 6.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),

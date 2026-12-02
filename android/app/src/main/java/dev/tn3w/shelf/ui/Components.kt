@@ -17,8 +17,6 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -194,6 +192,7 @@ fun BookCover(
     modifier: Modifier = Modifier,
     sharedKey: String? = null,
     lift: Dp = 3.dp,
+    image: Any? = null,
 ) {
     val settings = loadedSettings()
     val colors = Look.colors
@@ -224,6 +223,7 @@ fun BookCover(
     ) {
         if (settings == null) return@BoxWithConstraints
         val own = chosen?.let(library::coverModel)
+            ?: image
             ?: library.coverFile(book).takeIf { book.isLocal && book.cover != 0 }
         if (own != null && !failed) {
             AsyncImage(
@@ -413,11 +413,8 @@ fun SectionHeader(title: String, subtitle: String? = null, onMore: (() -> Unit)?
             subtitle?.let { Hint(it, Modifier.padding(top = 2.dp)) }
         }
         if (onMore != null) {
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                stringResource(R.string.show_all),
-                tint = Look.colors.faint,
-            )
+            val label = stringResource(R.string.show_all)
+            Pill(label, kind = PillKind.Bare, onClick = onMore)
         }
     }
 }
@@ -507,6 +504,7 @@ fun BookTile(
     shared: Boolean = true,
     onDismiss: ((Book) -> Unit)? = null,
     selection: Selection? = null,
+    detail: String = book.author,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
     val showMenu = onDismiss?.let { { menu = true } }
@@ -525,11 +523,11 @@ fun BookTile(
             book.title,
             Modifier.padding(top = 10.dp),
             style = Look.type.label,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            book.author,
+            detail,
             color = Look.colors.soft,
             style = Look.type.note,
             maxLines = 1,
@@ -702,23 +700,18 @@ fun EditableCover(
     onPicked: (Uri) -> Unit,
     modifier: Modifier = Modifier,
     choices: CoverChoices? = null,
+    changing: Boolean = choices != null,
     cover: @Composable () -> Unit,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    Box(
-        modifier.clickable(onClickLabel = stringResource(R.string.choose_cover)) {
-            choosing =
-                true
-        },
-    ) {
-        cover()
+    val label = if (changing) R.string.change_cover else R.string.add_cover
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.align(Alignment.BottomEnd)
-                .padding(8.dp)
-                .size(30.dp)
-                .surface(CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.AddPhotoAlternate, null, Modifier.size(16.dp)) }
+            Modifier.clickable(onClickLabel = stringResource(R.string.choose_cover)) {
+                choosing = true
+            },
+        ) { cover() }
+        Pill(stringResource(label), kind = PillKind.Bare) { choosing = true }
     }
     if (choosing) CoverSheet(title, author, choices, { choosing = false }, onPicked)
 }
@@ -829,22 +822,40 @@ private fun coverSearchUri(title: String, author: String): Uri {
 }
 
 @Composable
-fun FilterRow(
-    actions: @Composable RowScope.() -> Unit = {},
-    chips: @Composable RowScope.() -> Unit,
+fun FilterRow(chips: @Composable RowScope.() -> Unit) = Row(
+    Modifier.fillMaxWidth()
+        .padding(bottom = 4.dp)
+        .horizontalScroll(rememberScrollState())
+        .padding(horizontal = ScreenPadding),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    content = chips,
+)
+
+@Composable
+fun FilterChip(active: Boolean, onClick: () -> Unit) = Tag(
+    stringResource(R.string.filter),
+    selected = active,
+    icon = Icons.Rounded.Tune,
+    onClick = onClick,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> ChoiceGroup(
+    title: String,
+    options: List<Pair<String, T>>,
+    current: T?,
+    onSelect: (T) -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(end = 10.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Eyebrow(title, Modifier.padding(top = 6.dp))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            Modifier.weight(1f)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = ScreenPadding),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            content = chips,
-        )
-        actions()
+        options.forEach { (label, value) ->
+            Tag(label, selected = value == current) { onSelect(value) }
+        }
     }
 }
 
@@ -865,10 +876,11 @@ fun <T : Any> FilterMenuChip(
 }
 
 @Composable
-fun <T> SortMenu(options: List<Pair<String, T>>, current: T, onSelect: (T) -> Unit) {
+fun <T> SortChip(options: List<Pair<String, T>>, current: T, onSelect: (T) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val label = options.firstOrNull { it.second == current }?.first.orEmpty()
+    Tag(label, selected = true, icon = Icons.Rounded.ExpandMore) { open = true }
     val title = stringResource(R.string.sort)
-    IconAction(Icons.AutoMirrored.Rounded.Sort, title) { open = true }
     if (open) OptionSheet(title, options, current, { open = false }, onSelect = onSelect)
 }
 
@@ -990,9 +1002,13 @@ private fun LazyGridScope.bookTiles(
     onOpen: (Book, String) -> Unit,
     selection: Selection? = null,
     onDismiss: ((Book) -> Unit)? = null,
+    detail: (Book) -> String = Book::author,
 ) = items(books, key = { it.work }) {
     val modifier = Modifier.fillMaxWidth().animateItem()
-    BookTile(it, origin, onOpen, modifier, onDismiss = onDismiss, selection = selection)
+    BookTile(
+        it, origin, onOpen, modifier,
+        onDismiss = onDismiss, selection = selection, detail = detail(it),
+    )
 }
 
 @Composable
@@ -1051,7 +1067,9 @@ private fun LazyGridScope.groupedTiles(
             }
         }
         val shown = group.books.filterNot { it.work in hiding.works }
-        bookTiles(shown, origin, onOpen, onDismiss = hiding.hide)
+        bookTiles(shown, origin, onOpen, onDismiss = hiding.hide) {
+            if (it.year > 0) "${it.year}" else ""
+        }
     }
     footer()
 }

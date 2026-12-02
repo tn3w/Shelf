@@ -11,6 +11,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,8 +38,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.TextStyle
 
-private val HOME_TAGS =
-    listOf("fantasy", "mystery", "classics", "science-fiction", "romance")
 private val Flame = Color(0xFFF08A1C)
 private val HeroHeight = 196.dp
 
@@ -50,14 +49,11 @@ class HomeViewModel(app: ShelfApp) : ShelfViewModel(app) {
         .asState()
     val missing = catalogueState { catalogue.workCount == 0 }
     val wrapped = combine(library.saved, library.activity, dates()) { saved, pages, day ->
-        wrappedYear(day)?.let { recapOf(it, saved, pages) }?.takeUnless { it.isEmpty }
+        wrappedYear(day)?.let { recapOf(it, saved, pages) }?.takeIf { it.showsRecap(day) }
     }.asState()
     val habit = library.habit.asState()
+    val hasRead = library.activity.map { it.isNotEmpty() }.asState()
     val progress = library.progress.asState()
-    val genres = catalogueState {
-        HOME_TAGS.mapNotNull { catalogue.tagBySlug[it] }
-            .map { it to recommender.popular(12, it.id) }
-    }
 
     fun resumeAudio(entry: Saved) = detached {
         if (app.audiobooks.open(entry.work, entry.title)) app.audiobooks.play()
@@ -71,14 +67,16 @@ fun HomeScreen(navigator: Navigator) {
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val habit by viewModel.habit.collectAsStateWithLifecycle()
+    val hasRead by viewModel.hasRead.collectAsStateWithLifecycle()
     val settings = loadedSettings() ?: Settings()
     val scope = rememberCoroutineScope()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val missing by viewModel.missing.collectAsStateWithLifecycle()
-    val genres by viewModel.genres.collectAsStateWithLifecycle()
     val wrapped by viewModel.wrapped.collectAsStateWithLifecycle()
     val reading = saved.orEmpty().filter { it.shelf == Shelf.Reading }
     val want = saved.orEmpty().filter { it.shelf == Shelf.Want }.map { it.toBook() }
+    val homeRows = personalRows(rows.orEmpty())
+    val uniqueRows = withoutRepeats(listOf(want) + homeRows.map { it.books }).drop(1)
     fun resume(entry: Saved) = scope.launch {
         if (library.hasFile(progress?.get(entry.work))) {
             navigator.reader(entry.work, listen = library.isListening(entry.work))
@@ -93,11 +91,16 @@ fun HomeScreen(navigator: Navigator) {
         if (reading.isNotEmpty()) {
             item { ContinueReading(reading, progress.orEmpty(), ::resume) }
         }
-        habit?.takeIf { settings.dailyGoal > 0 }?.let {
-            item { HabitCard(it, navigator::stats) }
-        }
-        wrapped?.let { recap ->
-            item { WrappedBanner(recap) { navigator.wrapped(recap.year) } }
+        val streak = habit?.takeIf { settings.dailyGoal > 0 && hasRead == true }
+        val recap = wrapped
+        when {
+            recap != null -> item {
+                WrappedBanner(recap, { navigator.wrapped(recap.year) }) {
+                    streak?.let { RecapStreak(it, navigator::stats) }
+                }
+            }
+
+            streak != null -> item { HabitCard(streak, navigator::stats) }
         }
         if (want.isNotEmpty()) {
             item {
@@ -106,7 +109,7 @@ fun HomeScreen(navigator: Navigator) {
                     want,
                     "want",
                     navigator::book,
-                    onMore = navigator::library,
+                    onMore = { navigator.library(Shelf.Want) },
                     curated = false,
                 )
             }
@@ -115,25 +118,15 @@ fun HomeScreen(navigator: Navigator) {
             item { NoCatalogue { navigator.settings(SettingsPage.Catalogue) } }
             return@LazyColumn
         }
-        rows.orEmpty().filter { it.books.isNotEmpty() }.forEach { row ->
+        homeRows.zip(uniqueRows).forEach { (row, books) ->
+            if (books.isEmpty()) return@forEach
             item(key = row.key) {
                 BookSection(
                     rowTitle(row),
-                    row.books,
+                    books,
                     row.key,
                     navigator::book,
                     onMore = rowMore(row, navigator),
-                )
-            }
-        }
-        genres.orEmpty().forEach { (tag, books) ->
-            item(key = tag.slug) {
-                BookSection(
-                    tag.label,
-                    books,
-                    tag.slug,
-                    navigator::book,
-                    onMore = { navigator.tag(tag.id) },
                 )
             }
         }
@@ -151,10 +144,6 @@ private fun HomeTitle(navigator: Navigator) {
             Eyebrow(dateLabel(LocalDate.now()))
             Text(stringResource(R.string.home), style = Look.type.display)
         }
-        IconAction(
-            Icons.Rounded.Insights, stringResource(R.string.stats),
-            tint = Look.colors.soft, onClick = navigator::stats,
-        )
         IconAction(
             Icons.Rounded.Tune, stringResource(R.string.settings),
             tint = Look.colors.soft,
@@ -233,6 +222,11 @@ private fun ContinueCard(book: Book, progress: Float?, onOpen: () -> Unit) {
     }
 }
 
+internal fun personalRows(rows: List<HomeRow>): List<HomeRow> {
+    val personal = rows.filter { it.kind != RowKind.Popular }
+    return personal.ifEmpty { rows }
+}
+
 @Composable
 private fun rowTitle(row: HomeRow) = when (row.kind) {
     RowKind.Series -> stringResource(R.string.next_in_series)
@@ -260,13 +254,6 @@ private fun rowMore(row: HomeRow, navigator: Navigator): (() -> Unit)? = when {
 
 @Composable
 private fun HabitCard(habit: Habit, onOpen: () -> Unit) {
-    val fraction by animateFloatAsState(
-        (habit.today.toFloat() / habit.goal).coerceIn(0f, 1f),
-        spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow,
-        ),
-    )
     Column(
         Modifier.fillMaxWidth()
             .padding(horizontal = ScreenPadding)
@@ -276,18 +263,50 @@ private fun HabitCard(habit: Habit, onOpen: () -> Unit) {
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StreakFlame(habit)
-            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                StreakCount(habit.streak)
-                Hint(habitMessage(habit))
-            }
-            Box(contentAlignment = Alignment.Center) {
-                Ring(fraction, size = 46.dp, color = flame())
-                Text("${habit.today}", style = Look.type.label)
+        StreakHeader(habit)
+        WeekRow(habit)
+    }
+}
+
+@Composable
+private fun StreakHeader(habit: Habit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        StreakFlame(habit)
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            StreakCount(habit.streak)
+            Hint(habitMessage(habit))
+        }
+        Icon(
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = stringResource(R.string.stats),
+            tint = Look.colors.faint,
+        )
+    }
+}
+
+@Composable
+private fun RecapStreak(habit: Habit, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(top = 12.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onOpen)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.LocalFireDepartment, null, Modifier.size(18.dp), flame())
+        Text(
+            pluralStringResource(R.plurals.day_streak, habit.streak, habit.streak),
+            Modifier.weight(1f),
+            style = Look.type.label,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            habit.week.forEach { pages ->
+                val done = pages >= habit.goal
+                val fill = if (done) flame() else Look.colors.line
+                Box(Modifier.size(7.dp).background(fill, CircleShape))
             }
         }
-        WeekRow(habit)
     }
 }
 

@@ -344,6 +344,17 @@ class Catalogue(val language: String, val segments: List<Segment>, val ranks: Ra
         return result.toIntArray()
     }
 
+    fun genreWorks(tags: List<Int>, era: IntRange? = null): IntArray {
+        val result = MutableIntList()
+        segments.forEach { segment ->
+            val locals = tags.flatMap { segment.tagWorks(it).asList() }
+                .distinct()
+                .filter { era == null || segment.facts(it).year in era }
+            visibleWorks(segment, locals.toIntArray()).forEach(result::add)
+        }
+        return result.toIntArray()
+    }
+
     fun popularWorks(limit: Int, tag: Int? = null) =
         if (tag == null) topOfAll(limit) else topWorks(tagWorks(tag), limit)
 

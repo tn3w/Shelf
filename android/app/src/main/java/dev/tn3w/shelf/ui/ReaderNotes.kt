@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
 
 private const val WASH_ALPHA = 0.4f
 private val BAR_GAP = 20.dp
+private val BAR_EDGE = 12.dp
 private val HANDLE_TOUCH = 40.dp
 private val HANDLE_DOT = 16.dp
 
@@ -119,17 +120,18 @@ fun Modifier.wordSelection(
     }
 }
 
-private fun Modifier.floating(anchor: Rect, gap: Float) = layout { measurable, limits ->
-    val bar = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
-    val above = anchor.top - gap - bar.height
-    val top = if (above >= 0) above else anchor.bottom + gap
-    val y = top.coerceIn(0f, maxOf(0, limits.maxHeight - bar.height).toFloat())
-    val x = (anchor.center.x - bar.width / 2)
-        .coerceIn(0f, maxOf(0, limits.maxWidth - bar.width).toFloat())
-    layout(limits.maxWidth, limits.maxHeight) {
-        bar.place(x.roundToInt(), y.roundToInt())
+private fun Modifier.floating(anchor: Rect, gap: Float, edge: Float) =
+    layout { measurable, limits ->
+        val bar = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
+        val above = anchor.top - gap - bar.height
+        val top = if (above >= 0) above else anchor.bottom + gap
+        val y = top.coerceIn(0f, maxOf(0, limits.maxHeight - bar.height).toFloat())
+        val x = (anchor.center.x - bar.width / 2)
+            .coerceIn(edge, maxOf(edge, limits.maxWidth - bar.width - edge))
+        layout(limits.maxWidth, limits.maxHeight) {
+            bar.place(x.roundToInt(), y.roundToInt())
+        }
     }
-}
 
 @Composable
 fun SelectionHandle(cursor: Rect, onMove: (Offset, settled: Boolean) -> Unit) {
@@ -169,8 +171,9 @@ fun SelectionBar(
     onDefine: (() -> Unit)?,
 ) {
     val gap = with(LocalDensity.current) { BAR_GAP.toPx() }
+    val edge = with(LocalDensity.current) { BAR_EDGE.toPx() }
     val lift = if (Look.colors.plain) 0.dp else 12.dp
-    Box(Modifier.fillMaxSize().floating(anchor, gap)) {
+    Box(Modifier.fillMaxSize().floating(anchor, gap, edge)) {
         Row(
             Modifier.shadow(lift, CircleShape)
                 .surface(CircleShape)

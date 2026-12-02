@@ -179,6 +179,8 @@ internal fun LibraryState.withPlaced(book: Book, shelf: Shelf?, now: Long): Libr
     return copy(entries = others, removed = removed + (book.work to now))
 }
 
+internal fun shelfOnRead(shelf: Shelf) = if (shelf == Shelf.Want) Shelf.Reading else shelf
+
 internal fun placed(book: Book, shelf: Shelf, previous: Saved?, now: Long): Saved {
     val dated = previous?.dated()
     val rereading = shelf == Shelf.Reading && previous?.shelf != Shelf.Reading
@@ -287,6 +289,7 @@ data class Settings(
     val characterVoices: Boolean = true,
     val skipSilence: Boolean = false,
     val volumeBoost: Boolean = false,
+    val supportAsked: Boolean = false,
     val readerBrightness: Float? = null,
     val offline: Boolean = false,
     val onlineCovers: Boolean = true,
@@ -1017,6 +1020,16 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
         readingStore.change { it.withProgress(work, progress, pagesRead) }
 
     suspend fun isListening(work: Int) = work in reading.first().listening
+
+    suspend fun ownCover(work: Int) = withContext(Dispatchers.IO) {
+        progressOf(work)?.let { epubCover(bookFile(it.file)) }
+    }
+
+    suspend fun startReading(work: Int) {
+        val entry = saved.first().firstOrNull { it.work == work } ?: return
+        val shelf = shelfOnRead(entry.shelf)
+        if (shelf != entry.shelf) place(entry.toBook(), shelf)
+    }
 
     suspend fun switchListening(from: Int?, to: Int?) =
         readingStore.change { it.listeningSwitched(from, to) }

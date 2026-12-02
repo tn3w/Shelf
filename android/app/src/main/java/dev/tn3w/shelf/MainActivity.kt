@@ -32,11 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -117,7 +117,6 @@ private val tabs = listOf(
     Tab(R.string.search, Icons.Rounded.Search, SearchRoute),
 )
 private val DockSpace = 70.dp
-private val PlayerSpace = 48.dp
 private val DockShape = RoundedCornerShape(29.dp)
 private val RailWidth = 84.dp
 
@@ -127,6 +126,8 @@ class Navigator(
     private val stack: NavHostController = controller,
     private val onTab: (Any) -> Unit = {},
 ) {
+    val requestedShelf = MutableStateFlow<Shelf?>(null)
+
     fun book(book: Book, origin: String) = books.navigate(BookRoute(book.work, origin))
 
     fun bookPage(book: Book, origin: String) = bookPage(book.work, origin)
@@ -167,7 +168,12 @@ class Navigator(
     fun catalog(id: String, url: String = "", title: String = "") =
         controller.navigate(CatalogRoute(id, url, title))
 
-    fun library() = tab(LibraryRoute, reselected = false)
+    fun library(shelf: Shelf? = null) {
+        requestedShelf.value = shelf
+        tab(LibraryRoute, reselected = false)
+    }
+
+    fun explore() = tab(ExploreRoute, reselected = false)
 
     fun back() = stack.popBackStack()
 
@@ -395,6 +401,7 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
     LaunchedEffect(paneEntry) {
         paneEntry?.let { Log.i(TRAIL_TAG, "pane ${screenLog(it)}") }
     }
+    val saved by viewModel.saved.collectAsStateWithLifecycle()
     val listening = !hidden && playing != null
     val scope = rememberCoroutineScope()
     fun openPlaying() {
@@ -432,13 +439,17 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
     UpdatePrompt(viewModel)
     OpenFile(viewModel, navigator)
     ConfirmInstall(viewModel)
+    SupportPrompt(saved, settings) {
+        viewModel.updateSettings { it.copy(supportAsked = true) }
+    }
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     Box(Modifier.fillMaxSize().windowInsetsPadding(sides)) {
-        val dock = when {
-            hidden -> 0.dp
-            rail -> if (listening) DockSpace else 0.dp
-            else -> DockSpace + if (listening) PlayerSpace else 0.dp
+        val density = LocalDensity.current
+        var barHeight by remember { mutableStateOf(DockSpace) }
+        val measured = Modifier.onSizeChanged {
+            barHeight = with(density) { it.height.toDp() }
         }
+        val dock = if (hidden || (rail && !listening)) 0.dp else barHeight
         val dismissed by viewModel.dismissed.collectAsStateWithLifecycle()
         val hiding = remember(dismissed) { Hiding(dismissed, viewModel::dismiss) }
         CompositionLocalProvider(LocalDock provides dock, LocalHiding provides hiding) {
@@ -458,15 +469,15 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
             }
         }
         val player: @Composable () -> Unit = {
-            NowPlaying(viewModel.narrator, viewModel.audiobooks, ::openPlaying)
+            MiniPlayer(viewModel.narrator, viewModel.audiobooks, ::openPlaying)
         }
         if (rail) {
             if (!listening) return@Box
             return@Box Box(
                 Modifier.align(Alignment.BottomCenter)
                     .navigationBarsPadding()
+                    .then(measured)
                     .padding(bottom = 12.dp)
-                    .widthIn(max = 420.dp)
                     .floatingBar(),
             ) { player() }
         }
@@ -475,7 +486,9 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
             Modifier.align(Alignment.BottomCenter),
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
-        ) { Dock(selected, ::open, player.takeIf { listening }) }
+        ) {
+            Dock(selected, ::open, player.takeIf { listening }, measured)
+        }
     }
 }
 
@@ -501,28 +514,28 @@ private fun Dock(
     selected: Int,
     onSelect: (Int) -> Unit,
     player: (@Composable () -> Unit)?,
-) {
-    val bar = Modifier.navigationBarsPadding().padding(bottom = 12.dp).floatingBar()
-    val content = @Composable {
-        DockTabs(selected, onSelect)
-        if (player != null) player()
-    }
-    Layout(content, bar) { measurables, _ ->
-        val tabs = measurables.first().measure(Constraints())
-        val sameWidth = Constraints.fixedWidth(tabs.width)
-        val playing = measurables.getOrNull(1)?.measure(sameWidth)
-        val top = playing?.height ?: 0
-
-        layout(tabs.width, top + tabs.height) {
-            playing?.place(0, 0)
-            tabs.place(0, top)
-        }
-    }
-}
+    measured: Modifier,
+) = Box(
+    Modifier.navigationBarsPadding()
+        .then(measured)
+        .padding(bottom = 12.dp)
+        .floatingBar(),
+) { DockTabs(selected, onSelect, player) }
 
 @Composable
-private fun DockTabs(selected: Int, onSelect: (Int) -> Unit) {
+private fun DockTabs(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    player: (@Composable () -> Unit)?,
+) {
+    var shownPlayer by remember { mutableStateOf(player) }
+    if (player != null) shownPlayer = player
     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        AnimatedVisibility(
+            player != null,
+            enter = expandHorizontally() + fadeIn(),
+            exit = shrinkHorizontally() + fadeOut(),
+        ) { shownPlayer?.invoke() }
         tabs.forEachIndexed { index, tab ->
             val chosen = index == selected
             val (fill, content) = tabColors(chosen)
@@ -611,10 +624,10 @@ private fun Routes(controller: NavHostController, navigator: Navigator) {
         predictivePopEnterTransition = { enter },
         predictivePopExitTransition = { exit },
     ) {
-        screen<HomeRoute> { HomeScreen(navigator) }
-        screen<LibraryRoute> { LibraryScreen(navigator) }
-        screen<ExploreRoute> { ExploreScreen(navigator) }
-        screen<SearchRoute> { SearchScreen(navigator) }
+        screen<HomeRoute>(scrim = true) { HomeScreen(navigator) }
+        screen<LibraryRoute>(scrim = true) { LibraryScreen(navigator) }
+        screen<ExploreRoute>(scrim = true) { ExploreScreen(navigator) }
+        screen<SearchRoute>(scrim = true) { SearchScreen(navigator) }
         screen<BookRoute> {
             val route = it.toRoute<BookRoute>()
             BookScreen(route.work, route.origin, navigator)
@@ -643,12 +656,23 @@ private fun Routes(controller: NavHostController, navigator: Navigator) {
 }
 
 private inline fun <reified T : Any> NavGraphBuilder.screen(
+    scrim: Boolean = false,
     noinline content: @Composable (NavBackStackEntry) -> Unit,
 ) = composable<T> { entry ->
     CompositionLocalProvider(LocalAnimatedScope provides this) {
-        Box(Modifier.fillMaxSize().background(Look.colors.paper)) { content(entry) }
+        Box(Modifier.fillMaxSize().background(Look.colors.paper)) {
+            content(entry)
+            if (scrim) StatusScrim()
+        }
     }
 }
+
+@Composable
+private fun StatusScrim() = Box(
+    Modifier.fillMaxWidth()
+        .windowInsetsTopHeight(WindowInsets.statusBars)
+        .background(Look.colors.paper),
+)
 
 val sharedCover = MutableStateFlow<Uri?>(null)
 

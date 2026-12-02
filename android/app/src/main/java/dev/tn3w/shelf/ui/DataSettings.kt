@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.*
@@ -35,10 +36,20 @@ fun DataSettings() {
     SettingsGroup(
         stringResource(R.string.watch_folder), stringResource(R.string.watch_folder_hint),
     ) { WatchFolderRow() }
-    SettingsGroup(stringResource(R.string.csv), stringResource(R.string.csv_hint)) {
-        CsvRows()
+    SettingsGroup(stringResource(R.string.import_export)) {
+        CsvImportRow()
+        ExportRow()
     }
-    SettingsGroup(stringResource(R.string.notes), stringResource(R.string.notes_hint)) {
+}
+
+@Composable
+private fun ExportRow() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val hint = stringResource(R.string.export_as_hint)
+    ActionRow(R.string.export_as, Icons.Rounded.Upload, hint) { open = true }
+    if (!open) return
+    Sheet({ open = false }, stringResource(R.string.export_as), padded = false) {
+        CsvExportRow()
         NotesRows()
     }
 }
@@ -120,7 +131,7 @@ private fun FolderRow(@StringRes title: Int, folder: String, choose: (Uri?) -> U
         uri?.let(choose)
     }
     val summary = folder.ifEmpty { null }?.let(::folderName)
-        ?: stringResource(R.string.auto_backup_off)
+        ?: stringResource(R.string.off)
     SettingRow(stringResource(title), summary, onClick = { picker.launch(null) }) {
         Toggle(folder.isNotEmpty(), { on ->
             if (on) picker.launch(null) else choose(null)
@@ -154,7 +165,7 @@ private fun <I> FileRow(
 }
 
 @Composable
-private fun CsvRows() {
+private fun CsvImportRow() {
     val viewModel = settingsViewModel()
     val progress by viewModel.csvProgress.collectAsStateWithLifecycle()
     val report by viewModel.csvReport.collectAsStateWithLifecycle()
@@ -165,9 +176,16 @@ private fun CsvRows() {
     val importStatus =
         progress?.let { stringResource(R.string.csv_progress, (it * 100).toInt()) }
             ?: csvStatus
+            ?: stringResource(R.string.import_from_hint)
     ActionRow(
-        R.string.csv_import, Icons.Rounded.Download, importStatus, progress != null,
+        R.string.import_from, Icons.Rounded.Download, importStatus, progress != null,
     ) { import.launch(arrayOf("*/*")) }
+    report?.let { CsvReportDialog(it, viewModel::dismissCsvReport) }
+}
+
+@Composable
+private fun CsvExportRow() {
+    val viewModel = settingsViewModel()
     FileRow(
         R.string.csv_export,
         SettingsAction.CsvExport,
@@ -178,7 +196,6 @@ private fun CsvRows() {
         R.string.export_failed,
         viewModel.library::exportCsv,
     )
-    report?.let { CsvReportDialog(it, viewModel::dismissCsvReport) }
 }
 
 @Composable

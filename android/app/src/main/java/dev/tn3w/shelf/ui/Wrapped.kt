@@ -3,14 +3,12 @@ package dev.tn3w.shelf.ui
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -98,6 +96,11 @@ private fun slidesOf(recap: Recap) = Slide.entries.filter {
     }
 }
 
+private const val MIN_RECAP_DAYS = 3
+
+internal fun Recap.showsRecap(today: LocalDate) =
+    wrappedYear(today) == year && pages > 0 && readingDays >= MIN_RECAP_DAYS
+
 class WrappedViewModel(app: ShelfApp, year: Int) : ShelfViewModel(app) {
     val recap = combine(library.saved, library.activity, loaded, ::Triple)
         .map { (saved, activity, current) -> recapState(saved, activity, current, year) }
@@ -138,7 +141,9 @@ private fun LightBars() {
 private fun Story(recap: Recap, author: Author?, onClose: () -> Unit) {
     val slides = remember(recap) { slidesOf(recap) }
     var index by rememberSaveable { mutableIntStateOf(0) }
-    var paused by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf(false) }
+    var stopped by rememberSaveable { mutableStateOf(false) }
+    val paused = held || stopped
     val reduced = LocalReducedMotion.current
     val progress = remember(index) { Animatable(0f) }
     val last = index >= slides.lastIndex
@@ -154,7 +159,6 @@ private fun Story(recap: Recap, author: Author?, onClose: () -> Unit) {
         progress.animateTo(1f, tween(left, easing = LinearEasing))
         step(1)
     }
-    BackHandler(index > 0) { step(-1) }
     val slide = slides[index.coerceAtMost(slides.lastIndex)]
     val next = stringResource(R.string.next_slide)
     val previous = stringResource(R.string.previous_slide)
@@ -176,9 +180,9 @@ private fun Story(recap: Recap, author: Author?, onClose: () -> Unit) {
             .pointerInput(slides) {
                 detectTapGestures(
                     onPress = {
-                        paused = true
+                        held = true
                         tryAwaitRelease()
-                        paused = false
+                        held = false
                     },
                     onTap = { step(if (it.x < size.width / 3) -1 else 1) },
                 )
@@ -193,9 +197,20 @@ private fun Story(recap: Recap, author: Author?, onClose: () -> Unit) {
                 SlideContent(it, recap, author, onClose)
             }
         }
-        StoryBar(slides.size, index, progress.value, onClose)
+        StoryBar(slides.size, index, progress.value, stopped, onClose) {
+            stopped = !stopped
+        }
+        if (index == 0) StoryHint(Modifier.align(Alignment.BottomCenter))
     }
 }
+
+@Composable
+private fun StoryHint(modifier: Modifier) = Text(
+    stringResource(R.string.recap_hint),
+    modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp),
+    color = White.copy(alpha = 0.7f),
+    style = Look.type.note,
+)
 
 private fun slideTransition(reduced: Boolean) = if (reduced) {
     EnterTransition.None togetherWith ExitTransition.None
@@ -204,7 +219,14 @@ private fun slideTransition(reduced: Boolean) = if (reduced) {
 }
 
 @Composable
-private fun StoryBar(count: Int, index: Int, progress: Float, onClose: () -> Unit) {
+private fun StoryBar(
+    count: Int,
+    index: Int,
+    progress: Float,
+    stopped: Boolean,
+    onClose: () -> Unit,
+    onPause: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
@@ -221,6 +243,12 @@ private fun StoryBar(count: Int, index: Int, progress: Float, onClose: () -> Uni
                 StorySegment(filled, Modifier.weight(1f))
             }
         }
+        IconAction(
+            if (stopped) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+            stringResource(if (stopped) R.string.play else R.string.pause),
+            tint = White,
+            onClick = onPause,
+        )
         IconAction(
             Icons.Rounded.Close, stringResource(R.string.close),
             tint = White, onClick = onClose,
@@ -385,7 +413,7 @@ private fun IntroSlide(recap: Recap, books: List<Book>) {
                     ),
                 ),
         )
-        SlideColumn(Arrangement.Bottom) {
+        SlideColumn(if (books.isEmpty()) Arrangement.Center else Arrangement.Bottom) {
             Kicker(stringResource(R.string.year_in_books))
             Headline("${recap.year}", 1, YearStyle)
             Caption(stringResource(R.string.wrapped_intro), 2, White.copy(alpha = 0.85f))
@@ -878,41 +906,41 @@ private suspend fun Context.shareImage(image: ImageBitmap, recap: Recap, text: S
 }
 
 @Composable
-fun WrappedBanner(recap: Recap, onPlay: () -> Unit) {
+fun WrappedBanner(recap: Recap, onPlay: () -> Unit, corner: @Composable () -> Unit = {}) {
     val books = remember(recap) { recap.allBooks.reversed().take(3).map { it.toBook() } }
-    Box(
-        Modifier.fillMaxWidth()
-            .padding(horizontal = ScreenPadding)
-            .padding(top = 16.dp)
-            .clip(Corners.card)
-            .clickable(onClick = onPlay),
-    ) {
-        Row(
-            Modifier.background(Slide.Intro.brush).padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    CoverTheme(coverTone(books.firstOrNull())) {
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = ScreenPadding)
+                .padding(top = 16.dp)
+                .tintedCard(onPlay)
+                .padding(20.dp),
         ) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                Text(
-                    stringResource(R.string.wrapped_banner, recap.year),
-                    style = Look.type.heading,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
-                    color = White,
-                )
-                Text(
-                    stringResource(R.string.wrapped_banner_text),
-                    style = Look.type.body,
-                    color = White.copy(alpha = 0.85f),
-                )
-                Icon(
-                    Icons.Rounded.PlayCircle,
-                    null,
-                    tint = Gold,
-                    modifier = Modifier.padding(top = 8.dp).size(40.dp),
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BannerText(recap, Modifier.weight(1f))
+                if (books.isNotEmpty()) BannerCovers(books)
             }
-            if (books.isNotEmpty()) BannerCovers(books)
+            corner()
         }
+    }
+}
+
+@Composable
+private fun BannerText(recap: Recap, modifier: Modifier) {
+    Column(modifier, Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.wrapped_banner, recap.year),
+            style = Look.type.heading,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Serif,
+        )
+        Hint(stringResource(R.string.wrapped_banner_text))
+        Icon(
+            Icons.Rounded.PlayCircle,
+            null,
+            tint = Look.colors.accent,
+            modifier = Modifier.padding(top = 8.dp).size(40.dp),
+        )
     }
 }
 

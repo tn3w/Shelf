@@ -82,9 +82,14 @@ fun StatsScreen(navigator: Navigator) {
             }
             return@LazyColumn
         }
-        item { WrappedBanner(current) { navigator.wrapped(year) } }
-        item { SectionHeader(stringResource(R.string.month_by_month)) }
-        item { MonthSection(current) }
+        item { Totals(current) }
+        if (current.showsRecap(LocalDate.now())) {
+            item { WrappedBanner(current, onPlay = { navigator.wrapped(year) }) }
+        }
+        if (current.months.count { it.pages > 0 || it.allBooks.isNotEmpty() } > 1) {
+            item { SectionHeader(stringResource(R.string.month_by_month)) }
+            item { MonthSection(current) }
+        }
         if (current.genres.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.genres)) }
             item { GenreBars(current.genres) }
@@ -92,6 +97,19 @@ fun StatsScreen(navigator: Navigator) {
         if (current.books.isNotEmpty()) readingLog(current, navigator)
         item { Spacer(Modifier.height(24.dp)) }
     }
+}
+
+@Composable
+private fun Totals(recap: Recap) {
+    val books = recap.allBooks.size
+    val details = listOf(
+        pluralStringResource(R.plurals.pages_count, recap.pages, recap.pages),
+        stringResource(R.string.longest_streak_value, recap.longestStreak),
+    )
+    SectionHeader(
+        pluralStringResource(R.plurals.books, books, books),
+        details.joinToString(" · "),
+    )
 }
 
 private fun LazyListScope.readingLog(recap: Recap, navigator: Navigator) {

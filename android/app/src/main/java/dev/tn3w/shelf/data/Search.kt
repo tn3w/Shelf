@@ -358,7 +358,7 @@ class Searcher(private val catalogue: Catalogue) {
             bonus += COMBO
         }
         if (authorHits == query.size && titleHits < query.size) {
-            bonus += AUTHOR * confidence
+            bonus += AUTHOR
         }
         return bonus
     }
@@ -501,6 +501,10 @@ class Searcher(private val catalogue: Catalogue) {
             .map { (head + it).joinToString(" ") }
     }
 
+    private fun bestPopularity(segment: Segment, author: AuthorRecord) = catalogue
+        .visibleWorks(segment, author.works)
+        .maxOfOrNull(catalogue::popularity) ?: 0.0
+
     fun authors(lookup: Lookup, limit: Int = 3, job: Job? = null): List<Author> {
         if (lookup.tokens.isEmpty()) return emptyList()
         val perToken = lookup.matches.map { tokenMatches ->
@@ -511,15 +515,17 @@ class Searcher(private val catalogue: Catalogue) {
                     texts.flatMap { text ->
                         val slots = segment.term(text)?.authorSlots ?: IntArray(0)
                         slots.take(AUTHOR_LIMIT).map(segment::author)
+                            .map { it to bestPopularity(segment, it) }
                     }
                 }
-                .associate { it.number to Author(it.number, it.name) }
+                .associateBy { it.first.number }
         }
         val common =
             perToken.map { it.keys }.reduce { left, right -> left intersect right }
         return common
             .mapNotNull { perToken.first()[it] }
-            .sortedBy { author -> tokenize(author.name).size }
+            .sortedByDescending { it.second }
             .take(limit)
+            .map { (author) -> Author(author.number, author.name) }
     }
 }

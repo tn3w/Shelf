@@ -519,6 +519,7 @@ pub struct Authors {
     entries: Vec<AuthorEntry>,
     library: HashMap<u32, AuthorEntry>,
     twins: HashMap<u32, u32>,
+    local: HashMap<u32, String>,
 }
 
 pub struct Author<'a> {
@@ -534,11 +535,16 @@ impl Authors {
             .or_else(|| self.library.get(&id))
             .filter(|entry| entry.length > 0)?;
         let start = entry.start as usize;
-        let name = &self.names[start..start + entry.length as usize];
+        let stored = &self.names[start..start + entry.length as usize];
+        let name = self.local.get(&id).map_or(stored, String::as_str);
         Some(Author {
             name,
             birth: entry.birth,
         })
+    }
+
+    pub fn localize(&mut self, names: HashMap<u32, String>) {
+        self.local = names;
     }
 
     pub fn canonical(&self, mut id: u32) -> u32 {

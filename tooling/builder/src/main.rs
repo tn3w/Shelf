@@ -1117,6 +1117,10 @@ fn main() {
             .as_ref()
             .map_or(&[][..], |state| state.aliases.as_slice());
         let aliases = libraries::aliases(known, &renamed[language], &books);
+        let local = enrichment
+            .wikidata
+            .author_names(LANGUAGES[language], &authors);
+        authors.localize(local);
         let job = Job {
             language,
             month: &month,

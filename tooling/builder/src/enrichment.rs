@@ -1,3 +1,4 @@
+use crate::catalog;
 use crate::dumps::{self, Authors, Book};
 use crate::libraries::{SYNTHETIC, clean, match_key, normalized_name, writer_key};
 use crate::tags;
@@ -32,6 +33,7 @@ pub struct WikidataSeries {
 pub struct Wikidata {
     pub works: HashMap<u32, WikidataWork>,
     pub authors: HashMap<u32, Vec<String>>,
+    pub author_labels: HashMap<u32, Vec<(String, String)>>,
 }
 
 #[derive(Default)]
@@ -145,9 +147,13 @@ impl Wikidata {
                 linked.gutenberg.push(number);
             }
         });
+        let mut author_labels: HashMap<u32, Vec<(String, String)>> = HashMap::new();
         rows(&directory.join("label.tsv"), |item, text, language| {
+            let label = (language.to_string(), clean(text));
             if let Some(linked) = items.get_mut(&item) {
-                linked.labels.push((language.to_string(), clean(text)));
+                linked.labels.push(label);
+            } else if authors.contains_key(&item) {
+                author_labels.entry(item).or_default().push(label);
             }
         });
         rows(&directory.join("subject.tsv"), |item, text, _| {
@@ -181,8 +187,10 @@ impl Wikidata {
         for (item, people) in authors {
             let mut known = vec![format!("wikidata:Q{item}")];
             known.extend(ids.remove(&item).unwrap_or_default());
+            let labels = author_labels.remove(&item).unwrap_or_default();
             for author in people {
                 wikidata.authors.insert(author, known.clone());
+                wikidata.author_labels.insert(author, labels.clone());
             }
         }
         eprintln!(
@@ -191,6 +199,22 @@ impl Wikidata {
             wikidata.authors.len()
         );
         wikidata
+    }
+
+    pub fn author_names(&self, language: &str, known: &Authors) -> HashMap<u32, String> {
+        let mut names = HashMap::new();
+        for (&author, labels) in &self.author_labels {
+            let label = labels.iter().find(|(code, _)| code == language);
+            let Some(((_, label), current)) = label.zip(known.get(author)) else {
+                continue;
+            };
+            let name = normalized_name(label);
+            let latin = catalog::is_mostly_latin(&name);
+            if !name.is_empty() && latin == catalog::is_mostly_latin(current.name) {
+                names.insert(author, name);
+            }
+        }
+        names
     }
 
     /// Adds the themes a work's Wikidata main subjects and genres name to its book.
@@ -368,7 +392,9 @@ mod tests {
                 "label",
                 entity(170583, "\"高慢と偏見\"@ja")
                     + &entity(170583, "\"Stolz\"@de")
-                    + &entity(99, "\"Stolz (Ausgabe)\"@de"),
+                    + &entity(99, "\"Stolz (Ausgabe)\"@de")
+                    + &entity(36322, "\"Jane Austen\"@en")
+                    + &entity(36322, "\"ジェーン・オースティン\"@ja"),
             ),
             ("viaf", entity(36322, "\"102333412\"")),
             (
@@ -398,6 +424,16 @@ mod tests {
         assert_eq!(
             wikidata.authors[&21594],
             ["wikidata:Q36322", "viaf:102333412"]
+        );
+        let mut authors = Authors::default();
+        authors.add(21594, "Joana Austen");
+        let english = wikidata.author_names("en", &authors);
+        assert_eq!(english[&21594], "Jane Austen");
+        assert!(wikidata.author_names("ja", &authors).is_empty());
+        authors.localize(english);
+        assert_eq!(
+            authors.get(21594).map(|author| author.name),
+            Some("Jane Austen")
         );
         let vampires = tags::themes_of(["Vampires"]);
         let mut books = vec![Book {

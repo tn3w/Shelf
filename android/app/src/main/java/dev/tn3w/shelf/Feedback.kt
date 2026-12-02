@@ -64,13 +64,9 @@ private val PRIVATE_PATTERNS = listOf(
     Regex("""\b\d{1,3}(?:\.\d{1,3}){3}\b""") to "<ip>",
 )
 
-enum class FeedbackKind(
-    val subject: String,
-    @param:StringRes val title: Int,
-    @param:StringRes val hint: Int,
-) {
-    Feature("feature request", R.string.suggest_feature, R.string.feature_hint),
-    Problem("bug report", R.string.report_problem, R.string.problem_hint),
+enum class FeedbackKind(val subject: String, @param:StringRes val hint: Int) {
+    Feature("feature request", R.string.feature_hint),
+    Problem("bug report", R.string.problem_hint),
 }
 
 object Feedback {

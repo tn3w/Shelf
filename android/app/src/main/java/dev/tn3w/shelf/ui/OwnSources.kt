@@ -92,34 +92,98 @@ class SourcesViewModel(app: ShelfApp) : ShelfViewModel(app) {
 private fun sourcesViewModel() = shelfViewModel(create = ::SourcesViewModel)
 
 @Composable
-fun OwnSourceRows(settings: Settings, update: SettingsUpdate, enabled: Boolean) {
+private fun importStatus(imported: Result<Imported>?) = imported?.fold(
+    onSuccess = {
+        val (added, total) = it.added.size to it.total
+        pluralStringResource(R.plurals.free_books_imported, total, added, total)
+    },
+    onFailure = { stringResource(R.string.import_failed) },
+)
+
+private enum class NewSource { Library, Own }
+
+@Composable
+fun AddSourceRow() {
+    val viewModel = sourcesViewModel()
+    val libraries = shelfViewModel(create = ::LibrariesViewModel)
+    val imported by viewModel.imported.collectAsStateWithLifecycle()
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf<NewSource?>(null) }
+    val importer = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+        uri?.let(viewModel::import)
+    }
+
+    ActionRow(R.string.add_source, Icons.Rounded.Add, importStatus(imported)) {
+        choosing = true
+    }
+    if (choosing) {
+        SourceChoices(
+            onDismiss = { choosing = false },
+            onLibrary = { adding = NewSource.Library },
+            onOwn = { adding = NewSource.Own },
+            onFile = { importer.launch(SOURCE_TYPES) },
+        )
+    }
+    when (adding) {
+        NewSource.Library -> CatalogDialog(
+            Catalog("", ""),
+            isNew = true,
+            onDismiss = { adding = null },
+            onRemove = {},
+            onSave = libraries::save,
+        )
+
+        NewSource.Own -> RecipeEditor(STARTER_RECIPE) { adding = null }
+
+        null -> Unit
+    }
+}
+
+@Composable
+private fun SourceChoices(
+    onDismiss: () -> Unit,
+    onLibrary: () -> Unit,
+    onOwn: () -> Unit,
+    onFile: () -> Unit,
+) = Sheet(onDismiss, stringResource(R.string.add_source), padded = false) {
+    Column {
+        val add = Icons.Rounded.Add
+        val library = R.string.add_source_library
+        SheetChoice(library, R.string.add_source_library_hint, add, onDismiss, onLibrary)
+        val own = R.string.provider_own
+        SheetChoice(own, R.string.add_source_own_hint, add, onDismiss, onOwn)
+        val file = Icons.Rounded.FileOpen
+        val fileHint = R.string.add_source_file_hint
+        SheetChoice(R.string.add_source_file, fileHint, file, onDismiss, onFile)
+    }
+}
+
+@Composable
+fun AdvancedSourcesRow(settings: Settings, update: SettingsUpdate, enabled: Boolean) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val title = stringResource(R.string.advanced)
+    LinkRow(title, stringResource(R.string.advanced_sources_hint)) { open = true }
+    if (!open) return
+    val hint = stringResource(R.string.free_books_own_hint)
+    Sheet({ open = false }, title, hint, padded = false) {
+        OwnSourceRows(settings, update, enabled)
+    }
+}
+
+@Composable
+private fun OwnSourceRows(settings: Settings, update: SettingsUpdate, enabled: Boolean) {
     val viewModel = sourcesViewModel()
     val recipes by viewModel.sources.own.collectAsStateWithLifecycle()
-    val imported by viewModel.imported.collectAsStateWithLifecycle()
     val exportFailed by viewModel.exportFailed.collectAsStateWithLifecycle()
     var editing by rememberSaveable(stateSaver = jsonSaver<Recipe?>()) {
         mutableStateOf(null)
     }
-    val importer = rememberLauncherForActivityResult(OpenDocument()) { uri ->
-        uri?.let(viewModel::import)
-    }
     val exporter = rememberLauncherForActivityResult(CreateDocument("application/json")) {
         it?.let(viewModel::export)
     }
-    val status = imported?.fold(
-        onSuccess = {
-            val (added, total) = it.added.size to it.total
-            pluralStringResource(R.plurals.free_books_imported, total, added, total)
-        },
-        onFailure = { stringResource(R.string.import_failed) },
-    )
 
     recipes.forEach { recipe ->
         ProviderSwitch(Provider(recipe), settings, update, enabled) { editing = recipe }
-    }
-    ActionRow(R.string.free_books_add, Icons.Rounded.Add) { editing = STARTER_RECIPE }
-    ActionRow(R.string.free_books_import, Icons.Rounded.FileOpen, status) {
-        importer.launch(SOURCE_TYPES)
     }
     if (recipes.isNotEmpty()) {
         val secrets = recipes.any { it.headers.isNotEmpty() }

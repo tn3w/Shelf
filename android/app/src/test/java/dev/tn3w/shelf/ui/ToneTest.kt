@@ -16,11 +16,6 @@ class ToneTest {
     private fun cover(vararg areas: Pair<Int, Int>) =
         areas.flatMap { (color, pixels) -> List(pixels) { color } }.toIntArray()
 
-    private fun hueDistance(first: Int, second: Int): Float {
-        val apart = kotlin.math.abs(hslOf(first).hue - hslOf(second).hue)
-        return minOf(apart, 360 - apart)
-    }
-
     private fun hues() = (0 until 360 step 15).map { hsl(it.toFloat(), 0.8f, 0.5f) }
 
     @Test

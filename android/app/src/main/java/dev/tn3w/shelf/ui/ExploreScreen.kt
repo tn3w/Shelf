@@ -5,19 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
@@ -36,18 +32,14 @@ import dev.tn3w.shelf.SimilarRoute
 import dev.tn3w.shelf.data.*
 import kotlinx.coroutines.flow.*
 import kotlin.math.abs
-import kotlin.math.max
 
-private const val STARTS = 3
 private const val SIMILAR_LIMIT = 40
 private const val WISH_LIMIT = 90
 private const val FAN_POOL = 24
 private const val HERO_FAN = 5
 private const val CARD_FAN = 3
-private val DISLIKED = 1..2
 private val HeroCover = 84.dp
 val CardCover = 56.dp
-private val StartCover = 64.dp
 
 private val SECTIONS = listOf(
     "audience" to R.string.audience,
@@ -55,32 +47,13 @@ private val SECTIONS = listOf(
     "topic" to R.string.topics,
 )
 private const val THEME_CHIPS = 24
-
-data class Start(val name: String, val route: SimilarRoute, val book: Book)
-
-private fun Loaded.starts(saved: List<Saved>): List<Start> {
-    val recent = saved
-        .filter { it.shelf in setOf(Shelf.Reading, Shelf.Read) && it.rating !in DISLIKED }
-        .sortedByDescending { max(it.updated, it.added) }
-    val counts = recent.groupingBy { it.author }.eachCount()
-    return recent
-        .distinctBy { it.author }
-        .asSequence()
-        .mapNotNull { entry ->
-            seedBook(entry.work)?.let { startOf(it, counts.getValue(entry.author)) }
-        }
-        .take(STARTS)
-        .toList()
-}
-
-private fun startOf(book: Book, count: Int): Start {
-    val author = book.authors.firstOrNull()
-    if (author == null || author.number <= 0 || count < 2) {
-        return Start(book.title, SimilarRoute(SimilarKind.Books, listOf(book.work)), book)
-    }
-    val route = SimilarRoute(SimilarKind.Writer, listOf(author.number), author.name)
-    return Start(author.name, route, book)
-}
+private const val GENRE_TILES = 6
+private val SUBGENRES = mapOf(
+    "romance" to listOf("contemporary-romance", "historical-romance", "regency-romance"),
+    "fantasy" to listOf("epic-fantasy", "urban-fantasy"),
+    "science-fiction" to listOf("space-opera", "dystopian"),
+    "mystery" to listOf("crime", "thriller", "cozy-mystery"),
+)
 
 private fun Loaded.seedOf(route: SimilarRoute): Pair<String, RecommendSeed>? {
     if (route.kind == SimilarKind.Writer) {
@@ -99,24 +72,38 @@ private fun Loaded.seedOf(route: SimilarRoute): Pair<String, RecommendSeed>? {
     }
 }
 
-data class Genre(val tag: Tag, val books: List<Book>, val count: Int)
+data class Genre(
+    val tag: Tag,
+    val books: List<Book>,
+    val count: Int,
+    val parts: List<Tag> = emptyList(),
+)
+
+internal fun parentGenres(tags: List<Tag>): List<Tag> {
+    val folded = SUBGENRES.values.flatten().toSet()
+    return tags.filter { it.slug !in folded }
+}
+
+private fun Loaded.partsOf(tag: Tag) = SUBGENRES[tag.slug].orEmpty()
+    .mapNotNull { catalogue.tagBySlug[it] }
+    .filter { catalogue.tagCount(it.id) > 0 }
 
 private fun Loaded.genres(tags: List<Tag>): List<Genre> {
     val shown = mutableSetOf<Int>()
     return tags.map { tag ->
-        val books = recommender.popular(FAN_POOL, tag.id)
+        val parts = partsOf(tag)
+        val ids = parts.map { it.id }
+        val books = recommender.popular(FAN_POOL, tag.id, parts = ids)
             .asSequence()
             .filter { shown.add(it.work) }
             .take(HERO_FAN)
             .toList()
-        Genre(tag, books, catalogue.tagCount(tag.id))
+        val count = catalogue.genreWorks(listOf(tag.id) + ids).size
+        Genre(tag, books, count, parts)
     }
 }
 
 class ExploreViewModel(app: ShelfApp) : ShelfViewModel(app) {
-    val starts = combine(loaded.filterNotNull(), library.saved) { current, saved ->
-        current.starts(saved)
-    }.asState()
     val tags = catalogueState {
         val counted = catalogue.tags
             .filter { catalogue.tagCount(it.id) > 0 }
@@ -130,7 +117,10 @@ class ExploreViewModel(app: ShelfApp) : ShelfViewModel(app) {
         val tags = catalogue.tags
             .filter { it.category == "genre" && catalogue.tagCount(it.id) > 0 }
             .sortedByDescending { catalogue.tagCount(it.id) }
-        genres(tags).filter { it.books.isNotEmpty() }
+        val parents = parentGenres(tags)
+        val tiles = genres(parents.take(GENRE_TILES + 1)).filter { it.books.isNotEmpty() }
+        val tiled = tiles.map { it.tag }.toSet()
+        tiles to parents.filter { it !in tiled }
     }
     val missing = catalogueState { catalogue.workCount == 0 }
 }
@@ -149,16 +139,25 @@ private fun ShelfApp.missingPack(
 class TagViewModel(app: ShelfApp, id: Int) : ShelfViewModel(app) {
     private val _sort = MutableStateFlow(TagSort.Popular)
     val sort = _sort.asStateFlow()
+    private val _era = MutableStateFlow<Int?>(null)
+    val era = _era.asStateFlow()
     val tag = catalogueState { catalogue.tags.getOrNull(id) }
     val missingPack = catalogueState {
         app.missingPack(catalogue.language, listOfNotNull(catalogue.tags.getOrNull(id)))
     }
-    val books = combine(loaded.filterNotNull(), sort) { current, order ->
-        current.recommender.popular(90, id, order)
+    val books = combine(loaded.filterNotNull(), sort, era) { current, order, chosen ->
+        val tag = current.catalogue.tags.getOrNull(id)
+        val parts = tag?.let { current.partsOf(it) }.orEmpty().map { it.id }
+        val range = chosen?.let(ERAS::get)
+        current.recommender.popular(90, id, order, parts = parts, era = range)
     }.asState()
 
     fun sortBy(order: TagSort) {
         _sort.value = order
+    }
+
+    fun filterBy(chosen: Int?) {
+        _era.value = chosen
     }
 
     fun download(language: String, pack: String) = app.download(language, pack)
@@ -212,11 +211,12 @@ class SimilarViewModel(app: ShelfApp, route: SimilarRoute) : ShelfViewModel(app)
 @Composable
 fun ExploreScreen(navigator: Navigator) {
     val viewModel = shelfViewModel(create = ::ExploreViewModel)
-    val starts by viewModel.starts.collectAsStateWithLifecycle()
     val tags by viewModel.tags.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val missing by viewModel.missing.collectAsStateWithLifecycle()
-    val hero = genres?.firstOrNull()
+    val tiles = genres?.first.orEmpty()
+    val hero = tiles.firstOrNull()
+    val tones = tileTones(tiles.map { it.books })
 
     LazyColumn(contentPadding = screenInsets()) {
         item { LargeTitle(stringResource(R.string.explore)) }
@@ -224,17 +224,18 @@ fun ExploreScreen(navigator: Navigator) {
             item { NoCatalogue { navigator.settings(SettingsPage.Catalogue) } }
             return@LazyColumn
         }
-        hero?.let { item { HeroCard(it) { navigator.tag(it.tag.id) } } }
-        if (!starts.isNullOrEmpty()) {
-            item { SectionHeader(stringResource(R.string.start_from)) }
-            item { StartRow(starts.orEmpty()) { navigator.similar(it) } }
-        }
-        val rows = genres.orEmpty().drop(1).chunked(2)
+        hero?.let { item { HeroCard(it, tones.first()) { navigator.tag(it.tag.id) } } }
+        val rows = tiles.zip(tones).drop(1).chunked(2)
         if (rows.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.genres)) }
-            items(rows, key = { it.first().tag.id }) { row ->
+            items(rows, key = { it.first().first.tag.id }) { row ->
                 GenreRow(row) { navigator.tag(it) }
             }
+        }
+        val more = genres?.second.orEmpty()
+        if (more.isNotEmpty()) {
+            item { SectionHeader(stringResource(R.string.more_genres)) }
+            item { TagChips(more, navigator) }
         }
         SECTIONS.forEach { (category, title) ->
             val list = tags?.get(category) ?: return@forEach
@@ -277,8 +278,12 @@ fun Modifier.tintedCard(onClick: () -> Unit): Modifier {
 }
 
 @Composable
-private fun HeroCard(genre: Genre, onClick: () -> Unit) {
-    CoverTheme(coverTone(genre.books.first())) {
+fun tileTones(tiles: List<List<Book>>) =
+    distinctTones(tiles.map { books -> books.mapNotNull { coverTone(it) } })
+
+@Composable
+private fun HeroCard(genre: Genre, tone: CoverTone?, onClick: () -> Unit) {
+    CoverTheme(tone) {
         Column(
             Modifier.padding(horizontal = ScreenPadding)
                 .padding(top = 8.dp)
@@ -298,36 +303,31 @@ private fun HeroCard(genre: Genre, onClick: () -> Unit) {
 
 @Composable
 private fun GenreTitle(genre: Genre, style: TextStyle) =
-    CardTitle(genre.tag.label, genre.count, style)
+    CardTitle(genre.tag.label, genre.count, style, genre.parts.map { it.label })
 
 @Composable
-fun CardTitle(label: String, count: Int, style: TextStyle) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(top = 4.dp)) {
-            Text(
-                label,
-                style = style,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Hint(pluralStringResource(R.plurals.books, count, count))
-        }
-        Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            null,
-            tint = Look.colors.faint,
-        )
+fun CardTitle(
+    label: String,
+    count: Int,
+    style: TextStyle,
+    parts: List<String> = emptyList(),
+) {
+    val books = pluralStringResource(R.plurals.books, count, count)
+    val detail = listOfNotNull(books, parts.joinToString(", ").ifEmpty { null })
+    Column(Modifier.padding(top = 4.dp)) {
+        Text(label, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Hint(detail.joinToString(" · "))
     }
 }
 
 @Composable
-private fun GenreRow(genres: List<Genre>, onOpen: (Int) -> Unit) {
+private fun GenreRow(genres: List<Pair<Genre, CoverTone?>>, onOpen: (Int) -> Unit) {
     Row(
         Modifier.padding(horizontal = ScreenPadding).padding(bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        genres.forEach { genre ->
-            CoverTheme(coverTone(genre.books.first())) {
+        genres.forEach { (genre, tone) ->
+            CoverTheme(tone) {
                 Column(
                     Modifier.weight(1f)
                         .tintedCard { onOpen(genre.tag.id) }
@@ -337,45 +337,6 @@ private fun GenreRow(genres: List<Genre>, onOpen: (Int) -> Unit) {
                     Spacer(Modifier.height(14.dp))
                     GenreTitle(genre, Look.type.subhead)
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StartRow(starts: List<Start>, onOpen: (SimilarRoute) -> Unit) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = ScreenPadding),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(starts, key = { it.route.ids.first() }) { start ->
-            StartCard(start) { onOpen(start.route) }
-        }
-    }
-}
-
-@Composable
-private fun StartCard(start: Start, onClick: () -> Unit) {
-    val author = start.route.kind == SimilarKind.Writer
-    val label =
-        if (author) R.string.because_you_read_author else R.string.because_you_read
-    CoverTheme(coverTone(start.book)) {
-        Row(
-            Modifier.width(280.dp).tintedCard(onClick).padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BookCover(start.book, StartCover, lift = 10.dp)
-            Column(Modifier.weight(1f)) {
-                val icon = if (author) Icons.Rounded.Person else Icons.Rounded.AutoAwesome
-                Icon(icon, null, Modifier.size(18.dp), Look.colors.accent)
-                Text(
-                    stringResource(label, start.name),
-                    Modifier.padding(top = 8.dp),
-                    style = Look.type.heading,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
     }
@@ -453,6 +414,7 @@ fun TagScreen(id: Int, navigator: Navigator) {
     val missingPack by viewModel.missingPack.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val offline = loadedSettings()?.isOffline(LocalContext.current) ?: true
+    val era by viewModel.era.collectAsStateWithLifecycle()
     Column(Modifier.padding(top = statusBarHeight())) {
         BackBar(navigator::back)
         Text(
@@ -461,11 +423,9 @@ fun TagScreen(id: Int, navigator: Navigator) {
             style = Look.type.display,
         )
         FilterRow {
-            TagSort.entries.forEach { order ->
-                Tag(stringResource(order.label), selected = order == sort) {
-                    viewModel.sortBy(order)
-                }
-            }
+            val sorts = TagSort.entries.map { stringResource(it.label) to it }
+            SortChip(sorts, sort, viewModel::sortBy)
+            EraChip(era, viewModel::filterBy)
         }
         BookGrid(books, "tag-$id", navigator::book, footer = {
             val (language, pack) = missingPack?.takeIf { !offline } ?: return@BookGrid

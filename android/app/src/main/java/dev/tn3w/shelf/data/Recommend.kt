@@ -208,6 +208,11 @@ enum class RowKind {
     Popular,
 }
 
+fun withoutRepeats(rows: List<List<Book>>): List<List<Book>> {
+    val shown = mutableSetOf<Int>()
+    return rows.map { books -> books.filter { shown.add(it.work) } }
+}
+
 class HomeRow(
     val kind: RowKind,
     val books: List<Book>,
@@ -251,6 +256,7 @@ private val STOPWORDS = mapOf(
     "pl" to setOf("i", "w", "z", "na", "nie", "do", "się", "jak"),
     "cs" to setOf("a", "v", "z", "na", "se", "do", "je", "pro", "ve"),
     "et" to setOf("ja", "ning", "kui", "see"),
+    "pt" to setOf("um", "uma", "dos", "das", "com", "em", "pelo", "pela"),
 )
 
 /**
@@ -1189,9 +1195,15 @@ class Recommender(
         tag: Int? = null,
         sort: TagSort = TagSort.Popular,
         hidden: Set<Int> = emptySet(),
+        parts: List<Int> = emptyList(),
+        era: IntRange? = null,
     ): List<Book> {
         val picker = Picker(hidden = hidden)
-        val works = catalogue.popularWorks(limit * 6, tag)
+        val works = if (tag == null) {
+            catalogue.popularWorks(limit * 6)
+        } else {
+            catalogue.topWorks(catalogue.genreWorks(listOf(tag) + parts, era), limit * 6)
+        }
         val ordered = when (sort) {
             TagSort.Popular -> works
 
@@ -1199,7 +1211,9 @@ class Recommender(
                 catalogue.popularityOf(work)?.let(::smoothedRating) ?: 0.0
             }
         }
-        return ordered.mapNotNull(picker::accept).take(limit)
+        return ordered.mapNotNull(picker::accept)
+            .sortedBy { !isLocalTitle(it.title, catalogue.language) }
+            .take(limit)
     }
 
     private fun sharedWorks(tags: List<Tag>): IntArray {

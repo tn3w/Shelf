@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -36,19 +37,16 @@ import java.net.URI
 fun FreeBookSettings(navigator: Navigator) {
     val (settings, update) = rememberSettings() ?: return
     val offline = settings.isOffline(LocalContext.current)
-    val hint = "${stringResource(R.string.online_libraries_hint)} " +
-        stringResource(R.string.free_books_note)
-    SettingsGroup(hint = hint) {
+    val hint = stringResource(R.string.online_libraries_hint)
+    Hint(hint, Modifier.padding(horizontal = ScreenPadding).padding(top = 12.dp))
+    SettingsGroup {
         CatalogRows(navigator, settings, update, enabled = !offline)
         shelfViewModel().sources.bundled.forEach {
             ProviderSwitch(Provider(it), settings, update, enabled = !offline)
         }
-        AddCatalogRow()
+        AddSourceRow()
     }
-    SettingsGroup(
-        stringResource(R.string.free_books_own),
-        stringResource(R.string.free_books_own_hint),
-    ) { OwnSourceRows(settings, update, enabled = !offline) }
+    SettingsGroup { AdvancedSourcesRow(settings, update, enabled = !offline) }
 }
 
 @Composable
@@ -111,10 +109,19 @@ fun FreeBookSheet(book: Book, viewModel: BookViewModel, onDismiss: () -> Unit) {
             if (enabled.isEmpty() && chosenCatalogs.isEmpty()) {
                 Note(R.string.free_books_no_source)
             }
-            Offers(book, query, enabled, settings.onlineCovers, viewModel)
             val covers = settings.onlineCovers
-            CatalogOffers(book, query, chosenCatalogs, covers, viewModel)
-            Note(R.string.free_books_rights)
+            val failures = remember { mutableStateMapOf<String, Boolean>() }
+            Offers(book, query, enabled, covers, viewModel, failures)
+            CatalogOffers(book, query, chosenCatalogs, covers, viewModel, failures)
+            val others = catalogs.map { it.id to it.name } +
+                recipes.map(::Provider).map { it.id to it.name }
+            val fallback = others.filter { it.first !in settings.providers }
+            if (failures.values.any { it } && fallback.isNotEmpty()) {
+                OtherSources(fallback.map { it.second }) {
+                    val ids = fallback.map { it.first }
+                    update { it.copy(providers = it.providers + ids) }
+                }
+            }
             return@Sheet
         }
         SettingsGroup(hint = stringResource(R.string.free_books_choose)) {
@@ -154,6 +161,7 @@ private fun Offers(
     providers: List<Provider>,
     covers: Boolean,
     viewModel: BookViewModel,
+    failures: MutableMap<String, Boolean>,
 ) {
     val downloads by viewModel.offers.collectAsStateWithLifecycle()
     val results = remember { mutableStateMapOf<Provider, Result<List<Offer>>>() }
@@ -172,6 +180,8 @@ private fun Offers(
     fun download(offer: Offer) = viewModel.download(book, offer)
 
     providers.forEach { provider ->
+        val failed = results[provider]?.isFailure == true
+        SideEffect { failures[provider.id] = failed }
         SettingsGroup(provider.name) {
             ProviderResult(
                 results[provider],
@@ -191,7 +201,7 @@ private fun CatalogSwitch(catalog: Catalog, settings: Settings, update: Settings
         val others = it.providers - catalog.id
         it.copy(providers = if (value) others + catalog.id else others)
     }
-    SettingRow(catalog.name, catalog.host, onClick = { toggle(!on) }) {
+    SettingRow(catalog.name, catalogSummary(catalog), onClick = { toggle(!on) }) {
         Toggle(on, ::toggle)
     }
 }
@@ -203,6 +213,7 @@ private fun CatalogOffers(
     catalogs: List<Catalog>,
     covers: Boolean,
     viewModel: BookViewModel,
+    failures: MutableMap<String, Boolean>,
 ) {
     val downloads by viewModel.offers.collectAsStateWithLifecycle()
     val results = remember { mutableStateMapOf<String, Result<List<Entry>>>() }
@@ -214,11 +225,12 @@ private fun CatalogOffers(
         }
         val result = results[catalog.id]
         val entries = result?.getOrNull()
+        SideEffect { failures[catalog.id] = result?.isFailure == true }
         SettingsGroup(catalog.name) {
             when {
                 result == null -> LoadingBar()
 
-                entries == null -> RetryRow {
+                entries == null -> RetryRow(result.exceptionOrNull()) {
                     results.remove(catalog.id)
                     attempts[catalog.id] = (attempts[catalog.id] ?: 0) + 1
                 }
@@ -243,6 +255,17 @@ private fun CatalogOffers(
 }
 
 @Composable
+private fun OtherSources(names: List<String>, onSearch: () -> Unit) = Column(
+    Modifier.fillMaxWidth().padding(horizontal = ScreenPadding),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    val label = stringResource(R.string.free_books_search_others)
+    Pill(label, Modifier.fillMaxWidth(), onClick = onSearch)
+    Hint(names.joinToString(" · "), textAlign = TextAlign.Center)
+}
+
+@Composable
 private fun size(bytes: Long) = listOfNotNull(bytes.takeIf { it > 0 }?.let { bytes(it) })
 
 @Composable
@@ -256,18 +279,25 @@ private fun ProviderResult(
     val offers = result?.getOrNull()
     when {
         result == null -> LoadingBar()
-        offers == null -> RetryRow(onRetry)
+        offers == null -> RetryRow(result.exceptionOrNull(), onRetry)
         offers.isEmpty() -> SettingRow(stringResource(R.string.free_books_none))
         else -> offers.forEach { OfferRow(it, downloads[it], covers) { onDownload(it) } }
     }
 }
 
 @Composable
-private fun RetryRow(onRetry: () -> Unit) =
-    SettingRow(stringResource(R.string.free_books_unreachable), onClick = onRetry) {
+private fun RetryRow(error: Throwable?, onRetry: () -> Unit) {
+    val reason = when (unreachable(error)) {
+        Unreachable.Offline -> R.string.free_books_offline
+        Unreachable.Blocked -> R.string.free_books_blocked
+        Unreachable.Down -> R.string.free_books_down
+    }
+    val title = stringResource(R.string.free_books_unreachable)
+    SettingRow(title, stringResource(reason), onClick = onRetry) {
         val retry = stringResource(R.string.free_books_retry)
         Icon(Icons.Rounded.Refresh, retry, tint = Look.colors.accent)
     }
+}
 
 @Composable
 private fun OfferRow(

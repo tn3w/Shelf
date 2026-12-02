@@ -198,3 +198,18 @@ private fun vivid(color: Int, dark: Boolean): Int {
     val saturation = if (grey) tone.saturation else tone.saturation.coerceIn(0.35f, 0.85f)
     return hsl(tone.hue, saturation, lightness)
 }
+
+fun hueDistance(first: Int, second: Int): Float {
+    val gap = abs(hslOf(first).hue - hslOf(second).hue)
+    return min(gap, 360 - gap)
+}
+
+fun distinctTones(choices: List<List<CoverTone>>): List<CoverTone?> {
+    val used = mutableListOf<CoverTone>()
+    return choices.map { options ->
+        val best = options.maxByOrNull { tone ->
+            used.minOfOrNull { hueDistance(it.primary, tone.primary) } ?: 0f
+        }
+        best?.also(used::add)
+    }
+}

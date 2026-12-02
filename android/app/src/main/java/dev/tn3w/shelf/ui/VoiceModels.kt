@@ -1,18 +1,20 @@
 package dev.tn3w.shelf.ui
 
 import android.app.ActivityManager
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.tn3w.shelf.R
 import dev.tn3w.shelf.data.Download
 import dev.tn3w.shelf.data.Model
+import dev.tn3w.shelf.data.PackState
 import dev.tn3w.shelf.data.fits
 import dev.tn3w.shelf.data.isSupported
 import dev.tn3w.shelf.data.modelKey
@@ -72,13 +75,16 @@ fun VoiceModelRows(
     language: String,
     offline: Boolean,
     showOthers: Boolean = true,
+    picked: List<String>? = null,
+    onPick: (List<String>) -> Unit = {},
 ) {
     val voices = voicesByLanguage(usable)
     val others = voices - language
     var expanded by rememberSaveable { mutableStateOf(false) }
-    voices[language]?.let { LanguageRow(language, it, offline) }
+    voices[language]?.let { ModelRow(nativeName(language), it, offline, picked, onPick) }
     usable.firstOrNull { it.kind == "speaker" }?.let { speaker ->
-        ModelRow(stringResource(R.string.model_speaker), listOf(speaker), offline)
+        val title = stringResource(R.string.model_speaker)
+        ModelRow(title, listOf(speaker), offline, picked, onPick)
     }
     if (!showOthers || others.isEmpty()) return
     val icon = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore
@@ -95,7 +101,13 @@ private fun LanguageRow(language: String, choices: List<Model>, offline: Boolean
     ModelRow(nativeName(language), choices, offline)
 
 @Composable
-fun ModelRow(title: String, choices: List<Model>, offline: Boolean) {
+fun ModelRow(
+    title: String,
+    choices: List<Model>,
+    offline: Boolean,
+    picked: List<String>? = null,
+    onPick: (List<String>) -> Unit = {},
+) {
     val viewModel = settingsViewModel()
     val installed by viewModel.models.installed.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
@@ -107,12 +119,14 @@ fun ModelRow(title: String, choices: List<Model>, offline: Boolean) {
     val download = remember(downloads, installed, model) {
         downloads[modelKey(model)] ?: viewModel.models.paused(model)
     }
+    val others = picked.orEmpty() - choices.map { it.id }.toSet()
+    val checked = picked.orEmpty().any { id -> choices.any { it.id == id } }
+    val picking = picked != null && state == PackState.Available && download == null
     val paused = (download as? Download.Paused)?.let { "${percent(it.progress)} %" }
     val summary = listOfNotNull(
         stringResource(state.label),
         paused,
         bytes(model.size),
-        model.licence,
     )
     Row(
         Modifier.fillMaxWidth()
@@ -123,7 +137,19 @@ fun ModelRow(title: String, choices: List<Model>, offline: Boolean) {
         Column(Modifier.weight(1f)) {
             Text(title, style = Look.type.subhead)
             Hint(summary.joinToString(" · "), Modifier.padding(top = 2.dp))
-            if (choices.size > 1) QualityChips(choices, model) { chosen = it.id }
+            if (choices.size > 1) {
+                QualityChips(choices, model) {
+                    chosen = it.id
+                    if (checked) onPick(others + it.id)
+                }
+            }
+        }
+        if (picking) {
+            return@Row Box(
+                Modifier.size(LocalTouchTarget.current)
+                    .clickable { onPick(if (checked) others else others + model.id) },
+                contentAlignment = Alignment.Center,
+            ) { Check(checked, shape = TickShape) }
         }
         PackAction(
             title,

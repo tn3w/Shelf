@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -33,11 +32,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
@@ -232,14 +234,14 @@ fun Toggle(checked: Boolean, onChange: ((Boolean) -> Unit)?, enabled: Boolean = 
 }
 
 @Composable
-fun Check(checked: Boolean, modifier: Modifier = Modifier) {
+fun Check(checked: Boolean, modifier: Modifier = Modifier, shape: Shape = CircleShape) {
     val colors = Look.colors
     val fill = if (checked) colors.accent else Color.Transparent
     Box(
         modifier.size(24.dp)
             .semantics { selected = checked }
-            .background(fill, CircleShape)
-            .border(1.5.dp, if (checked) fill else colors.faint, CircleShape),
+            .background(fill, shape)
+            .border(1.5.dp, if (checked) fill else colors.faint, shape),
         contentAlignment = Alignment.Center,
     ) {
         if (checked) {
@@ -256,9 +258,37 @@ fun <T> Segments(
     onSelect: (T) -> Unit,
     label: @Composable (T) -> String,
 ) {
+    val style = Look.type.label
+    val labels = options.map { label(it) }
+    val measurer = rememberTextMeasurer()
+    val widths = labels.map {
+        measurer.measure(it, style).size.width.toFloat().coerceAtLeast(1f)
+    }
+    val weights = widths.map { it + widths.average().toFloat() }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val gaps = with(LocalDensity.current) { (6 + 16 * options.size).dp.toPx() }
+        val room = constraints.maxWidth - gaps
+        val scale = widths.indices.minOf {
+            room * weights[it] / weights.sum() / widths[it]
+        }
+        val fontSize = (style.fontSize.value * scale.coerceAtMost(1f)).coerceAtLeast(9f)
+        val fitted = style.copy(fontSize = fontSize.sp)
+        SegmentRow(options, selected, labels, weights, fitted, onSelect)
+    }
+}
+
+@Composable
+private fun <T> SegmentRow(
+    options: List<T>,
+    selected: T?,
+    labels: List<String>,
+    weights: List<Float>,
+    style: TextStyle,
+    onSelect: (T) -> Unit,
+) {
     val colors = Look.colors
     Row(
-        modifier.fillMaxWidth()
+        Modifier.fillMaxWidth()
             .clip(CircleShape)
             .background(colors.sunken)
             .border(
@@ -269,7 +299,7 @@ fun <T> Segments(
             .padding(3.dp)
             .selectableGroup(),
     ) {
-        options.forEach { option ->
+        options.forEachIndexed { index, option ->
             val chosen = option == selected
             val fill = when {
                 !chosen -> Color.Transparent
@@ -282,7 +312,7 @@ fun <T> Segments(
                 else -> colors.ink
             }
             Box(
-                Modifier.weight(1f)
+                Modifier.weight(weights[index])
                     .heightIn(min = LocalTouchTarget.current - 4.dp)
                     .clip(CircleShape)
                     .background(fill)
@@ -291,15 +321,11 @@ fun <T> Segments(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    label(option),
+                    labels[index],
                     color = content,
-                    style = Look.type.label,
+                    style = style,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(
-                        minFontSize = 9.sp,
-                        maxFontSize = Look.type.label.fontSize,
-                    ),
                 )
             }
         }

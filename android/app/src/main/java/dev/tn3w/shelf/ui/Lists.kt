@@ -1,9 +1,8 @@
 package dev.tn3w.shelf.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Label
@@ -55,7 +54,6 @@ fun ListScreen(initialName: String, navigator: Navigator) {
     CoverTheme(coverTone(entries?.firstOrNull()?.toBook())) {
         Column(Modifier.glow().padding(top = statusBarHeight())) {
             BackBar(navigator::back) {
-                ReadyButton(onlyReadable) { onlyReadable = it }
                 IconAction(
                     Icons.Rounded.Edit, stringResource(R.string.rename_list), tint = soft,
                 ) { renaming = true }
@@ -71,6 +69,7 @@ fun ListScreen(initialName: String, navigator: Navigator) {
                     tint = soft,
                 ) { deleting = true }
             }
+            FilterRow { ReadyChip(onlyReadable) { onlyReadable = it } }
             BookGrid(
                 entries?.map(Saved::toBook),
                 "list",
@@ -159,21 +158,27 @@ fun ListsRow(lists: List<BookList>, onOpen: (String) -> Unit) {
             Modifier.padding(start = ScreenPadding, top = 6.dp, bottom = 12.dp),
             style = Look.type.heading,
         )
+        val tones = tileTones(lists.map { list -> list.books.map(Saved::toBook) })
         LazyRow(
             contentPadding = PaddingValues(horizontal = ScreenPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(lists, key = { it.name }) { list ->
-                ListCard(list, Modifier.animateItem()) { onOpen(list.name) }
+            itemsIndexed(lists, key = { _, list -> list.name }) { index, list ->
+                ListCard(list, tones[index], Modifier.animateItem()) { onOpen(list.name) }
             }
         }
     }
 }
 
 @Composable
-private fun ListCard(list: BookList, modifier: Modifier, onClick: () -> Unit) {
+private fun ListCard(
+    list: BookList,
+    tone: CoverTone?,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
     val books = list.books.map(Saved::toBook)
-    CoverTheme(coverTone(books.firstOrNull())) {
+    CoverTheme(tone) {
         Column(
             modifier.width(ListCardWidth)
                 .tintedCard(onClick)

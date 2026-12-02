@@ -217,7 +217,7 @@ fun CatalogRows(
         }
         SettingRow(
             catalog.name,
-            catalog.host,
+            catalogSummary(catalog),
             enabled = enabled,
             onClick = { navigator.catalog(catalog.id) },
         ) { if (!catalog.isAudiobookshelf) Toggle(on, ::toggle, enabled) }
@@ -225,18 +225,10 @@ fun CatalogRows(
 }
 
 @Composable
-fun AddCatalogRow() {
-    val viewModel = shelfViewModel(create = ::LibrariesViewModel)
-    var adding by rememberSaveable { mutableStateOf(false) }
-    ActionRow(R.string.online_library_add, Icons.Rounded.Add) { adding = true }
-    if (!adding) return
-    CatalogDialog(
-        Catalog("", ""),
-        isNew = true,
-        onDismiss = { adding = false },
-        onRemove = {},
-        onSave = viewModel::save,
-    )
+fun catalogSummary(catalog: Catalog) = when (catalog.id) {
+    "gutenberg" -> stringResource(R.string.catalog_gutenberg_about)
+    "standard-ebooks" -> stringResource(R.string.catalog_standard_ebooks_about)
+    else -> catalog.host
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -254,7 +246,7 @@ private fun Presets(
 }
 
 @Composable
-private fun CatalogDialog(
+fun CatalogDialog(
     initial: Catalog,
     isNew: Boolean,
     onDismiss: () -> Unit,

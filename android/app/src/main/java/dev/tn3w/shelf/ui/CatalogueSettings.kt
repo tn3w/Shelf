@@ -45,13 +45,11 @@ fun CatalogueSettings() {
             listOf("") + LANGUAGES,
             settings.language,
             installed = installedLanguages(),
+            autoLanguage = language,
         ) { chosen -> update { it.copy(language = chosen) } }
     }
 
     PackList(language, packs, settings.isOffline(LocalContext.current))
-    SettingsGroup(
-        stringResource(R.string.own_sources), stringResource(R.string.own_sources_hint),
-    ) { SourceRows(language, settings) }
     HiddenBooks()
 }
 
@@ -88,19 +86,29 @@ private fun HiddenBooks() {
 private fun PackList(language: String, packs: List<PackInfo>?, offline: Boolean) {
     val viewModel = settingsViewModel()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
-    val (storage, release) = produceState(0L to "", packs, language) {
-        value = viewModel.storage(language)
+    var selected by rememberSaveable(language) { mutableStateOf(emptyList<String>()) }
+    val storage = produceState(0L, packs, language) {
+        value = viewModel.storage(language).first
     }.value
-    val details = listOfNotNull(
-        release.ifEmpty { null }?.let { stringResource(R.string.release_date, it) },
-        stringResource(R.string.storage_used, bytes(storage)),
-    )
-    val note = stringResource(LIBRARY_NOTES[language] ?: R.string.open_library_note)
-    val hint = details.joinToString(" · ") + "\n" + note
     val title = stringResource(R.string.packs_language, nativeName(language))
-    SettingsGroup(title, hint) {
+    SettingsGroup(title) {
         if (packs == null) return@SettingsGroup LoadingBar()
+        fun pickable(info: PackInfo) = !offline && info.state == PackState.Available &&
+            downloads["$language-${info.pack}"] == null
+        val chosen = packs.filter { pickable(it) && it.pack in selected }
+        if (chosen.isNotEmpty()) {
+            DownloadSelectedRow(chosen) {
+                chosen.forEach { viewModel.downloadPack(language, it.pack) }
+                selected = emptyList()
+            }
+        }
         packs.forEach { info ->
+            val label = stringResource(PACKS.getValue(info.pack))
+            if (pickable(info)) {
+                return@forEach TickRow(label, packSize(info), info.pack in selected) {
+                    selected = selected.toggled(info.pack)
+                }
+            }
             PackRow(
                 info,
                 downloads["$language-${info.pack}"],
@@ -111,9 +119,7 @@ private fun PackList(language: String, packs: List<PackInfo>?, offline: Boolean)
         }
         val pending = packs.filter { it.state != PackState.Installed }
         val pendingBytes = pending.sumOf { it.bytes }
-        if (!offline || storage > 0) {
-            Rule(Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp))
-        }
+        Rule(Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp))
         if (!offline && pendingBytes > 0) {
             ActionRow(
                 R.string.download_all_short, Icons.Rounded.Download, bytes(pendingBytes),
@@ -124,7 +130,48 @@ private fun PackList(language: String, packs: List<PackInfo>?, offline: Boolean)
             }
         }
         if (!offline) CatalogueCheck(language)
+        AdvancedRow(language)
     }
+}
+
+fun <T> List<T>.toggled(item: T) = if (item in this) this - item else this + item
+
+@Composable
+fun packSize(info: PackInfo) = if (info.bytes > 0) bytes(info.bytes) else "–"
+
+@Composable
+private fun DownloadSelectedRow(chosen: List<PackInfo>, onClick: () -> Unit) {
+    val count = pluralStringResource(R.plurals.selected_count, chosen.size, chosen.size)
+    val summary = "$count · ${bytes(chosen.sumOf { it.bytes })}"
+    val title = R.string.download_selected_short
+    ActionRow(title, Icons.Rounded.Download, summary, onClick = onClick)
+}
+
+@Composable
+private fun AdvancedRow(language: String) {
+    val settings = loadedSettings() ?: return
+    var open by rememberSaveable { mutableStateOf(false) }
+    val title = stringResource(R.string.advanced)
+    LinkRow(title, stringResource(R.string.advanced_hint)) { open = true }
+    if (!open) return
+    Sheet({ open = false }, title, padded = false) { SourceRows(language, settings) }
+}
+
+@Composable
+fun CatalogueRelease() {
+    val viewModel = settingsViewModel()
+    val settings = loadedSettings() ?: return
+    val language = viewModel.bookLanguage(settings)
+    val (storage, release) = produceState(0L to "", language) {
+        value = viewModel.storage(language)
+    }.value
+    val details = listOfNotNull(
+        release.ifEmpty { null }?.let { stringResource(R.string.release_date, it) },
+        stringResource(R.string.storage_used, bytes(storage)),
+    )
+    val note = stringResource(LIBRARY_NOTES[language] ?: R.string.open_library_note)
+    val summary = details.joinToString(" · ") + "\n" + note
+    SettingRow(stringResource(R.string.catalogue), summary)
 }
 
 @Composable

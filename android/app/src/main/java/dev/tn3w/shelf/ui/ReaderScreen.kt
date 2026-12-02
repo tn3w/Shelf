@@ -40,7 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.*
@@ -86,6 +85,8 @@ import kotlin.math.roundToInt
 import android.provider.Settings.System as SystemSettings
 
 private val PAGE_PADDING = 28.dp
+private val READER_BAR = 72.dp
+private val PARAGRAPH_INDENT = 1.5.em
 private val HEADING_SCALE = mapOf(1 to 1.6f, 2 to 1.4f, 3 to 1.25f, 4 to 1.1f)
 private const val SEARCH_DELAY = 250L
 private const val SPOKEN_ALPHA = 0.22f
@@ -239,10 +240,9 @@ class ReaderViewModel(app: ShelfApp, val work: Int, listen: Boolean) :
     }
 
     fun save(progress: Progress, pagesRead: Int) {
-        val narration = narrator.state.value
-        if (narration.playing && narration.work == work) return
         detached {
             library.saveProgress(work, progress, pagesRead)
+            if (pagesRead > 0) library.startReading(work)
             if (pagesRead > 0 && !isHeard()) {
                 library.switchListening(from = work, to = null)
                 library.syncAudioTo(work, progress)
@@ -346,6 +346,9 @@ internal fun newPagesRead(previous: Int, settled: Int, furthest: Int) =
     } else {
         0
     }
+
+internal fun handPagesRead(previous: Int, settled: Int, furthest: Int, spoken: Int?) =
+    if (settled == spoken) null else newPagesRead(previous, settled, furthest)
 
 private const val MIN_PAGE_SECONDS = 2L
 private const val MAX_PAGE_SECONDS = 600L
@@ -526,7 +529,9 @@ private fun OpenFailed(navigator: Navigator) {
 private fun AnnotatedString.Builder.appendBlock(block: Block, layout: PageLayout) {
     val fontSize = layout.style.fontSize.value
     val alignment = if (block.centered) TextAlign.Center else TextAlign.Unspecified
-    withStyle(ParagraphStyle(textAlign = alignment)) {
+    val body = block.heading == 0 && !block.centered
+    val indent = if (body) TextIndent(firstLine = PARAGRAPH_INDENT) else null
+    withStyle(ParagraphStyle(textAlign = alignment, textIndent = indent)) {
         val start = length
         val heading = HEADING_SCALE[block.heading]?.let {
             SpanStyle(fontSize = (fontSize * it).sp, fontWeight = FontWeight.Bold)
@@ -723,11 +728,13 @@ private fun TextReader(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars),
     ) {
         val side = sideMargin(maxWidth, margin)
-        val (horizontal, vertical) =
-            with(LocalDensity.current) { side.roundToPx() to margin.roundToPx() }
+        val top = maxOf(margin, READER_BAR)
+        val (horizontal, vertical, topPixels) = with(LocalDensity.current) {
+            Triple(side.roundToPx(), margin.roundToPx(), top.roundToPx())
+        }
         val width = constraints.maxWidth - 2 * horizontal
-        val height = constraints.maxHeight - 2 * vertical
-        val padding = PaddingValues(horizontal = side, vertical = margin)
+        val height = constraints.maxHeight - vertical - topPixels
+        val padding = PaddingValues(side, top, side, margin)
         val noteColor = Look.colors.accent
         val pages by produceState<Pagination?>(
             null, document, width, height, style, noteColor,
@@ -761,7 +768,7 @@ private fun TextReader(
             }
         }
         val marks = remember(bookmarks, current) { textMarks(bookmarks, current) }
-        val origin = Offset(horizontal.toFloat(), vertical.toFloat())
+        val origin = Offset(horizontal.toFloat(), topPixels.toFloat())
         key(current) {
             val pager = rememberPagerState(initial) { current.size }
             val scope = rememberCoroutineScope()
@@ -794,6 +801,7 @@ private fun TextReader(
                 chapters,
                 marks,
                 onSearch = { viewModel.showSearch = true },
+                spoken = spokenPage,
                 save = { index -> pageProgress(index).also { position = it } },
                 notes = { onSelect -> NotesTab(state, current, export, onSelect) },
                 onTap = { index, offset ->
@@ -1314,14 +1322,17 @@ private fun Pages(
     zoom: MutableState<Zoom>? = null,
     rightToLeft: Boolean = false,
     onDirection: (() -> Unit)? = null,
+    spoken: Int? = null,
     page: @Composable (Int) -> Unit,
 ) {
     val viewModel = state.viewModel
+    val spokenPage by rememberUpdatedState(spoken)
     val askNotifications = rememberNotificationRequest()
     val tapped by rememberUpdatedState(onTap)
     val scope = rememberCoroutineScope()
     var chrome by viewModel::chrome
     var showChapters by viewModel::showChapters
+    var showText by rememberSaveable { mutableStateOf(false) }
     var furthest by rememberSaveable { mutableIntStateOf(pager.currentPage) }
     var previous by rememberSaveable { mutableIntStateOf(pager.currentPage) }
     val chapter = chapterAt(chapters, pager.currentPage)
@@ -1360,8 +1371,9 @@ private fun Pages(
 
     LaunchedEffect(pager.settledPage) {
         val settled = pager.settledPage
-        val read = newPagesRead(previous, settled, furthest)
-        viewModel.save(save(settled), read)
+        handPagesRead(previous, settled, furthest, spokenPage)?.let { read ->
+            viewModel.save(save(settled), read)
+        }
         viewModel.settle(forward = settled - previous == 1)
         furthest = maxOf(furthest, settled)
         previous = settled
@@ -1444,7 +1456,7 @@ private fun Pages(
             ) {
                 val onPage = marks.on(pager.currentPage)
                 val contents =
-                    if (chapters.isEmpty()) SheetTab.Bookmarks else SheetTab.Contents
+                    if (chapters.isEmpty()) SheetTab.Saved else SheetTab.Contents
                 ReaderTopBar(
                     state,
                     bookmarked = onPage.isNotEmpty(),
@@ -1456,12 +1468,7 @@ private fun Pages(
                     onSearch = onSearch,
                     contents = contents,
                     onContents = { showChapters = true },
-                    onListen = onListen?.let { start ->
-                        {
-                            askNotifications()
-                            start()
-                        }
-                    },
+                    onListen = onListen?.let { start -> { askNotifications(start) } },
                     rightToLeft = rightToLeft,
                     onDirection = onDirection,
                 )
@@ -1477,11 +1484,14 @@ private fun Pages(
                     pager,
                     chapter?.first,
                     timeLeft(viewModel.pace, chapters, page, pager.pageCount),
-                    state.onFontScale,
+                    state.onFontScale?.let { { showText = true } },
                     pageDirection,
                 ) {
                     scope.launch { pager.scrollToPage(it) }
                 }
+            }
+            state.onFontScale?.let { scale ->
+                if (showText) TextSheet(scale) { showText = false }
             }
             if (showChapters) {
                 ContentsSheet(
@@ -1523,13 +1533,26 @@ private fun Modifier.floating(shape: Shape): Modifier {
 }
 
 @Composable
-private fun rememberNotificationRequest(): () -> Unit {
+private fun rememberNotificationRequest(): (() -> Unit) -> Unit {
     val context = LocalContext.current
     val request = rememberLauncherForActivityResult(RequestPermission()) {}
-    return {
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    pending?.let { then ->
+        ConfirmSheet(
+            stringResource(R.string.notifications_title),
+            stringResource(R.string.notifications_rationale),
+            stringResource(R.string.allow),
+            onDismiss = {
+                pending = null
+                then()
+            },
+            danger = false,
+        ) { request.launch(POST_NOTIFICATIONS) }
+    }
+    return { then ->
         val needed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(POST_NOTIFICATIONS) != PERMISSION_GRANTED
-        if (needed) request.launch(POST_NOTIFICATIONS)
+        if (needed) pending = then else then()
     }
 }
 
@@ -1567,21 +1590,15 @@ private fun ReaderTopBar(
             stringResource(R.string.back),
             onClick = state.navigator::back,
         )
-        Row(
+        Text(
+            state.title,
             Modifier.weight(1f)
                 .clickable { state.navigator.bookPage(state.viewModel.work, "reader") }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            state.book?.let { BookCover(it, 24.dp, lift = 0.dp) }
-            Text(
-                state.title,
-                Modifier.padding(horizontal = 10.dp),
-                style = Look.type.label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            style = Look.type.label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         onSearch?.let {
             val search = stringResource(R.string.search_book)
             IconAction(Icons.Rounded.Search, search, onClick = it)
@@ -1615,7 +1632,7 @@ private fun ReaderBottomBar(
     pager: PagerState,
     chapter: String?,
     timeLeft: String?,
-    onFontScale: ((Float) -> Unit)?,
+    onText: (() -> Unit)?,
     pageDirection: LayoutDirection,
     onJump: (Int) -> Unit,
 ) {
@@ -1640,27 +1657,57 @@ private fun ReaderBottomBar(
             )
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val smaller = stringResource(R.string.smaller_text)
-            onFontScale?.let {
-                IconAction(Icons.Rounded.TextDecrease, smaller) { it(-0.1f) }
-            }
             val shown = (dragging?.roundToInt() ?: pager.currentPage) + 1
+            val percent = shown * 100 / maxOf(1, pager.pageCount)
             Hint(
-                stringResource(R.string.page_of, shown, pager.pageCount),
+                stringResource(R.string.percent_read, percent),
                 Modifier.weight(1f),
                 textAlign = TextAlign.Center,
             )
-            val larger = stringResource(R.string.larger_text)
-            onFontScale?.let {
-                IconAction(Icons.Rounded.TextIncrease, larger) { it(0.1f) }
+            onText?.let {
+                val description = stringResource(R.string.text_size)
+                val described = Modifier.semantics { contentDescription = description }
+                Tag("Aa", described) { it() }
             }
         }
         timeLeft?.let { Hint(it, textAlign = TextAlign.Center) }
     }
 }
 
+@Composable
+private fun TextSheet(onFontScale: (Float) -> Unit, onDismiss: () -> Unit) {
+    val (settings, update) = rememberSettings() ?: return
+    Sheet(onDismiss, stringResource(R.string.text_size), padded = false) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = ScreenPadding - 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val smaller = stringResource(R.string.smaller_text)
+            IconAction(Icons.Rounded.TextDecrease, smaller) { onFontScale(-0.1f) }
+            Hint(
+                "${(settings.fontScale * 100).roundToInt()} %",
+                Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+            )
+            val larger = stringResource(R.string.larger_text)
+            IconAction(Icons.Rounded.TextIncrease, larger) { onFontScale(0.1f) }
+        }
+        OptionChoice(MARGINS, settings.margin, R.string.margins) { value ->
+            update { it.copy(margin = value) }
+        }
+        TypefaceChoice(settings, update)
+        OptionChoice(PAGE_COLORS, settings.pageColor, R.string.page_color) { value ->
+            update { it.copy(pageColor = value) }
+        }
+    }
+}
+
 private enum class SheetTab(@StringRes val label: Int) {
     Contents(R.string.contents),
+    Saved(R.string.saved),
+}
+
+private enum class SavedKind(@StringRes val label: Int) {
     Bookmarks(R.string.bookmarks),
     Notes(R.string.notes),
 }
@@ -1677,28 +1724,30 @@ private fun ContentsSheet(
     onSelect: (Int) -> Unit,
 ) {
     val listed = chapters.filter { it.second >= 0 }
-    val tabs = SheetTab.entries.filter {
-        when (it) {
-            SheetTab.Contents -> listed.isNotEmpty()
-            SheetTab.Bookmarks -> true
-            SheetTab.Notes -> notes != null
-        }
-    }
+    val tabs = SheetTab.entries.filter { it != SheetTab.Contents || listed.isNotEmpty() }
     var selected by rememberSaveable { mutableStateOf(tabs.first()) }
     val title = stringResource(selected.label).takeIf { tabs.size == 1 }
     Sheet(onDismiss, title, padded = false, scroll = false) {
+        val side = Modifier.padding(horizontal = ScreenPadding)
         if (tabs.size > 1) {
-            val side = Modifier.padding(horizontal = ScreenPadding)
             Segments(tabs, selected, side, { selected = it }) { stringResource(it.label) }
         }
-        when (selected) {
-            SheetTab.Contents -> ChapterList(listed, current, onSelect)
-
-            SheetTab.Bookmarks ->
-                BookmarkList(bookmarks, chapters, pageCount, onRemove, onSelect)
-
-            SheetTab.Notes -> notes?.invoke(onSelect)
+        if (selected == SheetTab.Contents) {
+            return@Sheet ChapterList(listed, current, onSelect)
         }
+        var kind by rememberSaveable { mutableStateOf(SavedKind.Bookmarks) }
+        if (notes != null) {
+            Row(
+                side.padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SavedKind.entries.forEach {
+                    Tag(stringResource(it.label), selected = it == kind) { kind = it }
+                }
+            }
+        }
+        if (notes != null && kind == SavedKind.Notes) return@Sheet notes(onSelect)
+        BookmarkList(bookmarks, chapters, pageCount, onRemove, onSelect)
     }
 }
 
@@ -1895,7 +1944,10 @@ private fun SearchResults(
                         Modifier.weight(1f),
                         Look.colors.accent,
                     )
-                    PageNumber(page)
+                    Hint(
+                        stringResource(R.string.page_number, page + 1),
+                        color = Look.colors.faint,
+                    )
                 }
                 Text(
                     snippet(match),

@@ -47,6 +47,11 @@ private val HEADING = Regex("h([1-6])")
 private val FRONT_MATTER =
     Regex("(?<!\\p{L})(copyright|colophon|imprint|toc|contents|titlepage)(?!\\p{L})")
 private val WHITESPACE = Regex("\\s+")
+private val CHAPTER_LABEL = Regex(
+    "(?<!\\p{L})(chapter|kapitel|chapitre|cap[ií]tulo|capitolo|hoofdstuk|глава)" +
+        "\\s*[0-9ivxlcdm]+(?![\\p{L}0-9])",
+    RegexOption.IGNORE_CASE,
+)
 private val NOTE_MARK = Regex("[\\[(]?(\\d{1,3}[a-z]?|[*†‡§]+)[\\])]?")
 private const val JP2_SIGNATURE = "\u0000\u0000\u0000\u000CjP  \r\n\u0087\n"
 private const val CHUNK_SIZE = 1 shl 22
@@ -387,6 +392,18 @@ fun readMetadata(file: File): Metadata? = runCatching {
         else -> null
     }
 }.getOrNull()?.takeIf { it.title.isNotBlank() }
+
+fun epubCover(file: File): ByteArray? = runCatching {
+    ZipBook(file).use { book ->
+        val opfPath = book.opfPath ?: return null
+        val opf = book.xml(opfPath) ?: return null
+        val coverId = opf.selectFirst("meta[name=cover]")?.attr("content")
+        val item = opf.select("manifest > item").firstOrNull {
+            "cover-image" in it.attr("properties").split(" ") || it.id() == coverId
+        } ?: return null
+        book.bytes(resolvePath(opfPath, item.attr("href")))
+    }
+}.getOrNull()
 
 private fun zipMetadata(book: ZipBook): Metadata? {
     book.find("fb2")?.let { return book.stream(it)?.let(::fictionBookMetadata) }
@@ -729,7 +746,9 @@ private fun noteOf(link: Element, path: String, page: (String) -> Element?): Str
 private fun readEpub(epub: ZipBook, opfPath: String): TextDocument {
     val opf = epub.xml(opfPath) ?: return assemble(emptyList(), epub)
     val manifest = opf.select("manifest > item").associateBy { it.attr("id") }
+    val bookTitle = opf.selectFirst("dc|title")?.text().orEmpty()
     val contents = epub.tableOfContents(manifest.values.toList(), opfPath)
+        .map { (target, label) -> target to chapterLabel(label, bookTitle) }
     val noteFiles = mutableMapOf<String, Element?>()
     fun page(path: String) =
         epub.bytes(path)?.let { Jsoup.parse(it.inputStream(), null, "").body() }
@@ -756,6 +775,14 @@ private fun readEpub(epub: ZipBook, opfPath: String): TextDocument {
         )
     }
     return assemble(parts, epub)
+}
+
+private fun letters(text: String) = text.filter(Char::isLetterOrDigit).lowercase()
+
+internal fun chapterLabel(label: String, bookTitle: String): String {
+    if (letters(label) == letters(bookTitle)) return ""
+    val heading = CHAPTER_LABEL.find(label)?.range?.first ?: return label
+    return label.substring(heading)
 }
 
 private fun anchoredParts(

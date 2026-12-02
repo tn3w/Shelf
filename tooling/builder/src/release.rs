@@ -459,8 +459,26 @@ fn group_series(chosen: &mut [Chosen]) -> Vec<Series> {
             let order = if known { volume } else { order as u16 + 1 };
             chosen[index].series = Some((series.len() - 1, order));
         }
+        if let Some(index) = omnibus(chosen, name, author) {
+            series
+                .last_mut()
+                .expect("pushed")
+                .members
+                .push(chosen[index].book.work);
+            chosen[index].series = Some((series.len() - 1, 0));
+        }
     }
     series
+}
+
+fn omnibus(chosen: &[Chosen], name: &str, author: u32) -> Option<usize> {
+    let key = series_key(name);
+    chosen.iter().position(|item| {
+        item.series.is_none()
+            && item.entry.series_position == 0
+            && item.book.authors.first() == Some(&author)
+            && title_key(&item.entry.title, &[]) == key
+    })
 }
 
 pub struct Published {
@@ -559,6 +577,44 @@ mod tests {
         let series = group_series(&mut chosen);
         assert_eq!(series[0].members, [1, 2]);
         assert!(chosen[2].series.is_none());
+    }
+
+    #[test]
+    fn omnibus_folds_into_its_series() {
+        let entry = |title: &str, series: &str, series_position| {
+            let mut entry = Entry::default();
+            entry.title = title.to_string();
+            entry.series = series.to_string();
+            entry.series_position = series_position;
+            entry
+        };
+        let book = |work| Book {
+            work,
+            authors: vec![7],
+            ..Book::default()
+        };
+        let entries = [
+            entry("The Fellowship of the Ring", "The Lord of the Rings", 1),
+            entry("The Two Towers", "The Lord of the Rings", 2),
+            entry("The Return of the King", "The Lord of the Rings", 3),
+            entry("The Lord of the Rings", "", 0),
+            entry("The Hobbit", "", 0),
+        ];
+        let books: Vec<Book> = (1..=5).map(book).collect();
+        let mut chosen: Vec<Chosen> = entries
+            .iter()
+            .zip(&books)
+            .map(|(entry, book)| Chosen {
+                entry,
+                book,
+                pack: CORE,
+                series: None,
+            })
+            .collect();
+        let series = group_series(&mut chosen);
+        assert_eq!(series[0].members, [1, 2, 3, 4]);
+        assert_eq!(chosen[3].series, Some((0, 0)));
+        assert!(chosen[4].series.is_none());
     }
 
     #[test]

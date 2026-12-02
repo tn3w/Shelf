@@ -43,23 +43,17 @@ import kotlin.math.roundToInt
 
 private const val TTS_SETTINGS = "com.android.settings.TTS_SETTINGS"
 private const val SOURCE_URL = "https://github.com/tn3w/Shelf"
-private const val LICENSE_URL = "https://github.com/tn3w/Shelf/blob/master/LICENSE"
-private val DATA_LICENSES = listOf(
-    R.string.open_library_license to "https://openlibrary.org/developers/licensing",
-    R.string.dnb_license to "https://data.dnb.de/opendata/",
-    R.string.erb_license to "https://doi.org/10.5281/zenodo.8228805",
-)
-private val GOALS = listOf(5, 10, 20, 30, 50)
+private val GOALS = listOf(0, 5, 10, 20, 30, 50)
 private val SPACINGS = mapOf(
     1.35f to R.string.spacing_compact,
     1.55f to R.string.normal,
     1.8f to R.string.spacing_relaxed,
 )
-private val MARGINS =
+val MARGINS =
     mapOf(16 to R.string.margin_narrow, 28 to R.string.normal, 44 to R.string.margin_wide)
 private val FONT_TYPES = arrayOf("*/*")
 private const val DYSLEXIC_FONT = "OpenDyslexic"
-private val PAGE_COLORS = PageColor.entries.associateWith { it.label }
+val PAGE_COLORS = PageColor.entries.associateWith { it.label }
 private val THEMES = ThemeMode.entries.associateWith { it.label }
 
 @Keep
@@ -84,6 +78,7 @@ enum class SettingsPage(
         R.string.online_libraries,
         R.string.online_libraries_summary,
     ),
+    Licences(Icons.Rounded.Gavel, R.string.catalogue_licences),
 }
 
 fun nativeName(language: String) = Locale.forLanguageTag(language).let {
@@ -327,6 +322,7 @@ fun SettingsScreen(page: SettingsPage, navigator: Navigator) {
             SettingsPage.Listening -> ListeningSettings()
             SettingsPage.Privacy -> PrivacySettings()
             SettingsPage.Data -> DataSettings()
+            SettingsPage.Licences -> CatalogueLicences()
         }
     }
 }
@@ -341,32 +337,32 @@ private fun SettingsOverview(navigator: Navigator) {
             }
         }
     }
-    SettingsGroup(stringResource(R.string.about)) { AboutRows() }
+    SettingsGroup(stringResource(R.string.about)) { AboutRows(navigator) }
 }
 
 @Composable
-private fun FeedbackRows() {
+private fun FeedbackRow() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var writing by rememberSaveable { mutableStateOf<FeedbackKind?>(null) }
-    LinkRow(stringResource(FeedbackKind.Feature.title)) { writing = FeedbackKind.Feature }
-    LinkRow(stringResource(FeedbackKind.Problem.title)) { writing = FeedbackKind.Problem }
-    val kind = writing ?: return
-    FeedbackSheet(kind, { writing = null }) { title, message ->
+    var writing by rememberSaveable { mutableStateOf(false) }
+    LinkRow(stringResource(R.string.send_feedback)) { writing = true }
+    if (!writing) return
+    FeedbackSheet({ writing = false }) { kind, title, message ->
         scope.launch { Feedback.send(context, kind, title, message.trim()) }
     }
 }
 
 @Composable
 private fun FeedbackSheet(
-    kind: FeedbackKind,
     onDismiss: () -> Unit,
-    onSend: (String, String) -> Unit,
+    onSend: (FeedbackKind, String, String) -> Unit,
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf("") }
+    var logs by rememberSaveable { mutableStateOf(false) }
+    val kind = if (logs) FeedbackKind.Problem else FeedbackKind.Feature
     val ready = title.isNotBlank() && message.isNotBlank()
-    Sheet(onDismiss, stringResource(kind.title)) {
+    Sheet(onDismiss, stringResource(R.string.send_feedback)) {
         Text(
             stringResource(R.string.feedback_any_language),
             color = Look.colors.soft,
@@ -376,12 +372,13 @@ private fun FeedbackSheet(
             title = it.take(100)
         }, hint = stringResource(R.string.feedback_title))
         Field(message, { message = it }, hint = stringResource(kind.hint), lines = 4..8)
+        SwitchRow(R.string.attach_logs, R.string.attach_logs_hint, logs) { logs = it }
         SheetButtons {
             val cancel = stringResource(R.string.cancel)
             Pill(cancel, Modifier.weight(1f), kind = PillKind.Line, onClick = onDismiss)
             Pill(stringResource(R.string.send), Modifier.weight(1f), enabled = ready) {
                 onDismiss()
-                onSend(title, message)
+                onSend(kind, title, message)
             }
         }
     }
@@ -399,11 +396,13 @@ private fun GeneralSettings(navigator: Navigator) {
     }
     SettingsGroup(stringResource(R.string.language)) {
         AppLanguageChoice()
-        val auto = stringResource(R.string.language_auto).takeIf {
-            settings.language.isEmpty()
+        val book = nativeName(viewModel.bookLanguage(settings))
+        val summary = if (settings.language.isEmpty()) {
+            stringResource(R.string.language_auto_named, book)
+        } else {
+            book
         }
-        val book = listOfNotNull(auto, nativeName(viewModel.bookLanguage(settings)))
-        LinkRow(stringResource(R.string.catalogue_language), book.joinToString(" · ")) {
+        LinkRow(stringResource(R.string.catalogue_language), summary) {
             navigator.settings(SettingsPage.Catalogue)
         }
     }
@@ -413,7 +412,10 @@ private fun GeneralSettings(navigator: Navigator) {
 private fun DisplaySettings(settings: Settings, update: SettingsUpdate) {
     OptionChoice(THEMES, settings.theme) { mode -> update { it.copy(theme = mode) } }
     SwitchRow(
-        R.string.black_theme, R.string.black_theme_hint, settings.blackTheme,
+        R.string.black_theme,
+        R.string.black_theme_hint,
+        settings.blackTheme,
+        enabled = settings.theme != ThemeMode.Light,
     ) { on -> update { it.copy(blackTheme = on) } }
     if (wallpaperColorsSupported) {
         SwitchRow(R.string.wallpaper_colors, null, settings.wallpaperColors) { on ->
@@ -431,7 +433,7 @@ private fun ReadingSettings() {
     SettingsGroup(
         stringResource(R.string.daily_goal), stringResource(R.string.daily_goal_hint),
     ) { GoalChoice(settings.dailyGoal) { goal -> update { it.copy(dailyGoal = goal) } } }
-    SettingsGroup(stringResource(R.string.reader), stringResource(R.string.reader_hint)) {
+    SettingsGroup(stringResource(R.string.reader)) {
         ReaderPreview(settings.copy(fontScale = scale))
         Row(
             Modifier.fillMaxWidth()
@@ -493,14 +495,17 @@ private fun ListeningSettings() {
     val settings = loadedSettings() ?: return
     val installed by viewModel.models.installed.collectAsStateWithLifecycle()
     val detects = remember(installed) { viewModel.models.installed("speaker") != null }
+    val downloadable = usableModels().any { it.kind == "speaker" }
     SettingsGroup(stringResource(R.string.narration)) {
-        SwitchRow(
-            R.string.character_voices,
-            R.string.character_voices_model.takeUnless { detects },
-            settings.characterVoices && detects,
-            enabled = detects,
-            onChange = viewModel::setCharacterVoices,
-        )
+        if (detects || downloadable) {
+            SwitchRow(
+                R.string.character_voices,
+                R.string.character_voices_model.takeUnless { detects },
+                settings.characterVoices && detects,
+                enabled = detects,
+                onChange = viewModel::setCharacterVoices,
+            )
+        }
         LinkRow(stringResource(R.string.system_voices)) {
             runCatching { context.startActivity(Intent(TTS_SETTINGS)) }
         }
@@ -515,7 +520,10 @@ private fun GoalChoice(goal: Int, onChange: (Int) -> Unit) {
     fun select(option: Int?) {
         if (option == null || option == custom) editing = true else onChange(option)
     }
-    Choice(GOALS + custom, goal, ::select) { it?.toString() ?: "…" }
+    val off = stringResource(R.string.off)
+    Choice(GOALS + custom, goal, ::select) { option ->
+        if (option == 0) off else option?.toString() ?: "…"
+    }
     if (!editing) return
     PromptSheet(
         stringResource(R.string.daily_goal),
@@ -529,7 +537,7 @@ private fun GoalChoice(goal: Int, onChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun TypefaceChoice(settings: Settings, update: SettingsUpdate) {
+fun TypefaceChoice(settings: Settings, update: SettingsUpdate) {
     val viewModel = settingsViewModel()
     val offline = settings.isOffline(LocalContext.current)
     val dyslexic = usableModels().firstOrNull { it.kind == "font" }
@@ -571,7 +579,7 @@ private fun ReaderPreview(settings: Settings) {
 }
 
 @Composable
-private fun <T> OptionChoice(
+fun <T> OptionChoice(
     options: Map<T, Int>,
     selected: T,
     @StringRes title: Int? = null,
@@ -591,13 +599,7 @@ private fun PrivacySettings() {
         OfflineRow(settings, update)
     }
     SettingsGroup(hint = stringResource(R.string.privacy_requests_hint)) {
-        SwitchRow(
-            R.string.online_covers,
-            R.string.online_covers_hint,
-            settings.onlineCovers,
-            enabled = !offline,
-        ) { value -> update { it.copy(onlineCovers = value) } }
-        if (avifSupported) CoverProxyRows(settings, update, enabled = !offline)
+        CoverChoice(settings, update, enabled = !offline)
         SwitchRow(
             R.string.catalogue_updates,
             R.string.catalogue_updates_hint,
@@ -615,16 +617,33 @@ private fun PrivacySettings() {
     }
 }
 
+enum class CoverMode(@StringRes val label: Int, @StringRes val hint: Int) {
+    Off(R.string.off, R.string.covers_off_hint),
+    Original(R.string.covers_original, R.string.online_covers_hint),
+    Fast(R.string.covers_fast, R.string.covers_fast_hint),
+}
+
+fun coverMode(settings: Settings, fastSupported: Boolean) = when {
+    !settings.onlineCovers -> CoverMode.Off
+    settings.coverProxy && fastSupported -> CoverMode.Fast
+    else -> CoverMode.Original
+}
+
+fun Settings.withCovers(mode: CoverMode) =
+    copy(onlineCovers = mode != CoverMode.Off, coverProxy = mode == CoverMode.Fast)
+
 @Composable
-private fun CoverProxyRows(settings: Settings, update: SettingsUpdate, enabled: Boolean) {
+private fun CoverChoice(settings: Settings, update: SettingsUpdate, enabled: Boolean) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    SwitchRow(
-        R.string.cover_proxy,
-        R.string.cover_proxy_hint,
-        settings.coverProxy,
-        enabled = enabled && settings.onlineCovers,
-    ) { value -> update { it.copy(coverProxy = value) } }
-    if (!settings.coverProxy || !settings.onlineCovers) return
+    val modes = CoverMode.entries.filter { avifSupported || it != CoverMode.Fast }
+    val mode = coverMode(settings, avifSupported)
+    Column(Modifier.alpha(if (enabled) 1f else 0.45f)) {
+        Choice(modes, mode, { chosen ->
+            if (enabled) update { it.withCovers(chosen) }
+        }, R.string.covers) { stringResource(it.label) }
+        Hint(stringResource(mode.hint), Modifier.padding(horizontal = ScreenPadding))
+    }
+    if (mode != CoverMode.Fast) return
     val address = settings.coverProxyUrl.ifEmpty { COVER_PROXY }
     LinkRow(stringResource(R.string.cover_proxy_url), address.removePrefix("https://")) {
         editing = true
@@ -751,6 +770,12 @@ fun SwitchRow(
     onClick = { onChange(!checked) },
 ) { Toggle(checked, onChange, enabled) }
 
+val TickShape = RoundedCornerShape(6.dp)
+
+@Composable
+fun TickRow(title: String, summary: String, checked: Boolean, onToggle: () -> Unit) =
+    SettingRow(title, summary, onClick = onToggle) { Check(checked, shape = TickShape) }
+
 @Composable
 private fun ChoiceTitle(@StringRes title: Int) = Text(
     stringResource(title),
@@ -793,24 +818,33 @@ fun LanguageChips(
     selected: String,
     @StringRes title: Int? = null,
     installed: Set<String> = emptySet(),
+    autoLanguage: String? = null,
     onSelect: (String) -> Unit,
 ) {
     title?.let { ChoiceTitle(it) }
-    val auto = stringResource(R.string.language_auto)
+    val auto = autoLanguage
+        ?.let { stringResource(R.string.language_auto_named, nativeName(it)) }
+        ?: stringResource(R.string.language_auto)
+    val resolved = autoLanguage.takeIf { selected.isEmpty() }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val main = { option: String ->
         val pinned = option.isEmpty() || option == selected || option in installed
         pinned || option in MAIN_LANGUAGES
     }
     val collapsed = options.filter(main)
-    val shown = if (expanded) options else collapsed
+    val rest = (options - collapsed.toSet()).sortedBy { nativeName(it).lowercase() }
+    val shown = if (expanded) collapsed + rest else collapsed
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         shown.forEach { option ->
-            val icon = Icons.Rounded.DownloadDone.takeIf { option in installed }
+            val icon = when {
+                option == selected -> Icons.Rounded.Check
+                option in installed && option != resolved -> Icons.Rounded.DownloadDone
+                else -> null
+            }
             val label = if (option.isEmpty()) auto else nativeName(option)
             Tag(label, selected = option == selected, icon = icon) { onSelect(option) }
         }
@@ -842,7 +876,7 @@ private fun updateSummary(release: Release): String {
 }
 
 @Composable
-private fun AboutRows() {
+private fun AboutRows(navigator: Navigator) {
     val viewModel = settingsViewModel()
     val uri = LocalUriHandler.current
     val context = LocalContext.current
@@ -865,11 +899,14 @@ private fun AboutRows() {
     } else {
         SettingRow(stringResource(R.string.app_name), version)
     }
-    FeedbackRows()
-    LinkRow(stringResource(R.string.source_code)) { uri.openUri(SOURCE_URL) }
-    LinkRow(stringResource(R.string.license)) { uri.openUri(LICENSE_URL) }
-    DATA_LICENSES.forEach { (title, url) ->
-        LinkRow(stringResource(title)) { uri.openUri(url) }
+    CatalogueRelease()
+    SupportRow()
+    FeedbackRow()
+    LinkRow(stringResource(R.string.source_code), stringResource(R.string.license)) {
+        uri.openUri(SOURCE_URL)
+    }
+    LinkRow(stringResource(R.string.catalogue_licences)) {
+        navigator.settings(SettingsPage.Licences)
     }
     release?.let { UpdateDialog(it, viewModel::dismissUpdate) }
 }
