@@ -16,9 +16,9 @@ pub mod translations;
 pub mod unify;
 pub mod works;
 
-pub const LANGUAGES: [&str; 17] = [
+pub const LANGUAGES: [&str; 18] = [
     "en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv", "pt", "ru", "it", "te",
-    "hi",
+    "hi", "zh",
 ];
 pub const LANGUAGE_COUNT: usize = LANGUAGES.len();
 pub type Built = [bool; LANGUAGE_COUNT];

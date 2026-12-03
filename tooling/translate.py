@@ -35,8 +35,9 @@ NLLB_CODES = {
     "lt": "lit_Latn",
     "te": "tel_Telu",
     "hi": "hin_Deva",
+    "zh": "zho_Hant",
 }
-UNSPACED = {"ja"}
+UNSPACED = {"ja", "zh"}
 BYTES_PER_LETTER = {"te": 3, "hi": 3}
 OPUS_CODES = {"en": "eng", "de": "deu", "fr": "fra", "es": "spa", "et": "est"}
 MULTI_TARGET_SUFFIXES = ("-ine", "-gem", "-gmw", "-itc", "-mul")

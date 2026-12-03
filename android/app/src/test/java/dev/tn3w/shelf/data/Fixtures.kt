@@ -129,10 +129,12 @@ private fun terms(books: List<Fixture>, authors: List<String>): Map<String, Post
 private fun termBlocks(texts: List<String>, entry: (String) -> ByteArray) = table(
     texts.chunked(TERMS_PER_BLOCK).map { chunk ->
         bytes {
-            chunk.fold("") { previous, text ->
-                val shared = text.commonPrefixWith(previous).length
-                varint(shared).text(text.drop(shared)).raw(entry(text))
-                text
+            chunk.fold(ByteArray(0)) { previous, text ->
+                val bytes = text.toByteArray()
+                val shared = bytes.zip(previous).takeWhile { it.first == it.second }.size
+                val tail = bytes.copyOfRange(shared, bytes.size)
+                varint(shared).varint(tail.size).raw(tail).raw(entry(text))
+                bytes
             }
         }
     },

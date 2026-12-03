@@ -204,13 +204,20 @@ Packs include ISBNs of editions in their language; older apps ignore them.
 One library per catalogue: DNB → de, ERB → et, BnF → fr, LIBRIS → sv, BN → pl, NKP → cs,
 NLK → ko, Fennica → fi, BNB → en (joins only, adds no works), BNE → es, CiNii → ja, LNB →
 lv (`lnb_lv`) and ru (`lnb_ru`, same files, 008 `rus`), BNP → pt, Library of Congress →
-pt, ru, it (`loc_pt`/`loc_ru`/`loc_it`, same 43 files filtered by 008/35). Russian,
+pt, ru, it, hi, zh (`loc_pt`/`loc_ru`/`loc_it`/`loc_hi`/`loc_zh`, same 43 files filtered by
+008/35; `loc_zh` reads vernacular 880 fields and counts LC classes PL2250–3299 and PZ as
+literature), NCL Taiwan new-title notices → zh (`tooling/ncl.py`, monthly CSVs since 2024
+as JSONL; literature subjects or novel, comic and children's shelves). Russian,
 Italian and Brazilian books have no open national dump (RSL, NLR, SBN, FBN). CiNii has no genre: Japanese records (kana in title or publisher) with ISBN
 join; only titles or series naming a literary form (小説, 文庫, 童話, 詩集, …) add works.
 Join Open Library works by ISBN, else title or original title + author; per language, so
 editions never cross catalogues. Missing works get stable ids `1,000,000,000 + base +
 local id` (`ID_RANGES`, test asserts no overlap and < 2³¹); later Open Library match →
-alias. Rank below Open Library books with readers.
+alias. Rank below Open Library books with readers. Ranges based at 2³¹ and above are
+extended: their works are `500,000,000 + (base + local id − 2³¹)`, between Open Library
+ids and 10⁹ (`synthetic`, `is_open_library`). The catalogue format stays 2; apps before
+extended ids treat them as Open Library ids only for cover and photo URLs, and never
+install the languages that use them.
 
 | Library | Base | Size | Local id |
 |---|---|---|---|
@@ -223,8 +230,11 @@ alias. Rank below Open Library books with readers.
 | BNP Portugal | 1,057 M | 10 M | record number |
 | LNB Russian | 1,067 M | 10 M | `LNC04`/`NBA02` slot + number |
 | LoC ru, it, pt | 1,077 M, 1,107 M, 1,127 M | 30 M, 20 M, 20 M | LCCN hash |
+| LoC hi | 1,147 M | 0.48 M | LCCN hash |
+| LoC zh (extended) | 2³¹ | 100 M | LCCN hash |
+| NCL Taiwan (extended) | 2³¹ + 100 M | 100 M | ISBN hash |
 
-Free: none below 2³¹ − 10⁹ (1,147 M). Hashed ids that collide are probed to the next free id in the
+Free: none below 2³¹ − 10⁹ (1,147 M); extended ranges have 300 M left below 10⁹. Hashed ids that collide are probed to the next free id in the
 range (sorted by record id, so stable).
 
 Join guards (`libraries.rs`, named constants):
@@ -286,7 +296,7 @@ Covers: Open Library → DNB (ISBN), DIGAR thumbnail (ERB 856 `nlib-digar` id), 
 jacket scans show front half. Author photos from Open Library follow **Online covers**.
 
 Search folds Latin accents (Polish, Czech, Latvian too), lowercases Cyrillic (ё → е),
-maps full-width ASCII, keeps Hangul syllables, Telugu and Devanagari letters and splits kana/kanji runs into overlapping bigrams
+maps full-width ASCII, keeps Hangul syllables, Telugu and Devanagari letters and splits kana/Han runs (Japanese and Chinese) into overlapping bigrams
 (`ノルウェイの森` → `ノル ルウ ウェ ェイ イの の森`, `・` breaks runs); builder and app
 tokenize alike (`catalog.rs` / `Search.kt`, same test strings).
 
@@ -398,7 +408,8 @@ target/release/builder <dumps> <out> [--previous <dir>] [--base-url <url>] \
   [--library bne=<monomodernas-MARC.mrc>[,<persona-MARC.mrc>]]... \
   [--library cinii=<cinii.jsonl[.gz]>] [--library lnb_lv=<bk_*.xml>,...] \
   [--library lnb_ru=<bk_*.xml>,...] [--library bn_pt=<catalogo.marcxchange.zip>] \
-  [--library loc_ru|loc_it|loc_pt|loc_hi=<BooksAll.2016.partNN.utf8.gz>,...] \
+  [--library loc_ru|loc_it|loc_pt|loc_hi|loc_zh=<BooksAll.2016.partNN.utf8.gz>,...] \
+  [--library ncl=<tooling/ncl.py JSONL>] \
   [--wikidata <dir of tooling/wikidata.sh TSVs>] [--gutenberg <rdf-files as .rdf.gz>]
 target/release/builder links|extras|people <out.bin> <kind-xx.bin>...
 target/release/builder unify <works.bin> <release dir> [previous works.bin]
@@ -437,9 +448,9 @@ score, pack, title, alternate, authors, series, year, ISBNs) for review.
 | `dumps` | Open Library dumps from archive.org → artifact `openlibrary` (1 day) |
 | `enrichment` | Wikidata TSVs (`tooling/wikidata.sh`) + Gutenberg RDF → artifact `enrichment` (1 day) |
 | `tools` | builder binary → artifact `builder`; NLLB 3.3B → int8 model cache (converted only on cache miss) |
-| `build` × 17 | one per language, in parallel: artifacts + cached model + its library dump (BnF via `tooling/bnf.py`, `BNF_LINK`/`BNF_FOLDERS` change yearly; NLK and Fennica names discovered; BNE, CiNii from `sources-*`) → `--languages <lang>` build and translation |
+| `build` × 18 | one per language, in parallel: artifacts + cached model + its library dump (BnF via `tooling/bnf.py`, `BNF_LINK`/`BNF_FOLDERS` change yearly; NLK and Fennica names discovered; BNE, CiNii from `sources-*`) → `--languages <lang>` build and translation |
 | `pool` | merge links, extras, people; download the chain's older segments, `unify` (with previous `works.bin`) + `qa` → job summary; `pool` → artifacts `pool`, `sidecars` |
-| `supplement` × 17 | per language: translate pooled requests into `translations-<lang>.bin`, `patch` its segments |
+| `supplement` × 18 | per language: translate pooled requests into `translations-<lang>.bin`, `patch` its segments |
 | `publish` | merge per-language manifests; create release (+ `works.bin`) |
 
 Flavors, set in `distributions` (`app/build.gradle.kts`):

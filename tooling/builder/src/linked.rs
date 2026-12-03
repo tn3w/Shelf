@@ -925,6 +925,108 @@ pub fn cinii_record(line: &str) -> Option<Record> {
     .filter(|record| !record.title.is_empty() && !record.isbns.is_empty())
 }
 
+const NCL_LITERATURE: [&str; 2] = ["語言/文學", "兒童文學"];
+const NCL_SHELVES: [&str; 4] = ["小說", "文學", "漫畫書", "兒童讀物"];
+const NCL_SKIPPED: [&str; 3] = ["有聲出版品", "考試用書", "教科書"];
+const NCL_SUBJECTS: [(&str, &str); 18] = [
+    ("漫畫", "comics & graphic novels"),
+    ("推理", "fiction / mystery & detective"),
+    ("偵探", "fiction / mystery & detective"),
+    ("懸疑", "fiction / thrillers"),
+    ("奇幻", "fiction / fantasy"),
+    ("玄幻", "fiction / fantasy"),
+    ("科幻", "fiction / science fiction"),
+    ("愛情", "fiction / romance"),
+    ("言情", "fiction / romance"),
+    ("歷史小說", "fiction / historical"),
+    ("恐怖", "fiction / horror"),
+    ("驚悚", "fiction / thrillers"),
+    ("武俠", "fiction / action & adventure"),
+    ("冒險", "fiction / action & adventure"),
+    ("短篇", "fiction / short stories"),
+    ("繪本", "picture books"),
+    ("童話", "fairy tales"),
+    ("詩", "poetry"),
+];
+const NCL_KIDS: [&str; 3] = ["兒童", "幼兒", "嬰幼兒"];
+const NCL_AUTHOR_ROLES: [&str; 6] = ["著", "作", "撰", "文", "原著", "原作"];
+const NCL_TRANSLATOR_ROLES: [&str; 2] = ["譯", "翻譯"];
+
+fn ncl_credits(statement: &str) -> (String, Vec<String>) {
+    let mut author = String::new();
+    let mut translators = Vec::new();
+    for credit in statement.split([';', '；', ',', '，', '、']) {
+        let credit = credit.trim();
+        let role = |roles: &[&str]| roles.iter().find_map(|role| credit.strip_suffix(role));
+        if let Some(name) = role(&NCL_TRANSLATOR_ROLES) {
+            translators.push(clean(name));
+        } else if let Some(name) = role(&NCL_AUTHOR_ROLES).filter(|_| author.is_empty()) {
+            author = clean(name);
+        }
+    }
+    (author, translators)
+}
+
+pub fn ncl_record(line: &str) -> Option<Record> {
+    let value: Value = serde_json::from_str(line).ok()?;
+    let field = |key: &str| text(&value[key]);
+    let literature = NCL_LITERATURE.contains(&field("subject"));
+    let shelved = NCL_SHELVES.contains(&field("shelf"));
+    let skipped = [field("type"), field("shelf")]
+        .iter()
+        .any(|kind| NCL_SKIPPED.contains(kind));
+    if !(literature || shelved) || skipped || !field("language").contains("中文") {
+        return None;
+    }
+    let isbns = isbn_keys([field("isbn")].into_iter());
+    let (full, parallel) = field("title")
+        .split_once('=')
+        .unwrap_or((field("title"), ""));
+    let title = clean(full.split_once(':').map_or(full, |(main, _)| main));
+    let original = clean(parallel.split_once(':').map_or(parallel, |(main, _)| main));
+    let terms = vec![
+        title.clone(),
+        field("shelf").to_string(),
+        field("keywords").to_string(),
+    ];
+    let mut subjects = mapped(&terms, &NCL_SUBJECTS);
+    let novel = field("shelf") == "小說";
+    subjects.extend(novel.then_some("fiction"));
+    let audience = field("audience");
+    let traits = Traits {
+        kid: NCL_KIDS.iter().any(|kid| audience.contains(kid)),
+        teen: audience == "青少年",
+        fiction: novel,
+    };
+    let (subjects, classes) = finished(subjects, &traits);
+    let (name, translators) = ncl_credits(field("author"));
+    let source = Source::Ncl;
+    let isbn = field("isbn");
+    Some(Record {
+        source,
+        id: source.local_id(isbn),
+        identifier: format!("isbn:{isbn}"),
+        language: source.language(),
+        isbns,
+        title,
+        original,
+        author: source.author_id(&name),
+        name,
+        translators,
+        publisher: field("publisher").to_string(),
+        year: dumps::year_of(field("date")),
+        format: if field("type").contains("電子書") {
+            EBOOK
+        } else {
+            PAPERBACK
+        },
+        classes,
+        subjects,
+        ..Record::default()
+    })
+    .filter(|record| !record.title.is_empty() && !record.isbns.is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

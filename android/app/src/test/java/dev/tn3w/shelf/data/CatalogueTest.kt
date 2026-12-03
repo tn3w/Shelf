@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import dev.tn3w.shelf.ui.frontCover
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -129,6 +130,21 @@ class CatalogueTest {
         val searcher = Searcher(catalogue)
         assertEquals(emptyList<Book>(), searcher.search("gone"))
         assertEquals(emptyList<Book>(), searcher.search("old"))
+    }
+
+    @Test
+    fun termsSharingAMultiBytePrefixStayFindable() {
+        val catalogue = catalogue(
+            listOf(
+                Fixture(1, "鲁迅选集"),
+                Fixture(2, "鲁滨逊漂流记"),
+                Fixture(3, "Ёжик в тумане"),
+                Fixture(4, "Ежевика"),
+            ),
+        )
+        val searcher = Searcher(catalogue)
+        assertEquals(listOf(1), searcher.search("鲁迅").map { it.work })
+        assertEquals(listOf(3), searcher.search("ежик").map { it.work })
     }
 
     @Test
@@ -298,6 +314,8 @@ class CatalogueTest {
     @Test
     fun syntheticAuthorsHaveNoPhoto() {
         assertNull(Author(SYNTHETIC + 13395351, "Jeff Kinney").photoUrl("M"))
+        assertNull(Author(600_000_000, "余华").photoUrl("M"))
+        assertNotNull(Author(45_000_000, "Jeff Kinney").photoUrl("M"))
         assertEquals(
             "$COVERS/a/olid/OL7A-M.jpg?default=false",
             Author(7, "Jeff Kinney").photoUrl("M"),

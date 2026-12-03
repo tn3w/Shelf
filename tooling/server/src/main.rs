@@ -15,7 +15,7 @@ use axum::http::{StatusCode, Uri};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
-use builder::libraries::SYNTHETIC;
+use builder::libraries::is_open_library;
 use gate::Gate;
 use http::{NO_STORE, with_cache};
 use images::{Images, Outcome, Shape, author_url, cover_url};
@@ -152,7 +152,7 @@ async fn author_file(
     else {
         return invalid();
     };
-    if author == 0 || author >= SYNTHETIC {
+    if author == 0 || !is_open_library(author) {
         return invalid();
     }
     image(&app, author_url(author), Shape::Author, width).await

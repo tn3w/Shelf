@@ -7,7 +7,7 @@ use builder::{libraries, people, release, segment, sidecar, tags, translations, 
 use catalog::{DESCRIPTION_MIN_SCORE, Entry};
 use dumps::{Authors, Book, Context, Isbns, Titles};
 use enrichment::Enrichment;
-use libraries::{Details, Library, SYNTHETIC, Source};
+use libraries::{Details, Library, Source, is_open_library};
 use release::{CORE, Merged, PACKS, Published, Selection, State, Tracked};
 use segment::{Meta, Popularity, Work};
 use sidecar::{EDITION_CAP, Edition, Extras, Links, Person};
@@ -56,7 +56,7 @@ fn usage() -> ! {
          [--base-url <url>] [--languages en,de,...] [--dump <dir>] \
          [--wikidata <dir>] [--gutenberg <rdf file>] \
          [--library dnb|erb|libris|bnp|nkp|nlk|fennica|bnf|bnb|bne|cinii|lnb_lv|bn_pt\
-         |lnb_ru|loc_ru|loc_it|loc_pt|loc_hi\
+         |lnb_ru|loc_ru|loc_it|loc_pt|loc_hi|loc_zh|ncl\
 =<file>[,<file>]]"
     );
     std::process::exit(2)
@@ -598,7 +598,7 @@ fn language_code(code: &str) -> String {
 fn open_library_ids(job: &Job, work: u32) -> Vec<u32> {
     let aliased = job.aliases.iter().filter(|&&(_, to)| to == work);
     let ids = std::iter::once(work).chain(aliased.map(|&(from, _)| from));
-    ids.filter(|&id| id < SYNTHETIC).collect()
+    ids.filter(|&id| is_open_library(id)).collect()
 }
 
 fn original_title(job: &Job, work: u32, details: Option<&Details>) -> String {
@@ -646,7 +646,7 @@ fn links_of(job: &Job, placed: &Placed) -> Links {
         .and_then(|id| job.authors.get(id))
         .map(|author| author.name);
     let mut authorities = details.map_or_else(Vec::new, |details| details.authorities.clone());
-    if let Some(author) = first.filter(|&id| id < SYNTHETIC) {
+    if let Some(author) = first.filter(|&id| is_open_library(id)) {
         authorities.push(format!("ol:OL{author}A"));
         authorities.extend(job.enrichment.author_ids(author).iter().cloned());
     }
@@ -935,7 +935,7 @@ fn sticky_works(states: &[Option<State>]) -> Vec<bool> {
         .iter()
         .flatten()
         .flat_map(|state| state.works.iter().map(|tracked| tracked.work))
-        .filter(|&id| id < SYNTHETIC);
+        .filter(|&id| is_open_library(id));
     let mut sticky = Vec::new();
     for id in ids {
         if sticky.len() <= id as usize {
@@ -1001,7 +1001,7 @@ fn main() {
         .iter()
         .flatten()
         .flat_map(|state| state.works.iter().map(|tracked| tracked.work))
-        .filter(|&id| id >= SYNTHETIC)
+        .filter(|&id| !is_open_library(id))
         .collect();
 
     let (signals, mut authors, (facts, mut titles, shapes, mut isbns), mut library, loaded) =

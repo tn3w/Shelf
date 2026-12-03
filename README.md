@@ -127,7 +127,7 @@ and voice search.
 ## In your language
 
 English · Deutsch · Français · Español · Eesti · Svenska · Polski · Čeština · 한국어 ·
-Suomi · 日本語 · Latviešu · Português · Русский · Italiano · Nederlands (app) ·
+Suomi · 日本語 · Latviešu · Português · Русский · Italiano · 中文 · Nederlands (app) ·
 తెలుగు (app) · हिन्दी (app) · தமிழ் (app) · ಕನ್ನಡ (app) · മലയാളം (app)
 
 <a href="https://hosted.weblate.org/engage/shelf/"><img src="https://hosted.weblate.org/widget/shelf/multi-auto.svg" alt="Translation status"></a>
@@ -209,6 +209,8 @@ of Informatics (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0
 <a href="https://dati.lnb.lv/">LNB</a> Latvia (CC0) ·
 <a href="https://opendata.bnportugal.gov.pt/">BNP</a> Portugal (CC0) ·
 <a href="https://www.loc.gov/cds/products/MDSConnect-books_all.html">Library of Congress</a>
-(public domain).
+(public domain) ·
+<a href="https://data.gov.tw/dataset/6730">NCL</a> Taiwan
+(<a href="https://data.gov.tw/license">Open Government Data License 1.0</a>).
 Voice models list their own open licence and source in the app.
 </sub>

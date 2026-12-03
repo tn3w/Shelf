@@ -5,7 +5,7 @@
 //! stays in the per-language builds.
 
 use crate::LANGUAGES;
-use crate::libraries::{SYNTHETIC, match_key, name_key};
+use crate::libraries::{is_open_library, match_key, name_key};
 use crate::reader::{Catalogue, Segment};
 use crate::sidecar::{LINKS, Links, Sidecar};
 use crate::works::Works;
@@ -33,7 +33,7 @@ pub struct Node {
 
 impl Node {
     fn is_open_library(&self) -> bool {
-        self.work < SYNTHETIC
+        is_open_library(self.work)
     }
 
     fn language_known(&self) -> bool {
@@ -536,7 +536,7 @@ fn author_aliases(nodes: &[Node], clusters: &Clusters) -> Vec<(u32, u32)> {
         .into_values()
         .filter(|group| group.len() <= MAX_AUTHOR_GROUP)
         .flat_map(|group| {
-            let open_library = group.iter().copied().filter(|&n| n < SYNTHETIC).min();
+            let open_library = group.iter().copied().filter(|&n| is_open_library(n)).min();
             let canonical = open_library.or(group.iter().copied().min()).expect("group");
             group
                 .into_iter()
@@ -570,7 +570,7 @@ fn assert_invariant(nodes: &[Node], clusters: &Clusters) {
 /// previous member, then the smallest.
 fn unified_id(nodes: &[Node], members: &[usize], before: &[HashSet<u32>; 2]) -> u32 {
     let works = || members.iter().map(|&node| nodes[node].work);
-    let open_library = works().filter(|&work| work < SYNTHETIC).min();
+    let open_library = works().filter(|&work| is_open_library(work)).min();
     let oldest = before
         .iter()
         .find_map(|known| works().filter(|work| known.contains(work)).min());
@@ -864,6 +864,7 @@ pub fn summary(works: &Works, stats: &Stats) -> String {
 mod tests {
     use super::*;
     use crate::language_index;
+    use crate::libraries::SYNTHETIC;
 
     const LIBRARY: u32 = SYNTHETIC;
 

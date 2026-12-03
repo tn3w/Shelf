@@ -17,9 +17,9 @@ import java.security.DigestInputStream
 import java.security.MessageDigest
 
 val LANGUAGES =
-    listOf("en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv")
+    listOf("en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv", "zh")
 val APP_LANGUAGES =
-    LANGUAGES + listOf("ru", "pt", "it", "nl", "te", "hi", "ta", "kn", "ml", "zh")
+    LANGUAGES + listOf("ru", "pt", "it", "nl", "te", "hi", "ta", "kn", "ml")
 private val REGIONS = mapOf("pt" to listOf("pt-PT"))
 val APP_LOCALES = APP_LANGUAGES.flatMap { listOf(it) + REGIONS[it].orEmpty() }
 val MAIN_LANGUAGES = listOf("en", "de", "fr", "es")

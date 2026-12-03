@@ -6,7 +6,7 @@ use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
-use builder::libraries::SYNTHETIC;
+use builder::libraries::is_open_library;
 use builder::reader::Book;
 use builder::search::{Hit, tokenize};
 use builder::sidecar::Extras;
@@ -202,7 +202,7 @@ pub fn cover_path(book: &Book, width: u32) -> Option<String> {
 }
 
 pub fn photo_path(number: u32, width: u32) -> Option<String> {
-    (number > 0 && number < SYNTHETIC).then(|| format!("/a/{number}/{width}.avif"))
+    (number > 0 && is_open_library(number)).then(|| format!("/a/{number}/{width}.avif"))
 }
 
 pub fn book_link(library: &Library, member: Member) -> String {

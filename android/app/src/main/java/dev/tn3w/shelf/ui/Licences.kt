@@ -109,7 +109,14 @@ private val SOURCES = listOf(
         R.string.provides_editions,
         PUBLIC_DOMAIN,
         "https://www.loc.gov/cds/products/MDSConnect-books_all.html",
-        setOf("pt", "ru", "it"),
+        setOf("pt", "ru", "it", "zh"),
+    ),
+    CatalogueSource(
+        "National Central Library Taiwan (NCL)",
+        R.string.provides_editions,
+        "Open Government Data License 1.0",
+        "https://data.gov.tw/dataset/6730",
+        setOf("zh"),
     ),
 )
 

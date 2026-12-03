@@ -20,7 +20,8 @@
         "ru": "Художественная литература",
         "it": "Narrativa",
         "te": "కాల్పనిక సాహిత్యం",
-        "hi": "कथा साहित्य"
+        "hi": "कथा साहित्य",
+        "zh": "小说"
       },
       "include": ["fiction", "novel", "stories", "tales"],
       "exclude": [
@@ -53,7 +54,8 @@
         "ru": "Нон-фикшн",
         "it": "Saggistica",
         "te": "కాల్పనికేతర సాహిత్యం",
-        "hi": "कथेतर साहित्य"
+        "hi": "कथेतर साहित्य",
+        "zh": "非虚构"
       },
       "include": ["nonfiction", "non-fiction"],
       "exclude": []
@@ -78,7 +80,8 @@
         "ru": "Любовный роман",
         "it": "Romanzi rosa",
         "te": "ప్రేమకథలు",
-        "hi": "प्रेम कहानियाँ"
+        "hi": "प्रेम कहानियाँ",
+        "zh": "爱情"
       },
       "include": ["romance", "love stories", "man-woman relationship", "chick lit"],
       "exclude": [
@@ -111,7 +114,8 @@
         "ru": "Роман эпохи Регентства",
         "it": "Romanzi Regency",
         "te": "రీజెన్సీ ప్రేమకథలు",
-        "hi": "रीजेंसी प्रेम कहानियाँ"
+        "hi": "रीजेंसी प्रेम कहानियाँ",
+        "zh": "摄政时期爱情"
       },
       "include": ["regency"],
       "exclude": []
@@ -136,7 +140,8 @@
         "ru": "Современный любовный роман",
         "it": "Rosa contemporaneo",
         "te": "సమకాలీన ప్రేమకథలు",
-        "hi": "समकालीन प्रेम कहानियाँ"
+        "hi": "समकालीन प्रेम कहानियाँ",
+        "zh": "现代爱情"
       },
       "include": ["romance, contemporary", "contemporary romance"],
       "exclude": []
@@ -161,7 +166,8 @@
         "ru": "Исторический любовный роман",
         "it": "Rosa storico",
         "te": "చారిత్రక ప్రేమకథలు",
-        "hi": "ऐतिहासिक प्रेम कहानियाँ"
+        "hi": "ऐतिहासिक प्रेम कहानियाँ",
+        "zh": "历史爱情"
       },
       "include": ["romance, historical", "historical romance"],
       "exclude": []
@@ -186,7 +192,8 @@
         "ru": "Фэнтези",
         "it": "Fantasy",
         "te": "ఫాంటసీ",
-        "hi": "फ़ैंटेसी"
+        "hi": "फ़ैंटेसी",
+        "zh": "奇幻"
       },
       "include": ["fantasy", "sword and sorcery", "magic fiction"],
       "motifs": [
@@ -231,7 +238,8 @@
         "ru": "Эпическое фэнтези",
         "it": "Fantasy epico",
         "te": "ఇతిహాస ఫాంటసీ",
-        "hi": "महाकाव्य फ़ैंटेसी"
+        "hi": "महाकाव्य फ़ैंटेसी",
+        "zh": "史诗奇幻"
       },
       "include": ["fantasy, epic", "epic fantasy", "heroic fantasy"],
       "exclude": []
@@ -256,7 +264,8 @@
         "ru": "Городское фэнтези",
         "it": "Urban fantasy",
         "te": "నగర ఫాంటసీ",
-        "hi": "शहरी फ़ैंटेसी"
+        "hi": "शहरी फ़ैंटेसी",
+        "zh": "都市奇幻"
       },
       "include": ["fantasy, urban", "urban fantasy"],
       "exclude": []
@@ -281,7 +290,8 @@
         "ru": "Мистика",
         "it": "Paranormale",
         "te": "అతీంద్రియ కథలు",
-        "hi": "पारलौकिक कथाएँ"
+        "hi": "पारलौकिक कथाएँ",
+        "zh": "超自然"
       },
       "include": ["paranormal"],
       "motifs": ["vampires", "werewolves", "witches", "ghosts", "demonology", "angels"],
@@ -307,7 +317,8 @@
         "ru": "Научная фантастика",
         "it": "Fantascienza",
         "te": "వైజ్ఞానిక కల్పన",
-        "hi": "विज्ञान कथा"
+        "hi": "विज्ञान कथा",
+        "zh": "科幻"
       },
       "include": ["science fiction", "sci-fi"],
       "motifs": [
@@ -345,7 +356,8 @@
         "ru": "Космическая опера",
         "it": "Space opera",
         "te": "అంతరిక్ష సాహస గాథలు",
-        "hi": "अंतरिक्ष गाथाएँ"
+        "hi": "अंतरिक्ष गाथाएँ",
+        "zh": "太空歌剧"
       },
       "include": ["space opera"],
       "exclude": []
@@ -370,7 +382,8 @@
         "ru": "Антиутопия",
         "it": "Distopia",
         "te": "డిస్టోపియన్",
-        "hi": "डिस्टोपियन"
+        "hi": "डिस्टोपियन",
+        "zh": "反乌托邦"
       },
       "include": ["dystopia", "dystopian", "post-apocalyptic", "apocalyptic"],
       "exclude": []
@@ -395,7 +408,8 @@
         "ru": "Детектив",
         "it": "Gialli",
         "te": "రహస్య కథలు",
-        "hi": "रहस्य कथाएँ"
+        "hi": "रहस्य कथाएँ",
+        "zh": "推理"
       },
       "include": ["mystery", "mysteries", "detective", "whodunit", "sleuth"],
       "exclude": ["film", "motion picture", "television", "video game"]
@@ -420,7 +434,8 @@
         "ru": "Уютный детектив",
         "it": "Cozy mystery",
         "te": "హాయి రహస్య కథలు",
-        "hi": "सुकून भरी रहस्य कथाएँ"
+        "hi": "सुकून भरी रहस्य कथाएँ",
+        "zh": "温馨推理"
       },
       "include": ["cozy", "women sleuths"],
       "exclude": []
@@ -445,7 +460,8 @@
         "ru": "Триллер",
         "it": "Thriller",
         "te": "థ్రిల్లర్",
-        "hi": "थ्रिलर"
+        "hi": "थ्रिलर",
+        "zh": "惊悚"
       },
       "include": ["thriller", "suspense", "spy stories"],
       "motifs": [
@@ -478,7 +494,8 @@
         "ru": "Криминальный роман",
         "it": "Noir",
         "te": "నేర కథలు",
-        "hi": "अपराध कथाएँ"
+        "hi": "अपराध कथाएँ",
+        "zh": "犯罪"
       },
       "include": ["crime", "noir"],
       "motifs": ["murder", "gangsters", "criminals", "police"],
@@ -504,7 +521,8 @@
         "ru": "Реальные преступления",
         "it": "Cronaca nera",
         "te": "నిజ నేర గాథలు",
-        "hi": "सच्ची अपराध कथाएँ"
+        "hi": "सच्ची अपराध कथाएँ",
+        "zh": "真实犯罪"
       },
       "include": ["true crime", "serial killers", "criminal investigation"],
       "exclude": []
@@ -529,7 +547,8 @@
         "ru": "Ужасы",
         "it": "Horror",
         "te": "భయానక కథలు",
-        "hi": "डरावनी कहानियाँ"
+        "hi": "डरावनी कहानियाँ",
+        "zh": "恐怖"
       },
       "include": ["horror", "ghost stories"],
       "motifs": ["monsters", "zombies", "haunted houses"],
@@ -555,7 +574,8 @@
         "ru": "Исторический роман",
         "it": "Romanzi storici",
         "te": "చారిత్రక నవలలు",
-        "hi": "ऐतिहासिक उपन्यास"
+        "hi": "ऐतिहासिक उपन्यास",
+        "zh": "历史小说"
       },
       "include": ["fiction, historical", "historical fiction"],
       "exclude": []
@@ -580,7 +600,8 @@
         "ru": "Современная проза",
         "it": "Narrativa letteraria",
         "te": "సాహిత్య నవలలు",
-        "hi": "साहित्यिक उपन्यास"
+        "hi": "साहित्यिक उपन्यास",
+        "zh": "纯文学"
       },
       "include": ["fiction, literary", "literary fiction", "domestic fiction"],
       "exclude": []
@@ -605,7 +626,8 @@
         "ru": "Приключения",
         "it": "Avventura",
         "te": "సాహసం",
-        "hi": "रोमांच"
+        "hi": "रोमांच",
+        "zh": "冒险"
       },
       "include": ["adventure", "sea stories"],
       "motifs": [
@@ -637,7 +659,8 @@
         "ru": "Вестерн",
         "it": "Western",
         "te": "వెస్ట్రన్",
-        "hi": "वेस्टर्न"
+        "hi": "वेस्टर्न",
+        "zh": "西部"
       },
       "include": ["western stories", "fiction, westerns"],
       "motifs": ["cowboys", "frontier and pioneer life", "outlaws"],
@@ -663,7 +686,8 @@
         "ru": "Военная проза",
         "it": "Romanzi di guerra",
         "te": "యుద్ధ కథలు",
-        "hi": "युद्ध कथाएँ"
+        "hi": "युद्ध कथाएँ",
+        "zh": "战争小说"
       },
       "include": ["war stories", "fiction, war"],
       "exclude": []
@@ -688,7 +712,8 @@
         "ru": "Юмор",
         "it": "Umorismo",
         "te": "హాస్యం",
-        "hi": "हास्य"
+        "hi": "हास्य",
+        "zh": "幽默"
       },
       "include": ["humor", "humour", "comedy", "satire", "wit and humor"],
       "exclude": ["film", "motion picture", "television", "video game"]
@@ -713,7 +738,8 @@
         "ru": "Комиксы",
         "it": "Fumetti",
         "te": "గ్రాఫిక్ నవలలు",
-        "hi": "ग्राफ़िक उपन्यास"
+        "hi": "ग्राफ़िक उपन्यास",
+        "zh": "漫画与图像小说"
       },
       "include": ["comic books", "graphic novel", "manga", "cartoons"],
       "exclude": []
@@ -738,7 +764,8 @@
         "ru": "Поэзия",
         "it": "Poesia",
         "te": "కవిత్వం",
-        "hi": "कविता"
+        "hi": "कविता",
+        "zh": "诗歌"
       },
       "include": ["poetry", "poems", "verse"],
       "exclude": [
@@ -771,7 +798,8 @@
         "ru": "Драматургия",
         "it": "Teatro",
         "te": "నాటకాలు",
-        "hi": "नाटक"
+        "hi": "नाटक",
+        "zh": "戏剧"
       },
       "include": ["drama", "plays", "tragedies", "comedies"],
       "exclude": ["film", "motion picture", "television", "video game"]
@@ -796,7 +824,8 @@
         "ru": "Рассказы",
         "it": "Racconti",
         "te": "కథానికలు",
-        "hi": "लघु कथाएँ"
+        "hi": "लघु कथाएँ",
+        "zh": "短篇小说"
       },
       "include": ["short stories", "fiction, short stories", "anthologies"],
       "exclude": []
@@ -821,7 +850,8 @@
         "ru": "Книжки с картинками",
         "it": "Albi illustrati",
         "te": "బొమ్మల పుస్తకాలు",
-        "hi": "चित्र पुस्तकें"
+        "hi": "चित्र पुस्तकें",
+        "zh": "绘本"
       },
       "include": ["picture books", "board books", "toy and movable books"],
       "exclude": []
@@ -846,7 +876,8 @@
         "ru": "Детские книги",
         "it": "Libri per bambini",
         "te": "పిల్లల పుస్తకాలు",
-        "hi": "बाल पुस्तकें"
+        "hi": "बाल पुस्तकें",
+        "zh": "童书"
       },
       "include": ["juvenile", "children's", "childrens", "for children", "easy reader"],
       "exclude": ["juvenile delinquency", "juvenile justice", "juvenile courts"]
@@ -871,7 +902,8 @@
         "ru": "Для младших подростков",
         "it": "Ragazzi 9-12",
         "te": "బాల సాహిత్యం (8–12 ఏళ్లు)",
-        "hi": "किशोर पूर्व साहित्य (8–12 वर्ष)"
+        "hi": "किशोर पूर्व साहित्य (8–12 वर्ष)",
+        "zh": "少儿读物"
       },
       "include": ["children: grades 4-6", "children: grades 3-4", "middle grade"],
       "exclude": []
@@ -896,7 +928,8 @@
         "ru": "Подростковая литература",
         "it": "Young adult",
         "te": "యువ సాహిత్యం",
-        "hi": "युवा साहित्य"
+        "hi": "युवा साहित्य",
+        "zh": "青少年"
       },
       "include": [
         "young adult",
@@ -931,7 +964,8 @@
         "ru": "Биографии",
         "it": "Biografie",
         "te": "జీవిత చరిత్ర",
-        "hi": "जीवनी"
+        "hi": "जीवनी",
+        "zh": "传记"
       },
       "include": ["biography", "autobiography", "memoir", "personal narratives"],
       "exclude": []
@@ -956,7 +990,8 @@
         "ru": "История",
         "it": "Storia",
         "te": "చరిత్ర",
-        "hi": "इतिहास"
+        "hi": "इतिहास",
+        "zh": "历史"
       },
       "include": ["history", "historiography", "antiquities", "civilization", "histoire"],
       "exclude": [
@@ -989,7 +1024,8 @@
         "ru": "Военная история",
         "it": "Storia militare",
         "te": "సైనిక చరిత్ర",
-        "hi": "सैन्य इतिहास"
+        "hi": "सैन्य इतिहास",
+        "zh": "军事历史"
       },
       "include": ["world war", "military history", "civil war", "battles"],
       "exclude": []
@@ -1014,7 +1050,8 @@
         "ru": "Наука",
         "it": "Scienza",
         "te": "విజ్ఞాన శాస్త్రం",
-        "hi": "विज्ञान"
+        "hi": "विज्ञान",
+        "zh": "科学"
       },
       "include": ["science", "physics", "chemistry", "biology", "astronomy", "evolution"],
       "exclude": ["science fiction", "history and criticism", "study and teaching"]
@@ -1039,7 +1076,8 @@
         "ru": "Природа",
         "it": "Natura",
         "te": "ప్రకృతి",
-        "hi": "प्रकृति"
+        "hi": "प्रकृति",
+        "zh": "自然"
       },
       "include": ["natural history", "ecology", "environment", "animals", "birds"],
       "exclude": []
@@ -1064,7 +1102,8 @@
         "ru": "Математика",
         "it": "Matematica",
         "te": "గణితం",
-        "hi": "गणित"
+        "hi": "गणित",
+        "zh": "数学"
       },
       "include": ["mathematics", "algebra", "geometry", "calculus", "statistics"],
       "exclude": []
@@ -1089,7 +1128,8 @@
         "ru": "Технологии",
         "it": "Tecnologia",
         "te": "సాంకేతికత",
-        "hi": "प्रौद्योगिकी"
+        "hi": "प्रौद्योगिकी",
+        "zh": "技术"
       },
       "include": ["computer", "programming", "engineering", "internet", "software"],
       "exclude": []
@@ -1114,7 +1154,8 @@
         "ru": "Психология",
         "it": "Psicologia",
         "te": "మనస్తత్వ శాస్త్రం",
-        "hi": "मनोविज्ञान"
+        "hi": "मनोविज्ञान",
+        "zh": "心理学"
       },
       "include": ["psychology", "psychoanalysis", "mental health", "emotions"],
       "exclude": []
@@ -1139,7 +1180,8 @@
         "ru": "Философия",
         "it": "Filosofia",
         "te": "తత్వశాస్త్రం",
-        "hi": "दर्शन"
+        "hi": "दर्शन",
+        "zh": "哲学"
       },
       "include": ["philosophy", "ethics", "metaphysics", "philosophers"],
       "exclude": []
@@ -1164,7 +1206,8 @@
         "ru": "Религия",
         "it": "Religione",
         "te": "మతం",
-        "hi": "धर्म"
+        "hi": "धर्म",
+        "zh": "宗教"
       },
       "include": [
         "religion",
@@ -1206,7 +1249,8 @@
         "ru": "Духовность",
         "it": "Spiritualità",
         "te": "ఆధ్యాత్మికత",
-        "hi": "आध्यात्मिकता"
+        "hi": "आध्यात्मिकता",
+        "zh": "灵性"
       },
       "include": ["spiritual", "meditation", "mysticism", "new age"],
       "exclude": []
@@ -1231,7 +1275,8 @@
         "ru": "Саморазвитие",
         "it": "Crescita personale",
         "te": "వ్యక్తిత్వ వికాసం",
-        "hi": "आत्म-सुधार"
+        "hi": "आत्म-सुधार",
+        "zh": "自我提升"
       },
       "include": [
         "self-help",
@@ -1262,7 +1307,8 @@
         "ru": "Здоровье и фитнес",
         "it": "Salute e benessere",
         "te": "ఆరోగ్యం & ఫిట్‌నెస్",
-        "hi": "स्वास्थ्य और फ़िटनेस"
+        "hi": "स्वास्थ्य और फ़िटनेस",
+        "zh": "健康与健身"
       },
       "include": ["health", "fitness", "diet", "nutrition", "medicine", "exercise"],
       "exclude": []
@@ -1287,7 +1333,8 @@
         "ru": "Кулинария",
         "it": "Cucina",
         "te": "వంటలు",
-        "hi": "पाक कला"
+        "hi": "पाक कला",
+        "zh": "烹饪"
       },
       "include": ["cooking", "cookery", "cookbook", "recipes", "baking"],
       "exclude": []
@@ -1312,7 +1359,8 @@
         "ru": "Путешествия",
         "it": "Viaggi",
         "te": "ప్రయాణం",
-        "hi": "यात्रा"
+        "hi": "यात्रा",
+        "zh": "旅行"
       },
       "include": ["travel", "description and travel", "voyages", "guidebooks"],
       "exclude": []
@@ -1337,7 +1385,8 @@
         "ru": "Искусство",
         "it": "Arte",
         "te": "కళ",
-        "hi": "कला"
+        "hi": "कला",
+        "zh": "艺术"
       },
       "include": [
         "art",
@@ -1379,7 +1428,8 @@
         "ru": "Музыка",
         "it": "Musica",
         "te": "సంగీతం",
-        "hi": "संगीत"
+        "hi": "संगीत",
+        "zh": "音乐"
       },
       "include": ["music", "songs", "jazz", "rock music", "composers"],
       "exclude": []
@@ -1404,7 +1454,8 @@
         "ru": "Бизнес",
         "it": "Economia aziendale",
         "te": "వ్యాపారం",
-        "hi": "व्यवसाय"
+        "hi": "व्यवसाय",
+        "zh": "商业"
       },
       "include": ["business", "management", "marketing", "entrepreneurship", "finance"],
       "exclude": []
@@ -1429,7 +1480,8 @@
         "ru": "Экономика",
         "it": "Economia",
         "te": "అర్థశాస్త్రం",
-        "hi": "अर्थशास्त्र"
+        "hi": "अर्थशास्त्र",
+        "zh": "经济"
       },
       "include": ["economics", "economic conditions", "capitalism", "economic policy"],
       "exclude": []
@@ -1454,7 +1506,8 @@
         "ru": "Политика",
         "it": "Politica",
         "te": "రాజకీయాలు",
-        "hi": "राजनीति"
+        "hi": "राजनीति",
+        "zh": "政治"
       },
       "include": ["politics and government", "political science", "democracy"],
       "exclude": []
@@ -1479,7 +1532,8 @@
         "ru": "Общество",
         "it": "Società",
         "te": "సమాజం",
-        "hi": "समाज"
+        "hi": "समाज",
+        "zh": "社会"
       },
       "include": [
         "social conditions",
@@ -1515,7 +1569,8 @@
         "ru": "Мифы и фольклор",
         "it": "Mitologia e folclore",
         "te": "జానపద & పురాణ గాథలు",
-        "hi": "लोककथाएँ और पौराणिक कथाएँ"
+        "hi": "लोककथाएँ और पौराणिक कथाएँ",
+        "zh": "民间传说与神话"
       },
       "include": ["folklore", "fairy tales", "mythology", "legends", "folk literature"],
       "exclude": []
@@ -1540,7 +1595,8 @@
         "ru": "Классика",
         "it": "Classici",
         "te": "సంప్రదాయ సాహిత్యం",
-        "hi": "क्लासिक साहित्य"
+        "hi": "क्लासिक साहित्य",
+        "zh": "经典"
       },
       "include": [
         "american literature",
@@ -1575,7 +1631,8 @@
         "ru": "Право",
         "it": "Diritto",
         "te": "చట్టం",
-        "hi": "कानून"
+        "hi": "कानून",
+        "zh": "法律"
       },
       "include": ["law and legislation", "constitutional law", "courts", "legal"],
       "exclude": []
@@ -1600,7 +1657,8 @@
         "ru": "Справочники",
         "it": "Opere di consultazione",
         "te": "సూచన గ్రంథాలు",
-        "hi": "संदर्भ ग्रंथ"
+        "hi": "संदर्भ ग्रंथ",
+        "zh": "工具书"
       },
       "include": ["dictionaries", "handbooks, manuals", "encyclopedias", "atlases"],
       "exclude": []
@@ -1625,7 +1683,8 @@
         "ru": "Образование",
         "it": "Istruzione",
         "te": "విద్య",
-        "hi": "शिक्षा"
+        "hi": "शिक्षा",
+        "zh": "教育"
       },
       "include": ["education", "study and teaching", "textbooks"],
       "exclude": []
@@ -1650,7 +1709,8 @@
         "ru": "Воспитание детей",
         "it": "Genitorialità",
         "te": "పిల్లల పెంపకం",
-        "hi": "पालन-पोषण"
+        "hi": "पालन-पोषण",
+        "zh": "育儿"
       },
       "include": ["parenting", "child rearing", "pregnancy", "motherhood"],
       "exclude": []
@@ -1675,7 +1735,8 @@
         "ru": "Спорт",
         "it": "Sport",
         "te": "క్రీడలు",
-        "hi": "खेल"
+        "hi": "खेल",
+        "zh": "体育"
       },
       "include": ["sports", "baseball", "football", "basketball", "olympics"],
       "exclude": []
@@ -1700,7 +1761,8 @@
         "ru": "Языки",
         "it": "Lingue",
         "te": "భాష",
-        "hi": "भाषा"
+        "hi": "भाषा",
+        "zh": "语言"
       },
       "include": [
         "linguistics",
@@ -1731,7 +1793,8 @@
         "ru": "Литературоведение",
         "it": "Critica letteraria",
         "te": "సాహిత్య విమర్శ",
-        "hi": "साहित्यिक आलोचना"
+        "hi": "साहित्यिक आलोचना",
+        "zh": "文学评论"
       },
       "include": ["history and criticism", "criticism and interpretation"],
       "exclude": []
@@ -1756,7 +1819,8 @@
         "ru": "Бестселлеры",
         "it": "Bestseller",
         "te": "బెస్ట్‌సెల్లర్లు",
-        "hi": "बेस्टसेलर"
+        "hi": "बेस्टसेलर",
+        "zh": "畅销书"
       },
       "include": ["new york times bestseller", "bestseller"],
       "exclude": []
@@ -1781,7 +1845,8 @@
         "ru": "Признание критиков",
         "it": "Premiati",
         "te": "విమర్శకుల ప్రశంసలు పొందినవి",
-        "hi": "समीक्षकों द्वारा सराहित"
+        "hi": "समीक्षकों द्वारा सराहित",
+        "zh": "广受好评"
       },
       "include": ["new york times reviewed", "award", "prize winner", "notable book"],
       "exclude": []
@@ -1808,7 +1873,8 @@
         "ru": "Вампиры",
         "it": "Vampiri",
         "te": "రక్తపిశాచులు",
-        "hi": "पिशाच"
+        "hi": "पिशाच",
+        "zh": "吸血鬼"
       },
       "include": [
         "vampir",
@@ -1852,7 +1918,8 @@
         "ru": "Оборотни",
         "it": "Lupi mannari",
         "te": "తోడేలు మనుషులు",
-        "hi": "भेड़िया-मानव"
+        "hi": "भेड़िया-मानव",
+        "zh": "狼人"
       },
       "include": [
         "werwolf",
@@ -1912,7 +1979,8 @@
         "ru": "Перевёртыши",
         "it": "Mutaforma",
         "te": "రూపం మార్చే జీవులు",
-        "hi": "रूप बदलने वाले"
+        "hi": "रूप बदलने वाले",
+        "zh": "变形者"
       },
       "include": [
         "shapeshifting",
@@ -1971,7 +2039,8 @@
         "ru": "Драконы",
         "it": "Draghi",
         "te": "డ్రాగన్‌లు",
-        "hi": "ड्रैगन"
+        "hi": "ड्रैगन",
+        "zh": "龙"
       },
       "include": [
         "drache",
@@ -2023,7 +2092,8 @@
         "ru": "Ведьмы",
         "it": "Streghe",
         "te": "మంత్రగత్తెలు",
-        "hi": "चुड़ैलें"
+        "hi": "चुड़ैलें",
+        "zh": "女巫"
       },
       "include": [
         "hexe",
@@ -2074,7 +2144,8 @@
         "ru": "Волшебники и магия",
         "it": "Maghi e magia",
         "te": "మాంత్రికులు & మాయాజాలం",
-        "hi": "जादूगर और जादू"
+        "hi": "जादूगर और जादू",
+        "zh": "巫师与魔法"
       },
       "include": [
         "wizards",
@@ -2153,7 +2224,8 @@
         "ru": "Призраки",
         "it": "Fantasmi",
         "te": "దెయ్యాలు",
-        "hi": "भूत-प्रेत"
+        "hi": "भूत-प्रेत",
+        "zh": "鬼魂"
       },
       "include": [
         "ghost stories",
@@ -2220,7 +2292,8 @@
         "ru": "Демоны",
         "it": "Demoni",
         "te": "రాక్షసులు",
-        "hi": "राक्षस"
+        "hi": "राक्षस",
+        "zh": "恶魔"
       },
       "include": [
         "demonology",
@@ -2278,7 +2351,8 @@
         "ru": "Ангелы",
         "it": "Angeli",
         "te": "దేవదూతలు",
-        "hi": "देवदूत"
+        "hi": "देवदूत",
+        "zh": "天使"
       },
       "include": [
         "ange",
@@ -2337,7 +2411,8 @@
         "ru": "Феи",
         "it": "Fate",
         "te": "యక్షిణులు",
-        "hi": "परियाँ"
+        "hi": "परियाँ",
+        "zh": "仙子"
       },
       "include": [
         "fairy",
@@ -2392,7 +2467,8 @@
         "ru": "Русалки",
         "it": "Sirene",
         "te": "జలకన్యలు",
-        "hi": "जलपरियाँ"
+        "hi": "जलपरियाँ",
+        "zh": "美人鱼"
       },
       "include": [
         "mermaid",
@@ -2446,7 +2522,8 @@
         "ru": "Единороги",
         "it": "Unicorni",
         "te": "యూనికార్న్‌లు",
-        "hi": "यूनिकॉर्न"
+        "hi": "यूनिकॉर्न",
+        "zh": "独角兽"
       },
       "include": [
         "unicorn",
@@ -2499,7 +2576,8 @@
         "ru": "Зомби",
         "it": "Zombi",
         "te": "జాంబీలు",
-        "hi": "ज़ॉम्बी"
+        "hi": "ज़ॉम्बी",
+        "zh": "僵尸"
       },
       "include": [
         "zombie",
@@ -2538,7 +2616,8 @@
         "ru": "Чудовища",
         "it": "Mostri",
         "te": "భూతాలు",
-        "hi": "दैत्य"
+        "hi": "दैत्य",
+        "zh": "怪物"
       },
       "include": [
         "monster",
@@ -2581,7 +2660,8 @@
         "ru": "Мифические существа",
         "it": "Creature mitologiche",
         "te": "పౌరాణిక జీవులు",
-        "hi": "पौराणिक जीव"
+        "hi": "पौराणिक जीव",
+        "zh": "神话生物"
       },
       "include": [
         "animals mythical",
@@ -2632,7 +2712,8 @@
         "ru": "Супергерои",
         "it": "Supereroi",
         "te": "సూపర్‌హీరోలు",
-        "hi": "सुपरहीरो"
+        "hi": "सुपरहीरो",
+        "zh": "超级英雄"
       },
       "include": [
         "superhero",
@@ -2679,7 +2760,8 @@
         "ru": "Инопланетяне",
         "it": "Alieni",
         "te": "గ్రహాంతరవాసులు",
-        "hi": "परग्रही"
+        "hi": "परग्रही",
+        "zh": "外星人"
       },
       "include": [
         "extraterrestrial beings",
@@ -2727,7 +2809,8 @@
         "ru": "Роботы",
         "it": "Robot",
         "te": "రోబోలు",
-        "hi": "रोबोट"
+        "hi": "रोबोट",
+        "zh": "机器人"
       },
       "include": [
         "robot",
@@ -2771,7 +2854,8 @@
         "ru": "Искусственный интеллект",
         "it": "Intelligenza artificiale",
         "te": "కృత్రిమ మేధ",
-        "hi": "कृत्रिम बुद्धिमत्ता"
+        "hi": "कृत्रिम बुद्धिमत्ता",
+        "zh": "人工智能"
       },
       "include": [
         "machine learning",
@@ -2817,7 +2901,8 @@
         "ru": "Путешествия во времени",
         "it": "Viaggi nel tempo",
         "te": "కాల ప్రయాణం",
-        "hi": "समय यात्रा"
+        "hi": "समय यात्रा",
+        "zh": "时间旅行"
       },
       "include": [
         "zeitreise",
@@ -2865,7 +2950,8 @@
         "ru": "Освоение космоса",
         "it": "Esplorazione spaziale",
         "te": "అంతరిక్ష అన్వేషణ",
-        "hi": "अंतरिक्ष अन्वेषण"
+        "hi": "अंतरिक्ष अन्वेषण",
+        "zh": "太空探索"
       },
       "include": [
         "space flight",
@@ -2922,7 +3008,8 @@
         "ru": "Параллельные миры",
         "it": "Mondi paralleli",
         "te": "సమాంతర లోకాలు",
-        "hi": "समानांतर दुनियाएँ"
+        "hi": "समानांतर दुनियाएँ",
+        "zh": "平行世界"
       },
       "include": [
         "parallel universes",
@@ -2967,7 +3054,8 @@
         "ru": "Альтернативная история",
         "it": "Ucronia",
         "te": "ప్రత్యామ్నాయ చరిత్ర",
-        "hi": "वैकल्पिक इतिहास"
+        "hi": "वैकल्पिक इतिहास",
+        "zh": "架空历史"
       },
       "include": [
         "alternative histories",
@@ -3011,7 +3099,8 @@
         "ru": "Постапокалипсис",
         "it": "Post-apocalittico",
         "te": "ప్రళయానంతర లోకం",
-        "hi": "प्रलय के बाद की दुनिया"
+        "hi": "प्रलय के बाद की दुनिया",
+        "zh": "末日后"
       },
       "include": [
         "end of the world",
@@ -3061,7 +3150,8 @@
         "ru": "Пандемии",
         "it": "Pandemie",
         "te": "మహమ్మారులు",
-        "hi": "महामारियाँ"
+        "hi": "महामारियाँ",
+        "zh": "大流行病"
       },
       "include": [
         "epidemics",
@@ -3113,7 +3203,8 @@
         "ru": "Виртуальная реальность",
         "it": "Realtà virtuale",
         "te": "వర్చువల్ రియాలిటీ",
-        "hi": "आभासी वास्तविकता"
+        "hi": "आभासी वास्तविकता",
+        "zh": "虚拟现实"
       },
       "include": [
         "litrpg",
@@ -3158,7 +3249,8 @@
         "ru": "Генная инженерия",
         "it": "Ingegneria genetica",
         "te": "జన్యు ఇంజనీరింగ్",
-        "hi": "आनुवंशिक इंजीनियरिंग"
+        "hi": "आनुवंशिक इंजीनियरिंग",
+        "zh": "基因工程"
       },
       "include": [
         "cloning",
@@ -3205,7 +3297,8 @@
         "ru": "Сверхспособности",
         "it": "Poteri psichici",
         "te": "అతీంద్రియ శక్తులు",
-        "hi": "अलौकिक शक्तियाँ"
+        "hi": "अलौकिक शक्तियाँ",
+        "zh": "超能力"
       },
       "include": [
         "telepathy",
@@ -3257,7 +3350,8 @@
         "ru": "Бессмертие",
         "it": "Immortalità",
         "te": "అమరత్వం",
-        "hi": "अमरता"
+        "hi": "अमरता",
+        "zh": "永生"
       },
       "include": [
         "immortality",
@@ -3299,7 +3393,8 @@
         "ru": "Реинкарнация",
         "it": "Reincarnazione",
         "te": "పునర్జన్మ",
-        "hi": "पुनर्जन्म"
+        "hi": "पुनर्जन्म",
+        "zh": "转世"
       },
       "include": [
         "isekai",
@@ -3342,7 +3437,8 @@
         "ru": "Частные детективы",
         "it": "Investigatori privati",
         "te": "ప్రైవేట్ డిటెక్టివ్‌లు",
-        "hi": "निजी जासूस"
+        "hi": "निजी जासूस",
+        "zh": "私家侦探"
       },
       "include": [
         "private investigators",
@@ -3388,7 +3484,8 @@
         "ru": "Полиция",
         "it": "Polizia",
         "te": "పోలీసులు",
-        "hi": "पुलिस"
+        "hi": "पुलिस",
+        "zh": "警察"
       },
       "include": [
         "police procedural",
@@ -3440,7 +3537,8 @@
         "ru": "Шпионаж",
         "it": "Spionaggio",
         "te": "గూఢచారులు & గూఢచర్యం",
-        "hi": "जासूस और जासूसी"
+        "hi": "जासूस और जासूसी",
+        "zh": "间谍"
       },
       "include": [
         "spies",
@@ -3501,7 +3599,8 @@
         "ru": "Пираты",
         "it": "Pirati",
         "te": "సముద్రపు దొంగలు",
-        "hi": "समुद्री डाकू"
+        "hi": "समुद्री डाकू",
+        "zh": "海盗"
       },
       "include": [
         "piracy",
@@ -3555,7 +3654,8 @@
         "ru": "Рыцари",
         "it": "Cavalieri",
         "te": "యోధ వీరులు (నైట్స్)",
-        "hi": "योद्धा सरदार (नाइट्स)"
+        "hi": "योद्धा सरदार (नाइट्स)",
+        "zh": "骑士"
       },
       "include": [
         "knights and knighthood",
@@ -3602,7 +3702,8 @@
         "ru": "Самураи и ниндзя",
         "it": "Samurai e ninja",
         "te": "సమురాయ్ & నింజాలు",
-        "hi": "समुराई और निंजा"
+        "hi": "समुराई और निंजा",
+        "zh": "武士与忍者"
       },
       "include": [
         "samurai",
@@ -3647,7 +3748,8 @@
         "ru": "Викинги",
         "it": "Vichinghi",
         "te": "వైకింగ్‌లు",
-        "hi": "वाइकिंग"
+        "hi": "वाइकिंग",
+        "zh": "维京人"
       },
       "include": [
         "viking",
@@ -3696,7 +3798,8 @@
         "ru": "Ковбои",
         "it": "Cowboy",
         "te": "కౌబాయ్‌లు",
-        "hi": "काउबॉय"
+        "hi": "काउबॉय",
+        "zh": "牛仔"
       },
       "include": [
         "cowboy",
@@ -3746,7 +3849,8 @@
         "ru": "Наёмные убийцы",
         "it": "Sicari",
         "te": "హంతకులు",
-        "hi": "हत्यारे"
+        "hi": "हत्यारे",
+        "zh": "刺客"
       },
       "include": [
         "hit men",
@@ -3792,7 +3896,8 @@
         "ru": "Воры и ограбления",
         "it": "Ladri e rapine",
         "te": "దోపిడీలు & దొంగలు",
-        "hi": "डकैती और चोर"
+        "hi": "डकैती और चोर",
+        "zh": "盗窃与窃贼"
       },
       "include": [
         "thieves",
@@ -3856,7 +3961,8 @@
         "ru": "Серийные убийцы",
         "it": "Serial killer",
         "te": "వరుస హంతకులు",
-        "hi": "सीरियल किलर"
+        "hi": "सीरियल किलर",
+        "zh": "连环杀手"
       },
       "include": [
         "serial murderers",
@@ -3902,7 +4008,8 @@
         "ru": "Мафия",
         "it": "Mafia",
         "te": "మాఫియా & వ్యవస్థీకృత నేరాలు",
-        "hi": "माफ़िया और संगठित अपराध"
+        "hi": "माफ़िया और संगठित अपराध",
+        "zh": "黑手党与有组织犯罪"
       },
       "include": [
         "organized crime",
@@ -3947,7 +4054,8 @@
         "ru": "Королевские особы",
         "it": "Reali",
         "te": "రాజవంశీయులు",
-        "hi": "राजघराने"
+        "hi": "राजघराने",
+        "zh": "王室"
       },
       "include": [
         "kings and rulers",
@@ -4028,7 +4136,8 @@
         "ru": "Сироты",
         "it": "Orfani",
         "te": "అనాథలు",
-        "hi": "अनाथ"
+        "hi": "अनाथ",
+        "zh": "孤儿"
       },
       "include": [
         "orphan",
@@ -4085,7 +4194,8 @@
         "ru": "Близнецы",
         "it": "Gemelli",
         "te": "కవలలు",
-        "hi": "जुड़वाँ"
+        "hi": "जुड़वाँ",
+        "zh": "双胞胎"
       },
       "include": [
         "zwilling",
@@ -4136,7 +4246,8 @@
         "ru": "Братья и сёстры",
         "it": "Fratelli",
         "te": "తోబుట్టువులు",
-        "hi": "भाई-बहन"
+        "hi": "भाई-बहन",
+        "zh": "兄弟姐妹"
       },
       "include": [
         "brothers and sisters",
@@ -4205,7 +4316,8 @@
         "ru": "Отцы",
         "it": "Padri",
         "te": "తండ్రులు",
-        "hi": "पिता"
+        "hi": "पिता",
+        "zh": "父亲"
       },
       "include": [
         "fathers and sons",
@@ -4274,7 +4386,8 @@
         "ru": "Матери",
         "it": "Madri",
         "te": "తల్లులు",
-        "hi": "माताएँ"
+        "hi": "माताएँ",
+        "zh": "母亲"
       },
       "include": [
         "mothers and daughters",
@@ -4338,7 +4451,8 @@
         "ru": "Бабушки и дедушки",
         "it": "Nonni",
         "te": "తాతయ్యలు & అమ్మమ్మలు",
-        "hi": "दादा-दादी और नाना-नानी"
+        "hi": "दादा-दादी और नाना-नानी",
+        "zh": "祖父母"
       },
       "include": [
         "grandmothers",
@@ -4403,7 +4517,8 @@
         "ru": "Усыновление",
         "it": "Adozione",
         "te": "దత్తత",
-        "hi": "गोद लेना"
+        "hi": "गोद लेना",
+        "zh": "收养"
       },
       "include": [
         "adopted children",
@@ -4457,7 +4572,8 @@
         "ru": "Смешанные семьи",
         "it": "Famiglie allargate",
         "te": "సవతి కుటుంబాలు",
-        "hi": "सौतेले परिवार"
+        "hi": "सौतेले परिवार",
+        "zh": "重组家庭"
       },
       "include": [
         "stepmothers",
@@ -4513,7 +4629,8 @@
         "ru": "Развод",
         "it": "Divorzio",
         "te": "విడాకులు",
-        "hi": "तलाक"
+        "hi": "तलाक",
+        "zh": "离婚"
       },
       "include": [
         "children of divorced parents",
@@ -4559,7 +4676,8 @@
         "ru": "Брак",
         "it": "Matrimonio",
         "te": "వివాహం",
-        "hi": "विवाह"
+        "hi": "विवाह",
+        "zh": "婚姻"
       },
       "include": [
         "married people",
@@ -4610,7 +4728,8 @@
         "ru": "Дружба",
         "it": "Amicizia",
         "te": "స్నేహం",
-        "hi": "दोस्ती"
+        "hi": "दोस्ती",
+        "zh": "友谊"
       },
       "include": [
         "friends",
@@ -4672,7 +4791,8 @@
         "ru": "Учителя",
         "it": "Insegnanti",
         "te": "ఉపాధ్యాయులు",
-        "hi": "शिक्षक"
+        "hi": "शिक्षक",
+        "zh": "教师"
       },
       "include": [
         "teacher-student relationships",
@@ -4730,7 +4850,8 @@
         "ru": "Врачи",
         "it": "Medici",
         "te": "వైద్యులు & వైద్యం",
-        "hi": "डॉक्टर और चिकित्सा"
+        "hi": "डॉक्टर और चिकित्सा",
+        "zh": "医生与医学"
       },
       "include": [
         "physicians",
@@ -4793,7 +4914,8 @@
         "ru": "Адвокаты и суды",
         "it": "Avvocati e processi",
         "te": "న్యాయవాదులు & విచారణలు",
-        "hi": "वकील और मुकदमे"
+        "hi": "वकील और मुकदमे",
+        "zh": "律师与审判"
       },
       "include": [
         "lawyers",
@@ -4851,7 +4973,8 @@
         "ru": "Журналисты",
         "it": "Giornalisti",
         "te": "పాత్రికేయులు",
-        "hi": "पत्रकार"
+        "hi": "पत्रकार",
+        "zh": "记者"
       },
       "include": [
         "reporters",
@@ -4901,7 +5024,8 @@
         "ru": "Художники",
         "it": "Artisti",
         "te": "కళాకారులు",
-        "hi": "कलाकार"
+        "hi": "कलाकार",
+        "zh": "艺术家"
       },
       "include": [
         "painters",
@@ -4956,7 +5080,8 @@
         "ru": "Музыканты",
         "it": "Musicisti",
         "te": "సంగీతకారులు",
-        "hi": "संगीतकार"
+        "hi": "संगीतकार",
+        "zh": "音乐家"
       },
       "include": [
         "rock musicians",
@@ -5009,7 +5134,8 @@
         "ru": "Писатели",
         "it": "Scrittori",
         "te": "రచయితలు",
-        "hi": "लेखक"
+        "hi": "लेखक",
+        "zh": "作家"
       },
       "include": [
         "novelists",
@@ -5066,7 +5192,8 @@
         "ru": "Учёные",
         "it": "Scienziati",
         "te": "శాస్త్రవేత్తలు",
-        "hi": "वैज्ञानिक"
+        "hi": "वैज्ञानिक",
+        "zh": "科学家"
       },
       "include": [
         "scientist",
@@ -5124,7 +5251,8 @@
         "ru": "Солдаты",
         "it": "Soldati",
         "te": "సైనికులు",
-        "hi": "सैनिक"
+        "hi": "सैनिक",
+        "zh": "士兵"
       },
       "include": [
         "soldier",
@@ -5170,7 +5298,8 @@
         "ru": "Повара и рестораны",
         "it": "Chef e ristoranti",
         "te": "వంటవాళ్లు & రెస్టారెంట్లు",
-        "hi": "रसोइये और रेस्तराँ"
+        "hi": "रसोइये और रेस्तराँ",
+        "zh": "厨师与餐厅"
       },
       "include": [
         "cooks",
@@ -5226,7 +5355,8 @@
         "ru": "Беженцы",
         "it": "Rifugiati",
         "te": "శరణార్థులు",
-        "hi": "शरणार्थी"
+        "hi": "शरणार्थी",
+        "zh": "难民"
       },
       "include": [
         "refugee",
@@ -5282,7 +5412,8 @@
         "ru": "Иммигранты",
         "it": "Immigrati",
         "te": "వలసదారులు",
-        "hi": "प्रवासी"
+        "hi": "प्रवासी",
+        "zh": "移民"
       },
       "include": [
         "emigration and immigration",
@@ -5353,7 +5484,8 @@
         "ru": "Рабство",
         "it": "Schiavitù",
         "te": "బానిసత్వం",
-        "hi": "दासता"
+        "hi": "दासता",
+        "zh": "奴隶制"
       },
       "include": [
         "slaves",
@@ -5407,7 +5539,8 @@
         "ru": "Холокост",
         "it": "Olocausto",
         "te": "హోలోకాస్ట్",
-        "hi": "होलोकॉस्ट"
+        "hi": "होलोकॉस्ट",
+        "zh": "大屠杀"
       },
       "include": [
         "concentration camps",
@@ -5454,7 +5587,8 @@
         "ru": "Расизм",
         "it": "Razzismo",
         "te": "జాత్యహంకారం",
-        "hi": "नस्लवाद"
+        "hi": "नस्लवाद",
+        "zh": "种族主义"
       },
       "include": [
         "race relations",
@@ -5505,7 +5639,8 @@
         "ru": "Феминизм",
         "it": "Femminismo",
         "te": "స్త్రీవాదం",
-        "hi": "नारीवाद"
+        "hi": "नारीवाद",
+        "zh": "女性主义"
       },
       "include": [
         "women's rights",
@@ -5554,7 +5689,8 @@
         "ru": "ЛГБТК+",
         "it": "LGBTQ+",
         "te": "LGBTQ+",
-        "hi": "LGBTQ+"
+        "hi": "LGBTQ+",
+        "zh": "LGBTQ+"
       },
       "include": [
         "gay men",
@@ -5608,7 +5744,8 @@
         "ru": "Инвалидность",
         "it": "Disabilità",
         "te": "వైకల్యం",
-        "hi": "विकलांगता"
+        "hi": "विकलांगता",
+        "zh": "残障"
       },
       "include": [
         "people with disabilities",
@@ -5666,7 +5803,8 @@
         "ru": "Аутизм",
         "it": "Autismo",
         "te": "ఆటిజం",
-        "hi": "ऑटिज़्म"
+        "hi": "ऑटिज़्म",
+        "zh": "自闭症"
       },
       "include": [
         "autism spectrum disorders",
@@ -5707,7 +5845,8 @@
         "ru": "Психические расстройства",
         "it": "Malattie mentali",
         "te": "మానసిక వ్యాధి",
-        "hi": "मानसिक रोग"
+        "hi": "मानसिक रोग",
+        "zh": "精神疾病"
       },
       "include": [
         "mental illness",
@@ -5776,7 +5915,8 @@
         "ru": "Зависимость",
         "it": "Dipendenza",
         "te": "వ్యసనం",
-        "hi": "लत"
+        "hi": "लत",
+        "zh": "成瘾"
       },
       "include": [
         "drug abuse",
@@ -5833,7 +5973,8 @@
         "ru": "Самоубийство",
         "it": "Suicidio",
         "te": "ఆత్మహత్య",
-        "hi": "आत्महत्या"
+        "hi": "आत्महत्या",
+        "zh": "自杀"
       },
       "include": [
         "suicidal behavior",
@@ -5875,7 +6016,8 @@
         "ru": "Насилие",
         "it": "Abusi",
         "te": "వేధింపులు & హింస",
-        "hi": "दुर्व्यवहार और हिंसा"
+        "hi": "दुर्व्यवहार और हिंसा",
+        "zh": "虐待与暴力"
       },
       "include": [
         "child abuse",
@@ -5939,7 +6081,8 @@
         "ru": "Травля",
         "it": "Bullismo",
         "te": "బెదిరింపులు",
-        "hi": "धौंस"
+        "hi": "धौंस",
+        "zh": "霸凌"
       },
       "include": [
         "bullies",
@@ -5982,7 +6125,8 @@
         "ru": "Горе",
         "it": "Lutto",
         "te": "దుఃఖం & కోల్పోవడం",
-        "hi": "शोक और क्षति"
+        "hi": "शोक और क्षति",
+        "zh": "悲伤与失去"
       },
       "include": [
         "grief",
@@ -6027,7 +6171,8 @@
         "ru": "Смерть",
         "it": "Morte",
         "te": "మరణం",
-        "hi": "मृत्यु"
+        "hi": "मृत्यु",
+        "zh": "死亡"
       },
       "include": [
         "dying",
@@ -6083,7 +6228,8 @@
         "ru": "Рак",
         "it": "Cancro",
         "te": "క్యాన్సర్",
-        "hi": "कैंसर"
+        "hi": "कैंसर",
+        "zh": "癌症"
       },
       "include": [
         "cancer patients",
@@ -6137,7 +6283,8 @@
         "ru": "Деменция",
         "it": "Demenza",
         "te": "చిత్తవైకల్యం",
-        "hi": "मनोभ्रंश"
+        "hi": "मनोभ्रंश",
+        "zh": "失智症"
       },
       "include": [
         "alzheimer's disease",
@@ -6181,7 +6328,8 @@
         "ru": "Старение",
         "it": "Invecchiamento",
         "te": "వృద్ధాప్యం",
-        "hi": "बुढ़ापा"
+        "hi": "बुढ़ापा",
+        "zh": "衰老与晚年"
       },
       "include": [
         "aging",
@@ -6237,7 +6385,8 @@
         "ru": "Беременность и роды",
         "it": "Gravidanza e parto",
         "te": "గర్భం & ప్రసవం",
-        "hi": "गर्भावस्था और जन्म"
+        "hi": "गर्भावस्था और जन्म",
+        "zh": "怀孕与生育"
       },
       "include": [
         "pregnancy",
@@ -6289,7 +6438,8 @@
         "ru": "Взросление",
         "it": "Formazione",
         "te": "ఎదుగుదల కథలు",
-        "hi": "बड़े होने की कहानियाँ"
+        "hi": "बड़े होने की कहानियाँ",
+        "zh": "成长"
       },
       "include": [
         "coming of age",
@@ -6343,7 +6493,8 @@
         "ru": "Идентичность",
         "it": "Identità",
         "te": "గుర్తింపు",
-        "hi": "पहचान"
+        "hi": "पहचान",
+        "zh": "身份认同"
       },
       "include": [
         "identity psychology",
@@ -6400,7 +6551,8 @@
         "ru": "Одиночество",
         "it": "Solitudine",
         "te": "ఒంటరితనం",
-        "hi": "अकेलापन"
+        "hi": "अकेलापन",
+        "zh": "孤独"
       },
       "include": [
         "solitude",
@@ -6449,7 +6601,8 @@
         "ru": "Месть",
         "it": "Vendetta",
         "te": "ప్రతీకారం",
-        "hi": "बदला"
+        "hi": "बदला",
+        "zh": "复仇"
       },
       "include": [
         "vergeltung",
@@ -6494,7 +6647,8 @@
         "ru": "Выживание",
         "it": "Sopravvivenza",
         "te": "మనుగడ",
-        "hi": "जीवित रहने का संघर्ष"
+        "hi": "जीवित रहने का संघर्ष",
+        "zh": "生存"
       },
       "include": [
         "survival skills",
@@ -6551,7 +6705,8 @@
         "ru": "Похищение",
         "it": "Rapimento",
         "te": "కిడ్నాప్",
-        "hi": "अपहरण"
+        "hi": "अपहरण",
+        "zh": "绑架"
       },
       "include": [
         "abduction",
@@ -6606,7 +6761,8 @@
         "ru": "Пропавшие без вести",
         "it": "Persone scomparse",
         "te": "తప్పిపోయినవారు",
-        "hi": "लापता लोग"
+        "hi": "लापता लोग",
+        "zh": "失踪"
       },
       "include": [
         "missing children",
@@ -6653,7 +6809,8 @@
         "ru": "Заговоры",
         "it": "Complotti",
         "te": "కుట్రలు",
-        "hi": "षड्यंत्र"
+        "hi": "षड्यंत्र",
+        "zh": "阴谋"
       },
       "include": [
         "conspiracy",
@@ -6702,7 +6859,8 @@
         "ru": "Тайные общества",
         "it": "Società segrete",
         "te": "రహస్య సంఘాలు",
-        "hi": "गुप्त संगठन"
+        "hi": "गुप्त संगठन",
+        "zh": "秘密社团"
       },
       "include": [
         "freemasons",
@@ -6753,7 +6911,8 @@
         "ru": "Секты",
         "it": "Sette",
         "te": "మత శాఖలు & కల్ట్‌లు",
-        "hi": "पंथ और संप्रदाय"
+        "hi": "पंथ और संप्रदाय",
+        "zh": "邪教与教派"
       },
       "include": [
         "cults",
@@ -6805,7 +6964,8 @@
         "ru": "Терроризм",
         "it": "Terrorismo",
         "te": "ఉగ్రవాదం",
-        "hi": "आतंकवाद"
+        "hi": "आतंकवाद",
+        "zh": "恐怖主义"
       },
       "include": [
         "terrorists",
@@ -6847,7 +7007,8 @@
         "ru": "Революции",
         "it": "Rivoluzioni",
         "te": "విప్లవాలు",
-        "hi": "क्रांतियाँ"
+        "hi": "क्रांतियाँ",
+        "zh": "革命"
       },
       "include": [
         "revolutionaries",
@@ -6908,7 +7069,8 @@
         "ru": "Тюрьмы",
         "it": "Carceri",
         "te": "జైళ్లు",
-        "hi": "जेल"
+        "hi": "जेल",
+        "zh": "监狱"
       },
       "include": [
         "prisoners",
@@ -6961,7 +7123,8 @@
         "ru": "Школьная жизнь",
         "it": "Vita scolastica",
         "te": "పాఠశాల జీవితం",
-        "hi": "स्कूली जीवन"
+        "hi": "स्कूली जीवन",
+        "zh": "校园生活"
       },
       "include": [
         "schools",
@@ -7024,7 +7187,8 @@
         "ru": "Студенческая жизнь",
         "it": "Vita universitaria",
         "te": "కళాశాల జీవితం",
-        "hi": "कॉलेज जीवन"
+        "hi": "कॉलेज जीवन",
+        "zh": "大学生活"
       },
       "include": [
         "universities and colleges",
@@ -7078,7 +7242,8 @@
         "ru": "Первая мировая война",
         "it": "Prima guerra mondiale",
         "te": "మొదటి ప్రపంచ యుద్ధం",
-        "hi": "प्रथम विश्व युद्ध"
+        "hi": "प्रथम विश्व युद्ध",
+        "zh": "第一次世界大战"
       },
       "include": [
         "world war 1914-1918",
@@ -7128,7 +7293,8 @@
         "ru": "Вторая мировая война",
         "it": "Seconda guerra mondiale",
         "te": "రెండవ ప్రపంచ యుద్ధం",
-        "hi": "द्वितीय विश्व युद्ध"
+        "hi": "द्वितीय विश्व युद्ध",
+        "zh": "第二次世界大战"
       },
       "include": [
         "world war 1939-1945",
@@ -7178,7 +7344,8 @@
         "ru": "Гражданская война в США",
         "it": "Guerra di secessione americana",
         "te": "అమెరికా అంతర్యుద్ధం",
-        "hi": "अमेरिकी गृहयुद्ध"
+        "hi": "अमेरिकी गृहयुद्ध",
+        "zh": "美国内战"
       },
       "include": [
         "civil war 1861-1865",
@@ -7221,7 +7388,8 @@
         "ru": "Холодная война",
         "it": "Guerra fredda",
         "te": "ప్రచ్ఛన్న యుద్ధం",
-        "hi": "शीत युद्ध"
+        "hi": "शीत युद्ध",
+        "zh": "冷战"
       },
       "include": [
         "cold war",
@@ -7262,7 +7430,8 @@
         "ru": "Война во Вьетнаме",
         "it": "Guerra del Vietnam",
         "te": "వియత్నాం యుద్ధం",
-        "hi": "वियतनाम युद्ध"
+        "hi": "वियतनाम युद्ध",
+        "zh": "越南战争"
       },
       "include": [
         "vietnam war 1961-1975",
@@ -7306,7 +7475,8 @@
         "ru": "Средневековье",
         "it": "Medioevo",
         "te": "మధ్య యుగాలు",
-        "hi": "मध्य युग"
+        "hi": "मध्य युग",
+        "zh": "中世纪"
       },
       "include": [
         "medieval",
@@ -7351,7 +7521,8 @@
         "ru": "Античность",
         "it": "Antichità",
         "te": "ప్రాచీన ప్రపంచం",
-        "hi": "प्राचीन विश्व"
+        "hi": "प्राचीन विश्व",
+        "zh": "古代世界"
       },
       "include": [
         "civilization ancient",
@@ -7405,7 +7576,8 @@
         "ru": "Ренессанс",
         "it": "Rinascimento",
         "te": "పునరుజ్జీవనం",
-        "hi": "पुनर्जागरण"
+        "hi": "पुनर्जागरण",
+        "zh": "文艺复兴"
       },
       "include": [
         "renaissance",
@@ -7445,7 +7617,8 @@
         "ru": "Викторианская эпоха",
         "it": "Età vittoriana",
         "te": "విక్టోరియన్ యుగం",
-        "hi": "विक्टोरियन युग"
+        "hi": "विक्टोरियन युग",
+        "zh": "维多利亚时代"
       },
       "include": [
         "victoria 1837-1901",
@@ -7489,7 +7662,8 @@
         "ru": "Эпоха Тюдоров",
         "it": "Inghilterra Tudor",
         "te": "ట్యూడర్ ఇంగ్లాండ్",
-        "hi": "ट्यूडर इंग्लैंड"
+        "hi": "ट्यूडर इंग्लैंड",
+        "zh": "都铎王朝"
       },
       "include": [
         "tudors 1485-1603",
@@ -7535,7 +7709,8 @@
         "ru": "Великая французская революция",
         "it": "Rivoluzione francese",
         "te": "ఫ్రెంచ్ విప్లవం",
-        "hi": "फ़्रांसीसी क्रांति"
+        "hi": "फ़्रांसीसी क्रांति",
+        "zh": "法国大革命"
       },
       "include": [
         "revolution 1789-1799",
@@ -7579,7 +7754,8 @@
         "ru": "Война за независимость США",
         "it": "Rivoluzione americana",
         "te": "అమెరికా విప్లవం",
-        "hi": "अमेरिकी क्रांति"
+        "hi": "अमेरिकी क्रांति",
+        "zh": "美国独立战争"
       },
       "include": [
         "revolution 1775-1783",
@@ -7622,7 +7798,8 @@
         "ru": "Первопроходцы",
         "it": "Pionieri",
         "te": "మార్గదర్శకులు & సరిహద్దు జీవితం",
-        "hi": "अग्रणी बसने वाले और सीमांत"
+        "hi": "अग्रणी बसने वाले और सीमांत",
+        "zh": "拓荒与边疆"
       },
       "include": [
         "frontier and pioneer life",
@@ -7666,7 +7843,8 @@
         "ru": "Великая депрессия",
         "it": "Grande depressione",
         "te": "మహా మాంద్యం",
-        "hi": "महामंदी"
+        "hi": "महामंदी",
+        "zh": "大萧条"
       },
       "include": [
         "depressions 1929",
@@ -7709,7 +7887,8 @@
         "ru": "Колониализм",
         "it": "Colonialismo",
         "te": "వలసవాదం",
-        "hi": "उपनिवेशवाद"
+        "hi": "उपनिवेशवाद",
+        "zh": "殖民主义"
       },
       "include": [
         "imperialism",
@@ -7765,7 +7944,8 @@
         "ru": "Еврейская жизнь",
         "it": "Vita ebraica",
         "te": "యూదుల జీవితం",
-        "hi": "यहूदी जीवन"
+        "hi": "यहूदी जीवन",
+        "zh": "犹太生活"
       },
       "include": [
         "jews",
@@ -7821,7 +8001,8 @@
         "ru": "Рождество",
         "it": "Natale",
         "te": "క్రిస్మస్",
-        "hi": "क्रिसमस"
+        "hi": "क्रिसमस",
+        "zh": "圣诞节"
       },
       "include": [
         "santa claus",
@@ -7880,7 +8061,8 @@
         "ru": "Хэллоуин",
         "it": "Halloween",
         "te": "హాలోవీన్",
-        "hi": "हैलोवीन"
+        "hi": "हैलोवीन",
+        "zh": "万圣节"
       },
       "include": [
         "halloween",
@@ -7912,7 +8094,8 @@
         "ru": "Пасха",
         "it": "Pasqua",
         "te": "ఈస్టర్",
-        "hi": "ईस्टर"
+        "hi": "ईस्टर",
+        "zh": "复活节"
       },
       "include": [
         "easter eggs",
@@ -7965,7 +8148,8 @@
         "ru": "Дни рождения",
         "it": "Compleanni",
         "te": "పుట్టినరోజులు",
-        "hi": "जन्मदिन"
+        "hi": "जन्मदिन",
+        "zh": "生日"
       },
       "include": [
         "birthday",
@@ -8017,7 +8201,8 @@
         "ru": "Перед сном",
         "it": "Ora della nanna",
         "te": "నిద్రవేళ కథలు",
-        "hi": "सोने के समय की कहानियाँ"
+        "hi": "सोने के समय की कहानियाँ",
+        "zh": "睡前故事"
       },
       "include": [
         "bedtime stories",
@@ -8070,7 +8255,8 @@
         "ru": "Счёт и азбука",
         "it": "Contare e ABC",
         "te": "అంకెలు & అక్షరాలు",
-        "hi": "गिनती और वर्णमाला"
+        "hi": "गिनती और वर्णमाला",
+        "zh": "数数与字母"
       },
       "include": [
         "counting",
@@ -8146,7 +8332,8 @@
         "ru": "Эмоции",
         "it": "Emozioni",
         "te": "భావాలు & ఉద్వేగాలు",
-        "hi": "भावनाएँ"
+        "hi": "भावनाएँ",
+        "zh": "情绪与感受"
       },
       "include": [
         "feelings",
@@ -8203,7 +8390,8 @@
         "ru": "Собаки",
         "it": "Cani",
         "te": "కుక్కలు",
-        "hi": "कुत्ते"
+        "hi": "कुत्ते",
+        "zh": "狗"
       },
       "include": [
         "dog",
@@ -8260,7 +8448,8 @@
         "ru": "Кошки",
         "it": "Gatti",
         "te": "పిల్లులు",
-        "hi": "बिल्लियाँ"
+        "hi": "बिल्लियाँ",
+        "zh": "猫"
       },
       "include": [
         "cat",
@@ -8308,7 +8497,8 @@
         "ru": "Лошади",
         "it": "Cavalli",
         "te": "గుర్రాలు",
-        "hi": "घोड़े"
+        "hi": "घोड़े",
+        "zh": "马"
       },
       "include": [
         "horse",
@@ -8375,7 +8565,8 @@
         "ru": "Волки",
         "it": "Lupi",
         "te": "తోడేళ్లు",
-        "hi": "भेड़िये"
+        "hi": "भेड़िये",
+        "zh": "狼"
       },
       "include": [
         "loup",
@@ -8429,7 +8620,8 @@
         "ru": "Медведи",
         "it": "Orsi",
         "te": "ఎలుగుబంట్లు",
-        "hi": "भालू"
+        "hi": "भालू",
+        "zh": "熊"
       },
       "include": [
         "bear",
@@ -8487,7 +8679,8 @@
         "ru": "Лисы",
         "it": "Volpi",
         "te": "నక్కలు",
-        "hi": "लोमड़ियाँ"
+        "hi": "लोमड़ियाँ",
+        "zh": "狐狸"
       },
       "include": [
         "räv",
@@ -8542,7 +8735,8 @@
         "ru": "Кролики",
         "it": "Conigli",
         "te": "కుందేళ్లు",
-        "hi": "खरगोश"
+        "hi": "खरगोश",
+        "zh": "兔子"
       },
       "include": [
         "rabbit",
@@ -8595,7 +8789,8 @@
         "ru": "Мыши",
         "it": "Topi",
         "te": "ఎలుకలు",
-        "hi": "चूहे"
+        "hi": "चूहे",
+        "zh": "老鼠"
       },
       "include": [
         "mouse",
@@ -8655,7 +8850,8 @@
         "ru": "Птицы",
         "it": "Uccelli",
         "te": "పక్షులు",
-        "hi": "पक्षी"
+        "hi": "पक्षी",
+        "zh": "鸟类"
       },
       "include": [
         "bird watching",
@@ -8707,7 +8903,8 @@
         "ru": "Большие кошки",
         "it": "Grandi felini",
         "te": "పెద్ద పిల్లులు (పులులు, సింహాలు)",
-        "hi": "बड़ी बिल्लियाँ (शेर, बाघ)"
+        "hi": "बड़ी बिल्लियाँ (शेर, बाघ)",
+        "zh": "大型猫科动物"
       },
       "include": [
         "lions",
@@ -8769,7 +8966,8 @@
         "ru": "Киты и дельфины",
         "it": "Balene e delfini",
         "te": "తిమింగలాలు & డాల్ఫిన్‌లు",
-        "hi": "व्हेल और डॉल्फ़िन"
+        "hi": "व्हेल और डॉल्फ़िन",
+        "zh": "鲸与海豚"
       },
       "include": [
         "whales",
@@ -8820,7 +9018,8 @@
         "ru": "Акулы",
         "it": "Squali",
         "te": "సొరచేపలు",
-        "hi": "शार्क"
+        "hi": "शार्क",
+        "zh": "鲨鱼"
       },
       "include": [
         "shark",
@@ -8864,7 +9063,8 @@
         "ru": "Слоны",
         "it": "Elefanti",
         "te": "ఏనుగులు",
-        "hi": "हाथी"
+        "hi": "हाथी",
+        "zh": "大象"
       },
       "include": [
         "elephant",
@@ -8908,7 +9108,8 @@
         "ru": "Насекомые",
         "it": "Insetti",
         "te": "కీటకాలు & పురుగులు",
-        "hi": "कीड़े-मकोड़े"
+        "hi": "कीड़े-मकोड़े",
+        "zh": "昆虫"
       },
       "include": [
         "butterflies",
@@ -8970,7 +9171,8 @@
         "ru": "Динозавры",
         "it": "Dinosauri",
         "te": "డైనోసార్‌లు",
-        "hi": "डायनासोर"
+        "hi": "डायनासोर",
+        "zh": "恐龙"
       },
       "include": [
         "dinosaur",
@@ -9016,7 +9218,8 @@
         "ru": "Домашние животные",
         "it": "Animali domestici",
         "te": "పెంపుడు జంతువులు",
-        "hi": "पालतू जानवर"
+        "hi": "पालतू जानवर",
+        "zh": "宠物"
       },
       "include": [
         "pet",
@@ -9064,7 +9267,8 @@
         "ru": "Море и океан",
         "it": "Mare e oceano",
         "te": "సముద్రం",
-        "hi": "समुद्र"
+        "hi": "समुद्र",
+        "zh": "大海"
       },
       "include": [
         "sea stories",
@@ -9141,7 +9345,8 @@
         "ru": "Кораблекрушения",
         "it": "Naufragi",
         "te": "ఓడ ప్రమాదాలు",
-        "hi": "जहाज़ दुर्घटनाएँ"
+        "hi": "जहाज़ दुर्घटनाएँ",
+        "zh": "沉船"
       },
       "include": [
         "shipwreck survival",
@@ -9190,7 +9395,8 @@
         "ru": "Острова",
         "it": "Isole",
         "te": "ద్వీపాలు",
-        "hi": "द्वीप"
+        "hi": "द्वीप",
+        "zh": "岛屿"
       },
       "include": [
         "insel",
@@ -9239,7 +9445,8 @@
         "ru": "Горы",
         "it": "Montagne",
         "te": "పర్వతాలు",
-        "hi": "पहाड़"
+        "hi": "पहाड़",
+        "zh": "山"
       },
       "include": [
         "mountaineering",
@@ -9294,7 +9501,8 @@
         "ru": "Арктика и Антарктика",
         "it": "Artide e Antartide",
         "te": "ఆర్కిటిక్ & అంటార్కిటిక్",
-        "hi": "आर्कटिक और अंटार्कटिक"
+        "hi": "आर्कटिक और अंटार्कटिक",
+        "zh": "极地"
       },
       "include": [
         "arctic regions",
@@ -9346,7 +9554,8 @@
         "ru": "Пустыни",
         "it": "Deserti",
         "te": "ఎడారులు",
-        "hi": "रेगिस्तान"
+        "hi": "रेगिस्तान",
+        "zh": "沙漠"
       },
       "include": [
         "desert",
@@ -9405,7 +9614,8 @@
         "ru": "Джунгли",
         "it": "Giungle e foreste pluviali",
         "te": "అడవులు & వర్షారణ్యాలు",
-        "hi": "जंगल और वर्षावन"
+        "hi": "जंगल और वर्षावन",
+        "zh": "丛林与雨林"
       },
       "include": [
         "rain forests",
@@ -9458,7 +9668,8 @@
         "ru": "Леса",
         "it": "Foreste",
         "te": "అడవులు & తోటలు",
-        "hi": "वन और उपवन"
+        "hi": "वन और उपवन",
+        "zh": "森林"
       },
       "include": [
         "forests and forestry",
@@ -9515,7 +9726,8 @@
         "ru": "Жизнь на ферме",
         "it": "Vita in fattoria",
         "te": "వ్యవసాయ జీవితం",
-        "hi": "खेती-बाड़ी का जीवन"
+        "hi": "खेती-बाड़ी का जीवन",
+        "zh": "农场生活"
       },
       "include": [
         "farm life",
@@ -9570,7 +9782,8 @@
         "ru": "Путешествия на машине",
         "it": "Viaggi in auto",
         "te": "రోడ్డు ప్రయాణాలు",
-        "hi": "सड़क यात्राएँ"
+        "hi": "सड़क यात्राएँ",
+        "zh": "公路旅行"
       },
       "include": [
         "automobile travel",
@@ -9615,7 +9828,8 @@
         "ru": "Поезда и железные дороги",
         "it": "Treni e ferrovie",
         "te": "రైళ్లు & రైల్వేలు",
-        "hi": "रेलगाड़ियाँ और रेलवे"
+        "hi": "रेलगाड़ियाँ और रेलवे",
+        "zh": "火车与铁路"
       },
       "include": [
         "railroads",
@@ -9672,7 +9886,8 @@
         "ru": "Авиация",
         "it": "Aviazione",
         "te": "విమానయానం",
-        "hi": "विमानन"
+        "hi": "विमानन",
+        "zh": "航空与飞行"
       },
       "include": [
         "aeronautics",
@@ -9738,7 +9953,8 @@
         "ru": "Автомобили и гонки",
         "it": "Automobili e corse",
         "te": "కార్లు & రేసింగ్",
-        "hi": "कारें और रेसिंग"
+        "hi": "कारें और रेसिंग",
+        "zh": "汽车与赛车"
       },
       "include": [
         "automobiles",
@@ -9795,7 +10011,8 @@
         "ru": "Транспорт",
         "it": "Veicoli",
         "te": "వాహనాలు",
-        "hi": "वाहन"
+        "hi": "वाहन",
+        "zh": "交通工具"
       },
       "include": [
         "trucks",
@@ -9857,7 +10074,8 @@
         "ru": "Футбол",
         "it": "Calcio",
         "te": "ఫుట్‌బాల్",
-        "hi": "फ़ुटबॉल"
+        "hi": "फ़ुटबॉल",
+        "zh": "足球"
       },
       "include": [
         "football soccer",
@@ -9899,7 +10117,8 @@
         "ru": "Боевые искусства",
         "it": "Arti marziali",
         "te": "యుద్ధ కళలు",
-        "hi": "मार्शल आर्ट"
+        "hi": "मार्शल आर्ट",
+        "zh": "武术"
       },
       "include": [
         "karate",
@@ -9950,7 +10169,8 @@
         "ru": "Шахматы",
         "it": "Scacchi",
         "te": "చదరంగం",
-        "hi": "शतरंज"
+        "hi": "शतरंज",
+        "zh": "国际象棋"
       },
       "include": [
         "chess",
@@ -9998,7 +10218,8 @@
         "ru": "Танцы и балет",
         "it": "Danza e balletto",
         "te": "నృత్యం & బ్యాలే",
-        "hi": "नृत्य और बैले"
+        "hi": "नृत्य और बैले",
+        "zh": "舞蹈与芭蕾"
       },
       "include": [
         "ballet",
@@ -10058,7 +10279,8 @@
         "ru": "Театр",
         "it": "Teatro",
         "te": "రంగస్థలం",
-        "hi": "रंगमंच"
+        "hi": "रंगमंच",
+        "zh": "剧场"
       },
       "include": [
         "theatre",
@@ -10105,7 +10327,8 @@
         "ru": "Кино и Голливуд",
         "it": "Cinema e Hollywood",
         "te": "సినిమా & హాలీవుడ్",
-        "hi": "फ़िल्म और हॉलीवुड"
+        "hi": "फ़िल्म और हॉलीवुड",
+        "zh": "电影与好莱坞"
       },
       "include": [
         "motion picture industry",
@@ -10159,7 +10382,8 @@
         "ru": "Мода",
         "it": "Moda",
         "te": "ఫ్యాషన్",
-        "hi": "फ़ैशन"
+        "hi": "फ़ैशन",
+        "zh": "时尚"
       },
       "include": [
         "fashion design",
@@ -10201,7 +10425,8 @@
         "ru": "Сады",
         "it": "Giardini",
         "te": "తోటలు",
-        "hi": "बाग़-बगीचे"
+        "hi": "बाग़-बगीचे",
+        "zh": "花园"
       },
       "include": [
         "gardening",
@@ -10257,7 +10482,8 @@
         "ru": "Книги и библиотеки",
         "it": "Libri e biblioteche",
         "te": "పుస్తకాలు & గ్రంథాలయాలు",
-        "hi": "किताबें और पुस्तकालय"
+        "hi": "किताबें और पुस्तकालय",
+        "zh": "书与图书馆"
       },
       "include": [
         "books and reading",
@@ -10323,7 +10549,8 @@
         "ru": "Поиски сокровищ",
         "it": "Caccia al tesoro",
         "te": "నిధి వేట",
-        "hi": "ख़ज़ाने की खोज"
+        "hi": "ख़ज़ाने की खोज",
+        "zh": "寻宝"
       },
       "include": [
         "buried treasure",
@@ -10375,7 +10602,8 @@
         "ru": "Каникулы",
         "it": "Vacanze",
         "te": "సెలవులు",
-        "hi": "छुट्टियाँ"
+        "hi": "छुट्टियाँ",
+        "zh": "度假"
       },
       "include": [
         "summer vacations",
@@ -10420,7 +10648,8 @@
         "ru": "Походы и кемпинг",
         "it": "Escursionismo e campeggio",
         "te": "హైకింగ్ & క్యాంపింగ్",
-        "hi": "पैदल यात्रा और कैंपिंग"
+        "hi": "पैदल यात्रा और कैंपिंग",
+        "zh": "徒步与露营"
       },
       "include": [
         "hiking",
@@ -10470,7 +10699,8 @@
         "ru": "Рыбалка и охота",
         "it": "Pesca e caccia",
         "te": "చేపలు పట్టడం & వేట",
-        "hi": "मछली पकड़ना और शिकार"
+        "hi": "मछली पकड़ना और शिकार",
+        "zh": "钓鱼与狩猎"
       },
       "include": [
         "fishing",
@@ -10537,7 +10767,8 @@
         "ru": "Рукоделие",
         "it": "Bricolage",
         "te": "చేతిపనులు",
-        "hi": "हस्तशिल्प"
+        "hi": "हस्तशिल्प",
+        "zh": "手工艺"
       },
       "include": [
         "handicraft",
@@ -10598,7 +10829,8 @@
         "ru": "Эволюция",
         "it": "Evoluzione",
         "te": "పరిణామం",
-        "hi": "विकास"
+        "hi": "विकास",
+        "zh": "进化"
       },
       "include": [
         "evolution biology",
@@ -10646,7 +10878,8 @@
         "ru": "Генетика",
         "it": "Genetica",
         "te": "జన్యుశాస్త్రం & DNA",
-        "hi": "आनुवंशिकी और DNA"
+        "hi": "आनुवंशिकी और DNA",
+        "zh": "遗传学与DNA"
       },
       "include": [
         "dna",
@@ -10693,7 +10926,8 @@
         "ru": "Мозг и нейронаука",
         "it": "Cervello e neuroscienze",
         "te": "మెదడు & నాడీ శాస్త్రం",
-        "hi": "मस्तिष्क और तंत्रिका विज्ञान"
+        "hi": "मस्तिष्क और तंत्रिका विज्ञान",
+        "zh": "大脑与神经科学"
       },
       "include": [
         "brain",
@@ -10748,7 +10982,8 @@
         "ru": "Физика",
         "it": "Fisica",
         "te": "భౌతిక శాస్త్రం",
-        "hi": "भौतिकी"
+        "hi": "भौतिकी",
+        "zh": "物理学"
       },
       "include": [
         "quantum theory",
@@ -10805,7 +11040,8 @@
         "ru": "Астрономия",
         "it": "Astronomia",
         "te": "ఖగోళ శాస్త్రం & అంతరిక్షం",
-        "hi": "खगोल विज्ञान और अंतरिक्ष"
+        "hi": "खगोल विज्ञान और अंतरिक्ष",
+        "zh": "天文与太空"
       },
       "include": [
         "astronomy",
@@ -10858,7 +11094,8 @@
         "ru": "Растения и деревья",
         "it": "Piante e alberi",
         "te": "మొక్కలు & చెట్లు",
-        "hi": "पौधे और पेड़"
+        "hi": "पौधे और पेड़",
+        "zh": "植物与树木"
       },
       "include": [
         "plants",
@@ -10934,7 +11171,8 @@
         "ru": "Изменение климата",
         "it": "Cambiamento climatico",
         "te": "వాతావరణ మార్పు",
-        "hi": "जलवायु परिवर्तन"
+        "hi": "जलवायु परिवर्तन",
+        "zh": "气候变化"
       },
       "include": [
         "climatic changes",
@@ -10984,7 +11222,8 @@
         "ru": "Защита окружающей среды",
         "it": "Ambientalismo",
         "te": "పర్యావరణవాదం",
-        "hi": "पर्यावरणवाद"
+        "hi": "पर्यावरणवाद",
+        "zh": "环保"
       },
       "include": [
         "environmental protection",
@@ -11037,7 +11276,8 @@
         "ru": "Стихийные бедствия",
         "it": "Disastri naturali",
         "te": "ప్రకృతి వైపరీత్యాలు",
-        "hi": "प्राकृतिक आपदाएँ"
+        "hi": "प्राकृतिक आपदाएँ",
+        "zh": "自然灾害"
       },
       "include": [
         "earthquakes",
@@ -11097,7 +11337,8 @@
         "ru": "Питание",
         "it": "Alimentazione",
         "te": "పోషణ & ఆహారం",
-        "hi": "पोषण और आहार"
+        "hi": "पोषण और आहार",
+        "zh": "营养与饮食"
       },
       "include": [
         "diet",
@@ -11160,7 +11401,8 @@
         "ru": "Фитнес",
         "it": "Fitness",
         "te": "వ్యాయామం",
-        "hi": "व्यायाम"
+        "hi": "व्यायाम",
+        "zh": "健身与运动"
       },
       "include": [
         "physical fitness",
@@ -11220,7 +11462,8 @@
         "ru": "Осознанность и медитация",
         "it": "Mindfulness e meditazione",
         "te": "మైండ్‌ఫుల్‌నెస్ & ధ్యానం",
-        "hi": "सचेतनता और ध्यान"
+        "hi": "सचेतनता और ध्यान",
+        "zh": "正念与冥想"
       },
       "include": [
         "meditation",
@@ -11266,7 +11509,8 @@
         "ru": "Продуктивность",
         "it": "Produttività",
         "te": "ఉత్పాదకత & అలవాట్లు",
-        "hi": "उत्पादकता और आदतें"
+        "hi": "उत्पादकता और आदतें",
+        "zh": "效率与习惯"
       },
       "include": [
         "time management",
@@ -11330,7 +11574,8 @@
         "ru": "Лидерство",
         "it": "Leadership",
         "te": "నాయకత్వం",
-        "hi": "नेतृत्व"
+        "hi": "नेतृत्व",
+        "zh": "领导力"
       },
       "include": [
         "führungskompetenz",
@@ -11372,7 +11617,8 @@
         "ru": "Предпринимательство",
         "it": "Imprenditorialità",
         "te": "వ్యవస్థాపకత & స్టార్టప్‌లు",
-        "hi": "उद्यमिता और स्टार्टअप"
+        "hi": "उद्यमिता और स्टार्टअप",
+        "zh": "创业"
       },
       "include": [
         "entrepreneurship",
@@ -11426,7 +11672,8 @@
         "ru": "Инвестиции и личные финансы",
         "it": "Investimenti e finanza personale",
         "te": "పెట్టుబడి & వ్యక్తిగత ఆర్థికం",
-        "hi": "निवेश और व्यक्तिगत वित्त"
+        "hi": "निवेश और व्यक्तिगत वित्त",
+        "zh": "投资与理财"
       },
       "include": [
         "investments",
@@ -11484,7 +11731,8 @@
         "ru": "Маркетинг",
         "it": "Marketing",
         "te": "మార్కెటింగ్ & అమ్మకాలు",
-        "hi": "मार्केटिंग और बिक्री"
+        "hi": "मार्केटिंग और बिक्री",
+        "zh": "营销与销售"
       },
       "include": [
         "marketing",
@@ -11528,7 +11776,8 @@
         "ru": "Программирование",
         "it": "Programmazione",
         "te": "ప్రోగ్రామింగ్ & సాఫ్ట్‌వేర్",
-        "hi": "प्रोग्रामिंग और सॉफ़्टवेयर"
+        "hi": "प्रोग्रामिंग और सॉफ़्टवेयर",
+        "zh": "编程与软件"
       },
       "include": [
         "computer programming",
@@ -11593,7 +11842,8 @@
         "ru": "Интернет и соцсети",
         "it": "Internet e social media",
         "te": "ఇంటర్నెట్ & సోషల్ మీడియా",
-        "hi": "इंटरनेट और सोशल मीडिया"
+        "hi": "इंटरनेट और सोशल मीडिया",
+        "zh": "互联网与社交媒体"
       },
       "include": [
         "internet",
@@ -11643,7 +11893,8 @@
         "ru": "Фотография",
         "it": "Fotografia",
         "te": "ఫోటోగ్రఫీ",
-        "hi": "फ़ोटोग्राफ़ी"
+        "hi": "फ़ोटोग्राफ़ी",
+        "zh": "摄影"
       },
       "include": [
         "photographers",
@@ -11688,7 +11939,8 @@
         "ru": "Архитектура",
         "it": "Architettura",
         "te": "వాస్తుశిల్పం",
-        "hi": "वास्तुकला"
+        "hi": "वास्तुकला",
+        "zh": "建筑"
       },
       "include": [
         "architects",
@@ -11742,7 +11994,8 @@
         "ru": "Живопись",
         "it": "Pittura",
         "te": "చిత్రలేఖనం",
-        "hi": "चित्रकला"
+        "hi": "चित्रकला",
+        "zh": "绘画"
       },
       "include": [
         "painting",
@@ -11790,7 +12043,8 @@
         "ru": "Археология",
         "it": "Archeologia",
         "te": "పురావస్తు శాస్త్రం",
-        "hi": "पुरातत्व"
+        "hi": "पुरातत्व",
+        "zh": "考古"
       },
       "include": [
         "archaeologists",
@@ -11837,7 +12091,8 @@
         "ru": "Стоицизм",
         "it": "Stoicismo",
         "te": "స్టోయిసిజం",
-        "hi": "स्टोइकवाद"
+        "hi": "स्टोइकवाद",
+        "zh": "斯多葛主义"
       },
       "include": [
         "stoics",
@@ -11880,7 +12135,8 @@
         "ru": "Экзистенциализм",
         "it": "Esistenzialismo",
         "te": "అస్తిత్వవాదం",
-        "hi": "अस्तित्ववाद"
+        "hi": "अस्तित्ववाद",
+        "zh": "存在主义"
       },
       "include": [
         "existential psychology",
@@ -11924,7 +12180,8 @@
         "ru": "Артуровские легенды",
         "it": "Ciclo arturiano",
         "te": "ఆర్థర్ రాజు గాథలు",
-        "hi": "राजा आर्थर की कथाएँ"
+        "hi": "राजा आर्थर की कथाएँ",
+        "zh": "亚瑟王传说"
       },
       "include": [
         "arthurian romances",
@@ -11974,7 +12231,8 @@
         "ru": "Киберпанк",
         "it": "Cyberpunk",
         "te": "సైబర్‌పంక్",
-        "hi": "साइबरपंक"
+        "hi": "साइबरपंक",
+        "zh": "赛博朋克"
       },
       "include": [
         "cyberpunk",
@@ -12008,7 +12266,8 @@
         "ru": "Стимпанк",
         "it": "Steampunk",
         "te": "స్టీమ్‌పంక్",
-        "hi": "स्टीमपंक"
+        "hi": "स्टीमपंक",
+        "zh": "蒸汽朋克"
       },
       "include": [
         "steampunk",
@@ -12042,7 +12301,8 @@
         "ru": "Готический роман",
         "it": "Romanzo gotico",
         "te": "గోథిక్ కల్పన",
-        "hi": "गॉथिक कथा"
+        "hi": "गॉथिक कथा",
+        "zh": "哥特小说"
       },
       "include": [
         "gothic fiction",
@@ -12088,7 +12348,8 @@
         "ru": "Психологический роман",
         "it": "Romanzo psicologico",
         "te": "మనోవైజ్ఞానిక నవలలు",
-        "hi": "मनोवैज्ञानिक उपन्यास"
+        "hi": "मनोवैज्ञानिक उपन्यास",
+        "zh": "心理小说"
       },
       "include": [
         "psychological fiction",
@@ -12137,7 +12398,8 @@
         "ru": "Семейные саги",
         "it": "Saghe familiari",
         "te": "కుటుంబ గాథలు",
-        "hi": "पारिवारिक गाथाएँ"
+        "hi": "पारिवारिक गाथाएँ",
+        "zh": "家族史诗"
       },
       "include": [
         "family sagas",
@@ -12187,7 +12449,8 @@
         "ru": "Политический роман",
         "it": "Romanzo politico",
         "te": "రాజకీయ నవలలు",
-        "hi": "राजनीतिक उपन्यास"
+        "hi": "राजनीतिक उपन्यास",
+        "zh": "政治小说"
       },
       "include": [
         "fiction political",
@@ -12232,7 +12495,8 @@
         "ru": "Христианская проза",
         "it": "Narrativa cristiana",
         "te": "క్రైస్తవ కల్పన",
-        "hi": "ईसाई कथा साहित्य"
+        "hi": "ईसाई कथा साहित्य",
+        "zh": "基督教小说"
       },
       "include": [
         "fiction christian",
@@ -12275,7 +12539,8 @@
         "ru": "Утопии",
         "it": "Utopie",
         "te": "ఆదర్శ లోకాలు",
-        "hi": "आदर्श लोक"
+        "hi": "आदर्श लोक",
+        "zh": "乌托邦"
       },
       "include": [
         "utopian fiction",
@@ -12315,7 +12580,8 @@
         "ru": "Письма и дневники",
         "it": "Lettere e diari",
         "te": "లేఖలు & దినచర్యలు",
-        "hi": "पत्र और डायरियाँ"
+        "hi": "पत्र और डायरियाँ",
+        "zh": "书信与日记"
       },
       "include": [
         "epistolary fiction",
@@ -12367,7 +12633,8 @@
         "ru": "Сказки",
         "it": "Fiabe",
         "te": "అద్భుత కథలు",
-        "hi": "परी कथाएँ"
+        "hi": "परी कथाएँ",
+        "zh": "童话"
       },
       "include": [
         "fairy tales",
@@ -12412,7 +12679,8 @@
         "ru": "Мифология",
         "it": "Mitologia",
         "te": "పురాణాలు",
-        "hi": "पौराणिक कथाएँ"
+        "hi": "पौराणिक कथाएँ",
+        "zh": "神话"
       },
       "include": [
         "mythology",
@@ -12471,7 +12739,8 @@
         "ru": "Аристократия",
         "it": "Aristocrazia",
         "te": "కులీన వర్గం",
-        "hi": "अभिजात वर्ग"
+        "hi": "अभिजात वर्ग",
+        "zh": "贵族"
       },
       "include": [
         "aristocracy",

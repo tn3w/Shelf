@@ -154,12 +154,13 @@ private class TermBlocks(buffer: ByteBuffer, private val withPostings: Boolean) 
 
     fun block(index: Int) = cache.getOrPut(index) {
         val reader = ByteReader(table[index])
-        var previous = ""
+        var previous = ByteArray(0)
         buildList {
             while (reader.hasMore) {
-                val text = previous.take(reader.varint()) + reader.text()
-                add(readTerm(reader, text))
-                previous = text
+                val shared = previous.copyOf(reader.varint())
+                val bytes = shared + reader.take(reader.varint())
+                add(readTerm(reader, bytes.decodeToString()))
+                previous = bytes
             }
         }
     }

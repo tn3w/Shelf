@@ -14,6 +14,8 @@ use std::time::Instant;
 use unicode_normalization::UnicodeNormalization;
 
 pub const SYNTHETIC: u32 = 1_000_000_000;
+pub const EXTENDED: u32 = 500_000_000;
+const EXTENDED_IDS: u32 = 1 << 31;
 pub const MAX_VOLUME: u16 = 40;
 const MAX_NAME_BYTES: usize = 120;
 const RECENT_YEARS: f32 = 10.0;
@@ -155,6 +157,8 @@ pub enum Source {
     LocIt,
     LocPt,
     LocHi,
+    LocZh,
+    Ncl,
 }
 
 pub const DNB_COVER: u8 = 1;
@@ -162,7 +166,7 @@ const DIGAR_COVER: u8 = 2;
 const ISBN_COVER: u8 = 3;
 const BOOKBITES_COVER: u8 = 4;
 
-const NAMES: [(&str, Source); 18] = [
+const NAMES: [(&str, Source); 20] = [
     ("dnb", Source::Dnb),
     ("erb", Source::Erb),
     ("libris", Source::Libris),
@@ -181,9 +185,11 @@ const NAMES: [(&str, Source); 18] = [
     ("loc_it", Source::LocIt),
     ("loc_pt", Source::LocPt),
     ("loc_hi", Source::LocHi),
+    ("loc_zh", Source::LocZh),
+    ("ncl", Source::Ncl),
 ];
 
-pub const ID_RANGES: [(Source, u32, u32); 18] = [
+pub const ID_RANGES: [(Source, u32, u32); 20] = [
     (Source::Dnb, 0, MAX_DNB_ID),
     (Source::Libris, 200_000_000, LOCAL_IDS),
     (Source::Bnp, 300_000_000, LOCAL_IDS),
@@ -202,6 +208,8 @@ pub const ID_RANGES: [(Source, u32, u32); 18] = [
     (Source::LocIt, 1_107_000_000, 20_000_000),
     (Source::LocPt, 1_127_000_000, 20_000_000),
     (Source::LocHi, 1_147_000_000, 480_000),
+    (Source::LocZh, EXTENDED_IDS, 100_000_000),
+    (Source::Ncl, EXTENDED_IDS + 100_000_000, 100_000_000),
 ];
 
 impl Source {
@@ -242,6 +250,7 @@ impl Source {
             Source::LnbRu | Source::LocRu => "ru",
             Source::LocIt => "it",
             Source::LocHi => "hi",
+            Source::LocZh | Source::Ncl => "zh",
         };
         crate::language_index(code)
     }
@@ -254,8 +263,9 @@ impl Source {
             Source::BnPt => b"</mx:record>",
             Source::Bnp | Source::Bnf | Source::Bne => b"\x1d",
             Source::LocRu | Source::LocIt | Source::LocPt | Source::LocHi => b"\x1d",
+            Source::LocZh => b"\x1d",
             Source::Nlk => linked::NLK_SEPARATOR,
-            Source::Libris | Source::Bnb | Source::Cinii => b"\n",
+            Source::Libris | Source::Bnb | Source::Cinii | Source::Ncl => b"\n",
         }
     }
 
@@ -272,12 +282,16 @@ impl Source {
             Source::LocIt => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC_IT),
             Source::LocPt => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC_PT),
             Source::LocHi => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC_HI),
+            Source::LocZh => {
+                marc::marc21_record(&Marc::binary(bytes)?.vernacular(), self, &marc::LOC_ZH)
+            }
             Source::Bnp => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::BNP),
             Source::Bne => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::BNE),
             Source::Bnf => marc::unimarc_record(&Marc::binary(bytes)?, &marc::BNF),
             Source::BnPt => marc::unimarc_record(&Marc::xml(text()?), &marc::BN_PT),
             Source::Nlk => linked::nlk_record(text()?),
             Source::Cinii => linked::cinii_record(text()?),
+            Source::Ncl => linked::ncl_record(text()?),
             Source::Libris | Source::Bnb => None,
         }
     }
@@ -306,7 +320,7 @@ impl Source {
         let key = name_key(name);
         if self == Source::Erb {
             let hashed = hash(&[b"erb", key.as_bytes()]) % ERB_AUTHOR_IDS;
-            return SYNTHETIC + hashed as u32;
+            return synthetic(hashed as u32);
         }
         let (base, size) = self.id_range();
         base + (hash(&[key.as_bytes()]) % u64::from(size)) as u32
@@ -344,9 +358,20 @@ pub struct Record {
     pub joins_only: bool,
 }
 
+pub fn synthetic(id: u32) -> u32 {
+    match id.checked_sub(EXTENDED_IDS) {
+        Some(offset) => EXTENDED + offset,
+        None => SYNTHETIC + id,
+    }
+}
+
+pub fn is_open_library(id: u32) -> bool {
+    id < EXTENDED
+}
+
 impl Record {
     fn work(&self) -> u32 {
-        SYNTHETIC + self.id
+        synthetic(self.id)
     }
 
     fn cover_key(&self) -> Option<u32> {
@@ -1648,7 +1673,7 @@ fn original_key(original: &str) -> u64 {
 
 fn named_authors(books: &[Book], authors: &Authors) -> HashMap<String, u32> {
     let mut counts: HashMap<u32, u32> = HashMap::new();
-    let open_library = books.iter().filter(|book| book.work < SYNTHETIC);
+    let open_library = books.iter().filter(|book| is_open_library(book.work));
     for &author in open_library.flat_map(|book| &book.authors) {
         *counts.entry(author).or_default() += 1;
     }
@@ -2038,7 +2063,7 @@ impl Library {
         }
         *names.entry(name_key(&writer.name)).or_insert_with(|| {
             let writer_name = writer_key(&writer.name);
-            let mut id = SYNTHETIC + writer.author;
+            let mut id = synthetic(writer.author);
             while authors
                 .get(id)
                 .is_some_and(|known| writer_key(known.name) != writer_name)
@@ -3414,8 +3439,13 @@ mod tests {
             let ((left, base, size), (right, next, _)) = (pair[0], pair[1]);
             assert!(base + size <= next, "{left:?} overlaps {right:?}");
         }
-        let (_, base, size) = ranges[ranges.len() - 1];
+        let (classic, extended): (Vec<_>, Vec<_>) = ranges
+            .iter()
+            .partition(|&&(_, base, _)| base < EXTENDED_IDS);
+        let (_, base, size) = classic[classic.len() - 1];
         assert!(u64::from(SYNTHETIC) + u64::from(base + size) <= 1 << 31);
+        let (_, base, size) = extended[extended.len() - 1];
+        assert!(synthetic(base) + size <= SYNTHETIC);
         assert!(NAMES.iter().all(|(_, source)| source.id_range().1 > 0));
         let mut ncids = linked::NCID_RANGES.to_vec();
         ncids.sort_by_key(|&(_, base, _)| base);
@@ -3764,6 +3794,49 @@ mod tests {
         ];
         let record = Source::LocIt.parse(&iso2709(&fields)).expect("record");
         assert_eq!(record.language, crate::language_index("it"));
+    }
+
+    #[test]
+    fn chinese_library_of_congress_reads_vernacular_titles_into_the_extended_range() {
+        let fields = [
+            ("001", "  2012385011"),
+            ("008", "120321s2011    ch            000 1 chi  "),
+            ("020", "  \u{1f}a9787020002207"),
+            ("050", "00\u{1f}aPL2877.6.H8\u{1f}bA6 2011"),
+            ("100", "1 \u{1f}6880-01\u{1f}aYu, Hua,\u{1f}d1960-"),
+            ("245", "10\u{1f}6880-02\u{1f}aHuo zhe /\u{1f}cYu Hua zhu."),
+            ("880", "1 \u{1f}6100-01/$1\u{1f}a余华,\u{1f}d1960-"),
+            ("880", "10\u{1f}6245-02/$1\u{1f}a活着 /\u{1f}c余华著."),
+        ];
+        let record = Source::LocZh.parse(&iso2709(&fields)).expect("record");
+        assert_eq!(record.title, "活着");
+        assert_eq!(record.name, "余华");
+        assert_eq!(record.language, crate::language_index("zh"));
+        assert!((EXTENDED..SYNTHETIC).contains(&record.work()));
+        assert!(!is_open_library(record.work()));
+    }
+
+    #[test]
+    fn taiwan_notices_keep_novels_with_parallel_titles() {
+        let notice = r#"{"isbn": "9786263101234", "title": "白鯨記: 全譯本= Moby dick",
+            "author": "梅爾維爾作; 陳榮彬譯", "publisher": "漫遊者", "date": "2024-05-00",
+            "audience": "成人(一般)", "type": "圖書", "shelf": "小說", "language": "繁體中文",
+            "subject": "語言/文學", "keywords": "冒險"}"#;
+        let record = Source::Ncl
+            .parse(notice.replace('\n', " ").as_bytes())
+            .expect("record");
+        assert_eq!(record.title, "白鯨記");
+        assert_eq!(record.original, "Moby dick");
+        assert_eq!(record.name, "梅爾維爾");
+        assert_eq!(record.translators, ["陳榮彬"]);
+        assert!(record.subjects.contains(&"fiction / action & adventure"));
+        assert!((EXTENDED..SYNTHETIC).contains(&record.work()));
+        let textbook = notice.replace("小說", "考試用書");
+        assert!(
+            Source::Ncl
+                .parse(textbook.replace('\n', " ").as_bytes())
+                .is_none()
+        );
     }
 
     #[test]

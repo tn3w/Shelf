@@ -171,7 +171,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te, hi]
+        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te, hi, zh]
     env:
       LANGUAGE: ${{ matrix.language }}
       RELEASE: ${{ needs.prepare.outputs.release }}
@@ -348,6 +348,9 @@ jobs:
               library="loc_it=$(congress)" ;;
             hi)
               library="loc_hi=$(congress)" ;;
+            zh)
+              python3 tooling/ncl.py /mnt/dumps/ncl.jsonl
+              library="loc_zh=$(congress) --library ncl=/mnt/dumps/ncl.jsonl" ;;
           esac
           echo "LIBRARY=${library:+--library $library}" >> "$GITHUB_ENV"
           wait
@@ -433,7 +436,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te, hi]
+        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te, hi, zh]
     env:
       LANGUAGE: ${{ matrix.language }}
     steps:

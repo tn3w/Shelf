@@ -3,7 +3,7 @@ use crate::dumps::{
 };
 use crate::dumps::{Facts, Signal, TitleRecord, Titles};
 use crate::indic::indic_script;
-use crate::libraries::{self, SYNTHETIC};
+use crate::libraries::{self, is_open_library};
 use crate::release::State;
 use crate::search::{HANGUL, is_cyrillic, is_devanagari, is_telugu};
 pub use crate::search::{is_cjk, is_kana, tokenize};
@@ -207,9 +207,9 @@ const JUDGED_WORDS: usize = 25;
 const MIN_STOP_WORD_SHARE: f32 = 0.05;
 const MAX_STOP_WORD_BYTES: usize = 16;
 
-pub const SOURCE_LANGUAGES: [&str; 20] = [
+pub const SOURCE_LANGUAGES: [&str; 21] = [
     "en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv", "pt", "ru", "it", "te",
-    "hi", "lt", "nl", "da",
+    "hi", "zh", "lt", "nl", "da",
 ];
 
 const STOP_WORDS: [&str; SOURCE_LANGUAGES.len()] = [
@@ -243,6 +243,7 @@ const STOP_WORDS: [&str; SOURCE_LANGUAGES.len()] = [
      ещё даже меня тебя себя который которая которые очень потом теперь",
     "gli che di sono alla della nel nella delle dei degli per non più come questo \
      questa anche suo suoi sue hanno molto tra fra dopo essere stato stata",
+    "",
     "",
     "",
     "yra kaip jis jie buvo bus apie prie nuo iki savo labai kuris kuri",
@@ -384,7 +385,7 @@ const PRINT_ON_DEMAND: &[&str] = &[
 
 pub const TARGET_CODES: [&str; LANGUAGE_COUNT] = [
     "eng", "ger", "fre", "spa", "est", "swe", "pol", "cze", "kor", "fin", "jpn", "lav", "por",
-    "rus", "ita", "tel", "hin",
+    "rus", "ita", "tel", "hin", "chi",
 ];
 
 const LANGUAGE_CODES: [&str; 29] = [
@@ -416,7 +417,7 @@ const UDC_LANGUAGES: [(&str, &str); 20] = [
     ("821.113.5", "nor"),
 ];
 
-const ISBN_GROUPS: [(&str, usize); 40] = [
+const ISBN_GROUPS: [(&str, usize); 46] = [
     ("9780", 0),
     ("9781", 0),
     ("9798", 0),
@@ -457,6 +458,12 @@ const ISBN_GROUPS: [(&str, usize); 40] = [
     ("9785", 13),
     ("97888", 14),
     ("97912", 14),
+    ("9787", 17),
+    ("978957", 17),
+    ("978986", 17),
+    ("978626", 17),
+    ("978962", 17),
+    ("978988", 17),
 ];
 
 const ISBN_BASE: u64 = 978_000_000_000;
@@ -1198,6 +1205,10 @@ pub fn is_mostly_devanagari(text: &str) -> bool {
     text.chars().any(char::is_alphabetic) && is_mostly(text, is_devanagari)
 }
 
+pub fn is_mostly_chinese(text: &str) -> bool {
+    is_mostly_japanese(text) && !text.chars().any(is_kana)
+}
+
 pub fn is_mostly_japanese(text: &str) -> bool {
     text.chars().any(char::is_alphabetic) && is_mostly(text, is_cjk)
 }
@@ -1221,6 +1232,7 @@ pub fn is_native_script(text: &str, language: usize) -> bool {
         "ru" => is_mostly_cyrillic(text) || is_mostly_latin(text),
         "te" => is_mostly_telugu(text) || is_mostly_latin(text),
         "hi" => is_mostly_devanagari(text) || is_mostly_latin(text),
+        "zh" => is_mostly_chinese(text) || is_mostly_latin(text),
         _ => is_mostly_latin(text),
     }
 }
@@ -1633,6 +1645,7 @@ impl<'a> Resolver<'a> {
             "ru" => is_mostly_cyrillic(ballot.1),
             "te" => is_mostly_telugu(ballot.1),
             "hi" => is_mostly_devanagari(ballot.1),
+            "zh" => is_mostly_chinese(ballot.1),
             _ => false,
         };
         if ballots.iter().any(native) {
@@ -1916,7 +1929,7 @@ pub fn candidates(
         });
         fresh && !repeated || entry.sticky.is_some()
     });
-    let is_library = |entry: &Entry| books[entry.book].work >= SYNTHETIC;
+    let is_library = |entry: &Entry| !is_open_library(books[entry.book].work);
     let read = entries.iter().filter(|entry| {
         let book = &books[entry.book];
         !is_library(entry) && book.signal.readers() > 0

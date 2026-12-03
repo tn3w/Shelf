@@ -1,6 +1,6 @@
 use crate::catalog;
 use crate::dumps::{self, Authors, Book};
-use crate::libraries::{SYNTHETIC, clean, match_key, normalized_name, writer_key};
+use crate::libraries::{clean, is_open_library, match_key, normalized_name, writer_key};
 use crate::tags;
 use std::cmp::Reverse;
 use std::collections::HashMap;
@@ -303,7 +303,7 @@ pub fn match_gutenberg(
         });
     }
     let mut by_title: HashMap<(String, String), Option<u32>> = HashMap::new();
-    for book in works.iter().filter(|book| book.work < SYNTHETIC) {
+    for book in works.iter().filter(|book| is_open_library(book.work)) {
         let Some(author) = book.authors.first().and_then(|&id| authors.get(id)) else {
             continue;
         };

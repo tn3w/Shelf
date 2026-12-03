@@ -41,6 +41,7 @@ const BNF_LITERATURE: &str = "abcdefghiz";
 
 pub struct Profile {
     language: &'static str,
+    classes: &'static [(&'static str, u16, u16)],
     literature: &'static [&'static str],
     skipped: &'static [&'static str],
     subjects: &'static [(&'static str, &'static str)],
@@ -50,6 +51,7 @@ pub struct Profile {
 
 pub const ERB: Profile = Profile {
     language: "est",
+    classes: &[],
     literature: &[
         "ilukirjandus",
         "romaanid",
@@ -124,6 +126,7 @@ pub const ERB: Profile = Profile {
 
 pub const BNP: Profile = Profile {
     language: "pol",
+    classes: &[],
     literature: &[
         "literatura piękna",
         "proza",
@@ -173,6 +176,7 @@ pub const BNP: Profile = Profile {
 
 pub const NKP: Profile = Profile {
     language: "cze",
+    classes: &[],
     literature: &["romány", "povídky", "novely", "beletrie", "próza"],
     skipped: &[
         "učebnice",
@@ -212,6 +216,7 @@ pub const NKP: Profile = Profile {
 
 pub const FENNICA: Profile = Profile {
     language: "fin",
+    classes: &[],
     literature: &[
         "romaanit",
         "kertomukset",
@@ -256,6 +261,7 @@ pub const FENNICA: Profile = Profile {
 
 pub const BNE: Profile = Profile {
     language: "spa",
+    classes: &[],
     literature: &[
         "novelas",
         "cuentos",
@@ -316,6 +322,7 @@ pub const BNE: Profile = Profile {
 
 pub const LNB_LV: Profile = Profile {
     language: "lav",
+    classes: &[],
     literature: &[
         "romāni",
         "stāsti",
@@ -372,6 +379,7 @@ pub const LNB_RU: Profile = Profile {
 
 const LOC: Profile = Profile {
     language: "",
+    classes: &[],
     literature: &["fiction", "novels", "short stories", "poetry", "drama"],
     skipped: &[
         "coloring books",
@@ -419,6 +427,12 @@ pub const LOC_PT: Profile = Profile {
 
 pub const LOC_HI: Profile = Profile {
     language: "hin",
+    ..LOC
+};
+
+pub const LOC_ZH: Profile = Profile {
+    language: "chi",
+    classes: &[("PL", 2250, 3300), ("PZ", 0, 10_000)],
     ..LOC
 };
 
@@ -600,6 +614,25 @@ impl<'a> Marc<'a> {
         Some(marc)
     }
 
+    pub fn vernacular(mut self) -> Self {
+        let link = |field: &Field<'a>| field.get('6').and_then(|link| link.get(..3));
+        let scripts: Vec<&str> = self
+            .fields
+            .iter()
+            .filter(|field| field.tag == "880")
+            .filter_map(link)
+            .collect();
+        let romanized =
+            |field: &Field<'a>| scripts.contains(&field.tag) && link(field) == Some("880");
+        self.fields.retain(|field| !romanized(field));
+        for field in &mut self.fields {
+            if let Some(tag) = link(field).filter(|_| field.tag == "880") {
+                field.tag = tag;
+            }
+        }
+        self
+    }
+
     pub fn control(&self, tag: &str) -> &'a str {
         self.fields(tag).next().map_or("", |field| field.value)
     }
@@ -705,6 +738,16 @@ fn titled(main: &str, part: &str, number: &str, series: (String, u16)) -> Option
 }
 
 type Titled = (String, String, u16);
+
+fn in_classes(marc: &Marc, classes: &[(&str, u16, u16)]) -> bool {
+    let calls = marc.values("050", 'a').chain(marc.values("090", 'a'));
+    calls.into_iter().any(|call| {
+        classes.iter().any(|&(prefix, from, to)| {
+            let number = call.strip_prefix(prefix).and_then(first_number);
+            number.is_some_and(|number| (from..to).contains(&number))
+        })
+    })
+}
 
 fn literary_class(marc: &Marc) -> (bool, bool) {
     let udc: Vec<&str> = marc.values("080", 'a').collect();
@@ -952,6 +995,7 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
     let has = |stems: &[&str]| mentions(&terms, stems);
     let form = fixed.get(33).copied().unwrap_or(' ');
     let (classified, juvenile_class) = literary_class(marc);
+    let classified = classified || in_classes(marc, profile.classes);
     let mapped = profile.subjects.iter().filter(|(stem, _)| has(&[stem]));
     let subjects: Vec<&'static str> = mapped.map(|&(_, subject)| subject).collect();
     let literary = FICTION_FORMS.contains(form)
