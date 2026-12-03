@@ -102,6 +102,11 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
         if (audiobooks.open(book.work, book.title)) audiobooks.play()
     }
 
+    fun attachAudio(book: Book, shelf: Shelf?, uris: List<Uri>) {
+        if (shelf == null) place(book, Shelf.Reading)
+        audiobooks.attach(book.work, book.title, uris)
+    }
+
     fun import(book: Book, uri: Uri) =
         detached { app.open(book.work.takeIf { library.importBook(book, uri) }) }
 
@@ -330,10 +335,19 @@ private fun BookHeader(
     val audiobooks by viewModel.library.audiobooks.collectAsStateWithLifecycle(emptyMap())
     val hasAudio = book.work in audiobooks
     var listening by rememberSaveable { mutableStateOf(false) }
-    fun listen() {
-        if (!hasAudio) return navigator.reader(book.work, listen = true)
-        viewModel.listen(book)
+    val audioPicker = rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        viewModel.attachAudio(book, shelf, uris)
         listening = true
+    }
+    fun listen() {
+        if (hasAudio) {
+            viewModel.listen(book)
+            listening = true
+            return
+        }
+        if (hasFile) return navigator.reader(book.work, listen = true)
+        audioPicker.launch(arrayOf("audio/*"))
     }
     var findFree by rememberSaveable { mutableStateOf(false) }
     val unplaced = if (book.isLocal) Shelf.Reading else null
@@ -391,11 +405,9 @@ private fun BookHeader(
             ReadButton(
                 book, position, hasFile, getFree, navigator, viewModel, onImport, read,
             )
-            if (hasFile || hasAudio) {
-                val label = stringResource(R.string.listen)
-                Pill(label, icon = Icons.Rounded.Headphones, kind = PillKind.Soft) {
-                    listen()
-                }
+            val label = stringResource(R.string.listen)
+            Pill(label, icon = Icons.Rounded.Headphones, kind = PillKind.Soft) {
+                listen()
             }
         }
         ShelfPicker(shelf, onSelect = ::place)
