@@ -814,7 +814,10 @@ private fun TextReader(
                 marks,
                 onSearch = { viewModel.showSearch = true },
                 spoken = spokenPage,
-                scrollPage = ScrollPage(pageHeight, PaddingValues(top = top, bottom = margin)),
+                scrollPage = ScrollPage(
+                    pageHeight,
+                    PaddingValues(top = top, bottom = margin),
+                ),
                 save = { index -> pageProgress(index).also { position = it } },
                 notes = { onSelect -> NotesTab(state, current, export, onSelect) },
                 onTap = { index, offset ->
