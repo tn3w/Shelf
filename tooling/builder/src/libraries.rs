@@ -14,6 +14,8 @@ use std::time::Instant;
 use unicode_normalization::UnicodeNormalization;
 
 pub const SYNTHETIC: u32 = 1_000_000_000;
+pub const EXTENDED: u32 = 500_000_000;
+const EXTENDED_IDS: u32 = 1 << 31;
 pub const MAX_VOLUME: u16 = 40;
 const MAX_NAME_BYTES: usize = 120;
 const RECENT_YEARS: f32 = 10.0;
@@ -306,7 +308,7 @@ impl Source {
         let key = name_key(name);
         if self == Source::Erb {
             let hashed = hash(&[b"erb", key.as_bytes()]) % ERB_AUTHOR_IDS;
-            return SYNTHETIC + hashed as u32;
+            return synthetic(hashed as u32);
         }
         let (base, size) = self.id_range();
         base + (hash(&[key.as_bytes()]) % u64::from(size)) as u32
@@ -344,9 +346,20 @@ pub struct Record {
     pub joins_only: bool,
 }
 
+pub fn synthetic(id: u32) -> u32 {
+    match id.checked_sub(EXTENDED_IDS) {
+        Some(offset) => EXTENDED + offset,
+        None => SYNTHETIC + id,
+    }
+}
+
+pub fn is_open_library(id: u32) -> bool {
+    id < EXTENDED
+}
+
 impl Record {
     fn work(&self) -> u32 {
-        SYNTHETIC + self.id
+        synthetic(self.id)
     }
 
     fn cover_key(&self) -> Option<u32> {
@@ -1648,7 +1661,7 @@ fn original_key(original: &str) -> u64 {
 
 fn named_authors(books: &[Book], authors: &Authors) -> HashMap<String, u32> {
     let mut counts: HashMap<u32, u32> = HashMap::new();
-    let open_library = books.iter().filter(|book| book.work < SYNTHETIC);
+    let open_library = books.iter().filter(|book| is_open_library(book.work));
     for &author in open_library.flat_map(|book| &book.authors) {
         *counts.entry(author).or_default() += 1;
     }
@@ -2038,7 +2051,7 @@ impl Library {
         }
         *names.entry(name_key(&writer.name)).or_insert_with(|| {
             let writer_name = writer_key(&writer.name);
-            let mut id = SYNTHETIC + writer.author;
+            let mut id = synthetic(writer.author);
             while authors
                 .get(id)
                 .is_some_and(|known| writer_key(known.name) != writer_name)
@@ -3414,8 +3427,12 @@ mod tests {
             let ((left, base, size), (right, next, _)) = (pair[0], pair[1]);
             assert!(base + size <= next, "{left:?} overlaps {right:?}");
         }
-        let (_, base, size) = ranges[ranges.len() - 1];
+        let (classic, extended): (Vec<_>, Vec<_>) =
+            ranges.iter().partition(|&&(_, base, _)| base < EXTENDED_IDS);
+        let (_, base, size) = classic[classic.len() - 1];
         assert!(u64::from(SYNTHETIC) + u64::from(base + size) <= 1 << 31);
+        let (_, base, size) = extended[extended.len() - 1];
+        assert!(synthetic(base) + size <= SYNTHETIC);
         assert!(NAMES.iter().all(|(_, source)| source.id_range().1 > 0));
         let mut ncids = linked::NCID_RANGES.to_vec();
         ncids.sort_by_key(|&(_, base, _)| base);

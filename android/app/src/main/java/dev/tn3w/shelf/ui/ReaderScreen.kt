@@ -434,6 +434,7 @@ fun ReaderScreen(work: Int, listen: Boolean, navigator: Navigator) {
         Box(Modifier.fillMaxSize().background(page.paper)) {
             BrightnessSwipe(
                 settings.brightnessSwipe,
+                swipe = !settings.scrollPages,
                 settings.readerBrightness,
                 viewModel::saveBrightness,
             ) {
@@ -471,6 +472,7 @@ private fun Context.systemBrightness(): Float {
 @Composable
 private fun BrightnessSwipe(
     enabled: Boolean,
+    swipe: Boolean,
     saved: Float?,
     onSave: (Float) -> Unit,
     content: @Composable () -> Unit,
@@ -487,7 +489,7 @@ private fun BrightnessSwipe(
         dragging = false
         brightness?.let(save)
     }
-    val swipe = Modifier.pointerInput(Unit) {
+    val swiping = Modifier.pointerInput(Unit) {
         detectVerticalDragGestures(
             onDragStart = {
                 brightness = brightness ?: context.systemBrightness()
@@ -500,7 +502,7 @@ private fun BrightnessSwipe(
             brightness = brightness?.let { swipedBrightness(it, dragged, size.height) }
         }
     }
-    Box(if (enabled) swipe else Modifier) {
+    Box(if (enabled && swipe) swiping else Modifier) {
         content()
         if (dragging) brightness?.let { BrightnessBadge(it) }
     }
@@ -741,7 +743,10 @@ private fun TextReader(
         }
         val width = constraints.maxWidth - 2 * horizontal
         val height = constraints.maxHeight - vertical - topPixels
-        val padding = PaddingValues(side, top, side, margin)
+        val scroll = state.scroll
+        val framed = PaddingValues(side, top, side, margin)
+        val padding = if (scroll) PaddingValues(horizontal = side) else framed
+        val pageHeight = with(LocalDensity.current) { height.toDp() }
         val noteColor = Look.colors.accent
         val pages by produceState<Pagination?>(
             null, document, width, height, style, noteColor,
@@ -759,7 +764,7 @@ private fun TextReader(
         if (current.isEmpty()) return@BoxWithConstraints OpenFailed(state.navigator)
         if (!pagination.complete) {
             val page = current[current.indexAt(position.section, position.offset)]
-            OpeningPage(document, page, highlights, style, padding)
+            OpeningPage(document, page, highlights, style, framed)
             return@BoxWithConstraints
         }
         val initial = remember(current) {
@@ -775,7 +780,7 @@ private fun TextReader(
             }
         }
         val marks = remember(bookmarks, current) { textMarks(bookmarks, current) }
-        val origin = Offset(horizontal.toFloat(), topPixels.toFloat())
+        val origin = Offset(horizontal.toFloat(), if (scroll) 0f else topPixels.toFloat())
         key(current) {
             val pager = rememberPagerState(initial) { current.size }
             val scope = rememberCoroutineScope()
@@ -809,6 +814,7 @@ private fun TextReader(
                 marks,
                 onSearch = { viewModel.showSearch = true },
                 spoken = spokenPage,
+                scrollPage = ScrollPage(pageHeight, PaddingValues(top = top, bottom = margin)),
                 save = { index -> pageProgress(index).also { position = it } },
                 notes = { onSelect -> NotesTab(state, current, export, onSelect) },
                 onTap = { index, offset ->
@@ -1330,6 +1336,7 @@ private fun Pages(
     rightToLeft: Boolean = false,
     onDirection: (() -> Unit)? = null,
     spoken: Int? = null,
+    scrollPage: ScrollPage? = null,
     page: @Composable (Int) -> Unit,
 ) {
     val viewModel = state.viewModel
@@ -1351,6 +1358,10 @@ private fun Pages(
 
     fun tap(index: Int, offset: Offset, width: Int) {
         if (tapped(index, offset)) return
+        if (state.scroll) {
+            chrome = !chrome
+            return
+        }
         when (tapAction(offset.x, width, chrome, rightToLeft)) {
             TapAction.Previous -> turn(index - 1)
             TapAction.Next -> turn(index + 1)
@@ -1422,6 +1433,7 @@ private fun Pages(
             ReaderPager(
                 pager,
                 state.scroll,
+                scrollPage,
                 userScrollEnabled = zoom?.value?.zoomed != true,
             ) { index ->
                 Box(
@@ -1527,10 +1539,13 @@ private fun Pages(
     }
 }
 
+private data class ScrollPage(val height: Dp, val padding: PaddingValues)
+
 @Composable
 private fun ReaderPager(
     pager: PagerState,
     scroll: Boolean,
+    scrollPage: ScrollPage?,
     userScrollEnabled: Boolean,
     page: @Composable PagerScope.(Int) -> Unit,
 ) {
@@ -1546,6 +1561,8 @@ private fun ReaderPager(
     VerticalPager(
         pager,
         Modifier.fillMaxSize(),
+        contentPadding = scrollPage?.padding ?: PaddingValues(),
+        pageSize = scrollPage?.let { PageSize.Fixed(it.height) } ?: PageSize.Fill,
         beyondViewportPageCount = 1,
         userScrollEnabled = userScrollEnabled,
         flingBehavior = freeFling(),
