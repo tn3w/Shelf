@@ -322,6 +322,8 @@
     <string name="hyphenate_hint">Divide palavras longas no fim da linha no idioma do livro</string>
     <string name="volume_keys">Teclas de volume mudam de página</string>
     <string name="volume_keys_hint">As teclas de página dos leitores de e-books funcionam sempre.</string>
+    <string name="scroll_pages">Deslocar páginas</string>
+    <string name="scroll_pages_hint">Desloque o livro para cima e para baixo em vez de mudar de página.</string>
     <string name="brightness_swipe">Deslizar para ajustar o brilho</string>
     <string name="brightness_swipe_hint">Deslize para cima ou para baixo na página. Desativado: brilho do sistema.</string>
     <string name="pages_suffix">páginas</string>

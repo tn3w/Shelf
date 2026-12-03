@@ -262,6 +262,8 @@
     <string name="keep_screen_on">Schermo sempre acceso</string>
     <string name="volume_keys">Tasti del volume per girare pagina</string>
     <string name="volume_keys_hint">I tasti pagina degli e-reader funzionano sempre.</string>
+    <string name="scroll_pages">Scorri le pagine</string>
+    <string name="scroll_pages_hint">Scorri il libro in su e in giù invece di girare pagina.</string>
     <string name="brightness_swipe">Scorri per la luminosità</string>
     <string name="brightness_swipe_hint">Scorri in su o in giù sulla pagina. Disattivato: luminosità di sistema.</string>
     <string name="pages_suffix">pagine</string>

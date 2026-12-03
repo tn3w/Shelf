@@ -46,6 +46,7 @@ private val REPORTED_SETTINGS = setOf(
     "pageColor",
     "keepScreenOn",
     "volumeKeys",
+    "scrollPages",
     "speechRate",
     "characterVoices",
     "skipSilence",

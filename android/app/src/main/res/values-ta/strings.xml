@@ -251,6 +251,8 @@
     <string name="keep_screen_on">திரையை இயக்கத்தில் வை</string>
     <string name="volume_keys">ஒலி விசைகள் பக்கம் திருப்பும்</string>
     <string name="volume_keys_hint">மின்வாசிப்பான்களில் பக்க விசைகள் எப்போதும் செயல்படும்.</string>
+    <string name="scroll_pages">பக்கங்களை உருட்டு</string>
+    <string name="scroll_pages_hint">பக்கம் திருப்புவதற்குப் பதிலாக புத்தகத்தை மேலும் கீழும் உருட்டவும்.</string>
     <string name="brightness_swipe">ஒளிர்வுக்கு ஸ்வைப் செய்</string>
     <string name="brightness_swipe_hint">பக்கத்தில் மேலே அல்லது கீழே ஸ்வைப் செய். முடக்கம்: சிஸ்டம் ஒளிர்வு.</string>
     <string name="pages_suffix">பக்கங்கள்</string>

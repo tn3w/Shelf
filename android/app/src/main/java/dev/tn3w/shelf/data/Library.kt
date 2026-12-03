@@ -283,6 +283,7 @@ data class Settings(
     val pageColor: PageColor = PageColor.Theme,
     val keepScreenOn: Boolean = true,
     val volumeKeys: Boolean = false,
+    val scrollPages: Boolean = false,
     val brightnessSwipe: Boolean = true,
     val speechRate: Float = 1f,
     val speechVoice: String = "",

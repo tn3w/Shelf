@@ -262,6 +262,8 @@
     <string name="keep_screen_on">Manter tela ligada</string>
     <string name="volume_keys">Teclas de volume viram a página</string>
     <string name="volume_keys_hint">As teclas de página dos leitores digitais sempre funcionam.</string>
+    <string name="scroll_pages">Rolar páginas</string>
+    <string name="scroll_pages_hint">Role o livro para cima e para baixo em vez de virar páginas.</string>
     <string name="brightness_swipe">Deslizar para o brilho</string>
     <string name="brightness_swipe_hint">Deslize para cima ou para baixo na página. Desativado: brilho do sistema.</string>
     <string name="pages_suffix">páginas</string>

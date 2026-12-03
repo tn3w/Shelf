@@ -252,6 +252,8 @@
     <string name="keep_screen_on">Scherm aan laten</string>
     <string name="volume_keys">Volumeknoppen slaan om</string>
     <string name="volume_keys_hint">Bladerknoppen op e-readers werken altijd.</string>
+    <string name="scroll_pages">Pagina\'s scrollen</string>
+    <string name="scroll_pages_hint">Scrol het boek op en neer in plaats van pagina\'s om te slaan.</string>
     <string name="brightness_swipe">Vegen voor helderheid</string>
     <string name="brightness_swipe_hint">Veeg omhoog of omlaag op de pagina. Uit: systeemhelderheid.</string>
     <string name="pages_suffix">pagina’s</string>

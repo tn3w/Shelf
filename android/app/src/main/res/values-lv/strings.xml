@@ -262,6 +262,8 @@
     <string name="keep_screen_on">Neizslēgt ekrānu</string>
     <string name="volume_keys">Skaļuma pogas pāršķir lappuses</string>
     <string name="volume_keys_hint">E-lasītāju lappušu pogas darbojas vienmēr.</string>
+    <string name="scroll_pages">Ritināt lappuses</string>
+    <string name="scroll_pages_hint">Ritiniet grāmatu uz augšu un leju, nevis pāršķiriet lappuses.</string>
     <string name="brightness_swipe">Vilkt, lai mainītu spilgtumu</string>
     <string name="brightness_swipe_hint">Velciet lappusē uz augšu vai uz leju. Izslēgts: sistēmas spilgtums.</string>
     <string name="pages_suffix">lappuses</string>

@@ -230,6 +230,8 @@
     <string name="keep_screen_on">화면 켜짐 유지</string>
     <string name="volume_keys">볼륨 버튼으로 페이지 넘기기</string>
     <string name="volume_keys_hint">전자책 리더의 페이지 버튼은 항상 작동합니다.</string>
+    <string name="scroll_pages">페이지 스크롤</string>
+    <string name="scroll_pages_hint">페이지를 넘기는 대신 책을 위아래로 스크롤합니다.</string>
     <string name="brightness_swipe">밝기 스와이프</string>
     <string name="brightness_swipe_hint">페이지에서 위아래로 스와이프하세요. 끄면 시스템 밝기를 사용합니다.</string>
     <string name="pages_suffix">쪽</string>

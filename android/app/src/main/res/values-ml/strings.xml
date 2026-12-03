@@ -251,6 +251,8 @@
     <string name="keep_screen_on">സ്ക്രീൻ ഓണാക്കി വയ്ക്കുക</string>
     <string name="volume_keys">വോളിയം കീകൾ പേജ് മറിക്കും</string>
     <string name="volume_keys_hint">ഇ-റീഡറുകളിൽ പേജ് കീകൾ എപ്പോഴും പ്രവർത്തിക്കും.</string>
+    <string name="scroll_pages">പേജുകൾ സ്ക്രോൾ ചെയ്യുക</string>
+    <string name="scroll_pages_hint">പേജ് മറിക്കുന്നതിന് പകരം പുസ്തകം മുകളിലേക്കും താഴേക്കും സ്ക്രോൾ ചെയ്യുക.</string>
     <string name="brightness_swipe">തെളിച്ചത്തിനായി സ്വൈപ്പ് ചെയ്യുക</string>
     <string name="brightness_swipe_hint">പേജിൽ മുകളിലേക്കോ താഴേക്കോ സ്വൈപ്പ് ചെയ്യുക. ഓഫ്: സിസ്റ്റം തെളിച്ചം.</string>
     <string name="pages_suffix">പേജുകൾ</string>

@@ -239,6 +239,8 @@
     <string name="keep_screen_on">Bildschirm anlassen</string>
     <string name="volume_keys">Lautstärketasten blättern</string>
     <string name="volume_keys_hint">Blättertasten von E-Readern funktionieren immer.</string>
+    <string name="scroll_pages">Seiten scrollen</string>
+    <string name="scroll_pages_hint">Das Buch nach oben und unten scrollen statt umzublättern.</string>
     <string name="brightness_swipe">Wischen für Helligkeit</string>
     <string name="brightness_swipe_hint">Auf der Seite nach oben oder unten wischen. Aus: Systemhelligkeit.</string>
     <string name="pages_suffix">Seiten pro Tag</string>

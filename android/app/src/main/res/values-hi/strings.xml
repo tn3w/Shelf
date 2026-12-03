@@ -251,6 +251,8 @@
     <string name="keep_screen_on">स्क्रीन चालू रखें</string>
     <string name="volume_keys">वॉल्यूम बटन से पेज पलटें</string>
     <string name="volume_keys_hint">ई-रीडर पर पेज बटन हमेशा काम करते हैं।</string>
+    <string name="scroll_pages">पेज स्क्रॉल करें</string>
+    <string name="scroll_pages_hint">पेज पलटने के बजाय किताब को ऊपर-नीचे स्क्रॉल करें।</string>
     <string name="brightness_swipe">चमक के लिए स्वाइप करें</string>
     <string name="brightness_swipe_hint">पेज पर ऊपर या नीचे स्वाइप करें। बंद: सिस्टम की चमक।</string>
     <string name="pages_suffix">पेज</string>

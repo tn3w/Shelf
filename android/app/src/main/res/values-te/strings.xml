@@ -251,6 +251,8 @@
     <string name="keep_screen_on">స్క్రీన్‌ను ఆన్‌లో ఉంచండి</string>
     <string name="volume_keys">వాల్యూమ్ కీలతో పేజీలు తిప్పండి</string>
     <string name="volume_keys_hint">ఈ-రీడర్లలో పేజీ కీలు ఎల్లప్పుడూ పనిచేస్తాయి.</string>
+    <string name="scroll_pages">పేజీలను స్క్రోల్ చేయండి</string>
+    <string name="scroll_pages_hint">పేజీలు తిప్పడానికి బదులు పుస్తకాన్ని పైకి కిందికి స్క్రోల్ చేయండి.</string>
     <string name="brightness_swipe">ప్రకాశం కోసం స్వైప్ చేయండి</string>
     <string name="brightness_swipe_hint">పేజీపై పైకి లేదా కిందికి స్వైప్ చేయండి. ఆఫ్: సిస్టమ్ ప్రకాశం.</string>
     <string name="pages_suffix">పేజీలు</string>

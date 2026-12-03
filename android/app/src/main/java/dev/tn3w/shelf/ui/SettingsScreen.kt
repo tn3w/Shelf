@@ -481,6 +481,9 @@ private fun ReadingSettings() {
             R.string.volume_keys, R.string.volume_keys_hint, settings.volumeKeys,
         ) { on -> update { it.copy(volumeKeys = on) } }
         SwitchRow(
+            R.string.scroll_pages, R.string.scroll_pages_hint, settings.scrollPages,
+        ) { on -> update { it.copy(scrollPages = on) } }
+        SwitchRow(
             R.string.brightness_swipe, R.string.brightness_swipe_hint,
             settings.brightnessSwipe,
         ) { on -> update { it.copy(brightnessSwipe = on, readerBrightness = null) } }

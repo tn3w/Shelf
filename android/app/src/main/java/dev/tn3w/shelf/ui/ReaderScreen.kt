@@ -22,6 +22,9 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 import androidx.annotation.StringRes
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -287,6 +290,7 @@ private data class ReaderState(
     val navigator: Navigator,
     val onFontScale: ((Float) -> Unit)?,
     val volumeKeys: Boolean,
+    val scroll: Boolean,
 )
 
 @Composable
@@ -411,7 +415,9 @@ fun ReaderScreen(work: Int, listen: Boolean, navigator: Navigator) {
     }
 
     val book = remember(entry) { entry?.toBook() }
-    val state = remember(viewModel, book, navigator, settings.volumeKeys) {
+    val state = remember(
+        viewModel, book, navigator, settings.volumeKeys, settings.scrollPages,
+    ) {
         ReaderState(
             viewModel,
             title,
@@ -420,6 +426,7 @@ fun ReaderScreen(work: Int, listen: Boolean, navigator: Navigator) {
             navigator,
             viewModel::changeFont,
             settings.volumeKeys,
+            settings.scrollPages,
         )
     }
     val page = Look.colors.page(settings.pageColor)
@@ -1412,10 +1419,9 @@ private fun Pages(
             },
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides pageDirection) {
-            HorizontalPager(
+            ReaderPager(
                 pager,
-                Modifier.fillMaxSize(),
-                beyondViewportPageCount = 1,
+                state.scroll,
                 userScrollEnabled = zoom?.value?.zoomed != true,
             ) { index ->
                 Box(
@@ -1517,6 +1523,45 @@ private fun Pages(
                 viewModel.audiobooks,
                 onSettings = { state.navigator.settings(SettingsPage.Listening) },
             ) { viewModel.showListen = false }
+        }
+    }
+}
+
+@Composable
+private fun ReaderPager(
+    pager: PagerState,
+    scroll: Boolean,
+    userScrollEnabled: Boolean,
+    page: @Composable PagerScope.(Int) -> Unit,
+) {
+    if (!scroll) {
+        return HorizontalPager(
+            pager,
+            Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1,
+            userScrollEnabled = userScrollEnabled,
+            pageContent = page,
+        )
+    }
+    VerticalPager(
+        pager,
+        Modifier.fillMaxSize(),
+        beyondViewportPageCount = 1,
+        userScrollEnabled = userScrollEnabled,
+        flingBehavior = freeFling(),
+        pageContent = page,
+    )
+}
+
+@Composable
+private fun freeFling(): TargetedFlingBehavior {
+    val decay = ScrollableDefaults.flingBehavior()
+    return remember(decay) {
+        object : TargetedFlingBehavior {
+            override suspend fun ScrollScope.performFling(
+                initialVelocity: Float,
+                onRemainingDistanceUpdated: (Float) -> Unit,
+            ) = with(decay) { performFling(initialVelocity) }
         }
     }
 }

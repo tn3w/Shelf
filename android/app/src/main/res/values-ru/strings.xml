@@ -257,6 +257,8 @@
     <string name="keep_screen_on">Не гасить экран</string>
     <string name="volume_keys">Листать клавишами громкости</string>
     <string name="volume_keys_hint">Клавиши страниц на электронных книгах работают всегда.</string>
+    <string name="scroll_pages">Прокрутка страниц</string>
+    <string name="scroll_pages_hint">Прокручивайте книгу вверх и вниз вместо перелистывания.</string>
     <string name="brightness_swipe">Яркость свайпом</string>
     <string name="brightness_swipe_hint">Проведите вверх или вниз по странице. Выкл.: системная яркость.</string>
     <string name="pages_suffix">стр.</string>

@@ -248,6 +248,8 @@
     <string name="keep_screen_on">Garder l\'écran allumé</string>
     <string name="volume_keys">Touches de volume pour tourner les pages</string>
     <string name="volume_keys_hint">Les touches de page des liseuses fonctionnent toujours.</string>
+    <string name="scroll_pages">Défiler les pages</string>
+    <string name="scroll_pages_hint">Faire défiler le livre vers le haut et le bas au lieu de tourner les pages.</string>
     <string name="brightness_swipe">Luminosité par balayage</string>
     <string name="brightness_swipe_hint">Balayez la page vers le haut ou le bas. Désactivé : luminosité du système.</string>
     <string name="pages_suffix">pages</string>

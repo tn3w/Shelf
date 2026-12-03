@@ -241,6 +241,8 @@
     <string name="keep_screen_on">画面をオンのままにする</string>
     <string name="volume_keys">音量ボタンでページをめくる</string>
     <string name="volume_keys_hint">電子書籍リーダーのページボタンは常に使えます。</string>
+    <string name="scroll_pages">ページをスクロール</string>
+    <string name="scroll_pages_hint">ページをめくる代わりに本を上下にスクロールします。</string>
     <string name="brightness_swipe">スワイプで明るさを調整</string>
     <string name="brightness_swipe_hint">ページを上下にスワイプします。オフ: システムの明るさ。</string>
     <string name="pages_suffix">ページ/日</string>

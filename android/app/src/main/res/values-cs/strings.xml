@@ -257,6 +257,8 @@
     <string name="keep_screen_on">Nevypínat obrazovku</string>
     <string name="volume_keys">Tlačítka hlasitosti otáčí stránky</string>
     <string name="volume_keys_hint">Tlačítka stránek na čtečkách fungují vždy.</string>
+    <string name="scroll_pages">Posouvat stránky</string>
+    <string name="scroll_pages_hint">Posouvejte knihu nahoru a dolů místo otáčení stránek.</string>
     <string name="brightness_swipe">Jas přejetím</string>
     <string name="brightness_swipe_hint">Přejeďte po stránce nahoru nebo dolů. Vypnuto: jas systému.</string>
     <string name="pages_suffix">stran</string>

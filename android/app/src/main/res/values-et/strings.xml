@@ -239,6 +239,8 @@
     <string name="keep_screen_on">Hoia ekraan sees</string>
     <string name="volume_keys">Helitugevuse nupud keeravad lehte</string>
     <string name="volume_keys_hint">E-lugerite lehekeeramisnupud töötavad alati.</string>
+    <string name="scroll_pages">Kerimine</string>
+    <string name="scroll_pages_hint">Keri raamatut üles ja alla lehekeeramise asemel.</string>
     <string name="brightness_swipe">Heledus pühkimisega</string>
     <string name="brightness_swipe_hint">Pühi lehel üles või alla. Väljas: süsteemi heledus.</string>
     <string name="pages_suffix">lk</string>
