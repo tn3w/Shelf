@@ -83,6 +83,9 @@
     <string name="pack_failed">Download fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="pack_fantasy">Fantasy</string>
     <string name="pack_general">Allgemein</string>
+    <string name="pack_comics">Comics</string>
+    <string name="pack_poetry">Lyrik &amp; Drama</string>
+    <string name="pack_history">Geschichte &amp; Biografie</string>
     <string name="pack_installed">Installiert</string>
     <string name="pack_kids">Kinder</string>
     <string name="pack_mystery">Krimi &amp; Thriller</string>

@@ -38,7 +38,14 @@ val PACKS = mapOf(
     "kids" to R.string.pack_kids,
     "young-adult" to R.string.pack_young_adult,
     "nonfiction" to R.string.pack_nonfiction,
+    "history" to R.string.pack_history,
+    "comics" to R.string.pack_comics,
+    "poetry" to R.string.pack_poetry,
     "general" to R.string.pack_general,
+)
+val PARENT_PACKS = mapOf(
+    "history" to "nonfiction", "comics" to "general",
+    "poetry" to "general",
 )
 private val TAG_PACKS = mapOf(
     "fantasy" to "fantasy",
@@ -58,10 +65,14 @@ private val TAG_PACKS = mapOf(
     "historical-romance" to "romance",
     "nonfiction" to "nonfiction",
     "young-adult" to "young-adult",
+    "graphic-novel" to "comics",
+    "poetry" to "poetry",
+    "drama" to "poetry",
 )
+private val HISTORY_TOPICS = setOf("history", "biography", "war-history")
 
 fun packFor(tag: Tag) = when (tag.category) {
-    "topic" -> "nonfiction"
+    "topic" -> if (tag.slug in HISTORY_TOPICS) "history" else "nonfiction"
     "audience" -> TAG_PACKS[tag.slug] ?: "kids"
     else -> TAG_PACKS[tag.slug]
 }
@@ -306,13 +317,16 @@ class Packs(private val context: Context) {
         val entries = manifest?.segments.orEmpty().filter { it.language == language }
         val offered = entries.map { it.pack }.toSet()
         val listed = PACKS.keys.filter { manifest == null || it in offered }
+        val owned = files.map { it.pack }.toSet()
         return listed.map { pack ->
             val parts = if (pack == "core") setOf(pack, "ranks") else setOf(pack)
             val missing = entries.filter { it.pack in parts && it.id !in ids }
                 .sumOf { it.size }
             when {
-                files.none { it.pack == pack } ->
-                    PackInfo(pack, PackState.Available, missing)
+                pack !in owned && PARENT_PACKS[pack] in owned && missing > 0 ->
+                    PackInfo(pack, PackState.Update, missing)
+
+                pack !in owned -> PackInfo(pack, PackState.Available, missing)
 
                 missing > 0 -> PackInfo(pack, PackState.Update, missing)
 

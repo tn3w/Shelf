@@ -86,6 +86,9 @@
     <string name="pack_failed">डाउनलोड विफल रहा। अपना कनेक्शन जांचें और फिर से कोशिश करें।</string>
     <string name="pack_fantasy">फ़ैंटेसी</string>
     <string name="pack_general">सामान्य साहित्य</string>
+    <string name="pack_comics">कॉमिक्स</string>
+    <string name="pack_poetry">कविता और नाटक</string>
+    <string name="pack_history">इतिहास और जीवनी</string>
     <string name="pack_installed">इंस्टॉल है</string>
     <string name="pack_kids">बच्चे</string>
     <string name="pack_mystery">रहस्य और थ्रिलर</string>

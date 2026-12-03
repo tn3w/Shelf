@@ -83,6 +83,9 @@
     <string name="pack_failed">Error de descarga. Comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="pack_fantasy">Fantasía</string>
     <string name="pack_general">General</string>
+    <string name="pack_comics">Cómics</string>
+    <string name="pack_poetry">Poesía y teatro</string>
+    <string name="pack_history">Historia y biografía</string>
     <string name="pack_installed">Instalado</string>
     <string name="pack_kids">Infantil</string>
     <string name="pack_mystery">Misterio y suspense</string>

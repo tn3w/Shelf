@@ -87,6 +87,9 @@
     <string name="pack_failed">Download failed. Check your connection and try again.</string>
     <string name="pack_fantasy">Fantasy</string>
     <string name="pack_general">General</string>
+    <string name="pack_comics">Comics</string>
+    <string name="pack_poetry">Poetry &amp; drama</string>
+    <string name="pack_history">History &amp; biography</string>
     <string name="pack_installed">Installed</string>
     <string name="pack_kids">Kids</string>
     <string name="pack_mystery">Mystery &amp; thriller</string>

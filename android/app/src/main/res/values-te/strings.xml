@@ -86,6 +86,9 @@
     <string name="pack_failed">డౌన్‌లోడ్ విఫలమైంది. మీ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.</string>
     <string name="pack_fantasy">ఫాంటసీ</string>
     <string name="pack_general">సాధారణ సాహిత్యం</string>
+    <string name="pack_comics">కామిక్స్</string>
+    <string name="pack_poetry">కవిత్వం మరియు నాటకం</string>
+    <string name="pack_history">చరిత్ర మరియు జీవిత చరిత్ర</string>
     <string name="pack_installed">ఇన్‌స్టాల్ అయింది</string>
     <string name="pack_kids">పిల్లలు</string>
     <string name="pack_mystery">రహస్యం &amp; థ్రిల్లర్</string>

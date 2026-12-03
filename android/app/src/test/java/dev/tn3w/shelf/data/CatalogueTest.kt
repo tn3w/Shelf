@@ -332,7 +332,11 @@ class PackForTest {
         assertEquals("kids", pack("picture-book", "audience"))
         assertEquals("kids", pack("childrens", "audience"))
         assertEquals("young-adult", pack("young-adult", "audience"))
-        assertEquals("nonfiction", pack("history", "topic"))
+        assertEquals("history", pack("history", "topic"))
+        assertEquals("history", pack("biography", "topic"))
+        assertEquals("nonfiction", pack("science", "topic"))
+        assertEquals("comics", pack("graphic-novel", "form"))
+        assertEquals("poetry", pack("drama", "form"))
         assertEquals("fantasy", pack("urban-fantasy", "genre"))
         assertNull(pack("classics", "genre"))
     }

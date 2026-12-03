@@ -167,6 +167,9 @@
     <string name="pack_core">Básico</string>
     <string name="pack_fantasy">Fantasia</string>
     <string name="pack_general">Geral</string>
+    <string name="pack_comics">Banda desenhada</string>
+    <string name="pack_poetry">Poesia e teatro</string>
+    <string name="pack_history">História e biografia</string>
     <string name="pack_installed">Instalado</string>
     <string name="pack_kids">Infantil</string>
     <string name="pack_mystery">Mistério e suspense</string>

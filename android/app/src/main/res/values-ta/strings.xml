@@ -86,6 +86,9 @@
     <string name="pack_failed">பதிவிறக்கம் தோல்வியடைந்தது. இணைப்பைச் சரிபார்த்து மீண்டும் முயல்.</string>
     <string name="pack_fantasy">கற்பனை</string>
     <string name="pack_general">பொது</string>
+    <string name="pack_comics">காமிக்ஸ்</string>
+    <string name="pack_poetry">கவிதை மற்றும் நாடகம்</string>
+    <string name="pack_history">வரலாறு மற்றும் வாழ்க்கை வரலாறு</string>
     <string name="pack_installed">நிறுவப்பட்டது</string>
     <string name="pack_kids">குழந்தைகள்</string>
     <string name="pack_mystery">மர்மம் &amp; த்ரில்லர்</string>

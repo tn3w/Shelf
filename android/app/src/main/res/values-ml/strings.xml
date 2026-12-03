@@ -86,6 +86,9 @@
     <string name="pack_failed">ഡൗൺലോഡ് പരാജയപ്പെട്ടു. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="pack_fantasy">ഫാന്റസി</string>
     <string name="pack_general">പൊതുവായത്</string>
+    <string name="pack_comics">കോമിക്സ്</string>
+    <string name="pack_poetry">കവിതയും നാടകവും</string>
+    <string name="pack_history">ചരിത്രവും ജീവചരിത്രവും</string>
     <string name="pack_installed">ഇൻസ്റ്റാൾ ചെയ്തു</string>
     <string name="pack_kids">കുട്ടികൾ</string>
     <string name="pack_mystery">ദുരൂഹത &amp; ത്രില്ലർ</string>

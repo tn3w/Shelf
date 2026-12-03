@@ -83,6 +83,9 @@
     <string name="pack_failed">다운로드에 실패했습니다. 연결을 확인하고 다시 시도하세요.</string>
     <string name="pack_fantasy">판타지</string>
     <string name="pack_general">일반</string>
+    <string name="pack_comics">만화</string>
+    <string name="pack_poetry">시와 희곡</string>
+    <string name="pack_history">역사와 전기</string>
     <string name="pack_installed">설치됨</string>
     <string name="pack_kids">어린이</string>
     <string name="pack_mystery">추리와 스릴러</string>

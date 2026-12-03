@@ -83,6 +83,9 @@
     <string name="pack_failed">Nedladdningen misslyckades. Kontrollera anslutningen och försök igen.</string>
     <string name="pack_fantasy">Fantasy</string>
     <string name="pack_general">Allmänt</string>
+    <string name="pack_comics">Serier</string>
+    <string name="pack_poetry">Poesi och drama</string>
+    <string name="pack_history">Historia och biografi</string>
     <string name="pack_installed">Installerat</string>
     <string name="pack_kids">Barn</string>
     <string name="pack_mystery">Deckare och spänning</string>

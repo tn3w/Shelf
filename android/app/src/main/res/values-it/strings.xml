@@ -87,6 +87,9 @@
     <string name="pack_failed">Download non riuscito. Controlla la connessione e riprova.</string>
     <string name="pack_fantasy">Fantasy</string>
     <string name="pack_general">Generale</string>
+    <string name="pack_comics">Fumetti</string>
+    <string name="pack_poetry">Poesia e teatro</string>
+    <string name="pack_history">Storia e biografie</string>
     <string name="pack_installed">Installato</string>
     <string name="pack_kids">Bambini</string>
     <string name="pack_mystery">Gialli e thriller</string>

@@ -294,12 +294,25 @@ pub fn merge_small(merged: &mut Merged, sizes: &[usize]) {
     }
 }
 
-fn primary_pack(tags: &[u8]) -> u8 {
-    let pack = tags::pack_slug(tags);
+fn pack_index(pack: &str) -> u8 {
     PACKS
         .iter()
         .position(|&known| known == pack)
         .expect("known pack") as u8
+}
+
+fn primary_pack(tags: &[u8]) -> u8 {
+    pack_index(tags::pack_slug(tags))
+}
+
+fn placed_pack(pack: u8, merged: &Merged) -> u8 {
+    if !merged[pack as usize] {
+        return pack;
+    }
+    match tags::parent_pack(PACKS[pack as usize]).map(pack_index) {
+        Some(parent) => placed_pack(parent, merged),
+        None => CORE,
+    }
 }
 
 pub struct Series {
@@ -334,10 +347,7 @@ pub fn select<'a>(
             Some(pack) => pack,
             None if fresh >= limit => continue,
             None if fresh < core_limit => CORE,
-            None => match primary_pack(&book.tags) {
-                pack if merged[pack as usize] => CORE,
-                pack => pack,
-            },
+            None => placed_pack(primary_pack(&book.tags), merged),
         };
         fresh += usize::from(entry.sticky.is_none());
         chosen.push(Chosen {

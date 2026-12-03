@@ -53,7 +53,7 @@ impl From<Vec<u8>> for Data {
     }
 }
 pub const DIGAR: u8 = 2;
-pub const PACKS: [&str; 9] = [
+pub const PACKS: [&str; 12] = [
     "core",
     "fantasy",
     "scifi",
@@ -63,6 +63,9 @@ pub const PACKS: [&str; 9] = [
     "young-adult",
     "nonfiction",
     "general",
+    "comics",
+    "poetry",
+    "history",
 ];
 
 pub struct Reader<'a> {

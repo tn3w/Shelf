@@ -83,6 +83,9 @@
     <string name="pack_failed">Allalaadimine ebaõnnestus. Kontrolli ühendust ja proovi uuesti.</string>
     <string name="pack_fantasy">Fantaasia</string>
     <string name="pack_general">Üldine</string>
+    <string name="pack_comics">Koomiksid</string>
+    <string name="pack_poetry">Luule ja draama</string>
+    <string name="pack_history">Ajalugu ja elulood</string>
     <string name="pack_installed">Paigaldatud</string>
     <string name="pack_kids">Lastele</string>
     <string name="pack_mystery">Krimi ja põnevus</string>

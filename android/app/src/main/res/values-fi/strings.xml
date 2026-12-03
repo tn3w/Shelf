@@ -83,6 +83,9 @@
     <string name="pack_failed">Lataus epäonnistui. Tarkista yhteys ja yritä uudelleen.</string>
     <string name="pack_fantasy">Fantasia</string>
     <string name="pack_general">Yleinen</string>
+    <string name="pack_comics">Sarjakuvat</string>
+    <string name="pack_poetry">Runous ja draama</string>
+    <string name="pack_history">Historia ja elämäkerrat</string>
     <string name="pack_installed">Asennettu</string>
     <string name="pack_kids">Lapset</string>
     <string name="pack_mystery">Dekkarit ja jännitys</string>

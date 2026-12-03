@@ -83,6 +83,9 @@
     <string name="pack_failed">Stahování selhalo. Zkontrolujte připojení a zkuste to znovu.</string>
     <string name="pack_fantasy">Fantasy</string>
     <string name="pack_general">Obecné</string>
+    <string name="pack_comics">Komiksy</string>
+    <string name="pack_poetry">Poezie a drama</string>
+    <string name="pack_history">Historie a biografie</string>
     <string name="pack_installed">Nainstalováno</string>
     <string name="pack_kids">Pro děti</string>
     <string name="pack_mystery">Detektivky a thrillery</string>

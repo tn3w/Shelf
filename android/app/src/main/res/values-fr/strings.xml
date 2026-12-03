@@ -83,6 +83,9 @@
     <string name="pack_failed">Échec du téléchargement. Vérifiez votre connexion et réessayez.</string>
     <string name="pack_fantasy">Fantasy</string>
     <string name="pack_general">Général</string>
+    <string name="pack_comics">Bandes dessinées</string>
+    <string name="pack_poetry">Poésie et théâtre</string>
+    <string name="pack_history">Histoire et biographies</string>
     <string name="pack_installed">Installé</string>
     <string name="pack_kids">Enfants</string>
     <string name="pack_mystery">Polar &amp; thriller</string>

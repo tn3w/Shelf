@@ -87,6 +87,9 @@
     <string name="pack_failed">Lejupielāde neizdevās. Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>
     <string name="pack_fantasy">Fantāzija</string>
     <string name="pack_general">Vispārīgi</string>
+    <string name="pack_comics">Komiksi</string>
+    <string name="pack_poetry">Dzeja un drāma</string>
+    <string name="pack_history">Vēsture un biogrāfijas</string>
     <string name="pack_installed">Instalēta</string>
     <string name="pack_kids">Bērniem</string>
     <string name="pack_mystery">Detektīvi un trilleri</string>

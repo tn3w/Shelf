@@ -132,7 +132,9 @@ private fun ShelfApp.missingPack(
     val available = packs.packs(language)
         .filter { it.state == PackState.Available }
         .map { it.pack }
-    val pack = tags.mapNotNull(::packFor).firstOrNull { it in available } ?: return null
+    val pack = tags.mapNotNull(::packFor)
+        .flatMap { listOfNotNull(it, PARENT_PACKS[it]) }
+        .firstOrNull { it in available } ?: return null
     return language to pack
 }
 

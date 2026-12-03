@@ -83,6 +83,9 @@
     <string name="pack_failed">Pobieranie nie powiodło się. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="pack_fantasy">Fantasy</string>
     <string name="pack_general">Ogólne</string>
+    <string name="pack_comics">Komiksy</string>
+    <string name="pack_poetry">Poezja i dramat</string>
+    <string name="pack_history">Historia i biografie</string>
     <string name="pack_installed">Zainstalowany</string>
     <string name="pack_kids">Dla dzieci</string>
     <string name="pack_mystery">Kryminał i thriller</string>

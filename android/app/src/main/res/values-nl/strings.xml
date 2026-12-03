@@ -87,6 +87,9 @@
     <string name="pack_failed">Download mislukt. Controleer je verbinding en probeer het opnieuw.</string>
     <string name="pack_fantasy">Fantasy</string>
     <string name="pack_general">Algemeen</string>
+    <string name="pack_comics">Strips</string>
+    <string name="pack_poetry">Poëzie en toneel</string>
+    <string name="pack_history">Geschiedenis en biografie</string>
     <string name="pack_installed">Geïnstalleerd</string>
     <string name="pack_kids">Kinderen</string>
     <string name="pack_mystery">Misdaad &amp; thriller</string>

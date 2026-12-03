@@ -22,6 +22,7 @@ const CORE_BYTES: usize = 3_000_000;
 const CORE_WORKS: usize = 20_000;
 const ESTIMATED_BYTES_PER_WORK: usize = 70;
 const FITTING_ROUNDS: usize = 7;
+const PAGES_FILE_BYTES: usize = 25 * 1024 * 1024;
 const FILL_TARGET: f64 = 0.985;
 const FILLED_ENOUGH: f64 = 0.97;
 
@@ -409,6 +410,11 @@ fn fit(job: &Job, entries: &[Entry]) -> (usize, usize, Merged) {
 
 fn publish(job: &Job, pack: &str, bytes: &[u8]) -> Published {
     let file = format!("{}-{pack}-{}.bin", LANGUAGES[job.language], job.month);
+    assert!(
+        bytes.len() <= PAGES_FILE_BYTES,
+        "{file} has {} bytes, over the {PAGES_FILE_BYTES} byte mirror limit: split its pack",
+        bytes.len()
+    );
     std::fs::write(job.output.join(&file), bytes)
         .unwrap_or_else(|error| panic!("write {file}: {error}"));
     eprintln!("{file}: {} bytes", bytes.len());

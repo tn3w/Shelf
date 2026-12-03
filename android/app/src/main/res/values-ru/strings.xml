@@ -83,6 +83,9 @@
     <string name="pack_failed">Не удалось скачать. Проверьте соединение и повторите попытку.</string>
     <string name="pack_fantasy">Фэнтези</string>
     <string name="pack_general">Общий</string>
+    <string name="pack_comics">Комиксы</string>
+    <string name="pack_poetry">Поэзия и драма</string>
+    <string name="pack_history">История и биографии</string>
     <string name="pack_installed">Установлен</string>
     <string name="pack_kids">Детские</string>
     <string name="pack_mystery">Детективы и триллеры</string>

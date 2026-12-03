@@ -95,6 +95,7 @@ const STORY_TAGS: [&str; 6] = [
 
 const ADULT_ONLY_TAGS: [&str; 3] = ["horror", "thriller", "true-crime"];
 const YOUNG_TAGS: [&str; 2] = ["picture-book", "middle-grade"];
+const HISTORY_TAGS: [&str; 3] = ["history", "biography", "war-history"];
 const YOUNG_SUBJECT_TAGS: [&str; 3] = ["childrens", "picture-book", "middle-grade"];
 
 const BAD_SUBJECTS: &[&str] = &[
@@ -277,6 +278,22 @@ fn genre_pack(slug: &str) -> Option<&'static str> {
     }
 }
 
+fn form_pack(slug: &str) -> Option<&'static str> {
+    match slug {
+        "graphic-novel" => Some("comics"),
+        "poetry" | "drama" => Some("poetry"),
+        _ => None,
+    }
+}
+
+pub fn parent_pack(pack: &str) -> Option<&'static str> {
+    match pack {
+        "comics" | "poetry" => Some("general"),
+        "history" => Some("nonfiction"),
+        _ => None,
+    }
+}
+
 pub fn pack_slug(tags: &[u8]) -> &'static str {
     let slugs: Vec<&str> = tags.iter().map(|&tag| slug(tag)).collect();
     let adult = slugs.iter().any(|slug| ADULT_ONLY_TAGS.contains(slug));
@@ -287,10 +304,16 @@ pub fn pack_slug(tags: &[u8]) -> &'static str {
     if slugs.contains(&"young-adult") {
         return "young-adult";
     }
-    slugs
+    let pack = slugs
         .iter()
         .find_map(|slug| genre_pack(slug))
-        .unwrap_or("general")
+        .or_else(|| slugs.iter().find_map(|slug| form_pack(slug)))
+        .unwrap_or("general");
+    let historical = slugs.iter().any(|slug| HISTORY_TAGS.contains(slug));
+    if pack == "nonfiction" && historical {
+        return "history";
+    }
+    pack
 }
 
 pub fn fill_author_tags(books: &mut [Book]) {
@@ -998,5 +1021,16 @@ mod tests {
         assert_eq!(pack(&["crime", "childrens"]), "kids");
         assert_eq!(pack(&["horror", "childrens", "middle-grade"]), "kids");
         assert_ne!(pack(&["horror", "childrens", "classics"]), "kids");
+    }
+
+    #[test]
+    fn large_packs_split_by_form_and_topic() {
+        assert_eq!(pack(&["fiction", "graphic-novel"]), "comics");
+        assert_eq!(pack(&["fiction", "poetry"]), "poetry");
+        assert_eq!(pack(&["drama"]), "poetry");
+        assert_eq!(pack(&["fantasy", "graphic-novel"]), "fantasy");
+        assert_eq!(pack(&["nonfiction", "biography"]), "history");
+        assert_eq!(pack(&["nonfiction", "science"]), "nonfiction");
+        assert_eq!(pack(&["fiction", "history"]), "general");
     }
 }
