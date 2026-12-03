@@ -50,9 +50,12 @@ fun List<Saved>.filtered(
     shelf: Shelf? = null,
     tag: Int? = null,
     readable: Set<Int>? = null,
+    language: String? = null,
+    languageOf: (Saved) -> String = Saved::language,
     tagsOf: (Int) -> List<Int> = { emptyList() },
 ) = filter { saved ->
     (shelf == null || saved.shelf == shelf) &&
+        (language == null || languageOf(saved) == language) &&
         (readable == null || saved.work in readable) &&
         (tag == null || tag in tagsOf(saved.work)) &&
         matchesWords(saved.searchText, query)

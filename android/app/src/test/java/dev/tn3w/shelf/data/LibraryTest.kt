@@ -495,6 +495,15 @@ class LibraryTest {
     }
 
     @Test
+    fun placingKeepsFileLanguageOverCatalogue() {
+        val book = Book(SYNTHETIC + 1, "T", language = "en")
+        val fresh = placed(book, Shelf.Want, null, now = 10)
+        val tagged = fresh.copy(language = "de")
+        assertEquals("en", fresh.language)
+        assertEquals("de", placed(book, Shelf.Read, tagged, now = 20).language)
+    }
+
+    @Test
     fun placingTracksStartAndFinishDates() {
         val book = Book(SYNTHETIC + 1, "T")
         val wanted = placed(book, Shelf.Want, null, now = 10)

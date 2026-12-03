@@ -177,8 +177,10 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
             if (book == null) return@LazyColumn
             item {
                 val shelf = entry?.shelf
+                val language = entry?.language?.ifEmpty { null } ?: book.language
                 BookHeader(
-                    book, shelf, position, hasFile, origin, navigator, viewModel, import,
+                    book, language, shelf, position, hasFile, origin, navigator,
+                    viewModel, import,
                 )
             }
             val tags = details?.tags.orEmpty()
@@ -335,6 +337,7 @@ private fun DeleteSheet(
 @Composable
 private fun BookHeader(
     book: Book,
+    language: String,
     shelf: Shelf?,
     position: Progress?,
     hasFile: Boolean,
@@ -406,7 +409,7 @@ private fun BookHeader(
                 style = Look.type.subhead,
             )
         }
-        Hint(facts(book), textAlign = TextAlign.Center)
+        Hint(facts(book, language), textAlign = TextAlign.Center)
         Row(
             Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -471,9 +474,10 @@ private fun ReadButton(
 }
 
 @Composable
-private fun facts(book: Book): String {
+private fun facts(book: Book, language: String): String {
     val popularity = book.popularity
     return listOfNotNull(
+        language.ifEmpty { null }?.let(::nativeName),
         book.year.takeIf { it > 0 }?.toString(),
         ratingLabel(book),
         popularity

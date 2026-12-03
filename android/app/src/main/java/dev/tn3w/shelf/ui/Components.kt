@@ -518,6 +518,7 @@ fun BookTile(
             if (selection?.contains(book) == true) {
                 Check(true, Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
+            ReadyBadge(book, Modifier.align(Alignment.BottomEnd).padding(6.dp))
         }
         Text(
             book.title,
@@ -631,7 +632,10 @@ fun BookListItem(
             .padding(horizontal = ScreenPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BookCover(book, 52.dp, sharedKey = "$origin-${book.work}".takeIf { shared })
+        Box {
+            BookCover(book, 52.dp, sharedKey = "$origin-${book.work}".takeIf { shared })
+            ReadyBadge(book, Modifier.align(Alignment.BottomEnd).padding(3.dp), 16.dp)
+        }
         Column(Modifier.padding(start = 16.dp).weight(1f)) {
             Text(
                 book.title,
@@ -650,6 +654,19 @@ fun BookListItem(
         }
         if (selection?.contains(book) == true) Check(true)
     }
+}
+
+@Composable
+private fun ReadyBadge(book: Book, modifier: Modifier, size: Dp = 22.dp) {
+    val readable by shelfViewModel().readable.collectAsStateWithLifecycle()
+    if (readable?.contains(book.work) != true) return
+    val colors = Look.colors
+    Icon(
+        Icons.Rounded.DownloadDone,
+        stringResource(R.string.ready_to_read),
+        modifier.size(size).background(colors.accent, CircleShape).padding(size / 7),
+        colors.onAccent,
+    )
 }
 
 @Composable

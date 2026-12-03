@@ -14,6 +14,7 @@ private const val HUFF_CDIC = 17480
 private const val UTF8_CODE_PAGE = 65001
 private const val EXTH_AUTHOR = 100
 private const val EXTH_KF8_HEADER = 121
+private const val EXTH_LANGUAGE = 524
 private const val EXTH_TITLE = 503
 private val EMBED = Regex("kindle:embed:([0-9A-Va-v]{4})")
 private val FILE_START = Regex("(?=<html[\\s>])", RegexOption.IGNORE_CASE)
@@ -116,7 +117,8 @@ internal fun resourceIndex(source: String): String? {
 fun mobiMetadata(file: File) = PalmDatabase(file).use { database ->
     val header = MobiHeader(database.record(0))
     val title = header.text(EXTH_TITLE) ?: header.fullName.ifBlank { database.name }
-    Metadata(title, header.text(EXTH_AUTHOR).orEmpty())
+    val language = languageCode(header.text(EXTH_LANGUAGE).orEmpty())
+    Metadata(title, header.text(EXTH_AUTHOR).orEmpty(), language)
 }
 
 fun readMobi(file: File): TextDocument {

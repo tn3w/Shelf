@@ -313,7 +313,7 @@ class DocumentTest {
     @Test
     fun readsImportMetadata() {
         val opf = "<metadata><dc:title>Night Train</dc:title><dc:creator>Ann Author" +
-            "</dc:creator></metadata>"
+            "</dc:creator><dc:language>en-GB</dc:language></metadata>"
         val book = epubOf(folder.newFile("meta.epub"), opf, emptyMap())
         val fictionBook = folder.newFile("meta.fb2").apply {
             writeText(
@@ -323,12 +323,13 @@ class DocumentTest {
                     <first-name>Ann</first-name><last-name>Author</last-name>
                   </author>
                   <book-title>Night Train</book-title>
+                  <lang>eng</lang>
                 </title-info></description></FictionBook>
                 """.trimIndent(),
             )
         }
         val garbage = folder.newFile("garbage.epub").apply { writeBytes(FIRST_IMAGE) }
-        val expected = Metadata("Night Train", "Ann Author")
+        val expected = Metadata("Night Train", "Ann Author", "en")
         assertEquals(expected, readMetadata(book))
         assertEquals(expected, readMetadata(fictionBook))
         assertNull(readMetadata(garbage))
@@ -373,5 +374,14 @@ class DocumentTest {
         assertEquals("images/a b.png", resolvePath(opf, "../images/a%20b.png"))
         assertEquals("images/1%.png", resolvePath(opf, "../images/1%.png"))
         assertEquals("cover.xhtml", resolvePath("content.opf", "./cover.xhtml"))
+    }
+
+    @Test
+    fun normalizesLanguageTags() {
+        assertEquals("de", languageCode(" de-AT "))
+        assertEquals("fr", languageCode("fra"))
+        assertEquals("pt", languageCode("pt_BR"))
+        assertEquals("", languageCode("und-x"))
+        assertEquals("", languageCode("English"))
     }
 }

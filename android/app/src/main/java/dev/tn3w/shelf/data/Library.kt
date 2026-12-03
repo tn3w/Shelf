@@ -94,6 +94,7 @@ data class Saved(
     val format: BookFormat? = null,
     val page: Int = 0,
     val pastReads: List<PastRead> = emptyList(),
+    val language: String = "",
 )
 
 @Serializable
@@ -204,6 +205,7 @@ internal fun placed(book: Book, shelf: Shelf, previous: Saved?, now: Long): Save
         format = kept?.format,
         page = kept?.page ?: 0,
         pastReads = kept?.pastReads.orEmpty(),
+        language = kept?.language?.ifEmpty { null } ?: book.language,
         added = kept?.added?.takeIf { it > 0 } ?: now,
         started = started,
         finished = finished,
@@ -748,6 +750,8 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
         }
         val shelf = entries.firstOrNull { it.work == book.work }?.shelf
         place(book, shelf ?: Shelf.Reading)
+        val language = metadata?.language.orEmpty()
+        if (language.isNotEmpty()) edit(book.work) { it.copy(language = language) }
         return book.work
     }
 

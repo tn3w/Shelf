@@ -116,4 +116,18 @@ class FilterTest {
         assertEquals(listOf(1, 3), shown)
         assertEquals(4, saved.filtered("").size)
     }
+
+    @Test
+    fun filtersByLanguageWithFallback() {
+        val stored = entries.map { if (it.work == 2) it.copy(language = "fr") else it }
+        val fallback = mapOf(1 to "en", 2 to "en", 3 to "de", 4 to "en")
+        val french = stored.filtered("", language = "fr").works()
+        val german = stored.filtered(
+            "",
+            language = "de",
+            languageOf = { it.language.ifEmpty { fallback.getValue(it.work) } },
+        )
+        assertEquals(listOf(2), french)
+        assertEquals(listOf(3), german.works())
+    }
 }

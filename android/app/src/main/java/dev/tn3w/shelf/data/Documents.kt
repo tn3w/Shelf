@@ -31,6 +31,7 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 import java.nio.file.Files
 import java.util.Base64
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import kotlin.math.roundToInt
@@ -365,7 +366,21 @@ private fun fit(width: Int, height: Int, maxWidth: Int, maxHeight: Int): Pair<In
         (height * scale).roundToInt().coerceAtLeast(1)
 }
 
-data class Metadata(val title: String, val author: String)
+data class Metadata(val title: String, val author: String, val language: String = "")
+
+private val ISO3_LANGUAGES by lazy {
+    Locale.getISOLanguages().associateBy { Locale.forLanguageTag(it).isO3Language }
+}
+
+fun languageCode(tag: String): String {
+    val code = tag.trim().split('-', '_').first().lowercase()
+    if (code.isEmpty() || !code.all { it in 'a'..'z' }) return ""
+    return when (code.length) {
+        2 -> code
+        3 -> ISO3_LANGUAGES[code].orEmpty()
+        else -> ""
+    }
+}
 
 internal fun signatureOf(file: File): String? {
     val header = file.inputStream().use { input ->
@@ -415,6 +430,7 @@ private fun zipMetadata(book: ZipBook): Metadata? {
     return Metadata(
         xml.selectFirst("dc|title")?.text().orEmpty(),
         xml.selectFirst("dc|creator")?.text().orEmpty(),
+        languageCode(xml.selectFirst("dc|language")?.text().orEmpty()),
     )
 }
 
@@ -424,7 +440,11 @@ private fun fictionBookMetadata(input: InputStream): Metadata? {
     val author = info.selectFirst("author")?.let { author ->
         author.select("> first-name, > last-name").joinToString(" ") { it.text() }
     }
-    return Metadata(info.selectFirst("book-title")?.text().orEmpty(), author.orEmpty())
+    return Metadata(
+        info.selectFirst("book-title")?.text().orEmpty(),
+        author.orEmpty(),
+        languageCode(info.selectFirst("lang")?.text().orEmpty()),
+    )
 }
 
 fun openDocument(file: File): Document = when (val format = formatOf(file)) {

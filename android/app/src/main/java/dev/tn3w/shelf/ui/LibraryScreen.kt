@@ -38,6 +38,15 @@ class LibraryViewModel(app: ShelfApp) : ShelfViewModel(app) {
         saved.associate { it.work to current.catalogue.facts(it.work)?.tags?.toList() }
     }.asState()
     val catalogueTags = catalogueState { catalogue.tags }
+    val languagesByWork = combine(loaded.filterNotNull(), library.saved) {
+            current,
+            saved,
+        ->
+        saved.associate { entry ->
+            val catalogue = current.catalogueOf(entry.work)?.language.orEmpty()
+            entry.work to entry.language.ifEmpty { catalogue }
+        }
+    }.asState()
 
     fun importFile(uri: Uri) {
         detached { app.open(library.importFile(uri, app::findInCatalogue)) }
@@ -81,6 +90,11 @@ fun LibraryScreen(navigator: Navigator) {
     var onlyReadable by rememberSaveable { mutableStateOf(false) }
     val readable by viewModel.readable.collectAsStateWithLifecycle()
     val readableOnly = readable.orEmpty().takeIf { onlyReadable }
+    var language by rememberSaveable { mutableStateOf<String?>(null) }
+    val languagesByWork by viewModel.languagesByWork.collectAsStateWithLifecycle()
+    val languages = languagesByWork?.values.orEmpty()
+        .filter(String::isNotEmpty)
+        .distinct()
     val lists = saved.orEmpty().bookLists()
     val tagsByWork by viewModel.tagsByWork.collectAsStateWithLifecycle()
     val catalogueTags by viewModel.catalogueTags.collectAsStateWithLifecycle()
@@ -91,9 +105,14 @@ fun LibraryScreen(navigator: Navigator) {
     val sort = settings?.librarySort ?: LibrarySort.Added
     val listView = settings?.libraryList == true
     val shown = saved
-        ?.filtered(query, shelf, tag, readable = readableOnly) {
-            tagsByWork?.get(it).orEmpty()
-        }
+        ?.filtered(
+            query,
+            shelf,
+            tag,
+            readable = readableOnly,
+            language = language,
+            languageOf = { languagesByWork?.get(it.work).orEmpty() },
+        ) { tagsByWork?.get(it).orEmpty() }
         ?.sorted(sort)
     val picker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
         uri?.let(viewModel::importFile)
@@ -126,7 +145,10 @@ fun LibraryScreen(navigator: Navigator) {
         if (!empty) {
             SearchField(query, { query = it }, stringResource(R.string.search_library))
             FilterRow {
-                FilterChip(tag != null || onlyReadable) { options = true }
+                FilterChip(tag != null || language != null) { options = true }
+                if (onlyReadable || !readable.isNullOrEmpty()) {
+                    ReadyChip(onlyReadable) { onlyReadable = it }
+                }
                 Shelf.entries.forEach { value ->
                     Tag(stringResource(value.label), selected = value == shelf) {
                         shelf = value.takeIf { it != shelf }
@@ -134,7 +156,8 @@ fun LibraryScreen(navigator: Navigator) {
                 }
             }
         }
-        val filtering = query.isNotBlank() || shelf != null || tag != null || onlyReadable
+        val filtering = query.isNotBlank() || shelf != null || tag != null ||
+            onlyReadable || language != null
         val showLists = lists.isNotEmpty() && !filtering
         if (empty && shown != null) {
             EmptyLibrary(navigator::explore) { picker.launch(arrayOf("*/*")) }
@@ -184,8 +207,11 @@ fun LibraryScreen(navigator: Navigator) {
         genres = genres,
         tag = tag,
         onTag = { chosen -> tag = chosen.takeIf { it != tag } },
-        onlyReadable = onlyReadable,
-        onReadable = { onlyReadable = it },
+        languages = (languages + listOfNotNull(language)).distinct()
+            .takeIf { it.size > 1 }
+            .orEmpty(),
+        language = language,
+        onLanguage = { chosen -> language = chosen.takeIf { it != language } },
         list = listView,
         onList = { chosen -> change { it.copy(libraryList = chosen) } },
         onDismiss = { options = false },
@@ -206,18 +232,22 @@ private fun LibraryOptions(
     genres: List<Tag>,
     tag: Int?,
     onTag: (Int) -> Unit,
-    onlyReadable: Boolean,
-    onReadable: (Boolean) -> Unit,
+    languages: List<String>,
+    language: String?,
+    onLanguage: (String) -> Unit,
     list: Boolean,
     onList: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) = Sheet(onDismiss, stringResource(R.string.sort_filter)) {
     val sorts = LibrarySort.entries.map { stringResource(it.label) to it }
     ChoiceGroup(stringResource(R.string.sort), sorts, sort, onSort)
-    ReadyChip(onlyReadable, onReadable)
     if (genres.isNotEmpty()) {
         val labels = genres.map { it.label to it.id }
         ChoiceGroup(stringResource(R.string.genre), labels, tag, onTag)
+    }
+    if (languages.isNotEmpty()) {
+        val labels = languages.map { nativeName(it) to it }.sortedBy { it.first }
+        ChoiceGroup(stringResource(R.string.language), labels, language, onLanguage)
     }
     val views = listOf(
         stringResource(R.string.grid_view) to false,
