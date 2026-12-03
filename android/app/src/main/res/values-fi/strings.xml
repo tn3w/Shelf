@@ -588,6 +588,7 @@
     <string name="more_genres">Lisää lajityyppejä</string>
     <string name="recap_hint">Napauta seuraavaan · pidä painettuna tauottaaksesi</string>
     <string name="get_free_ebook">Hae ilmainen e-kirja</string>
+    <string name="open_website">Avaa shlf.bid-sivustolla</string>
     <string name="read">Lue</string>
     <string name="add_source">Lisää lähde</string>
     <string name="add_source_library">Verkkokirjasto</string>

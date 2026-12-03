@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.dp
@@ -36,6 +39,7 @@ data class Details(
     val description: Description,
     val tags: List<Pair<Int, String>>,
     val mayBeFree: Boolean,
+    val website: String,
 )
 
 data class Related(
@@ -53,7 +57,9 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
         val tags = shownTags(book.tags.mapNotNull(source.tags::getOrNull))
             .map { it.id to it.label }
         val born = book.authors.firstOrNull()?.let(source::authorBorn) ?: 0
-        Details(book, source.description(work), tags, mayBePublicDomain(book.year, born))
+        val free = mayBePublicDomain(book.year, born)
+        val website = "$COVER_PROXY/b/$work/${source.language}"
+        Details(book, source.description(work), tags, free, website)
     }
     val related = catalogueState {
         val found = book(work) ?: return@catalogueState null
@@ -155,6 +161,12 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
         if (uri != null && book != null) viewModel.import(book, uri)
     }
     val import = { picker.launch(arrayOf("*/*")) }
+    val online = loadedSettings()?.isOffline(LocalContext.current) == false
+    var findFree by rememberSaveable { mutableStateOf(false) }
+    val canGetFree = online && !hasFile && book?.isLocal == false
+    val freeFirst = canGetFree && details?.mayBeFree == true
+    val getFree = { findFree = true }
+    val uriHandler = LocalUriHandler.current
 
     CoverTheme(coverTone(book)) {
         LazyColumn(Modifier.fillMaxSize().glow(), contentPadding = screenInsets()) {
@@ -172,7 +184,7 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
                 val language = entry?.language?.ifEmpty { null } ?: book.language
                 BookHeader(
                     book, language, entry?.shelf, position, hasFile, origin, navigator,
-                    viewModel, import, details?.mayBeFree == true,
+                    viewModel, import, getFree.takeIf { freeFirst },
                 )
             }
             val tags = details?.tags.orEmpty()
@@ -235,12 +247,15 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
         if (menu) {
             val removable = book.isLocal || entry != null || position != null
             BookMenu(
-                book, hidden.takeIf { entry == null }, removable, !hasFile, viewModel,
-                onImport = import,
+                book, hidden.takeIf { entry == null }, removable, viewModel,
+                onImport = import.takeIf { !hasFile && freeFirst },
+                onGetFree = getFree.takeIf { canGetFree && !freeFirst },
+                onWebsite = details?.website?.let { url -> { uriHandler.openUri(url) } },
                 onDismiss = { menu = false },
                 onRemove = { confirmDelete = true },
             )
         }
+        if (findFree && !hasFile) FreeBookSheet(book, viewModel) { findFree = false }
         if (!confirmDelete) return@CoverTheme
         DeleteSheet(
             book.title,
@@ -258,19 +273,25 @@ private fun BookMenu(
     book: Book,
     hidden: Boolean?,
     removable: Boolean,
-    importable: Boolean,
     viewModel: BookViewModel,
-    onImport: () -> Unit,
+    onImport: (() -> Unit)?,
+    onGetFree: (() -> Unit)?,
+    onWebsite: (() -> Unit)?,
     onDismiss: () -> Unit,
     onRemove: () -> Unit,
 ) = Sheet(onDismiss, book.title, book.author, padded = false) {
-    Column {
-        if (importable) {
-            OptionRow(stringResource(R.string.start), icon = Icons.Rounded.FileOpen) {
-                onDismiss()
-                onImport()
-            }
+    @Composable
+    fun Option(label: Int, icon: ImageVector, action: (() -> Unit)?) {
+        if (action == null) return
+        OptionRow(stringResource(label), icon = icon) {
+            onDismiss()
+            action()
         }
+    }
+    Column {
+        Option(R.string.start, Icons.Rounded.FileOpen, onImport)
+        Option(R.string.get_free_ebook, Icons.AutoMirrored.Rounded.MenuBook, onGetFree)
+        Option(R.string.open_website, Icons.AutoMirrored.Rounded.OpenInNew, onWebsite)
         if (hidden != null) {
             val icon = if (hidden) Icons.Rounded.Visibility else Icons.Rounded.Block
             val label = if (hidden) R.string.show_again else R.string.not_for_me
@@ -329,9 +350,8 @@ private fun BookHeader(
     navigator: Navigator,
     viewModel: BookViewModel,
     onImport: () -> Unit,
-    mayBeFree: Boolean,
+    onGetFree: (() -> Unit)?,
 ) {
-    val online = loadedSettings()?.isOffline(LocalContext.current) == false
     val audiobooks by viewModel.library.audiobooks.collectAsStateWithLifecycle(emptyMap())
     val hasAudio = book.work in audiobooks
     var listening by rememberSaveable { mutableStateOf(false) }
@@ -349,7 +369,6 @@ private fun BookHeader(
         if (hasFile) return navigator.reader(book.work, listen = true)
         audioPicker.launch(arrayOf("audio/*"))
     }
-    var findFree by rememberSaveable { mutableStateOf(false) }
     val unplaced = if (book.isLocal) Shelf.Reading else null
     fun place(target: Shelf) =
         viewModel.place(book, if (shelf == target) unplaced else target)
@@ -400,10 +419,9 @@ private fun BookHeader(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val getFree = { findFree = true }.takeIf { online && !hasFile && mayBeFree }
             val read = Modifier.weight(1f)
             ReadButton(
-                book, position, hasFile, getFree, navigator, viewModel, onImport, read,
+                book, position, hasFile, onGetFree, navigator, viewModel, onImport, read,
             )
             val label = stringResource(R.string.listen)
             Pill(label, icon = Icons.Rounded.Headphones, kind = PillKind.Soft) {
@@ -412,7 +430,6 @@ private fun BookHeader(
         }
         ShelfPicker(shelf, onSelect = ::place)
     }
-    if (findFree && !hasFile) FreeBookSheet(book, viewModel) { findFree = false }
     if (listening && hasAudio) {
         ListenSheet(
             book.work,

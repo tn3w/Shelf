@@ -572,6 +572,7 @@
     <string name="more_genres">その他のジャンル</string>
     <string name="recap_hint">タップで次へ・長押しで一時停止</string>
     <string name="get_free_ebook">無料の電子書籍を入手</string>
+    <string name="open_website">shlf.bidで開く</string>
     <string name="read">読む</string>
     <string name="add_source">ソースを追加</string>
     <string name="add_source_library">オンライン図書館</string>
