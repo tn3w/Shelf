@@ -13,7 +13,7 @@ internal fun technicalGeometry(cover: CoverCanvas): Typeset = with(cover) {
     val paper = hsv(hue, random.range(0.04f, 0.10f), random.range(0.93f, 0.98f))
     val accent = hsv(hue, random.range(0.70f, 0.95f), random.range(0.75f, 0.92f))
     val ink = hsv(hue, 0.30f, random.range(0.10f, 0.16f))
-    canvas.drawRect(0f, 0f, width, height, fillPaint(paper))
+    canvas.drawColor(paper)
 
     val bandTop = height * 0.42f
     val bandBottom = height * random.range(0.80f, 0.90f)
@@ -87,11 +87,7 @@ internal fun technicalGeometry(cover: CoverCanvas): Typeset = with(cover) {
 internal fun businessAscent(cover: CoverCanvas): Typeset = with(cover) {
     val accent =
         hsv(random.float(), random.range(0.65f, 0.90f), random.range(0.70f, 0.90f))
-    val dark = hsv(
-        random.range(0.58f, 0.68f),
-        random.range(0.35f, 0.55f),
-        random.range(0.10f, 0.16f),
-    )
+    val dark = random.color(0.58f..0.68f, 0.35f..0.55f, 0.10f..0.16f)
     canvas.drawColor(dark)
 
     when (random.index(3)) {
@@ -115,16 +111,13 @@ internal fun businessAscent(cover: CoverCanvas): Typeset = with(cover) {
         }
 
         1 -> {
-            for (pair in listOf(
+            val wedges = listOf(
                 random.range(0.44f, 0.60f) to accent,
                 random.range(0.66f, 0.80f) to shade(accent, 0.6f),
-            )) {
-                val wedge = Path()
-                wedge.moveTo(0f, height)
-                wedge.lineTo(width, height * pair.first)
-                wedge.lineTo(width, height)
-                wedge.close()
-                canvas.drawPath(wedge, fillPaint(pair.second))
+            )
+            for ((rise, color) in wedges) {
+                val wedge = polygon(0f to height, width to height * rise, width to height)
+                canvas.drawPath(wedge, fillPaint(color))
             }
         }
 
@@ -157,26 +150,17 @@ internal fun businessAscent(cover: CoverCanvas): Typeset = with(cover) {
 
 internal fun literaryShape(cover: CoverCanvas): Typeset = with(cover) {
     val hue = random.float()
-    val paper = hsv(
-        random.range(0.08f, 0.13f),
-        random.range(0.05f, 0.14f),
-        random.range(0.90f, 0.97f),
-    )
+    val paper = random.color(0.08f..0.13f, 0.05f..0.14f, 0.90f..0.97f)
     val accent = hsv(hue, random.range(0.45f, 0.80f), random.range(0.45f, 0.80f))
     val ink = hsv(hue, 0.25f, 0.14f)
-    canvas.drawRect(0f, 0f, width, height, fillPaint(paper))
+    canvas.drawColor(paper)
 
     when (random.index(4)) {
         0 -> {
             val radius = width * random.range(0.34f, 0.46f)
             val centerY = height * random.range(0.62f, 0.72f)
             canvas.drawArc(
-                RectF(
-                    width * 0.5f - radius,
-                    centerY - radius,
-                    width * 0.5f + radius,
-                    centerY + radius,
-                ),
+                oval(width * 0.5f, centerY, radius),
                 180f,
                 180f,
                 true,
@@ -236,14 +220,8 @@ internal fun literaryShape(cover: CoverCanvas): Typeset = with(cover) {
 }
 
 internal fun childrenMeadow(cover: CoverCanvas): Typeset = with(cover) {
-    val sky = hsv(
-        random.range(0.50f, 0.60f), random.range(0.35f, 0.55f), random.range(0.95f, 1f),
-    )
-    val grass = hsv(
-        random.range(0.25f, 0.34f),
-        random.range(0.55f, 0.75f),
-        random.range(0.70f, 0.85f),
-    )
+    val sky = random.color(0.50f..0.60f, 0.35f..0.55f, 0.95f..1f)
+    val grass = random.color(0.25f..0.34f, 0.55f..0.75f, 0.70f..0.85f)
     val sun = hsv(random.range(0.09f, 0.14f), random.range(0.70f, 0.90f), 1f)
     canvas.drawColor(sky)
 
@@ -271,15 +249,11 @@ internal fun childrenMeadow(cover: CoverCanvas): Typeset = with(cover) {
 
 internal fun humorConfetti(cover: CoverCanvas): Typeset = with(cover) {
     val base = hsv(random.float(), random.range(0.35f, 0.60f), random.range(0.92f, 1f))
-    val ink = hsv(
-        random.range(0.60f, 0.72f),
-        random.range(0.40f, 0.60f),
-        random.range(0.14f, 0.22f),
-    )
+    val ink = random.color(0.60f..0.72f, 0.40f..0.60f, 0.14f..0.22f)
     val pop = hsv(
         random.float() + 0.5f, random.range(0.70f, 0.90f), random.range(0.85f, 1f),
     )
-    canvas.drawRect(0f, 0f, width, height, fillPaint(base))
+    canvas.drawColor(base)
 
     for (index in 0 until 6) {
         val x = width * (0.3f + index % 2 * 0.4f + random.range(-0.06f, 0.06f))
@@ -309,33 +283,13 @@ internal fun humorConfetti(cover: CoverCanvas): Typeset = with(cover) {
 
 internal fun travelPoster(cover: CoverCanvas): Typeset = with(cover) {
     val bands = listOf(
-        hsv(
-            random.range(0.95f, 1.02f),
-            random.range(0.45f, 0.65f),
-            random.range(0.92f, 1f),
-        ),
-        hsv(
-            random.range(0.03f, 0.07f),
-            random.range(0.60f, 0.80f),
-            random.range(0.92f, 1f),
-        ),
-        hsv(
-            random.range(0.08f, 0.12f),
-            random.range(0.70f, 0.90f),
-            random.range(0.88f, 0.98f),
-        ),
-        hsv(
-            random.range(0.11f, 0.14f),
-            random.range(0.55f, 0.75f),
-            random.range(0.80f, 0.92f),
-        ),
+        random.color(0.95f..1.02f, 0.45f..0.65f, 0.92f..1f),
+        random.color(0.03f..0.07f, 0.60f..0.80f, 0.92f..1f),
+        random.color(0.08f..0.12f, 0.70f..0.90f, 0.88f..0.98f),
+        random.color(0.11f..0.14f, 0.55f..0.75f, 0.80f..0.92f),
     )
-    val ink = hsv(
-        random.range(0.60f, 0.72f),
-        random.range(0.45f, 0.65f),
-        random.range(0.18f, 0.28f),
-    )
-    canvas.drawRect(0f, 0f, width, height, fillPaint(bands[0]))
+    val ink = random.color(0.60f..0.72f, 0.45f..0.65f, 0.18f..0.28f)
+    canvas.drawColor(bands[0])
 
     val top = height * random.range(0.26f, 0.34f)
     val horizon = height * random.range(0.66f, 0.74f)
@@ -446,11 +400,7 @@ internal fun romanceDeco(cover: CoverCanvas): Typeset = with(cover) {
     val hue = random.pick(listOf(0.95f, 0.99f, 0.04f, 0.88f, 0.08f))
     val blush = hsv(hue, random.range(0.20f, 0.34f), random.range(0.93f, 0.99f))
     val deep = hsv(hue - 0.02f, random.range(0.45f, 0.65f), random.range(0.45f, 0.62f))
-    val gold = hsv(
-        random.range(0.08f, 0.11f),
-        random.range(0.60f, 0.80f),
-        random.range(0.55f, 0.70f),
-    )
+    val gold = random.color(0.08f..0.11f, 0.60f..0.80f, 0.55f..0.70f)
     canvas.drawColor(blush)
 
     val centerX = width * 0.5f
@@ -563,8 +513,7 @@ internal fun childrenBalloons(cover: CoverCanvas): Typeset = with(cover) {
         cord.moveTo(x, y + radius * 1.2f)
         cord.quadTo(x + unit(0.04f), (y + knotY) / 2f, knotX, knotY)
         canvas.drawPath(cord, string)
-        val body = RectF(x - radius, y - radius * 1.2f, x + radius, y + radius * 1.2f)
-        canvas.drawOval(body, fillPaint(tone))
+        canvas.drawOval(oval(x, y, radius, radius * 1.2f), fillPaint(tone))
     }
 
     Typeset(

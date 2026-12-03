@@ -3,10 +3,10 @@ package dev.tn3w.shelf
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.PlaybackParams
-import android.os.Bundle
 import android.os.Process
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import androidx.core.os.bundleOf
 import dev.tn3w.shelf.data.Age
 import dev.tn3w.shelf.data.Cast
 import dev.tn3w.shelf.data.Casting
@@ -73,7 +73,9 @@ private class Caster(private val pool: List<Voice>, narrator: Voice) {
         cast = castOf(updated, pool, voice)
     }
 
-    fun narrate(voice: Voice) = recast(characters, voice)
+    fun narrate(name: String) {
+        pool.firstOrNull { it.id == name }?.let { recast(characters, it) }
+    }
 
     fun castingOf(speaker: String?): Casting {
         if (speaker == null) return cast.narrator
@@ -111,13 +113,13 @@ class TtsOutput(
         engine.setOnUtteranceProgressListener(
             object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String) {
-                    val parts = utteranceId.split(':').map(String::toInt)
-                    if (parts[2] == 0) events.started(parts[0], parts[1])
+                    val (tag, index, part) = partsOf(utteranceId)
+                    if (part == 0) events.started(tag, index)
                 }
 
                 override fun onDone(utteranceId: String) {
-                    val parts = utteranceId.split(':').map(String::toInt)
-                    if (parts[2] == parts[3] - 1) events.done(parts[0], parts[1])
+                    val (tag, index, part, count) = partsOf(utteranceId)
+                    if (part == count - 1) events.done(tag, index)
                 }
 
                 @Deprecated("Deprecated in Java")
@@ -133,9 +135,7 @@ class TtsOutput(
         flush: Boolean,
         volume: Float,
     ) {
-        val params = Bundle().apply {
-            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume)
-        }
+        val params = bundleOf(TextToSpeech.Engine.KEY_PARAM_VOLUME to volume)
         segments.forEachIndexed { part, segment ->
             val casting = caster.castingOf(segment.speaker)
             system.firstOrNull { it.name == casting.voice.id }?.let { engine.voice = it }
@@ -149,6 +149,8 @@ class TtsOutput(
         }
     }
 
+    private fun partsOf(utteranceId: String) = utteranceId.split(':').map(String::toInt)
+
     override fun stop() {
         engine.stop()
     }
@@ -157,9 +159,7 @@ class TtsOutput(
         engine.setSpeechRate(rate)
     }
 
-    override fun setNarrator(name: String) {
-        pool.firstOrNull { it.id == name }?.let(caster::narrate)
-    }
+    override fun setNarrator(name: String) = caster.narrate(name)
 
     override fun recast(characters: List<Character>) = caster.recast(characters)
 
@@ -245,9 +245,7 @@ class PocketOutput(
         synchronized(track) { track.playbackParams = PlaybackParams().setSpeed(rate) }
     }
 
-    override fun setNarrator(name: String) {
-        pool.firstOrNull { it.id == name }?.let(caster::narrate)
-    }
+    override fun setNarrator(name: String) = caster.narrate(name)
 
     override fun recast(characters: List<Character>) = caster.recast(characters)
 

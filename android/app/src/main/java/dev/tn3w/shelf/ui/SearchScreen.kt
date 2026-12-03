@@ -73,9 +73,7 @@ class SearchViewModel(app: ShelfApp) : ShelfViewModel(app) {
         if (query.isNotBlank()) detached { library.remember(query) }
     }
 
-    fun clearSearches() {
-        detached { library.clearSearches() }
-    }
+    fun clearSearches() = detached { library.clearSearches() }
 }
 
 @Composable
@@ -151,9 +149,7 @@ fun SearchScreen(navigator: Navigator) {
         LazyColumn(contentPadding = PaddingValues(bottom = bottomSpace())) {
             if (current == null) {
                 onScan?.let { scanRow(it) }
-                recentSearches(recent.orEmpty(), { query = it }) {
-                    viewModel.clearSearches()
-                }
+                recentSearches(recent.orEmpty(), { query = it }, viewModel::clearSearches)
                 return@LazyColumn
             }
             val nothing = current.authors.isEmpty() && current.books.isEmpty() &&
@@ -179,8 +175,8 @@ fun SearchScreen(navigator: Navigator) {
                     }
                 }
             }
-            val completions =
-                current.completions.filter { it != query.trim().lowercase() }
+            val typed = query.trim().lowercase()
+            val completions = current.completions.filter { it != typed }
             items(completions, key = { "completion-$it" }) {
                 IconSuggestionRow(Icons.Rounded.Search, it, Modifier.animateItem()) {
                     query = "$it "
@@ -224,9 +220,7 @@ private fun LazyListScope.books(
     onOpen: (Book, String) -> Unit,
 ) {
     if (books.isEmpty()) return
-    if (header != null) {
-        item(key = "$origin-header") { SectionHeader(stringResource(header)) }
-    }
+    header?.let { item(key = "$origin-header") { SectionHeader(stringResource(it)) } }
     items(books, key = { "$origin-${it.work}" }) { book ->
         Column(Modifier.animateItem()) {
             BookListItem(book, origin, selection = selection, onOpen = onOpen)
@@ -277,9 +271,8 @@ private fun ResultFilters(
 private fun NoResults(filtered: Boolean, onClear: () -> Unit) {
     val text = stringResource(R.string.no_results)
     if (!filtered) return EmptyState(Icons.Rounded.SearchOff, text)
-    EmptyAction(
-        Icons.Rounded.SearchOff, text, stringResource(R.string.clear_filters), onClear,
-    )
+    val clear = stringResource(R.string.clear_filters)
+    EmptyAction(Icons.Rounded.SearchOff, text, clear, onClear)
 }
 
 @Composable
@@ -312,12 +305,8 @@ private fun CameraDenied(onDismiss: () -> Unit) {
         onDismiss,
         danger = false,
     ) {
-        context.startActivity(
-            Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", context.packageName, null),
-            ),
-        )
+        val app = Uri.fromParts("package", context.packageName, null)
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
     }
 }
 
@@ -365,9 +354,7 @@ private fun LazyListScope.recentSearches(
     if (recent.isEmpty()) return
     item {
         Row(verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                SectionHeader(stringResource(R.string.recent))
-            }
+            Column(Modifier.weight(1f)) { SectionHeader(stringResource(R.string.recent)) }
             Pill(
                 stringResource(R.string.clear),
                 Modifier.padding(end = 10.dp, bottom = 4.dp),

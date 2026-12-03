@@ -13,11 +13,7 @@ private class Concrete(val ground: Int, val alarm: Int)
 
 private fun concrete(cover: CoverCanvas): Concrete = with(cover) {
     val palette = Concrete(
-        hsv(
-            random.range(0.04f, 0.62f),
-            random.range(0.04f, 0.14f),
-            random.range(0.14f, 0.26f),
-        ),
+        random.color(0.04f..0.62f, 0.04f..0.14f, 0.14f..0.26f),
         hsv(
             random.pick(listOf(1.0f, 1.0f, 1.0f, 0.03f, 0.08f)),
             random.range(0.75f, 0.95f),
@@ -75,12 +71,12 @@ internal fun dystopianEye(cover: CoverCanvas): Typeset = with(cover) {
     val spread = random.range(1.8f, 2.4f)
     val rise = random.range(0.95f, 1.25f)
 
-    val lid = Path()
-    lid.moveTo(centerX - radius * spread, centerY)
-    lid.lineTo(centerX, centerY - radius * rise)
-    lid.lineTo(centerX + radius * spread, centerY)
-    lid.lineTo(centerX, centerY + radius * rise)
-    lid.close()
+    val lid = polygon(
+        centerX - radius * spread to centerY,
+        centerX to centerY - radius * rise,
+        centerX + radius * spread to centerY,
+        centerX to centerY + radius * rise,
+    )
     canvas.drawPath(lid, fillPaint(Color.rgb(10, 10, 12)))
     canvas.drawCircle(centerX, centerY, radius * 0.8f, fillPaint(palette.alarm))
     canvas.drawCircle(
@@ -160,14 +156,14 @@ private fun glitchShape(
     when (shape) {
         0 -> canvas.drawCircle(x, y, size, paint)
 
-        1 -> {
-            val pyramid = Path()
-            pyramid.moveTo(x, y - size * 1.1f)
-            pyramid.lineTo(x + size * 1.1f, y + size * 0.8f)
-            pyramid.lineTo(x - size * 1.1f, y + size * 0.8f)
-            pyramid.close()
-            canvas.drawPath(pyramid, paint)
-        }
+        1 -> canvas.drawPath(
+            polygon(
+                x to y - size * 1.1f,
+                x + size * 1.1f to y + size * 0.8f,
+                x - size * 1.1f to y + size * 0.8f,
+            ),
+            paint,
+        )
 
         else -> canvas.drawRect(
             x - size * 0.45f, y - size * 1.1f, x + size * 0.45f, y + size * 1.1f, paint,
@@ -189,11 +185,11 @@ internal fun dystopianPropaganda(cover: CoverCanvas): Typeset = with(cover) {
     for (index in 0 until rays step 2) {
         val start = TAU * index / rays
         val end = TAU * (index + 1) / rays
-        val wedge = Path()
-        wedge.moveTo(centerX, centerY)
-        wedge.lineTo(centerX + cos(start) * width * 2f, centerY + sin(start) * width * 2f)
-        wedge.lineTo(centerX + cos(end) * width * 2f, centerY + sin(end) * width * 2f)
-        wedge.close()
+        val wedge = polygon(
+            centerX to centerY,
+            centerX + cos(start) * width * 2f to centerY + sin(start) * width * 2f,
+            centerX + cos(end) * width * 2f to centerY + sin(end) * width * 2f,
+        )
         canvas.drawPath(wedge, fillPaint(red))
     }
     canvas.restore()

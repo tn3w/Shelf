@@ -72,17 +72,14 @@ class Found(val book: Book, val frame: Bitmap?, val marks: Marks)
 
 class ScanViewModel(app: ShelfApp) : ShelfViewModel(app) {
     private val attempts = MutableStateFlow(0)
-    val scanner = combine(
-        loaded.filterNotNull(),
-        flow {
-            emit(recognizer.apply { warmUp() })
-        },
-        attempts, ::Triple,
-    )
-        .map { (current, model) ->
-            Scanner(current.catalogue, current.searcher, model) { current.others }
-        }
-        .asState()
+    private val warmRecognizer = flow { emit(recognizer.apply { warmUp() }) }
+    val scanner = combine(loaded.filterNotNull(), warmRecognizer, attempts) {
+            current,
+            model,
+            _,
+        ->
+        Scanner(current.catalogue, current.searcher, model) { current.others }
+    }.asState()
     var found by mutableStateOf<Found?>(null)
         private set
     var frozen by mutableStateOf<Found?>(null)
@@ -130,10 +127,10 @@ fun ScanScreen(navigator: Navigator) {
     val scanner by viewModel.scanner.collectAsStateWithLifecycle()
     val found = viewModel.found
     val haptics = LocalHapticFeedback.current
-    val current = scanner
     LaunchedEffect(Unit) { viewModel.resume() }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
+        val current = scanner
         if (found == null && current != null && !viewModel.paused) {
             CameraPreview(
                 analyze = current::next,
@@ -173,12 +170,8 @@ fun ScanScreen(navigator: Navigator) {
 @Composable
 private fun Frozen(found: Found) {
     found.frame?.let {
-        Image(
-            it.asImageBitmap(),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-        )
+        val crop = ContentScale.Crop
+        Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = crop)
     }
     val color = Look.colors.accent
     val marks = found.marks
@@ -361,10 +354,9 @@ private class Camera(
     }
 
     private fun start(id: String, analysis: Size) {
-        reader =
-            ImageReader.newInstance(
-                analysis.width, analysis.height, ImageFormat.YUV_420_888, 2,
-            ).apply { setOnImageAvailableListener(::onImage, cameraHandler) }
+        reader = ImageReader.newInstance(
+            analysis.width, analysis.height, ImageFormat.YUV_420_888, 2,
+        ).apply { setOnImageAvailableListener(::onImage, cameraHandler) }
         val callback = DeviceCallback(++generation)
         try {
             manager.openCamera(id, callback, cameraHandler)
@@ -402,7 +394,6 @@ private class Camera(
             device = camera
             val preview = Surface(view.surfaceTexture).also { surface = it }
             val surfaces = listOfNotNull(preview, reader?.surface)
-
             val callback = SessionCallback(camera, surfaces)
 
             @Suppress("DEPRECATION")
@@ -445,18 +436,18 @@ private class Camera(
         if (frame == null) return busy.set(false)
         runCatching {
             worker.execute {
-                if (running) {
-                    val tapped = SystemClock.uptimeMillis() - tappedAt < TAP_MILLIS
-                    val step = analyze(frame, tapped)
-                    val work = step.work
-                    if (work != null) {
-                        val marks = upright(step.dots, frame, degrees)
-                        view.post { finish(work, marks) }
-                    }
-                }
+                if (running) analyzeFrame(frame)
                 busy.set(false)
             }
         }.onFailure { busy.set(false) }
+    }
+
+    private fun analyzeFrame(frame: Gray) {
+        val tapped = SystemClock.uptimeMillis() - tappedAt < TAP_MILLIS
+        val step = analyze(frame, tapped)
+        val work = step.work ?: return
+        val marks = upright(step.dots, frame, degrees)
+        view.post { finish(work, marks) }
     }
 
     private fun finish(work: Int, marks: Marks) {

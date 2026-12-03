@@ -444,7 +444,6 @@ data class LibraryState(
     val covers: Map<Int, ChosenCover> = emptyMap(),
 )
 
-/** Cover picked for a work: an image address or a books file, empty for the original. */
 @Serializable
 data class ChosenCover(val image: String = "", val time: Long = 0)
 
@@ -453,6 +452,11 @@ private const val SHARED_COVER_PREFIX = "shelf-cover-"
 internal fun newestCovers(first: Map<Int, ChosenCover>, second: Map<Int, ChosenCover>) =
     (first.keys + second.keys).associateWith { work ->
         listOfNotNull(first[work], second[work]).maxBy { it.time }
+    }
+
+private fun <K, V : Comparable<V>> maxPerKey(first: Map<K, V>, second: Map<K, V>) =
+    (first.keys + second.keys).associateWith { key ->
+        listOfNotNull(first[key], second[key]).max()
     }
 
 internal fun uploadedCovers(covers: Map<Int, ChosenCover>) = covers.values
@@ -735,9 +739,7 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
         val known = entries.firstOrNull { it.work == hashed }
         val metadata = readMetadata(written)
         val (title, author) = importedName(known, metadata, fileName, fallbackAuthor)
-        val book = find(title, author)
-            ?: known?.let { bookOf(hashed, title, author, it.cover) }
-            ?: bookOf(hashed, title, author)
+        val book = find(title, author) ?: bookOf(hashed, title, author, known?.cover ?: 0)
         val name = "${book.work}.$extension"
         if (book.work != hashed && !written.renameTo(bookFile(name))) {
             written.delete()
@@ -774,10 +776,8 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
         return if (files.isEmpty()) null else importAudio(files, find)
     }
 
-    private suspend fun importAudio(uri: Uri, find: BookFinder): Int? {
-        val files = listOfNotNull(keptAudio(uri)).ifEmpty { return null }
-        return importAudio(files, find)
-    }
+    private suspend fun importAudio(uri: Uri, find: BookFinder) =
+        keptAudio(uri)?.let { importAudio(listOf(it), find) }
 
     suspend fun downloadAudio(
         files: List<AudioFile>,
@@ -830,15 +830,10 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
             val book = state.audiobooks[work] ?: return@change state
             val heard = book.copy(track = track, millis = millis)
             val read = state.progress[work]?.listenedTo(heard)
+            val progress = read?.let { state.progress + (work to it) } ?: state.progress
             state.copy(
                 audiobooks = state.audiobooks + (work to heard),
-                progress = if (read ==
-                    null
-                ) {
-                    state.progress
-                } else {
-                    state.progress + (work to read)
-                },
+                progress = progress,
             )
         }
 
@@ -1162,9 +1157,8 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
         }
         unshared.forEach { name ->
             val type = "application/octet-stream"
-            val created =
-                createDocument(resolver, parent, type, "$SHARED_COVER_PREFIX$name")
-                    ?: return@forEach
+            val title = "$SHARED_COVER_PREFIX$name"
+            val created = createDocument(resolver, parent, type, title) ?: return@forEach
             context.writeTo(created) { output ->
                 bookFile(name).inputStream().use { it.copyTo(output) }
             }
@@ -1339,7 +1333,7 @@ internal fun LibraryState.merge(imported: Backup) = copy(
 
 internal fun ReadingState.merge(imported: Backup) = copy(
     progress = imported.progress.filterValues { BOOK_FILE.matches(it.file) } + progress,
-    activity = maxPerDay(imported.activity, activity),
+    activity = maxPerKey(imported.activity, activity),
     bookmarks = joined(bookmarks, imported.bookmarks) {
         Triple(it.section, it.offset, it.page)
     },
@@ -1388,7 +1382,7 @@ private fun restoredSettings(imported: Settings, current: Settings) = imported.c
 )
 
 internal fun LibraryState.synced(peer: Backup): LibraryState {
-    val removed = latest(removed, peer.removed)
+    val removed = maxPerKey(removed, peer.removed)
     val kept = newestPerWork(entries + peer.entries)
         .filter { it.updated > (removed[it.work] ?: 0) }
     return copy(
@@ -1406,15 +1400,12 @@ internal fun ReadingState.synced(peer: Backup): ReadingState {
     val peerProgress = peer.progress.filterValues { BOOK_FILE.matches(it.file) }
     return copy(
         progress = taken(progress, peerProgress),
-        activity = maxPerDay(peer.activity, activity),
+        activity = maxPerKey(peer.activity, activity),
         bookmarks = taken(bookmarks, peer.bookmarks),
         highlights = taken(highlights, peer.highlights),
-        edited = latest(edited, peer.edited),
+        edited = maxPerKey(edited, peer.edited),
     )
 }
-
-private fun latest(first: Map<Int, Long>, second: Map<Int, Long>) =
-    (first.keys + second.keys).associateWith { maxOf(first[it] ?: 0, second[it] ?: 0) }
 
 private fun Int.moved(alias: (Int) -> Int?) = alias(this) ?: this
 
@@ -1444,8 +1435,3 @@ private fun <T> Map<Int, List<T>>.moved(alias: (Int) -> Int?) = entries
 
 private fun newestPerWork(entries: List<Saved>) =
     entries.groupBy { it.work }.map { (_, saved) -> saved.maxBy { it.updated } }
-
-private fun maxPerDay(imported: Map<String, Int>, current: Map<String, Int>) =
-    (imported.keys + current.keys).associateWith {
-        maxOf(imported[it] ?: 0, current[it] ?: 0)
-    }

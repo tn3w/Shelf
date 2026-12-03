@@ -2,10 +2,10 @@ package dev.tn3w.shelf
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Process
 import androidx.annotation.StringRes
+import androidx.core.net.toUri
 import dev.tn3w.shelf.data.Progress
 import dev.tn3w.shelf.data.Settings
 import kotlinx.coroutines.Dispatchers
@@ -98,10 +98,10 @@ object Feedback {
             .putExtra(Intent.EXTRA_EMAIL, arrayOf(ADDRESS))
             .putExtra(Intent.EXTRA_SUBJECT, subject)
             .putExtra(Intent.EXTRA_TEXT, body)
-            .apply { selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")) }
+            .apply { selector = Intent(Intent.ACTION_SENDTO, "mailto:".toUri()) }
 
         runCatching { context.startActivity(email) }.onFailure {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ISSUES_URL)))
+            context.startActivity(Intent(Intent.ACTION_VIEW, ISSUES_URL.toUri()))
         }
     }
 
@@ -124,9 +124,9 @@ object Feedback {
     }
 
     private fun collectLog(context: Context): String {
-        val crash = recentCrash(crashFile(context))?.let {
-            "Last crash:\n$it\n\n"
-        }.orEmpty()
+        val crash = recentCrash(crashFile(context))
+            ?.let { "Last crash:\n$it\n\n" }
+            .orEmpty()
         val pid = "--pid=${Process.myPid()}"
         val filters = listOf("$TRAIL_TAG:I") + NOISY_TAGS.map { "$it:S" } + "*:W"
         val command =

@@ -61,7 +61,7 @@ internal fun natureTree(cover: CoverCanvas): Typeset = with(cover) {
     val paper = hsv(random.range(0.08f, 0.12f), random.range(0.06f, 0.14f), 0.95f)
     val hues = random.pick(SEASONS)
     val bark = hsv(0.07f, 0.45f, 0.30f)
-    canvas.drawRect(0f, 0f, width, height, fillPaint(paper))
+    canvas.drawColor(paper)
 
     val centerX = width * random.range(0.44f, 0.56f)
     val crown = height * random.range(0.58f, 0.62f)
@@ -110,8 +110,8 @@ internal fun childrenRainbow(cover: CoverCanvas): Typeset = with(cover) {
     val band = width * 0.045f
     var radius = width * 0.42f
     for (hue in RAINBOW) {
-        val arc = RectF(centerX - radius, base - radius, centerX + radius, base + radius)
-        canvas.drawArc(arc, 180f, 180f, false, strokePaint(hsv(hue, 0.6f, 1f), band))
+        val paint = strokePaint(hsv(hue, 0.6f, 1f), band)
+        canvas.drawArc(oval(centerX, base, radius), 180f, 180f, false, paint)
         radius -= band
     }
     canvas.drawRect(
@@ -167,22 +167,18 @@ internal fun historyTemple(cover: CoverCanvas): Typeset = with(cover) {
         capital - unit(0.025f),
         paint,
     )
-    val pediment = Path()
-    pediment.moveTo(left - unit(0.08f), capital - unit(0.08f))
-    pediment.lineTo(right + unit(0.08f), capital - unit(0.08f))
-    pediment.lineTo(width / 2f, capital - unit(0.20f))
-    pediment.close()
+    val pediment = polygon(
+        left - unit(0.08f) to capital - unit(0.08f),
+        right + unit(0.08f) to capital - unit(0.08f),
+        width / 2f to capital - unit(0.20f),
+    )
     canvas.drawPath(pediment, paint)
 
     Typeset(ink = stone, upper = true)
 }
 
 internal fun spiritualLotus(cover: CoverCanvas): Typeset = with(cover) {
-    val water = hsv(
-        random.range(0.48f, 0.58f),
-        random.range(0.45f, 0.65f),
-        random.range(0.20f, 0.30f),
-    )
+    val water = random.color(0.48f..0.58f, 0.45f..0.65f, 0.20f..0.30f)
     val petal = hsv(random.pick(listOf(0.95f, 0.92f, 0.12f, 0.0f)), 0.35f, 0.98f)
     val gold = hsv(0.12f, 0.55f, 0.95f)
     canvas.drawColor(water)
@@ -228,11 +224,7 @@ private fun lotusPetal(
 }
 
 internal fun poetryRain(cover: CoverCanvas): Typeset = with(cover) {
-    val dusk = hsv(
-        random.range(0.55f, 0.68f),
-        random.range(0.20f, 0.40f),
-        random.range(0.30f, 0.45f),
-    )
+    val dusk = random.color(0.55f..0.68f, 0.20f..0.40f, 0.30f..0.45f)
     val pale = hsv(0.6f, 0.08f, 0.95f)
     val umbrella = hsv(random.pick(listOf(0.0f, 0.12f, 0.95f)), 0.8f, 0.9f)
     canvas.drawColor(shade(dusk, 0.7f))
@@ -247,12 +239,7 @@ internal fun poetryRain(cover: CoverCanvas): Typeset = with(cover) {
     val umbrellaY = height * random.range(0.60f, 0.64f)
     val span = width * 0.13f
     canvas.drawArc(
-        RectF(
-            umbrellaX - span,
-            umbrellaY - span * 0.8f,
-            umbrellaX + span,
-            umbrellaY + span * 0.8f,
-        ),
+        oval(umbrellaX, umbrellaY, span, span * 0.8f),
         180f,
         180f,
         true,

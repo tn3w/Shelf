@@ -197,9 +197,6 @@ private fun openedFile(intent: Intent): Uri? = when (intent.action) {
     else -> null
 }
 
-private fun ComponentActivity.transparentBars(style: SystemBarStyle) =
-    enableEdgeToEdge(style, style)
-
 class MainViewModel(app: ShelfApp) : ShelfViewModel(app) {
     val settings = library.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val openedWork = app.openedWork
@@ -272,9 +269,10 @@ class MainActivity : ComponentActivity() {
             val current = settings ?: return@setContent
             val dark = isDark(current)
             LaunchedEffect(dark) {
-                transparentBars(
-                    SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
-                )
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) {
+                    dark
+                }
+                transparentBars(style)
             }
             CompositionLocalProvider(LocalSettings provides current) {
                 ShelfTheme(current) {
@@ -290,6 +288,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun transparentBars(style: SystemBarStyle) = enableEdgeToEdge(style, style)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         open(intent)
@@ -304,8 +304,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        (application as ShelfApp).importFromFolder()
-        (application as ShelfApp).syncFromFolder()
+        with(application as ShelfApp) {
+            importFromFolder()
+            syncFromFolder()
+        }
     }
 
     override fun onStop() {
@@ -322,16 +324,22 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private suspend fun MainViewModel.show(
+    work: Int,
+    navigator: Navigator,
+    origin: String,
+    listen: Boolean = false,
+) {
+    if (hasText(work)) return navigator.reader(work, listen)
+    navigator.bookPage(work, origin)
+}
+
 @Composable
 private fun OpenFile(viewModel: MainViewModel, navigator: Navigator) {
     val opened by viewModel.openedWork.collectAsStateWithLifecycle()
     LaunchedEffect(opened) {
         val work = opened ?: return@LaunchedEffect
-        if (viewModel.hasText(work)) {
-            navigator.reader(work)
-        } else {
-            navigator.bookPage(work, "opened")
-        }
+        viewModel.show(work, navigator, "opened")
         viewModel.consumeOpenedWork()
     }
 }
@@ -406,13 +414,7 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
     val scope = rememberCoroutineScope()
     fun openPlaying() {
         val work = playing?.work ?: return
-        scope.launch {
-            if (viewModel.hasText(work)) {
-                navigator.reader(work, listen = true)
-            } else {
-                navigator.bookPage(work, "playing")
-            }
-        }
+        scope.launch { viewModel.show(work, navigator, "playing", listen = true) }
     }
     LaunchedEffect(viewModel.playerRequested, playing?.work) {
         if (!viewModel.playerRequested) return@LaunchedEffect
@@ -473,13 +475,8 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
         }
         if (rail) {
             if (!listening) return@Box
-            return@Box Box(
-                Modifier.align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .then(measured)
-                    .padding(bottom = 12.dp)
-                    .floatingBar(),
-            ) { player() }
+            FloatingBar(measured, Modifier.align(Alignment.BottomCenter), player)
+            return@Box
         }
         AnimatedVisibility(
             !hidden,
@@ -487,7 +484,9 @@ private fun ShelfNavigation(settings: Settings, viewModel: MainViewModel) {
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
         ) {
-            Dock(selected, ::open, player.takeIf { listening }, measured)
+            FloatingBar(measured) {
+                DockTabs(selected, ::open, player.takeIf { listening })
+            }
         }
     }
 }
@@ -503,24 +502,22 @@ private fun tabColors(selected: Boolean): Pair<Tint, Tint> {
 }
 
 @Composable
-private fun Modifier.floatingBar(): Modifier {
-    val lift = if (Look.colors.plain) 0.dp else 16.dp
-    return shadow(lift, DockShape).surface(DockShape).blockTouches().padding(5.dp)
-}
-
-/** The floating bar that carries the four places of the app and what is playing. */
-@Composable
-private fun Dock(
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    player: (@Composable () -> Unit)?,
+private fun FloatingBar(
     measured: Modifier,
-) = Box(
-    Modifier.navigationBarsPadding()
-        .then(measured)
-        .padding(bottom = 12.dp)
-        .floatingBar(),
-) { DockTabs(selected, onSelect, player) }
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val lift = if (Look.colors.plain) 0.dp else 16.dp
+    Box(
+        modifier.navigationBarsPadding()
+            .then(measured)
+            .padding(bottom = 12.dp)
+            .shadow(lift, DockShape)
+            .surface(DockShape)
+            .blockTouches()
+            .padding(5.dp),
+    ) { content() }
+}
 
 @Composable
 private fun DockTabs(

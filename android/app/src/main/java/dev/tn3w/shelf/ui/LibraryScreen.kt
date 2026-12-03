@@ -28,46 +28,37 @@ import dev.tn3w.shelf.R
 import dev.tn3w.shelf.ShelfApp
 import dev.tn3w.shelf.data.*
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.*
 
 private val ListColumnWidth = 360.dp
 
 class LibraryViewModel(app: ShelfApp) : ShelfViewModel(app) {
-    val tagsByWork = combine(loaded.filterNotNull(), library.saved) { current, saved ->
+    private val savedInCatalogue = combine(loaded.filterNotNull(), library.saved, ::Pair)
+    val tagsByWork = savedInCatalogue.map { (current, saved) ->
         saved.associate { it.work to current.catalogue.facts(it.work)?.tags?.toList() }
     }.asState()
     val catalogueTags = catalogueState { catalogue.tags }
-    val languagesByWork = combine(loaded.filterNotNull(), library.saved) {
-            current,
-            saved,
-        ->
+    val languagesByWork = savedInCatalogue.map { (current, saved) ->
         saved.associate { entry ->
             val catalogue = current.catalogueOf(entry.work)?.language.orEmpty()
             entry.work to entry.language.ifEmpty { catalogue }
         }
     }.asState()
 
-    fun importFile(uri: Uri) {
+    fun importFile(uri: Uri) =
         detached { app.open(library.importFile(uri, app::findInCatalogue)) }
-    }
 
-    fun renameList(from: String, to: String?) {
-        detached { library.renameList(from, to) }
-    }
+    fun renameList(from: String, to: String?) = detached { library.renameList(from, to) }
 
-    fun toggleList(works: List<Int>, name: String) {
+    fun toggleList(works: List<Int>, name: String) =
         detached { library.toggleList(works, name) }
-    }
 
     suspend fun findInCatalogue(title: String, author: String) =
         withContext(Dispatchers.Default) { app.findInCatalogue(title, author) }
 
-    fun addOwn(book: Book, shelf: Shelf, image: Uri?) {
-        detached {
-            val cover = image?.let { library.saveCover(book.work, it) } ?: 0
-            library.place(book.copy(cover = cover), shelf)
-        }
+    fun addOwn(book: Book, shelf: Shelf, image: Uri?) = detached {
+        val cover = image?.let { library.saveCover(book.work, it) } ?: 0
+        library.place(book.copy(cover = cover), shelf)
     }
 }
 
@@ -92,9 +83,7 @@ fun LibraryScreen(navigator: Navigator) {
     val readableOnly = readable.orEmpty().takeIf { onlyReadable }
     var language by rememberSaveable { mutableStateOf<String?>(null) }
     val languagesByWork by viewModel.languagesByWork.collectAsStateWithLifecycle()
-    val languages = languagesByWork?.values.orEmpty()
-        .filter(String::isNotEmpty)
-        .distinct()
+    val languages = languagesByWork?.values.orEmpty().filter(String::isNotEmpty)
     val lists = saved.orEmpty().bookLists()
     val tagsByWork by viewModel.tagsByWork.collectAsStateWithLifecycle()
     val catalogueTags by viewModel.catalogueTags.collectAsStateWithLifecycle()
@@ -114,17 +103,16 @@ fun LibraryScreen(navigator: Navigator) {
             languageOf = { languagesByWork?.get(it.work).orEmpty() },
         ) { tagsByWork?.get(it).orEmpty() }
         ?.sorted(sort)
-    val picker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
-        uri?.let(viewModel::importFile)
+    val picker = rememberLauncherForActivityResult(OpenDocument()) {
+        it?.let(viewModel::importFile)
     }
+    val import = { picker.launch(arrayOf("*/*")) }
     var addingOwn by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var options by rememberSaveable { mutableStateOf(false) }
     var addingToList by rememberSaveable { mutableStateOf(false) }
     val selection = rememberSelection()
     val empty = saved.isNullOrEmpty()
-
-    fun change(update: (Settings) -> Settings) = viewModel.updateSettings(update)
 
     Column(Modifier.padding(top = statusBarHeight())) {
         SelectableTitle(
@@ -160,7 +148,7 @@ fun LibraryScreen(navigator: Navigator) {
             onlyReadable || language != null
         val showLists = lists.isNotEmpty() && !filtering
         if (empty && shown != null) {
-            EmptyLibrary(navigator::explore) { picker.launch(arrayOf("*/*")) }
+            EmptyLibrary(navigator::explore, import)
         } else if (shown?.isEmpty() == true) {
             val text = stringResource(R.string.no_results)
             EmptyState(Icons.Rounded.CollectionsBookmark, text)
@@ -187,7 +175,7 @@ fun LibraryScreen(navigator: Navigator) {
         AddBooksSheet(
             onDismiss = { adding = false },
             onOnline = navigator::onlineLibraries,
-            onImport = { picker.launch(arrayOf("*/*")) },
+            onImport = import,
             onOwn = { addingOwn = true },
         )
     }
@@ -203,17 +191,16 @@ fun LibraryScreen(navigator: Navigator) {
     if (!options) return
     LibraryOptions(
         sort = sort,
-        onSort = { chosen -> change { it.copy(librarySort = chosen) } },
+        onSort = { chosen -> viewModel.updateSettings { it.copy(librarySort = chosen) } },
         genres = genres,
         tag = tag,
         onTag = { chosen -> tag = chosen.takeIf { it != tag } },
         languages = (languages + listOfNotNull(language)).distinct()
-            .takeIf { it.size > 1 }
-            .orEmpty(),
+            .takeIf { it.size > 1 }.orEmpty(),
         language = language,
         onLanguage = { chosen -> language = chosen.takeIf { it != language } },
         list = listView,
-        onList = { chosen -> change { it.copy(libraryList = chosen) } },
+        onList = { chosen -> viewModel.updateSettings { it.copy(libraryList = chosen) } },
         onDismiss = { options = false },
     )
 }
@@ -333,10 +320,7 @@ fun OwnBookSheet(query: String, navigator: Navigator, onDismiss: () -> Unit) {
     var match by remember { mutableStateOf<Book?>(null) }
     var useMatch by rememberSaveable { mutableStateOf(true) }
     val found = match?.takeIf { useMatch }
-    val words = KeyboardOptions(
-        capitalization = KeyboardCapitalization.Words,
-        imeAction = ImeAction.Next,
-    )
+    val words = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Next)
     LaunchedEffect(placeholder) {
         delay(300)
         preview = placeholder
@@ -349,9 +333,10 @@ fun OwnBookSheet(query: String, navigator: Navigator, onDismiss: () -> Unit) {
 
     fun add() {
         if (book.title.isEmpty()) return
-        when (found) {
-            null -> viewModel.addOwn(book, shelf, image)
-            else -> viewModel.place(found, shelf)
+        if (found == null) {
+            viewModel.addOwn(book, shelf, image)
+        } else {
+            viewModel.place(found, shelf)
         }
         onDismiss()
         navigator.book(found ?: book, "own")
@@ -359,11 +344,8 @@ fun OwnBookSheet(query: String, navigator: Navigator, onDismiss: () -> Unit) {
 
     Sheet(onDismiss, stringResource(R.string.own_book)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (found != null) {
-                BookCover(found, 112.dp, lift = 10.dp)
-            } else {
-                OwnCover(preview, title, author, image) { image = it }
-            }
+            if (found != null) return@Box BookCover(found, 112.dp, lift = 10.dp)
+            OwnCover(preview, title, author, image) { image = it }
         }
         Field(
             title, { title = it }, Modifier.focusRequester(titleFocus),
@@ -390,12 +372,11 @@ private fun EmptyLibrary(onExplore: () -> Unit, onImport: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val line = PillKind.Line
         val text = stringResource(R.string.library_empty)
         EmptyState(Icons.Rounded.CollectionsBookmark, text)
-        val explore = stringResource(R.string.browse_explore)
-        Pill(explore, kind = PillKind.Line, onClick = onExplore)
-        val importFile = stringResource(R.string.import_book)
-        Pill(importFile, kind = PillKind.Line, onClick = onImport)
+        Pill(stringResource(R.string.browse_explore), kind = line, onClick = onExplore)
+        Pill(stringResource(R.string.import_book), kind = line, onClick = onImport)
     }
 }
 

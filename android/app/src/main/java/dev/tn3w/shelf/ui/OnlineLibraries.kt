@@ -76,18 +76,14 @@ class CatalogViewModel(app: ShelfApp, private val id: String, private val url: S
 
     private fun client() = saved()?.let(catalogs::client)
 
-    fun authorization(link: String?) = link?.toHttpHost()?.let {
-        client()?.authorization(it)
-    }
+    fun authorization(link: String?) =
+        link?.toHttpHost()?.let { client()?.authorization(it) }
 
     fun load() {
         val client = client() ?: return
         val shown = _feed.value
-        val target = if (shown == null) {
-            url.ifEmpty { saved()?.url.orEmpty() }
-        } else {
-            shown.next
-        }
+        val first = url.ifEmpty { saved()?.url.orEmpty() }
+        val target = if (shown == null) first else shown.next
         if (target == null || _loading.value) return
         _loading.value = true
         _error.value = null
@@ -159,19 +155,14 @@ class CatalogViewModel(app: ShelfApp, private val id: String, private val url: S
         fun report(progress: Float) =
             _files.update { it + (key to Download.Running(progress)) }
         viewModelScope.launch {
-            val work = transfer(::report) { onProgress ->
-                runSuspendCatching { fetch(onProgress) }
-            }
-            work.exceptionOrNull()?.takeIf {
-                it is LoginNeeded
-            }?.let { _error.value = it }
-            val done = work.getOrNull() != null
-            if (done) {
-                report(1f)
-                delay(DOWNLOAD_SETTLE_MILLIS)
-            }
-            _files.update { if (done) it - key else it + (key to Download.Failed) }
-            work.getOrNull()?.let(app::open)
+            val work = transfer(::report) { runSuspendCatching { fetch(it) } }
+            (work.exceptionOrNull() as? LoginNeeded)?.let { _error.value = it }
+            val opened = work.getOrNull()
+                ?: return@launch _files.update { it + (key to Download.Failed) }
+            report(1f)
+            delay(DOWNLOAD_SETTLE_MILLIS)
+            _files.update { it - key }
+            app.open(opened)
         }
     }
 
@@ -211,10 +202,7 @@ fun CatalogRows(
     val catalogs by shelfViewModel().catalogs.all.collectAsStateWithLifecycle()
     catalogs.forEach { catalog ->
         val on = catalog.id in settings.providers
-        fun toggle(value: Boolean) = update {
-            val others = it.providers - catalog.id
-            it.copy(providers = if (value) others + catalog.id else others)
-        }
+        fun toggle(value: Boolean) = update { it.withProvider(catalog.id, value) }
         SettingRow(
             catalog.name,
             catalogSummary(catalog),
@@ -270,12 +258,9 @@ fun CatalogDialog(
     fun save() {
         val draft = initial.copy(name = name.trim(), url = url.trim(), server = server)
         val others = initial.logins - draft.host
-        val credentials = Login(username.trim(), password).takeIf {
-            username.isNotBlank()
-        }
-        val kept = login?.takeIf {
-            it.token.isNotEmpty() && it.username == username.trim()
-        }
+        val user = username.trim()
+        val credentials = Login(user, password).takeIf { user.isNotEmpty() }
+        val kept = login?.takeIf { it.token.isNotEmpty() && it.username == user }
         val logins =
             others + listOfNotNull((kept ?: credentials)?.let { draft.host to it })
         onSave(draft.copy(logins = logins))
@@ -292,23 +277,16 @@ fun CatalogDialog(
             Server.Opds -> R.string.online_library_url
             Server.Audiobookshelf -> R.string.online_library_server_url
         }
-        Input(
-            address,
-            url,
-            KeyboardType.Uri,
-            error = R.string.online_library_url_invalid.takeIf {
-                url.isNotBlank() && !validUrl
-            },
-        ) { url = it }
+        val invalid =
+            R.string.online_library_url_invalid.takeIf { url.isNotBlank() && !validUrl }
+        Input(address, url, KeyboardType.Uri, invalid) { url = it }
         Input(R.string.online_library_username, username) { username = it }
         Input(R.string.online_library_password, password, KeyboardType.Password) {
             password = it
         }
         if (cleartext) {
-            Hint(
-                stringResource(R.string.online_library_cleartext),
-                color = Look.colors.danger,
-            )
+            val warning = stringResource(R.string.online_library_cleartext)
+            Hint(warning, color = Look.colors.danger)
         }
         SheetButtons {
             val quiet = if (isNew) R.string.cancel else R.string.remove
@@ -498,10 +476,10 @@ private fun EntryRow(
             }
         },
     ) {
-        val icon = if (!entry.isBook) {
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight
-        } else {
+        val icon = if (entry.isBook) {
             Icons.Rounded.Download
+        } else {
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight
         }
         Icon(icon, null, tint = faint)
     }
@@ -544,13 +522,8 @@ private fun EntrySheet(entry: Entry, viewModel: CatalogViewModel, onDismiss: () 
 
 @Composable
 private fun AudioRows(entry: Entry, download: Download?, viewModel: CatalogViewModel) {
-    val length =
-        duration(
-            entry.tracks.sumOf {
-                it.millis
-            } / 1000,
-            LocalConfiguration.current.locales[0],
-        )
+    val seconds = entry.tracks.sumOf { it.millis } / 1000
+    val length = duration(seconds, LocalConfiguration.current.locales[0])
     val accent = Look.colors.accent
     val stream = stringResource(R.string.online_library_stream)
     SettingRow(stream, length, onClick = { viewModel.stream(entry) }) {
@@ -560,15 +533,7 @@ private fun AudioRows(entry: Entry, download: Download?, viewModel: CatalogViewM
     val summary = if (failed) stringResource(R.string.free_books_failed) else length
     val save = stringResource(R.string.online_library_download_audio)
     SettingRow(save, summary, onClick = { viewModel.downloadAudio(entry) }) {
-        when (download) {
-            is Download.Running -> DownloadProgress(download.progress)
-
-            else -> Icon(
-                if (failed) Icons.Rounded.ErrorOutline else Icons.Rounded.Download,
-                save,
-                tint = accent,
-            )
-        }
+        DownloadState(download, save)
     }
 }
 
@@ -578,22 +543,18 @@ private fun FileRow(file: Acquisition, download: Download?, onClick: () -> Unit)
     val size = file.bytes.takeIf { it > 0 }?.let { bytes(it) }
     val details = listOfNotNull(file.format.uppercase(), size).joinToString(" · ")
     val summary = if (failed) stringResource(R.string.free_books_failed) else details
-    SettingRow(
-        file.label.ifEmpty {
-            file.format.uppercase()
-        },
-        summary, onClick = onClick,
-    ) {
-        when (download) {
-            is Download.Running -> DownloadProgress(download.progress)
-
-            else -> Icon(
-                if (failed) Icons.Rounded.ErrorOutline else Icons.Rounded.Download,
-                stringResource(R.string.download_item, file.format.uppercase()),
-                tint = Look.colors.accent,
-            )
-        }
+    val format = file.format.uppercase()
+    SettingRow(file.label.ifEmpty { format }, summary, onClick = onClick) {
+        DownloadState(download, stringResource(R.string.download_item, format))
     }
+}
+
+@Composable
+private fun DownloadState(download: Download?, description: String) {
+    if (download is Download.Running) return DownloadProgress(download.progress)
+    val failed = download is Download.Failed
+    val icon = if (failed) Icons.Rounded.ErrorOutline else Icons.Rounded.Download
+    Icon(icon, description, tint = Look.colors.accent)
 }
 
 @Composable

@@ -3,9 +3,15 @@ package dev.tn3w.shelf.data
 import android.content.Context
 import androidx.annotation.StringRes
 import dev.tn3w.shelf.R
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.sync.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.FileInputStream
@@ -108,7 +114,6 @@ enum class PackState(@StringRes val label: Int) {
 
 data class PackInfo(val pack: String, val state: PackState, val bytes: Long)
 
-/** Time a finished download stays full so its progress animation reaches 100 %. */
 const val DOWNLOAD_SETTLE_MILLIS = 600L
 
 sealed interface Download {
@@ -142,8 +147,7 @@ private fun parseName(name: String): LocalFile? {
 }
 
 internal val ManifestEntry.isValid
-    get() = parseName("$id.bin")?.let { it.language == language && it.pack == pack } ==
-        true
+    get() = parseName("$id.bin")?.takeIf { it.language == language }?.pack == pack
 
 internal fun Manifest.withValidEntries() = copy(segments = segments.filter { it.isValid })
 
@@ -312,10 +316,11 @@ class Packs(private val context: Context) {
 
                 missing > 0 -> PackInfo(pack, PackState.Update, missing)
 
-                else -> {
-                    val size = files.filter { it.pack in parts }.sumOf(::sizeOf)
-                    PackInfo(pack, PackState.Installed, size)
-                }
+                else -> PackInfo(
+                    pack,
+                    PackState.Installed,
+                    files.filter { it.pack in parts }.sumOf(::sizeOf),
+                )
             }
         }
     }

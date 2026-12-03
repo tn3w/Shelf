@@ -6,7 +6,6 @@ import android.net.Uri
 import dev.tn3w.shelf.data.Audiobook
 import dev.tn3w.shelf.data.Sleep
 import dev.tn3w.shelf.data.StreamCache
-import dev.tn3w.shelf.data.fadeVolume
 import dev.tn3w.shelf.data.heardSeconds
 import dev.tn3w.shelf.data.httpChunks
 import dev.tn3w.shelf.data.pagesHeard
@@ -201,13 +200,13 @@ class AudiobookPlayer(app: ShelfApp) : Playback(app) {
         current.update { it.copy(skipSilence = enabled) }
         val uncached = source?.let { it.isStreamed && it.cache == null } == true
         if (enabled && uncached) load(book.track, position()) else scanSilences()
-        app.scope.launch { app.library.updateSettings { it.copy(skipSilence = enabled) } }
+        saveSettings { it.copy(skipSilence = enabled) }
     }
 
     fun setBoost(enabled: Boolean) {
         current.update { it.copy(boost = enabled) }
         boost()
-        app.scope.launch { app.library.updateSettings { it.copy(volumeBoost = enabled) } }
+        saveSettings { it.copy(volumeBoost = enabled) }
     }
 
     private fun releasePlayer() {
@@ -233,8 +232,6 @@ class AudiobookPlayer(app: ShelfApp) : Playback(app) {
             countHeard(heardSeconds(before, book.second))
             val ended = book.chapterAt(book.second) != chapter
             if (ended && current.value.sleep == Sleep.ChapterEnd) return finish()
-            val sleeping = current.value.sleep is Sleep.After
-            val volume = if (sleeping) fadeVolume(sleepLeftMillis) else 1f
             player?.setVolume(volume, volume)
             if (++seconds % SAVE_EVERY_SECONDS == 0) save()
         }
@@ -311,7 +308,7 @@ class AudiobookPlayer(app: ShelfApp) : Playback(app) {
             media.playbackParams = media.playbackParams.setSpeed(rate)
         }
         moved()
-        app.scope.launch { app.library.updateSettings { it.copy(speechRate = rate) } }
+        saveSettings { it.copy(speechRate = rate) }
     }
 
     fun addBookmark(note: String) {

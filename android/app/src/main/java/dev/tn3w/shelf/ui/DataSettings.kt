@@ -30,12 +30,23 @@ fun DataSettings() {
     SettingsGroup(stringResource(R.string.backup), stringResource(R.string.backup_hint)) {
         BackupRows()
     }
+    val viewModel = settingsViewModel()
+    val settings = loadedSettings()
     SettingsGroup(
         stringResource(R.string.auto_backup), stringResource(R.string.auto_backup_hint),
-    ) { AutomaticBackupRow() }
+    ) {
+        val folder = settings?.backupFolder ?: return@SettingsGroup
+        FolderRow(R.string.auto_backup_folder, folder, viewModel::chooseBackupFolder)
+    }
     SettingsGroup(
         stringResource(R.string.watch_folder), stringResource(R.string.watch_folder_hint),
-    ) { WatchFolderRow() }
+    ) {
+        val folder = settings?.watchFolder ?: return@SettingsGroup
+        FolderRow(R.string.watch_folder_row, folder, viewModel::chooseWatchFolder)
+        if (folder.isEmpty()) return@SettingsGroup
+        val scan = stringResource(R.string.scan_folder_now)
+        SettingRow(scan, onClick = viewModel::scanWatchFolder)
+    }
     SettingsGroup(stringResource(R.string.import_export)) {
         CsvImportRow()
         ExportRow()
@@ -99,43 +110,12 @@ private fun BackupRows() {
 }
 
 @Composable
-private fun AutomaticBackupRow() {
-    val viewModel = settingsViewModel()
-    val settings = loadedSettings() ?: return
-    FolderRow(
-        R.string.auto_backup_folder,
-        settings.backupFolder,
-        viewModel::chooseBackupFolder,
-    )
-}
-
-@Composable
-private fun WatchFolderRow() {
-    val viewModel = settingsViewModel()
-    val settings = loadedSettings() ?: return
-    FolderRow(
-        R.string.watch_folder_row,
-        settings.watchFolder,
-        viewModel::chooseWatchFolder,
-    )
-    if (settings.watchFolder.isEmpty()) return
-    SettingRow(
-        stringResource(R.string.scan_folder_now),
-        onClick = { viewModel.scanWatchFolder() },
-    )
-}
-
-@Composable
 private fun FolderRow(@StringRes title: Int, folder: String, choose: (Uri?) -> Unit) {
-    val picker = rememberLauncherForActivityResult(OpenDocumentTree()) { uri ->
-        uri?.let(choose)
-    }
-    val summary = folder.ifEmpty { null }?.let(::folderName)
-        ?: stringResource(R.string.off)
+    val picker = rememberLauncherForActivityResult(OpenDocumentTree()) { it?.let(choose) }
+    val off = stringResource(R.string.off)
+    val summary = if (folder.isEmpty()) off else folderName(folder)
     SettingRow(stringResource(title), summary, onClick = { picker.launch(null) }) {
-        Toggle(folder.isNotEmpty(), { on ->
-            if (on) picker.launch(null) else choose(null)
-        })
+        Toggle(folder.isNotEmpty(), { if (it) picker.launch(null) else choose(null) })
     }
 }
 
@@ -158,8 +138,7 @@ private fun <I> FileRow(
     val viewModel = settingsViewModel()
     val (_, status) = actionStatus(action)
     val launcher = rememberLauncherForActivityResult(contract) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        viewModel.runFileAction(action, success, failure) { work(uri) }
+        uri?.let { viewModel.runFileAction(action, success, failure) { work(it) } }
     }
     ActionRow(title, icon, status) { launcher.launch(input) }
 }
@@ -170,8 +149,8 @@ private fun CsvImportRow() {
     val progress by viewModel.csvProgress.collectAsStateWithLifecycle()
     val report by viewModel.csvReport.collectAsStateWithLifecycle()
     val (_, csvStatus) = actionStatus(SettingsAction.CsvImport)
-    val import = rememberLauncherForActivityResult(OpenDocument()) { uri ->
-        uri?.let(viewModel::importCsv)
+    val import = rememberLauncherForActivityResult(OpenDocument()) {
+        it?.let(viewModel::importCsv)
     }
     val importStatus =
         progress?.let { stringResource(R.string.csv_progress, (it * 100).toInt()) }
@@ -202,10 +181,8 @@ private fun CsvExportRow() {
 private fun CsvReportDialog(report: CsvReport, onDismiss: () -> Unit) {
     val found = report.total - report.missing.size
     Sheet(onDismiss, stringResource(R.string.csv_imported)) {
-        Text(
-            stringResource(R.string.csv_found, found, report.total),
-            style = Look.type.body,
-        )
+        val summary = stringResource(R.string.csv_found, found, report.total)
+        Text(summary, style = Look.type.body)
         if (report.missing.isNotEmpty()) {
             Eyebrow(stringResource(R.string.csv_missing), Modifier.padding(top = 6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

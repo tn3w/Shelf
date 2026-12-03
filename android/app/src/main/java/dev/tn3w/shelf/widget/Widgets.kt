@@ -66,8 +66,7 @@ class StreakWidget : ShelfAppWidget(books = 0, width = 0) {
         val habit = state.habit ?: return Empty(R.string.widget_no_goal)
         val size = LocalSize.current
         val inner = size.height - Pad * 2
-        val background = GlanceTheme.colors.widgetBackground
-        Box(frame(openApp()).background(background).padding(Pad)) {
+        Box(panel()) {
             if (size.height < 130.dp) {
                 Row(
                     GlanceModifier.fillMaxSize(),
@@ -110,7 +109,7 @@ class ShelfWidget : ShelfAppWidget(books = 8, width = 200) {
         val bookHeight = size.height - Pad * 2 - 22.dp - 6.dp - Thin - 6.dp
         val bookWidth = bookHeight * ratio(state.books.first())
         val fits = ((size.width - Pad * 2) / bookWidth).toInt().coerceAtLeast(1)
-        Column(frame(openApp()).background(colors.widgetBackground).padding(Pad)) {
+        Column(panel()) {
             Row(
                 GlanceModifier.fillMaxWidth().height(22.dp).padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -156,6 +155,10 @@ private fun frame(action: Action) = GlanceModifier.fillMaxSize()
     .clickable(action)
 
 @Composable
+private fun panel() =
+    frame(openApp()).background(GlanceTheme.colors.widgetBackground).padding(Pad)
+
+@Composable
 private fun openBook(work: Int): Action {
     val intent = Intent(LocalContext.current, MainActivity::class.java)
         .setAction(OPEN_BOOK)
@@ -170,14 +173,10 @@ private fun openApp() =
 
 @Composable
 private fun Empty(message: Int = R.string.widget_empty) {
-    val colors = GlanceTheme.colors
-    Box(
-        frame(openApp()).background(colors.widgetBackground).padding(Pad),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(panel(), contentAlignment = Alignment.Center) {
         Text(
             LocalContext.current.getString(message),
-            style = TextStyle(colors.onSurfaceVariant, 13.sp),
+            style = TextStyle(GlanceTheme.colors.onSurfaceVariant, 13.sp),
             maxLines = 3,
         )
     }
@@ -236,7 +235,6 @@ private fun PlayButton(accent: Int) = Box(
     contentAlignment = Alignment.Center,
 ) { PlayIcon(ColorProvider(Color(textOn(accent))), 26.dp) }
 
-/** The cover filling the widget, fading into its own colour beside the title. */
 @Composable
 private fun Poster(book: WidgetBook) {
     val size = LocalSize.current
@@ -305,20 +303,16 @@ private fun CompactDetails(book: WidgetBook, width: Dp, accent: Int) {
 }
 
 @Composable
-private fun Flame(habit: Habit, size: Dp) = Image(
-    ImageProvider(R.drawable.widget_flame),
-    null,
-    GlanceModifier.size(size),
-    colorFilter = ColorFilter.tint(
-        if (habit.done ||
-            habit.streak > 0
-        ) {
-            ColorProvider(Flame)
-        } else {
-            GlanceTheme.colors.outline
-        },
-    ),
-)
+private fun Flame(habit: Habit, size: Dp) {
+    val lit = habit.done || habit.streak > 0
+    val color = if (lit) ColorProvider(Flame) else GlanceTheme.colors.outline
+    Image(
+        ImageProvider(R.drawable.widget_flame),
+        null,
+        GlanceModifier.size(size),
+        colorFilter = ColorFilter.tint(color),
+    )
+}
 
 @Composable
 private fun habitMessage(habit: Habit): String {

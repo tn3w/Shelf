@@ -235,7 +235,7 @@ class NarrationService : MediaBrowserService() {
             .setMediaId(saved.work.toString())
             .setTitle(saved.title)
             .setSubtitle(saved.author)
-            .setIconUri(runCatching { coverUri(saved) }.getOrNull())
+            .setIconUri(runCatching { share(saved.work, cover(saved)) }.getOrNull())
             .build()
         return MediaItem(description, MediaItem.FLAG_PLAYABLE)
     }
@@ -244,8 +244,6 @@ class NarrationService : MediaBrowserService() {
         val settings = app.library.settings.first()
         return coverOf(app, saved.toBook(), settings, COVER_WIDTH)
     }
-
-    private suspend fun coverUri(saved: Saved) = share(saved.work, cover(saved))
 
     private suspend fun share(work: Int, bitmap: Bitmap): Uri {
         val file = cacheDir.resolve("shared/car/$work.jpg")
@@ -260,12 +258,14 @@ class NarrationService : MediaBrowserService() {
 
     private suspend fun artOf(work: Int): Bitmap? {
         if (art.first == work) return art.second
-        val saved = app.library.saved.first().find { it.work == work }
-        val cover = saved?.let { runCatching { cover(it) }.getOrNull() }
+        val cover = savedBook(work)?.let { runCatching { cover(it) }.getOrNull() }
         artUri = cover?.let { runCatching { share(work, it) }.getOrNull() }
         art = work to cover
         return cover
     }
+
+    private suspend fun savedBook(work: Int) =
+        app.library.saved.first().find { it.work == work }
 
     private fun seek(millis: Long) {
         if (playback is AudiobookPlayer) playback.seek((millis / 1000).toInt())
@@ -292,7 +292,7 @@ class NarrationService : MediaBrowserService() {
     }
 
     private fun listen(work: Int) = app.scope.launch(Dispatchers.Main) {
-        val saved = app.library.saved.first().find { it.work == work } ?: return@launch
+        val saved = savedBook(work) ?: return@launch
         if (!play(saved)) fail(R.string.no_text)
     }
 

@@ -647,20 +647,19 @@ private class HtmlReader(
     private fun flush(block: Element) {
         val (content, styles, linked) = take()
         if (content.isEmpty()) return
-        val level = HEADING.matchEntire(block.tagName().lowercase())
-            ?.groupValues
-            ?.get(1)
-            ?.toInt() ?: 0
+        val heading = HEADING.matchEntire(block.tagName().lowercase())
+        val level = heading?.groupValues?.get(1)?.toInt() ?: 0
         val centered = level > 0 || isCentered(block)
         blocks += Block(content, level, centered, styles, notes = linked)
     }
 
     private fun take(): Triple<String, List<Span>, List<Note>> {
         val trimmed = text.trimEnd().toString()
-        val kept = spans.filter { it.start < trimmed.length }
-            .map { it.copy(end = minOf(it.end, trimmed.length)) }
-        val linked = notes.filter { it.start < trimmed.length }
-            .map { it.copy(end = minOf(it.end, trimmed.length)) }
+        val length = trimmed.length
+        val kept = spans.filter { it.start < length }
+            .map { it.copy(end = minOf(it.end, length)) }
+        val linked = notes.filter { it.start < length }
+            .map { it.copy(end = minOf(it.end, length)) }
         text.clear()
         spans.clear()
         notes.clear()
@@ -853,7 +852,7 @@ private fun docxLevel(paragraph: Element, styles: Map<String, Int>): Int {
 }
 
 private fun Element.isSwitchedOn(tag: String) =
-    selectFirst("w|rPr > $tag")?.attr("w:val")?.let { it !in SWITCHED_OFF } ?: false
+    selectFirst("w|rPr > $tag")?.attr("w:val")?.let { it !in SWITCHED_OFF } == true
 
 private fun readDocx(book: ZipBook): TextDocument {
     val document = checkNotNull(book.xml("word/document.xml"))

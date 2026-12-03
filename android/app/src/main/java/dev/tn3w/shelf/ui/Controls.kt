@@ -92,7 +92,6 @@ private class PressNode(private val source: InteractionSource) :
 
 fun Modifier.blockTouches() = pointerInput(Unit) {}
 
-/** A filled shape in [color]; outlined so it also reads on paper-white and e-ink. */
 @Composable
 fun Modifier.surface(
     shape: Shape = Corners.card,
@@ -178,7 +177,6 @@ fun Pill(
     }
 }
 
-/** A small rounded label: a filter when [selected] is used, a link otherwise. */
 @Composable
 fun Tag(
     text: String,
@@ -287,15 +285,12 @@ private fun <T> SegmentRow(
     onSelect: (T) -> Unit,
 ) {
     val colors = Look.colors
+    val edge = if (colors.plain) colors.line else Color.Transparent
     Row(
         Modifier.fillMaxWidth()
             .clip(CircleShape)
             .background(colors.sunken)
-            .border(
-                1.dp,
-                if (colors.plain) colors.line else Color.Transparent,
-                CircleShape,
-            )
+            .border(1.dp, edge, CircleShape)
             .padding(3.dp)
             .selectableGroup(),
     ) {
@@ -354,6 +349,8 @@ fun Field(
     val base = if (mono) code else Look.type.body
     val style = base.copy(color = colors.ink)
     val single = lines.last == 1
+    val actions = onDone?.let { KeyboardActions { it() } } ?: KeyboardActions.Default
+    val hidden = if (secret) PasswordVisualTransformation() else VisualTransformation.None
     val centered = Alignment.CenterVertically
     val edge = when {
         invalid -> colors.danger
@@ -371,13 +368,8 @@ fun Field(
             maxLines = lines.last,
             cursorBrush = SolidColor(colors.accent),
             keyboardOptions = keyboard,
-            keyboardActions = onDone?.let { KeyboardActions { it() } }
-                ?: KeyboardActions.Default,
-            visualTransformation = if (secret) {
-                PasswordVisualTransformation()
-            } else {
-                VisualTransformation.None
-            },
+            keyboardActions = actions,
+            visualTransformation = hidden,
         ) { inner ->
             Row(
                 Modifier.fillMaxWidth()
@@ -405,12 +397,8 @@ fun Field(
             }
         }
         error?.let {
-            Text(
-                it,
-                Modifier.padding(start = 4.dp),
-                colors.danger,
-                style = Look.type.note,
-            )
+            val padding = Modifier.padding(start = 4.dp)
+            Text(it, padding, colors.danger, style = Look.type.note)
         }
     }
 }
@@ -490,7 +478,6 @@ private fun spin(): Float {
     return turn
 }
 
-/** A thin progress line; moving on its own while [progress] is unknown. */
 @Composable
 fun Meter(
     progress: Float?,

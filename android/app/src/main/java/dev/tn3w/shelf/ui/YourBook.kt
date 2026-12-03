@@ -128,12 +128,10 @@ private fun FormatChips(entry: Saved, onFormat: () -> Unit, onLogPage: () -> Uni
     val format = entry.format?.label ?: R.string.add_format
     Tag(stringResource(format), icon = Icons.Rounded.Book, onClick = onFormat)
     if (entry.format != BookFormat.Paper || entry.shelf != Shelf.Reading) return
-    val page = entry.page.takeIf {
-        it > 0
-    }?.let { stringResource(R.string.page_number, it) }
-    Tag(page ?: stringResource(R.string.log_page), icon = Icons.Rounded.Bookmark) {
-        onLogPage()
-    }
+    val page = entry.page.takeIf { it > 0 }
+        ?.let { stringResource(R.string.page_number, it) }
+        ?: stringResource(R.string.log_page)
+    Tag(page, icon = Icons.Rounded.Bookmark, onClick = onLogPage)
 }
 
 @Composable
@@ -193,9 +191,8 @@ private fun YourChips(
         }
         val list = R.string.edit_lists.takeIf { entry.lists.isNotEmpty() }
             ?: R.string.add_to_list
-        Tag(stringResource(list), icon = Icons.AutoMirrored.Rounded.PlaylistAdd) {
-            onAddList()
-        }
+        val add = Icons.AutoMirrored.Rounded.PlaylistAdd
+        Tag(stringResource(list), icon = add, onClick = onAddList)
     }
 }
 
@@ -221,12 +218,8 @@ private fun WrittenText(writing: Writing, saved: Saved, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Eyebrow(stringResource(writing.title))
-        Text(
-            writing.of(saved),
-            style = Look.type.body,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
+        val text = writing.of(saved)
+        Text(text, style = Look.type.body, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 

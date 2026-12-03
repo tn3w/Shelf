@@ -35,23 +35,21 @@ private fun installerOf(context: Context): String? {
     }
 }
 
-private fun isNewer(version: String) =
-    releaseOrder.compare(version, BuildConfig.VERSION_NAME) > 0
-
 class ReleaseChanged : IOException("release changed or withdrawn")
 
 object Updater {
     fun supported(context: Context) =
         BuildConfig.UPDATER && !isStoreInstaller(installerOf(context))
 
-    suspend fun latest(): Release? = withContext(Dispatchers.IO) {
+    private suspend fun latest(): Release? = withContext(Dispatchers.IO) {
         val release = json.decodeFromString<Release>(fetchText(LATEST_RELEASE))
         val names = release.assets.map { it.name }
         val usable = release.tag.startsWith("v") && APK_NAME in names
-        release.takeIf { usable && isNewer(it.version) }
+        release.takeIf { usable && isAvailable(it) }
     }
 
-    fun isAvailable(release: Release) = isNewer(release.version)
+    fun isAvailable(release: Release) =
+        releaseOrder.compare(release.version, BuildConfig.VERSION_NAME) > 0
 
     suspend fun check(app: ShelfApp) = latest().also { found ->
         app.library.updateSettings { it.copy(availableUpdate = found) }

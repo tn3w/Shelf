@@ -7,7 +7,9 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import dev.tn3w.shelf.data.Settings
 import dev.tn3w.shelf.data.Sleep
+import dev.tn3w.shelf.data.fadeVolume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -80,7 +82,11 @@ abstract class Playback(protected val app: ShelfApp) {
         }
     }
 
-    protected val sleepLeftMillis get() = sleepEndsAt - SystemClock.elapsedRealtime()
+    private val sleepLeftMillis get() = sleepEndsAt - SystemClock.elapsedRealtime()
+
+    protected val volume
+        get() = fadeVolume(sleepLeftMillis).takeIf { current.value.sleep is Sleep.After }
+            ?: 1f
 
     abstract fun play()
 
@@ -137,6 +143,9 @@ abstract class Playback(protected val app: ShelfApp) {
             stop()
         }
     }
+
+    protected fun saveSettings(change: (Settings) -> Settings) =
+        app.scope.launch { app.library.updateSettings(change) }
 
     protected fun release() {
         sleepJob?.cancel()

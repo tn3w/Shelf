@@ -24,11 +24,8 @@ private fun AppIcon(size: Int) {
             .background(colorResource(R.color.launcher_background), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            painterResource(R.drawable.ic_launcher_foreground),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-        )
+        val foreground = painterResource(R.drawable.ic_launcher_foreground)
+        Image(foreground, null, Modifier.fillMaxSize())
     }
 }
 
@@ -110,10 +107,8 @@ fun OnboardingScreen() {
         }
         Rule()
         if (offline) {
-            Pill(
-                stringResource(R.string.start_offline),
-                Modifier.fillMaxWidth().padding(ScreenPadding),
-            ) { finish() }
+            val wide = Modifier.fillMaxWidth().padding(ScreenPadding)
+            Pill(stringResource(R.string.start_offline), wide) { finish() }
             return@Column
         }
         OnboardingActions(
@@ -161,8 +156,8 @@ private fun ExtraPacks(
         shown.sumOf { it.bytes }.takeIf { it > 0 }?.let { bytes(it) },
     )
     val title = stringResource(R.string.choose_packs)
-    val count = chosen.size
-    PickSheetRow(title, summary.joinToString(" · "), count, chosen.sumOf { it.bytes }) {
+    val total = chosen.sumOf { it.bytes }
+    PickSheetRow(title, summary.joinToString(" · "), chosen.size, total) {
         if (packs == null) return@PickSheetRow LoadingBar()
         extras.forEach { info ->
             val name = stringResource(PACKS.getValue(info.pack))
@@ -241,12 +236,8 @@ private fun OnboardingActions(
         }
         if (pending.isEmpty() && voiceBytes == 0L) {
             val next = stringResource(R.string.next)
-            return@Row Pill(
-                next,
-                Modifier.weight(1f),
-                enabled = canSkip,
-                onClick = onSkip,
-            )
+            val wide = Modifier.weight(1f)
+            return@Row Pill(next, wide, enabled = canSkip, onClick = onSkip)
         }
         val size = available.filter { it.pack in pending }.sumOf { it.bytes } + voiceBytes
         val label = stringResource(R.string.continue_size, bytes(size))
@@ -261,16 +252,12 @@ private fun CoreRow(info: PackInfo?, download: Download?) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(PACKS.getValue("core")),
-                Modifier.weight(1f),
-                style = Look.type.subhead,
-            )
-            Hint(if (info != null && info.bytes > 0) bytes(info.bytes) else "–")
+            val name = stringResource(PACKS.getValue("core"))
+            Text(name, Modifier.weight(1f), style = Look.type.subhead)
+            Hint(info?.let { packSize(it) } ?: "–")
         }
         if (download is Download.Running) {
-            val progress by animateFloatAsState(download.progress)
-            Meter(progress)
+            Meter(animateFloatAsState(download.progress).value)
         }
         if (download is Download.Failed) {
             Hint(stringResource(R.string.pack_failed), color = Look.colors.danger)

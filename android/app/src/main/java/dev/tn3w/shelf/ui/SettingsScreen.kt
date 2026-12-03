@@ -108,16 +108,9 @@ class SettingsViewModel(app: ShelfApp) : ShelfViewModel(app) {
     private val _actions = MutableStateFlow<Map<SettingsAction, ActionStatus>>(emptyMap())
     val actions = _actions.asStateFlow()
     val packRevision = app.packs.revision
-    val hiddenBooks = combine(library.dismissed, loaded.filterNotNull()) {
-            works,
-            current,
-        ->
-        works.mapNotNull(current::book)
-    }.asState()
-
-    fun unhide(works: Set<Int>) {
-        detached { library.undismiss(works) }
-    }
+    val hiddenBooks = loaded.filterNotNull()
+        .combine(library.dismissed) { current, works -> works.mapNotNull(current::book) }
+        .asState()
     private val _release = MutableStateFlow<Release?>(null)
     val release = _release.asStateFlow()
     private val _completeLanguage = MutableStateFlow<String?>(null)
@@ -126,6 +119,8 @@ class SettingsViewModel(app: ShelfApp) : ShelfViewModel(app) {
     val csvProgress = _csvProgress.asStateFlow()
     private val _csvReport = MutableStateFlow<CsvReport?>(null)
     val csvReport = _csvReport.asStateFlow()
+
+    fun unhide(works: Set<Int>) = detached { library.undismiss(works) }
 
     private fun runAction(action: SettingsAction, work: suspend () -> Int?) {
         if (_actions.value[action]?.busy == true) return
@@ -169,9 +164,8 @@ class SettingsViewModel(app: ShelfApp) : ShelfViewModel(app) {
 
     fun setCharacterVoices(enabled: Boolean) = app.narrator.setCharacterVoices(enabled)
 
-    fun removePacks(language: String, pack: String? = null) {
+    fun removePacks(language: String, pack: String? = null) =
         app.removePacks(language, pack)
-    }
 
     suspend fun packs(language: String) = withContext(Dispatchers.IO) {
         app.packs.packs(language)
@@ -190,9 +184,7 @@ class SettingsViewModel(app: ShelfApp) : ShelfViewModel(app) {
         if (available == null) checkUpdate() else _release.value = available
     }
 
-    fun dismissUpdate() {
-        _release.value = null
-    }
+    fun dismissUpdate() = _release.update { null }
 
     private fun checkUpdate() = runAction(SettingsAction.UpdateCheck) {
         runSuspendCatching { Updater.check(app) }.fold(
@@ -278,9 +270,7 @@ class SettingsViewModel(app: ShelfApp) : ShelfViewModel(app) {
         R.string.backup_failed.takeIf { report == null }
     }
 
-    fun dismissCsvReport() {
-        _csvReport.value = null
-    }
+    fun dismissCsvReport() = _csvReport.update { null }
 }
 
 @Composable
@@ -368,9 +358,8 @@ private fun FeedbackSheet(
             color = Look.colors.soft,
             style = Look.type.note,
         )
-        Field(title, {
-            title = it.take(100)
-        }, hint = stringResource(R.string.feedback_title))
+        val titleHint = stringResource(R.string.feedback_title)
+        Field(title, { title = it.take(100) }, hint = titleHint)
         Field(message, { message = it }, hint = stringResource(kind.hint), lines = 4..8)
         SwitchRow(R.string.attach_logs, R.string.attach_logs_hint, logs) { logs = it }
         SheetButtons {
@@ -397,11 +386,8 @@ private fun GeneralSettings(navigator: Navigator) {
     SettingsGroup(stringResource(R.string.language)) {
         AppLanguageChoice()
         val book = nativeName(viewModel.bookLanguage(settings))
-        val summary = if (settings.language.isEmpty()) {
-            stringResource(R.string.language_auto_named, book)
-        } else {
-            book
-        }
+        val auto = stringResource(R.string.language_auto_named, book)
+        val summary = if (settings.language.isEmpty()) auto else book
         LinkRow(stringResource(R.string.catalogue_language), summary) {
             navigator.settings(SettingsPage.Catalogue)
         }
@@ -664,7 +650,6 @@ private fun CoverChoice(settings: Settings, update: SettingsUpdate, enabled: Boo
     )
 }
 
-/** Edits a web address that falls back to [default] when reset. */
 @Composable
 fun AddressSheet(
     @StringRes title: Int,
@@ -830,11 +815,9 @@ fun LanguageChips(
         ?: stringResource(R.string.language_auto)
     val resolved = autoLanguage.takeIf { selected.isEmpty() }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val main = { option: String ->
-        val pinned = option.isEmpty() || option == selected || option in installed
-        pinned || option in MAIN_LANGUAGES
+    val collapsed = options.filter {
+        it.isEmpty() || it == selected || it in installed || it in MAIN_LANGUAGES
     }
-    val collapsed = options.filter(main)
     val rest = (options - collapsed.toSet()).sortedBy { nativeName(it).lowercase() }
     val shown = if (expanded) collapsed + rest else collapsed
     FlowRow(
@@ -889,8 +872,7 @@ private fun AboutRows(navigator: Navigator) {
     val available = settings.availableUpdate?.takeIf(Updater::isAvailable)
     val version =
         stringResource(R.string.version, BuildConfig.VERSION_NAME, BuildConfig.FLAVOR)
-    val found = available?.let { updateSummary(it) }
-    val summary = listOfNotNull(version, found ?: status)
+    val summary = listOfNotNull(version, available?.let { updateSummary(it) } ?: status)
 
     if (Updater.supported(context) && !settings.isOffline(context)) {
         ActionRow(

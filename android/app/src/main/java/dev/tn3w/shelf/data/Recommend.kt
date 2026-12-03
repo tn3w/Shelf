@@ -51,7 +51,6 @@ private const val COVERAGE_WEIGHT = 0.7
 private const val YOUNGER_PENALTY = 0.4
 private const val OLDER_PENALTY = 0.15
 
-/** Retrieval: posting lists of the taste's strongest tags, then a popularity prior. */
 private const val TASTE_TAGS = 6
 private const val CANDIDATES = 400
 private const val PRIOR_POPULARITY = 0.3
@@ -62,7 +61,6 @@ private const val SPARSE_CANDIDATES = 1000
 private const val SPARSE_SHARE = 0.5
 private const val SPARSE_ERA_WEIGHT = 0.6
 
-/** Ranking weights. */
 private const val SIMILARITY_WEIGHT = 0.60
 private const val ERA_WEIGHT = 0.15
 private const val QUALITY_WEIGHT = 0.35
@@ -71,7 +69,6 @@ private const val ERA_SCALE = 25.0
 private const val ERA_UNKNOWN = 0.4
 private const val FOREIGN_PENALTY = 0.35
 
-/** Description text: pool-local TF-IDF cosine against the seed's descriptions. */
 private const val TEXT_WEIGHT = 0.8
 private const val TEXT_DEPTH = 100
 private const val MIN_TEXT_DEPTH = 30
@@ -81,12 +78,10 @@ private const val TEXT_WORD = 4
 private const val TEXT_SEEDS = 6
 private const val TEXT_CACHE = 2048
 
-/** Diversity re-ranking. */
 private const val POOL_FACTOR = 5
 private const val AUTHOR_DECAY = 0.55
 private const val CLUSTER_DECAY = 0.85
 
-/** Library weighting. */
 private const val RECENCY_HALF_LIFE = 5.0
 private const val RECENCY_FLOOR = 0.3
 private const val REPEAT_BOOST = 0.5
@@ -115,9 +110,6 @@ private class Source(
 
 private class Cluster(val sources: List<Source>) {
     val weight = sources.sumOf { it.weight }
-    val vector = blend(sources)
-    val audience = sources.sumOf { it.weight * it.audience } / weight
-    val fiction = sources.filter { it.fiction }.sumOf { it.weight } >= weight / 2
     val books = sources.map { it.book }
     val readBooks = sources.filter { it.read }.map { it.book }
 }
@@ -132,7 +124,6 @@ private class Profile(
     val dislikes: Dislikes,
 )
 
-/** Books rated one or two stars: their tags and authors count against candidates. */
 private class Dislikes(
     val vector: Vector = emptyMap(),
     val authors: Set<Int> = emptySet(),
@@ -140,7 +131,6 @@ private class Dislikes(
     val isEmpty get() = vector.isEmpty() && authors.isEmpty()
 }
 
-/** What a seed asks for: a tag profile, an era, an audience and favoured authors. */
 private class Taste(
     val vector: Vector,
     val year: Double,
@@ -152,18 +142,15 @@ private class Taste(
     val works: Map<Int, Double> = emptyMap(),
     val dislikes: Dislikes = Dislikes(),
 ) {
-    /** Mostly broad tags even after enrichment: lean on era and quality instead. */
     var sparse = false
 }
 
-/** What a seed rules out. */
 private class Bounds(
     val works: Set<Int> = emptySet(),
     val titles: Set<String> = emptySet(),
     val series: Set<String> = emptySet(),
     val authors: Set<Int> = emptySet(),
     val seedAuthorLimit: Int = 1,
-    /** Seed authors and the distinctive words of their seed titles and series. */
     val kin: Map<Int, Set<String>> = emptyMap(),
     val groups: Boolean = false,
 )
@@ -171,7 +158,6 @@ private class Bounds(
 private const val KIN_WORD = 4
 private val COMMON_WORDS by lazy { STOPWORDS.values.flatten().toSet() }
 
-/** Distinctive words of a series name or title, with elided articles split off. */
 private fun kinWords(name: String) = tokenize(name.replace('\'', ' ').replace('’', ' '))
     .filter { it.length >= KIN_WORD && it !in COMMON_WORDS && !it.all(Char::isDigit) }
 
@@ -259,10 +245,6 @@ private val STOPWORDS = mapOf(
     "pt" to setOf("um", "uma", "dos", "das", "com", "em", "pelo", "pela"),
 )
 
-/**
- * Whether a title reads as the catalogue's language. Works are shared between language
- * catalogues and a work without a local edition keeps its original, often English, title.
- */
 internal fun isLocalTitle(title: String, language: String): Boolean {
     if (language == "ko") return title.any { it in '\uac00'..'\ud7a3' }
     val lower = title.lowercase()
@@ -273,12 +255,10 @@ internal fun isLocalTitle(title: String, language: String): Boolean {
     return foreign.none { stopwords -> words.any(stopwords::contains) }
 }
 
-/** Star rating pulled towards a prior mean, so few ratings count for little. */
 internal fun smoothedRating(popularity: Popularity) =
     (RATING_PRIOR * RATING_PRIOR_MEAN + popularity.rating * popularity.ratings) /
         (RATING_PRIOR + popularity.ratings)
 
-/** Reader count on a log scale blended with a Bayesian-smoothed rating, in [0, 1]. */
 internal fun qualityOf(popularity: Popularity): Double {
     val readers = min(1.0, ln(1.0 + popularity.readers) / ln(1.0 + READERS_REFERENCE))
     val rating =
@@ -313,11 +293,6 @@ private fun overlap(left: Vector, right: Vector): Double {
     return shared / (left.norm() * right.norm())
 }
 
-/**
- * Seeded recommendations over one language catalogue. [resolve] finds works the catalogue
- * lacks, such as library entries saved under another language, so they still shape the
- * profile; results always come from [catalogue].
- */
 class Recommender(
     private val catalogue: Catalogue,
     private val resolve: (Int) -> Book? = { null },
@@ -371,10 +346,6 @@ class Recommender(
         return Source(book, vector, weight, audienceOf(slugs), isFiction(slugs), read)
     }
 
-    /**
-     * Library sources, most recent first. Weight falls with recency rank, rises with the
-     * star rating and with repeated entries for the same work.
-     */
     private fun librarySources(entries: List<Saved>): List<Source> = entries
         .filter { it.rating !in 1..DISLIKED_STARS }
         .groupBy { it.work }
@@ -420,7 +391,6 @@ class Recommender(
         return Dislikes(if (sources.isEmpty()) emptyMap() else blend(sources), authors)
     }
 
-    /** Authors that recur in the library, scaled so the most read one is 1. */
     private fun authorAffinity(sources: List<Source>): Map<Int, Double> {
         val weights = sources
             .flatMap { source -> source.book.authors.take(1).map { it.number to source } }
@@ -460,7 +430,6 @@ class Recommender(
         catalogue.firstAuthorNumber(it) == author.number
     }
 
-    /** A seed with too few specific tags borrows them from its author's best works. */
     private fun enriched(sources: List<Source>): List<Source> {
         if (sources.any { specificTags(it.vector) >= SPARSE_TAGS }) return sources
         val own = sources.map { it.book.work }.toSet()
@@ -513,17 +482,6 @@ class Recommender(
         ).also { taste -> taste.sparse = specificShare(taste.vector) < SPARSE_SHARE }
     }
 
-    private fun tasteOf(
-        cluster: Cluster,
-        authors: Map<Int, Double>,
-        dislikes: Dislikes = Dislikes(),
-    ) = tasteOf(cluster.sources, authors, dislikes = dislikes)
-
-    /**
-     * Candidate retrieval: accumulate the taste's weight over the posting lists of its
-     * strongest tags, so a work matching several rare tags outranks a bestseller that
-     * matches one. Popularity only breaks near ties.
-     */
     private fun retrieve(taste: Taste, extra: Collection<Int>, size: Int): Set<Int> {
         val ranked = taste.vector.entries.sortedByDescending { it.value }
         val specific = ranked.filter { slug[it.key] !in FORM_TAGS }
@@ -561,7 +519,6 @@ class Recommender(
         return heap.map { catalogue.workAt(it.second) }.toSet() + extra
     }
 
-    /** Per-work accumulator for [retrieve], kept zeroed between calls. */
     private val sums by lazy { FloatArray(catalogue.indexed) }
 
     private fun score(taste: Taste, work: Int, group: Int = 0): Scored? {
@@ -622,7 +579,6 @@ class Recommender(
         ) = size > TEXT_CACHE
     }
 
-    /** Description words of a work with their counts, minus its authors' names. */
     private fun textOf(work: Int, book: Book? = null): Map<String, Int> =
         synchronized(texts) {
             texts.getOrPut(work) {
@@ -640,13 +596,6 @@ class Recommender(
             }
         }
 
-    /**
-     * Refines the head of a ranking with what needs the full record: titles in another
-     * language count for less, and description similarity is added. Text term weights
-     * come from the head itself, so words every candidate shares (genre boilerplate)
-     * count for little and names, places and themes the seed shares with a few count
-     * for much.
-     */
     private fun refine(
         taste: Taste,
         scored: List<Scored>,
@@ -694,7 +643,6 @@ class Recommender(
     private fun localness(book: Book) =
         if (isLocalTitle(book.title, catalogue.language)) 1.0 else FOREIGN_PENALTY
 
-    /** How strongly a candidate resembles what the reader rated low, in [0, 1). */
     private fun aversionTo(dislikes: Dislikes, vector: Vector, work: Int): Double {
         if (dislikes.isEmpty) return 0.0
         val tags =
@@ -717,11 +665,6 @@ class Recommender(
             it !in library && it !in hidden && catalogue.locate(it) != null
         }
 
-    /**
-     * Greedy diversity re-ranking over a sliding window of the ranking, widened when
-     * blocks empty it: one book per series (its first unread volume), no second edition
-     * of a title, and each further book by an author or a cluster counts for less.
-     */
     private fun diversify(
         scored: List<Scored>,
         bounds: Bounds,
@@ -814,7 +757,6 @@ class Recommender(
     private fun sequelWords(book: Book, series: String?) =
         kinWords(book.title) + series?.let(::kinWords).orEmpty()
 
-    /** Per author, the words that mark a sequel or spin-off of these books. */
     private fun kinOf(books: List<Book>): Map<Int, Set<String>> = books
         .flatMap { book ->
             val words = kinWords(mainTitle(book.title)) +
@@ -830,7 +772,6 @@ class Recommender(
     private fun titlesOf(books: Iterable<Book>) =
         books.flatMap { listOfNotNull(titleKey(it).key, originalKey(it)) }.toSet()
 
-    /** The original-language title with its author: separate works that are one book. */
     private fun originalKey(book: Book): String? {
         if (book.alternate.isEmpty()) return null
         val title = tokenize(mainTitle(book.alternate)).joinToString(" ")
@@ -839,10 +780,12 @@ class Recommender(
 
     private fun similarToBooks(
         seeds: List<Book>,
-        bounds: Bounds,
-        limit: Int,
+        series: Set<String>,
         seedAuthors: Set<Int>,
+        limit: Int,
     ): List<Recommendation> {
+        val works = seeds.map { it.work }.toSet()
+        val bounds = Bounds(works, titlesOf(seeds), series, kin = kinOf(seeds))
         val sources = seeds.mapNotNull { sourceOf(it, 1.0) }
         val taste = tasteOf(enriched(sources), seedAuthors = seedAuthors)
             ?: return popularRecommendations(limit, bounds)
@@ -866,37 +809,21 @@ class Recommender(
 
     fun recommend(seed: RecommendSeed, limit: Int = 12): List<Recommendation> =
         when (seed) {
-            is RecommendSeed.Work -> {
-                val book = seed.book
-                val series = seriesNames(listOf(book.work))
-                similarToBooks(
-                    listOf(book),
-                    Bounds(
-                        setOf(book.work),
-                        titlesOf(listOf(book)),
-                        series,
-                        kin = kinOf(listOf(book)),
-                    ),
-                    limit,
-                    book.authors.take(1).map { it.number }.toSet(),
-                )
-            }
+            is RecommendSeed.Work -> similarToBooks(
+                listOf(seed.book),
+                seriesNames(listOf(seed.book.work)),
+                seed.book.authors.take(1).map { it.number }.toSet(),
+                limit,
+            )
 
             is RecommendSeed.Saga -> {
                 val members = catalogue.series(seed.book.work)?.members.orEmpty()
                 val books = catalogue.books(members.ifEmpty { listOf(seed.book.work) })
                 similarToBooks(
                     books,
-                    seriesNames(listOf(seed.book.work)).let { series ->
-                        Bounds(
-                            books.map { it.work }.toSet(),
-                            titlesOf(books),
-                            series,
-                            kin = kinOf(books),
-                        )
-                    },
-                    limit,
+                    seriesNames(listOf(seed.book.work)),
                     books.flatMap { it.authors }.map { it.number }.toSet(),
+                    limit,
                 )
             }
 
@@ -910,12 +837,7 @@ class Recommender(
                     sourceOf(book, max(MIN_SEED_WEIGHT, catalogue.score(book.work) / top))
                 }
                 val bounds = Bounds(authors = setOf(seed.author.number), groups = true)
-                val clusters = cluster(enriched(sources))
-                if (clusters.isEmpty()) {
-                    popularRecommendations(limit, bounds)
-                } else {
-                    mixed(clusters, emptyMap(), bounds, limit)
-                }
+                mixed(cluster(enriched(sources)), emptyMap(), bounds, limit)
             }
 
             is RecommendSeed.Mix -> picked(seed.books, limit)
@@ -923,7 +845,6 @@ class Recommender(
             is RecommendSeed.Library -> personal(seed.entries, seed.hidden, limit)
         }
 
-    /** Several picked books, clustered and mixed like a library, none returned. */
     private fun picked(books: List<Book>, limit: Int): List<Recommendation> {
         val bounds = Bounds(
             works = books.map { it.work }.toSet(),
@@ -933,15 +854,9 @@ class Recommender(
             groups = true,
         )
         val clusters = cluster(enriched(books.mapNotNull { sourceOf(it, 1.0) }))
-        if (clusters.isEmpty()) return popularRecommendations(limit, bounds)
         return mixed(clusters, emptyMap(), bounds, limit)
     }
 
-    /**
-     * Library seed: each taste cluster ranks its own candidates; the merged list is
-     * weighted by cluster weight (recency, rating, repetition) and re-ranked for
-     * diversity across clusters and authors.
-     */
     private fun personal(
         entries: List<Saved>,
         hidden: Set<Int>,
@@ -958,14 +873,9 @@ class Recommender(
             seedAuthorLimit = MAX_PER_AUTHOR,
             groups = true,
         )
-        if (profile.clusters.isEmpty()) return popularRecommendations(limit, bounds)
         return mixed(profile.clusters, profile.authors, bounds, limit, profile.dislikes)
     }
 
-    /**
-     * Ranks each taste cluster on its own and merges the lists, scaled by cluster weight,
-     * so a library or an author with two sides gets both, the heavier one first.
-     */
     private fun mixed(
         clusters: List<Cluster>,
         authors: Map<Int, Double>,
@@ -973,9 +883,11 @@ class Recommender(
         limit: Int,
         dislikes: Dislikes = Dislikes(),
     ): List<Recommendation> {
+        if (clusters.isEmpty()) return popularRecommendations(limit, bounds)
         val heaviest = clusters.first().weight
         val scored = clusters.take(MAX_CLUSTERS).withIndex().flatMap { (index, cluster) ->
-            val taste = tasteOf(cluster, authors, dislikes) ?: return@flatMap emptyList()
+            val taste = tasteOf(cluster.sources, authors, dislikes = dislikes)
+                ?: return@flatMap emptyList()
             val share = 0.5 + 0.5 * cluster.weight / heaviest
             val extra = authors.keys.flatMap { number ->
                 cluster.books.flatMap { it.authors }.filter { it.number == number }
@@ -1110,7 +1022,9 @@ class Recommender(
         val kin = kinOf(profile.clusters.flatMap { it.books })
         val heaviest = profile.clusters.first().weight
         for (cluster in profile.clusters) {
-            val taste = tasteOf(cluster, profile.authors, profile.dislikes) ?: continue
+            val taste =
+                tasteOf(cluster.sources, profile.authors, dislikes = profile.dislikes)
+                    ?: continue
             val picker = picker(profile, taken, kin = kin)
             val share = cluster.weight / heaviest
             val depth = max(MIN_TEXT_DEPTH, (size * ROW_POOL * share).toInt())
@@ -1130,10 +1044,6 @@ class Recommender(
         return rows
     }
 
-    /**
-     * Evaluation hook: the raw ranking for a work, blind to its author (no enrichment, no
-     * author candidates) and without diversity rules, best first.
-     */
     internal fun blindRanking(book: Book, depth: Int): List<Int> {
         val source = sourceOf(book, 1.0) ?: return emptyList()
         val taste = tasteOf(listOf(source)) ?: return emptyList()
@@ -1172,21 +1082,22 @@ class Recommender(
         val (series, single) =
             grouped.entries.partition { it.key != null && it.value.size > 1 }
         val standalone = single.flatMap { it.value }
-        val byScore = compareByDescending<Book> { catalogue.score(it.work) }
         val groups = series
             .map { (name, members) -> AuthorGroup(name, readingOrder(members)) }
             .sortedByDescending { group ->
                 group.books.maxOf { catalogue.score(it.work) }
             }
         if (standalone.isEmpty()) return groups
-        return groups + AuthorGroup(null, standalone.sortedWith(byScore))
+        return groups + AuthorGroup(
+            null,
+            standalone.sortedByDescending { catalogue.score(it.work) },
+        )
     }
 
     private fun readingOrder(books: List<Book>): List<Book> {
         val order = catalogue.series(books.first().work)?.members.orEmpty()
-        return books.sortedBy {
-            val rank = order.indexOf(it.work)
-            if (rank < 0) order.size else rank
+        return books.sortedBy { book ->
+            order.indexOf(book.work).takeIf { it >= 0 } ?: order.size
         }
     }
 
@@ -1230,10 +1141,6 @@ class Recommender(
             .toIntArray()
     }
 
-    /**
-     * Popular books carrying every wished tag and none of the excluded ones. The reader
-     * group always holds; while too few books remain, the broadest other tag is let go.
-     */
     fun wished(wish: Wish, limit: Int = 90): Wished {
         if (wish.tags.isEmpty()) return Wished(emptyList(), emptyList())
         val (readers, wanted) = wish.tags.partition { it.slug in AUDIENCE_TAGS }

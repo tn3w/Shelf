@@ -38,7 +38,6 @@ fun CatalogueSettings() {
     val viewModel = settingsViewModel()
     val (settings, update) = rememberSettings() ?: return
     val language = viewModel.bookLanguage(settings)
-    val packs = packInfos(language)
 
     SettingsGroup(stringResource(R.string.catalogue_language)) {
         LanguageChips(
@@ -49,7 +48,7 @@ fun CatalogueSettings() {
         ) { chosen -> update { it.copy(language = chosen) } }
     }
 
-    PackList(language, packs, settings.isOffline(LocalContext.current))
+    PackList(language, packInfos(language), settings.isOffline(LocalContext.current))
     HiddenBooks()
 }
 
@@ -65,12 +64,12 @@ private fun HiddenBooks() {
         LinkRow(stringResource(R.string.review_hidden), count) { open = true }
     }
     if (!open || books.isEmpty()) return
-    val showAll: @Composable () -> Unit = {
+    val unhideAll = @Composable {
         Pill(stringResource(R.string.unhide_all), kind = PillKind.Bare) {
             viewModel.unhide(books.map { it.work }.toSet())
         }
     }
-    Sheet({ open = false }, title, padded = false, action = showAll) {
+    Sheet({ open = false }, title, padded = false, action = unhideAll) {
         books.forEach { book ->
             SettingRow(book.title, book.author) {
                 val label = stringResource(R.string.show_again)
@@ -206,11 +205,9 @@ fun SourceRows(language: String, settings: Settings) {
     LinkRow(stringResource(R.string.catalogue_source), source.removePrefix("https://")) {
         editing = true
     }
-    ActionRow(
-        R.string.import_catalogue,
-        Icons.Rounded.FileOpen,
-        importStatus,
-    ) { picker.launch(arrayOf("*/*")) }
+    ActionRow(R.string.import_catalogue, Icons.Rounded.FileOpen, importStatus) {
+        picker.launch(arrayOf("*/*"))
+    }
     if (!editing) return
     AddressSheet(
         R.string.catalogue_source,

@@ -63,12 +63,10 @@ private class MobiHeader(record: ByteArray) {
     val encrypted = short(12) != 0
     val isMobi = record.size >= 24 && String(record, 16, 4, Charsets.ISO_8859_1) == "MOBI"
     private val length = if (isMobi) buffer.getInt(20) else 0
-    val charset: Charset =
-        if (field(28) == UTF8_CODE_PAGE) {
-            Charsets.UTF_8
-        } else {
-            Charset.forName("windows-1252")
-        }
+    val charset: Charset = when (field(28)) {
+        UTF8_CODE_PAGE -> Charsets.UTF_8
+        else -> Charset.forName("windows-1252")
+    }
     val version = field(36)
     val firstImage = field(108)
     val huffman = field(112)
@@ -76,9 +74,8 @@ private class MobiHeader(record: ByteArray) {
     val fdst = if (version >= 8) field(192) else NO_INDEX
     val extraFlags = if (length >= 0xE4) short(242) else 0
     val exth = if (isMobi && field(128) and 0x40 != 0) exth(16 + length) else emptyMap()
-    val fullName = runCatching {
-        String(record, field(84), field(88), charset)
-    }.getOrDefault("")
+    val fullName =
+        runCatching { String(record, field(84), field(88), charset) }.getOrDefault("")
 
     private fun short(offset: Int) = buffer.getShort(offset).toInt() and 0xFFFF
 
@@ -133,9 +130,8 @@ private fun readMobi(database: PalmDatabase): TextDocument {
     val kf8Start = first.exth[EXTH_KF8_HEADER]?.firstOrNull()
         ?.let { ByteBuffer.wrap(it).getInt(0) }
         ?.takeIf { it in 1 until database.size }
-    val kf8 = kf8Start?.let {
-        MobiHeader(database.record(it))
-    }?.takeIf { it.version >= 8 }
+    val kf8 = kf8Start?.let { MobiHeader(database.record(it)) }
+        ?.takeIf { it.version >= 8 }
     val start = if (kf8 == null) 0 else kf8Start
     val header = kf8 ?: first
     val text = text(database, start, header)
@@ -179,9 +175,8 @@ private fun mobiParts(
 }
 
 private fun decodeTitle(raw: String, charset: Charset) =
-    Jsoup.parse(String(raw.toByteArray(Charsets.ISO_8859_1), charset)).text().ifBlank {
-        null
-    }
+    Jsoup.parse(String(raw.toByteArray(Charsets.ISO_8859_1), charset)).text()
+        .ifBlank { null }
 
 private fun tableOfContents(raw: String): List<Pair<Int, String?>> {
     val reference = TOC_REFERENCE.find(raw) ?: return emptyList()

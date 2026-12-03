@@ -80,7 +80,7 @@ data class Genre(
 )
 
 internal fun parentGenres(tags: List<Tag>): List<Tag> {
-    val folded = SUBGENRES.values.flatten().toSet()
+    val folded = SUBGENRES.values.flatten()
     return tags.filter { it.slug !in folded }
 }
 
@@ -152,13 +152,9 @@ class TagViewModel(app: ShelfApp, id: Int) : ShelfViewModel(app) {
         current.recommender.popular(90, id, order, parts = parts, era = range)
     }.asState()
 
-    fun sortBy(order: TagSort) {
-        _sort.value = order
-    }
+    fun sortBy(order: TagSort) = _sort.update { order }
 
-    fun filterBy(chosen: Int?) {
-        _era.value = chosen
-    }
+    fun filterBy(chosen: Int?) = _era.update { chosen }
 
     fun download(language: String, pack: String) = app.download(language, pack)
 }
@@ -180,10 +176,8 @@ class WishViewModel(app: ShelfApp, query: String) : ShelfViewModel(app) {
         app.missingPack(catalogue.language, wishOf(query, catalogue.tags).tags)
     }
 
-    fun toggle(tag: Tag) {
-        val id = tag.id
-        _skipped.update { if (id in it) it - id else it + id }
-    }
+    fun toggle(tag: Tag) =
+        _skipped.update { if (tag.id in it) it - tag.id else it + tag.id }
 
     fun download(language: String, pack: String) = app.download(language, pack)
 }
@@ -245,7 +239,6 @@ fun ExploreScreen(navigator: Navigator) {
     }
 }
 
-/** Covers spread like a hand of cards, the first one on top in the middle. */
 @Composable
 fun CoverFan(books: List<Book>, width: Dp, modifier: Modifier = Modifier) {
     val placed = books.mapIndexed { rank, book ->
@@ -256,8 +249,7 @@ fun CoverFan(books: List<Book>, width: Dp, modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().height(width * 1.6f),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        val backToFront = placed.sortedByDescending { (spread, _) -> abs(spread) }
-        backToFront.forEach { (spread, book) ->
+        placed.sortedByDescending { abs(it.first) }.forEach { (spread, book) ->
             val step = abs(spread)
             BookCover(
                 book,
@@ -364,12 +356,8 @@ fun WishScreen(query: String, navigator: Navigator) {
             if (wished?.books?.isEmpty() == true && missingPack == null) {
                 fullWidth { EmptyState(Icons.Rounded.SearchOff, noResults) }
             }
-            val (language, pack) = missingPack?.takeIf { !offline } ?: return@BookGrid
-            fullWidth {
-                MissingPack(pack, downloads["$language-$pack"]) {
-                    viewModel.download(language, pack)
-                }
-            }
+            val missing = missingPack.takeUnless { offline }
+            missingPackFooter(missing, downloads, viewModel::download)
         })
     }
 }
@@ -388,9 +376,8 @@ private fun WishChips(
         }
         wish.excluded.forEach { tag ->
             val active = tag.id !in skipped
-            Tag(tag.label, selected = active, icon = Icons.Rounded.Block) {
-                onToggle(tag)
-            }
+            val block = Icons.Rounded.Block
+            Tag(tag.label, selected = active, icon = block) { onToggle(tag) }
         }
     }
 }
@@ -428,13 +415,20 @@ fun TagScreen(id: Int, navigator: Navigator) {
             EraChip(era, viewModel::filterBy)
         }
         BookGrid(books, "tag-$id", navigator::book, footer = {
-            val (language, pack) = missingPack?.takeIf { !offline } ?: return@BookGrid
-            fullWidth {
-                MissingPack(pack, downloads["$language-$pack"]) {
-                    viewModel.download(language, pack)
-                }
-            }
+            val missing = missingPack.takeUnless { offline }
+            missingPackFooter(missing, downloads, viewModel::download)
         })
+    }
+}
+
+private fun LazyGridScope.missingPackFooter(
+    missing: Pair<String, String>?,
+    downloads: Map<String, Download>,
+    onDownload: (String, String) -> Unit,
+) {
+    val (language, pack) = missing ?: return
+    fullWidth {
+        MissingPack(pack, downloads["$language-$pack"]) { onDownload(language, pack) }
     }
 }
 
@@ -480,12 +474,11 @@ fun SeriesScreen(work: Int, navigator: Navigator) {
                 "series-$work",
                 navigator::book,
                 header = {
-                    series?.let { (name, books) ->
-                        val count = books.size
-                        fullWidth {
-                            val summary = R.plurals.books_in_series
-                            PageHeader(name, pluralStringResource(summary, count, count))
-                        }
+                    val (name, books) = series ?: return@BookGrid
+                    val count = books.size
+                    fullWidth {
+                        val summary = R.plurals.books_in_series
+                        PageHeader(name, pluralStringResource(summary, count, count))
                     }
                 },
                 footer = {

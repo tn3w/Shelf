@@ -13,7 +13,7 @@ private const val MIN_ALPHA = 128
 private const val MIN_SATURATION = 0.18f
 private val COLOURFUL_LIGHTNESS = 0.12f..0.9f
 private const val DISTINCT_SHARE = 0.04f
-const val READABLE_CONTRAST = 4.5f
+private const val READABLE_CONTRAST = 4.5f
 private const val LIGHT_ACCENT_CONTRAST = 5.4f
 
 data class CoverTone(val primary: Int, val accent: Int)
@@ -89,8 +89,7 @@ fun luminance(color: Int) =
         0.0722f * linear(blue(color))
 
 fun contrast(first: Int, second: Int): Float {
-    val lighter = max(luminance(first), luminance(second))
-    val darker = min(luminance(first), luminance(second))
+    val (darker, lighter) = listOf(luminance(first), luminance(second)).sorted()
     return (lighter + 0.05f) / (darker + 0.05f)
 }
 
@@ -103,7 +102,6 @@ fun mix(from: Int, to: Int, share: Float): Int {
     )
 }
 
-/** [color] moved away from [background] until text in it is readable there. */
 fun readable(color: Int, background: Int, target: Float = READABLE_CONTRAST): Int {
     val tone = hslOf(color)
     val lighten = luminance(background) < 0.4f
@@ -143,7 +141,6 @@ private class Bucket {
     fun vividness() = count * (0.3f + saturation / count)
 }
 
-/** Dominant and most vivid colour of a cover, or null when it has no opaque pixels. */
 fun coverTone(pixels: IntArray): CoverTone? {
     val buckets = List(HUE_BUCKETS + 1) { Bucket() }
     for (pixel in pixels) {
@@ -165,13 +162,10 @@ fun coverTone(pixels: IntArray): CoverTone? {
     return CoverTone(primary.color(), accent.color())
 }
 
-/** Surface and accent colours that carry a cover's [tone] and stay readable. */
 fun tintOf(tone: CoverTone, dark: Boolean, black: Boolean = false): Tint {
     val primary = hslOf(tone.primary)
-    val hue = primary.hue
-    val saturation = primary.saturation
     fun surface(lightness: Float, limit: Float) =
-        hsl(hue, min(saturation, limit), lightness)
+        hsl(primary.hue, min(primary.saturation, limit), lightness)
     val paper = when {
         black -> rgb(0, 0, 0)
         dark -> surface(0.085f, 0.4f)

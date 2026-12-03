@@ -83,7 +83,6 @@ class ShelfApp :
         }
     }
 
-    // Coil type-checks the Application for this; dropping it restores its default client.
     override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)
         .memoryCache {
             MemoryCache.Builder().maxSizePercent(context, IMAGE_MEMORY).build()
@@ -187,13 +186,9 @@ class ShelfApp :
         val key = "$language-$pack"
         if (!_downloads.claim(key)) return
         downloadJobs[key] = transfer {
-            runSuspendCatching {
-                packs.download(language, pack) { progress ->
-                    _downloads.update { it + (key to Download.Running(progress)) }
-                }
-            }
+            runSuspendCatching { packs.download(language, pack) { progress(key, it) } }
                 .onSuccess {
-                    _downloads.update { it + (key to Download.Running(1f)) }
+                    progress(key, 1f)
                     delay(DOWNLOAD_SETTLE_MILLIS)
                     _downloads.update { it - key }
                     if (loaded.value?.catalogue?.language == language) reload(language)
@@ -206,11 +201,7 @@ class ShelfApp :
         val key = modelKey(model)
         if (!_downloads.claim(key)) return
         downloadJobs[key] = transfer {
-            runSuspendCatching {
-                models.download(model) { progress ->
-                    _downloads.update { it + (key to Download.Running(progress)) }
-                }
-            }
+            runSuspendCatching { models.download(model) { progress(key, it) } }
                 .onSuccess { _downloads.update { it - key } }
                 .onFailure { error ->
                     _downloads.update { it + (key to Download.Failed) }
@@ -218,6 +209,9 @@ class ShelfApp :
                 }
         }
     }
+
+    private fun progress(key: String, progress: Float) =
+        _downloads.update { it + (key to Download.Running(progress)) }
 
     fun pauseModel(model: Model) = scope.launch(Dispatchers.IO) {
         val key = modelKey(model)

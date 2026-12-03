@@ -127,7 +127,6 @@ private fun frontOf(cover: Bitmap, target: Int): Bitmap {
     return Bitmap.createScaledBitmap(front, target, target * 3 / 2, true)
 }
 
-/** The cover as a bound book: rounded, a shaded spine and a soft shadow beneath. */
 private fun bookOf(cover: Bitmap): Bitmap {
     val margin = cover.width * SHADOW_SHARE
     val result = Bitmap.createBitmap(
@@ -160,7 +159,6 @@ private fun bookOf(cover: Bitmap): Bitmap {
     return result
 }
 
-/** [cover] fading into a blur of itself, washed in the two colours of its [tint]. */
 fun poster(cover: Bitmap, width: Int, height: Int, tint: Tint): Bitmap {
     val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(result)

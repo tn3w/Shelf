@@ -2,22 +2,13 @@ package dev.tn3w.shelf.cover.art
 
 import android.graphics.Color
 import android.graphics.Path
-import android.graphics.RectF
 import dev.tn3w.shelf.cover.*
 import kotlin.math.cos
 import kotlin.math.sin
 
 internal fun historyEmblem(cover: CoverCanvas): Typeset = with(cover) {
-    val parchment = hsv(
-        random.range(0.08f, 0.11f),
-        random.range(0.18f, 0.30f),
-        random.range(0.88f, 0.95f),
-    )
-    val sepia = hsv(
-        random.range(0.06f, 0.09f),
-        random.range(0.55f, 0.70f),
-        random.range(0.30f, 0.42f),
-    )
+    val parchment = random.color(0.08f..0.11f, 0.18f..0.30f, 0.88f..0.95f)
+    val sepia = random.color(0.06f..0.09f, 0.55f..0.70f, 0.30f..0.42f)
     canvas.drawColor(parchment)
 
     val centerX = width * 0.5f
@@ -43,11 +34,7 @@ internal fun historyEmblem(cover: CoverCanvas): Typeset = with(cover) {
 }
 
 internal fun vintageBands(cover: CoverCanvas): Typeset = with(cover) {
-    val shell = hsv(
-        random.range(0.09f, 0.12f),
-        random.range(0.10f, 0.18f),
-        random.range(0.92f, 0.97f),
-    )
+    val shell = random.color(0.09f..0.12f, 0.10f..0.18f, 0.92f..0.97f)
     val band = random.pick(
         listOf(
             hsv(0.055f, 0.85f, 0.92f),
@@ -58,7 +45,7 @@ internal fun vintageBands(cover: CoverCanvas): Typeset = with(cover) {
         ),
     )
     val ink = hsv(random.range(0.05f, 0.10f), 0.25f, random.range(0.12f, 0.18f))
-    canvas.drawRect(0f, 0f, width, height, fillPaint(band))
+    canvas.drawColor(band)
 
     val panelTop = height * random.range(0.26f, 0.32f)
     val panelBottom = height * random.range(0.68f, 0.74f)
@@ -68,21 +55,9 @@ internal fun vintageBands(cover: CoverCanvas): Typeset = with(cover) {
 }
 
 internal fun adventureMap(cover: CoverCanvas): Typeset = with(cover) {
-    val paper = hsv(
-        random.range(0.09f, 0.12f),
-        random.range(0.20f, 0.32f),
-        random.range(0.86f, 0.94f),
-    )
-    val ink = hsv(
-        random.range(0.05f, 0.09f),
-        random.range(0.55f, 0.75f),
-        random.range(0.24f, 0.34f),
-    )
-    val sea = hsv(
-        random.range(0.50f, 0.56f),
-        random.range(0.30f, 0.45f),
-        random.range(0.55f, 0.70f),
-    )
+    val paper = random.color(0.09f..0.12f, 0.20f..0.32f, 0.86f..0.94f)
+    val ink = random.color(0.05f..0.09f, 0.55f..0.75f, 0.24f..0.34f)
+    val sea = random.color(0.50f..0.56f, 0.30f..0.45f, 0.55f..0.70f)
     canvas.drawColor(paper)
 
     val centerX = width * random.range(0.44f, 0.56f)
@@ -115,14 +90,10 @@ internal fun adventureMap(cover: CoverCanvas): Typeset = with(cover) {
 }
 
 internal fun poetryWash(cover: CoverCanvas): Typeset = with(cover) {
-    val paper = hsv(
-        random.range(0.05f, 0.14f),
-        random.range(0.03f, 0.10f),
-        random.range(0.94f, 0.99f),
-    )
+    val paper = random.color(0.05f..0.14f, 0.03f..0.10f, 0.94f..0.99f)
     val accent =
         hsv(random.float(), random.range(0.25f, 0.55f), random.range(0.40f, 0.70f))
-    canvas.drawRect(0f, 0f, width, height, fillPaint(paper))
+    canvas.drawColor(paper)
 
     val centerX = width * random.range(0.42f, 0.58f)
     val centerY = height * random.range(0.58f, 0.68f)
@@ -165,12 +136,7 @@ internal fun poetryWash(cover: CoverCanvas): Typeset = with(cover) {
             for (index in 0 until 4) {
                 val radius = width * (0.10f + index * 0.07f)
                 canvas.drawOval(
-                    RectF(
-                        centerX - radius,
-                        centerY - radius * 0.62f,
-                        centerX + radius,
-                        centerY + radius * 0.62f,
-                    ),
+                    oval(centerX, centerY, radius, radius * 0.62f),
                     strokePaint(alpha(accent, 0.85f), unit(0.004f)),
                 )
             }
@@ -185,11 +151,7 @@ internal fun poetryWash(cover: CoverCanvas): Typeset = with(cover) {
 
 internal fun natureContours(cover: CoverCanvas): Typeset = with(cover) {
     val hue = random.pick(listOf(0.27f, 0.32f, 0.38f, 0.14f, 0.48f))
-    val paper = hsv(
-        random.range(0.09f, 0.13f),
-        random.range(0.06f, 0.14f),
-        random.range(0.92f, 0.97f),
-    )
+    val paper = random.color(0.09f..0.13f, 0.06f..0.14f, 0.92f..0.97f)
     val deep = hsv(hue, random.range(0.50f, 0.75f), random.range(0.28f, 0.45f))
     canvas.drawColor(paper)
 
@@ -217,9 +179,7 @@ internal fun natureContours(cover: CoverCanvas): Typeset = with(cover) {
 internal fun spiritualRays(cover: CoverCanvas): Typeset = with(cover) {
     val hue = random.pick(listOf(0.62f, 0.72f, 0.06f, 0.52f))
     val deep = hsv(hue, random.range(0.55f, 0.80f), random.range(0.08f, 0.14f))
-    val gold = hsv(
-        random.range(0.09f, 0.13f), random.range(0.55f, 0.75f), random.range(0.88f, 1f),
-    )
+    val gold = random.color(0.09f..0.13f, 0.55f..0.75f, 0.88f..1f)
     canvas.drawColor(deep)
     val centerX = width * 0.5f
     val centerY = height * 0.58f
@@ -227,15 +187,11 @@ internal fun spiritualRays(cover: CoverCanvas): Typeset = with(cover) {
     val count = random.pick(listOf(12, 16, 20))
     for (index in 0 until count) {
         val angle = TAU * index / count
-        val ray = Path()
-        ray.moveTo(centerX, centerY)
-        ray.lineTo(
-            centerX + cos(angle - 0.02f) * width, centerY + sin(angle - 0.02f) * width,
+        val ray = polygon(
+            centerX to centerY,
+            centerX + cos(angle - 0.02f) * width to centerY + sin(angle - 0.02f) * width,
+            centerX + cos(angle + 0.02f) * width to centerY + sin(angle + 0.02f) * width,
         )
-        ray.lineTo(
-            centerX + cos(angle + 0.02f) * width, centerY + sin(angle + 0.02f) * width,
-        )
-        ray.close()
         canvas.drawPath(ray, fillPaint(alpha(gold, 0.25f)))
     }
     canvas.drawCircle(
@@ -299,13 +255,9 @@ internal fun biographyPortrait(cover: CoverCanvas): Typeset = with(cover) {
 }
 
 internal fun spiritualEnso(cover: CoverCanvas): Typeset = with(cover) {
-    val paper = hsv(
-        random.range(0.08f, 0.12f),
-        random.range(0.06f, 0.14f),
-        random.range(0.92f, 0.96f),
-    )
+    val paper = random.color(0.08f..0.12f, 0.06f..0.14f, 0.92f..0.96f)
     val sumi = Color.rgb(24, 22, 24)
-    canvas.drawRect(0f, 0f, width, height, fillPaint(paper))
+    canvas.drawColor(paper)
 
     val centerX = width * 0.5f
     val centerY = height * random.range(0.60f, 0.64f)
@@ -342,11 +294,7 @@ internal fun spiritualEnso(cover: CoverCanvas): Typeset = with(cover) {
 }
 
 internal fun technicalBlueprint(cover: CoverCanvas): Typeset = with(cover) {
-    val blue = hsv(
-        random.range(0.58f, 0.62f),
-        random.range(0.70f, 0.85f),
-        random.range(0.45f, 0.58f),
-    )
+    val blue = random.color(0.58f..0.62f, 0.70f..0.85f, 0.45f..0.58f)
     val chalk = Color.rgb(236, 242, 250)
     canvas.drawColor(blue)
     val grid = strokePaint(alpha(chalk, 0.12f), 1f)
@@ -366,18 +314,13 @@ internal fun technicalBlueprint(cover: CoverCanvas): Typeset = with(cover) {
     Typeset(ink = chalk, font = CoverFont.Sans, upper = true)
 }
 
-private fun gear(centerX: Float, centerY: Float, radius: Float, teeth: Int): Path {
-    val path = Path()
-    for (index in 0 until teeth * 4) {
+private fun gear(centerX: Float, centerY: Float, radius: Float, teeth: Int) = polygon(
+    List(teeth * 4) { index ->
         val angle = TAU * index / (teeth * 4)
-        val reach = if (index % 4 == 1 || index % 4 == 2) radius else radius * 0.84f
-        val x = centerX + cos(angle) * reach
-        val y = centerY + sin(angle) * reach
-        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    path.close()
-    return path
-}
+        val reach = if (index % 4 in 1..2) radius else radius * 0.84f
+        (centerX + cos(angle) * reach) to (centerY + sin(angle) * reach)
+    },
+)
 
 private val TYPE_PALETTES = listOf(
     Color.rgb(242, 236, 224) to Color.rgb(28, 26, 24),
@@ -391,7 +334,7 @@ private val TYPE_PALETTES = listOf(
 
 internal fun literaryType(cover: CoverCanvas): Typeset = with(cover) {
     val (paper, ink) = random.pick(TYPE_PALETTES)
-    canvas.drawRect(0f, 0f, width, height, fillPaint(paper))
+    canvas.drawColor(paper)
     for (y in listOf(0.30f, 0.70f)) {
         val lineY = height * y
         canvas.drawRect(

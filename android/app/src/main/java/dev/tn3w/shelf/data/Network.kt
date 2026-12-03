@@ -21,7 +21,7 @@ import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 private const val MAX_TEXT_BYTES = 16L * 1024 * 1024
-const val USER_AGENT = "Shelf (https://github.com/tn3w/Shelf)"
+private const val USER_AGENT = "Shelf (https://github.com/tn3w/Shelf)"
 val json = Json {
     ignoreUnknownKeys = true
     coerceInputValues = true

@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Build
@@ -257,6 +258,15 @@ internal class CoverRandom(seed: Long) {
     fun chance(probability: Float) = float() < probability
 
     fun sign() = if (chance(0.5f)) 1f else -1f
+
+    fun range(span: ClosedFloatingPointRange<Float>) =
+        range(span.start, span.endInclusive)
+
+    fun color(
+        hue: ClosedFloatingPointRange<Float>,
+        saturation: ClosedFloatingPointRange<Float>,
+        value: ClosedFloatingPointRange<Float>,
+    ) = hsv(range(hue), range(saturation), range(value))
 }
 
 internal fun coverSeed(work: Int, title: String, author: String): Long {
@@ -382,16 +392,23 @@ internal fun CoverCanvas.ridge(baseline: Float, rise: Float, roughness: Float): 
         random, baseline + random.range(-0.03f, 0.03f), baseline, roughness,
     )
     val step = width / (profile.size - 1)
-    val shape = Path()
-    shape.moveTo(0f, height)
-    for (index in profile.indices) {
-        val x = index * step
-        val y = (profile[index] - rise) * height
-        shape.lineTo(x, y)
-    }
-    shape.lineTo(width, height)
-    shape.close()
-    return shape
+    val outline = profile.mapIndexed { index, y -> index * step to (y - rise) * height }
+    return polygon(listOf(0f to height) + outline + (width to height))
+}
+
+internal fun oval(
+    centerX: Float,
+    centerY: Float,
+    radiusX: Float,
+    radiusY: Float = radiusX,
+) = RectF(centerX - radiusX, centerY - radiusY, centerX + radiusX, centerY + radiusY)
+
+internal fun polygon(vararg points: Pair<Float, Float>) = polygon(points.asList())
+
+internal fun polygon(points: List<Pair<Float, Float>>) = Path().apply {
+    moveTo(points[0].first, points[0].second)
+    for ((x, y) in points.drop(1)) lineTo(x, y)
+    close()
 }
 
 internal class Harmonic(val amplitude: Float, val frequency: Int, val phase: Float)
@@ -417,23 +434,16 @@ internal fun wobblyRingPath(
     harmonics: List<Harmonic>,
     points: Int = 160,
     squash: Float = 1f,
-): Path {
-    val path = Path()
-    for (index in 0..points) {
+) = polygon(
+    List(points + 1) { index ->
         val angle = TAU * index / points
-        var offset = 0f
-        for (harmonic in harmonics) {
-            offset +=
-                harmonic.amplitude * sin(harmonic.frequency * angle + harmonic.phase)
+        val offset = harmonics.fold(0f) { sum, harmonic ->
+            sum + harmonic.amplitude * sin(harmonic.frequency * angle + harmonic.phase)
         }
         val distance = radius * (1f + offset)
-        val x = centerX + cos(angle) * distance
-        val y = centerY + sin(angle) * distance * squash
-        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    path.close()
-    return path
-}
+        (centerX + cos(angle) * distance) to (centerY + sin(angle) * distance * squash)
+    },
+)
 
 internal fun starPath(
     centerX: Float,
@@ -442,18 +452,13 @@ internal fun starPath(
     inner: Float,
     points: Int,
     rotation: Float = 0f,
-): Path {
-    val path = Path()
-    for (index in 0 until points * 2) {
+) = polygon(
+    List(points * 2) { index ->
         val radius = if (index % 2 == 0) outer else inner
         val angle = TAU * index / (points * 2) + rotation
-        val x = centerX + cos(angle) * radius
-        val y = centerY + sin(angle) * radius
-        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    path.close()
-    return path
-}
+        (centerX + cos(angle) * radius) to (centerY + sin(angle) * radius)
+    },
+)
 
 internal enum class CoverFont(val family: String, val weight: Int) {
     Serif("serif", 600),

@@ -14,7 +14,6 @@ import dev.tn3w.shelf.data.Sleep
 import dev.tn3w.shelf.data.Spoken
 import dev.tn3w.shelf.data.TextDocument
 import dev.tn3w.shelf.data.chapterStarts
-import dev.tn3w.shelf.data.fadeVolume
 import dev.tn3w.shelf.data.ggufMetadata
 import dev.tn3w.shelf.data.languageOf
 import dev.tn3w.shelf.data.pocketVoices
@@ -84,9 +83,8 @@ class Narrator(app: ShelfApp) :
         passages = loaded.passages
         chapters = chapterStarts(passages, loaded.chapters)
         language = languageOf(passages) ?: Locale.getDefault().language
-        val start = passages.indexOfFirst {
-            isAtOrAfter(it, loaded.progress)
-        }.coerceAtLeast(0)
+        val start = passages.indexOfFirst { isAtOrAfter(it, loaded.progress) }
+            .coerceAtLeast(0)
         current.value = Narration(work = work, title = title, loading = true)
         app.scope.launch(Dispatchers.Main) {
             val settings = app.library.settings.first()
@@ -101,11 +99,7 @@ class Narrator(app: ShelfApp) :
             }
             if (settings.characterVoices) startVoicing(work)
             val pocket = withContext(Dispatchers.IO) { pocketOutput(settings) }
-            if (pocket == null) {
-                createTts(work, settings, start)
-            } else {
-                ready(work, pocket, start)
-            }
+            pocket?.let { ready(work, it, start) } ?: createTts(work, settings, start)
         }
     }
 
@@ -199,21 +193,14 @@ class Narrator(app: ShelfApp) :
     }
 
     private fun finished(index: Int) {
-        if (index + 1 >= passages.size) {
-            return finishAt(passages.lastIndex)
-        }
-        if (current.value.sleep == Sleep.ChapterEnd && atChapterStart(index + 1, true)) {
-            finishAt(index + 1)
-        }
-    }
-
-    private fun finishAt(next: Int) {
-        moveTo(next)
+        val next = index + 1
+        if (next < passages.size && !sleepsBefore(next)) return
+        moveTo(next.coerceAtMost(passages.lastIndex))
         finish()
     }
 
-    private fun atChapterStart(index: Int, past: Boolean) =
-        chapters.any { it.second == index } && (!past || index > anchor)
+    private fun sleepsBefore(index: Int) = current.value.sleep == Sleep.ChapterEnd &&
+        index > anchor && chapters.any { it.second == index }
 
     private fun moveTo(index: Int) {
         val passage = passages.getOrNull(index) ?: return
@@ -238,11 +225,7 @@ class Narrator(app: ShelfApp) :
     private fun enqueue(index: Int, flush: Boolean = false) {
         val speech = output ?: return
         if (index >= passages.size) return
-        val capped =
-            current.value.sleep == Sleep.ChapterEnd && atChapterStart(index, true)
-        if (capped) return
-        val sleeping = current.value.sleep is Sleep.After
-        val volume = if (sleeping) fadeVolume(sleepLeftMillis) else 1f
+        if (sleepsBefore(index)) return
         speech.speak(generation, index, segments(index), flush, volume)
     }
 
@@ -302,7 +285,7 @@ class Narrator(app: ShelfApp) :
         output?.setRate(rate)
         current.update { it.copy(rate = rate) }
         moveTo(current.value.index)
-        app.scope.launch { app.library.updateSettings { it.copy(speechRate = rate) } }
+        saveSettings { it.copy(speechRate = rate) }
         if (current.value.playing && output is TtsOutput) speakFrom(current.value.index)
     }
 
@@ -310,22 +293,24 @@ class Narrator(app: ShelfApp) :
         val speech = output ?: return
         speech.setNarrator(name)
         current.update { it.copy(voice = speech.narrator) }
-        app.scope.launch { app.library.updateSettings { it.copy(speechVoice = name) } }
+        saveSettings { it.copy(speechVoice = name) }
         if (current.value.playing) speakFrom(current.value.index)
     }
 
     fun setCharacterVoices(enabled: Boolean) {
         current.update { it.copy(characterVoices = enabled) }
-        app.scope.launch {
-            app.library.updateSettings { it.copy(characterVoices = enabled) }
-        }
-        casting?.cancel()
-        voicing?.close()
-        voicing = null
+        saveSettings { it.copy(characterVoices = enabled) }
+        stopVoicing()
         output?.recast(emptyList())
         current.update { it.copy(speakers = 0) }
         if (enabled && current.value.work != 0) startVoicing(current.value.work)
         if (current.value.playing) speakFrom(current.value.index)
+    }
+
+    private fun stopVoicing() {
+        casting?.cancel()
+        voicing?.close()
+        voicing = null
     }
 
     override fun setSleep(sleep: Sleep) {
@@ -346,9 +331,7 @@ class Narrator(app: ShelfApp) :
         pending = false
         generation++
         if (current.value.active) save()
-        casting?.cancel()
-        voicing?.close()
-        voicing = null
+        stopVoicing()
         output?.close()
         output = null
         release()

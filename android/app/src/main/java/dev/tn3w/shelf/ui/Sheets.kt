@@ -48,7 +48,6 @@ import java.time.temporal.WeekFields
 private const val NOTICE_MILLIS = 4500L
 private const val WEEK = 7
 
-/** The one modal surface: every menu, form, picker and confirmation rises from below. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Sheet(
@@ -63,17 +62,14 @@ fun Sheet(
 ) {
     val colors = Look.colors
     val isLocked by rememberUpdatedState(locked)
-    val confirm = remember {
-        { value: SheetValue ->
-            value != SheetValue.Hidden || !isLocked
-        }
-    }
     val side = if (padded) ScreenPadding else 0.dp
     val scrolled = Modifier.verticalScroll(rememberScrollState())
     val scrolling = if (scroll) scrolled else Modifier
     ModalBottomSheet(
         onDismissRequest = { if (!isLocked) onDismiss() },
-        sheetState = rememberModalBottomSheetState(true, confirm),
+        sheetState = rememberModalBottomSheetState(true) {
+            it != SheetValue.Hidden || !isLocked
+        },
         shape = Corners.sheet,
         containerColor = colors.raised,
         contentColor = colors.ink,
@@ -214,7 +210,6 @@ fun <T> OptionSheet(
     }
 }
 
-/** Asks for one value. [onReset] replaces Cancel where the value has a default. */
 @Composable
 fun PromptSheet(
     title: String,
@@ -264,7 +259,6 @@ fun PromptSheet(
     }
 }
 
-/** A message that leaves on its own, with one way back. */
 @Composable
 fun Notice(
     message: String,

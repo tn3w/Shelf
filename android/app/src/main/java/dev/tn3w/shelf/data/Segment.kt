@@ -276,11 +276,8 @@ class Segment(buffer: ByteBuffer) {
         val tagIds = IntArray(reader.varint()) { reader.byte() }
         val series = reader.varint() - 1
         if (reader.hasMore) reader.varint()
-        val themes = if (reader.hasMore) {
-            IntArray(reader.varint()) { tagTable.count + reader.varint() }
-        } else {
-            IntArray(0)
-        }
+        val themeCount = if (reader.hasMore) reader.varint() else 0
+        val themes = IntArray(themeCount) { tagTable.count + reader.varint() }
         return Facts(authorSlots, year, cover, tagIds + themes, series)
     }
 
@@ -303,7 +300,6 @@ class Segment(buffer: ByteBuffer) {
         return Series(name, List(reader.varint()) { reader.varint() })
     }
 
-    /** Tag ids run on from the byte-sized tags into the themes older readers skip. */
     private fun tagRecord(tag: Int): ByteArray? {
         if (tag < tagTable.count) return tagTable[tag]
         val theme = tag - tagTable.count
@@ -312,9 +308,9 @@ class Segment(buffer: ByteBuffer) {
 
     private fun afterTagLabels(tag: Int): ByteReader? {
         val record = tagRecord(tag) ?: return null
-        return ByteReader(record).also { reader ->
-            repeat(3) { reader.skip(reader.varint()) }
-        }
+        val reader = ByteReader(record)
+        repeat(3) { reader.skip(reader.varint()) }
+        return reader
     }
 
     fun tagWorks(tag: Int): IntArray {
@@ -335,10 +331,8 @@ class Segment(buffer: ByteBuffer) {
                 buildMap {
                     while (reader.hasMore) {
                         val marked = reader.varint()
-                        val text = reader.text()
-                        val offset = marked shr 1
-                        val translated = marked and 1 == 1
-                        put(first + offset, Description(text, translated))
+                        val description = Description(reader.text(), marked and 1 == 1)
+                        put(first + (marked shr 1), description)
                     }
                 }
             }[local] ?: Description("", false)
@@ -348,7 +342,10 @@ class Segment(buffer: ByteBuffer) {
         val index = isbns ?: return -1
         val block = index.firsts.lastAtMost(key)
         if (block < 0) return -1
-        return isbnBlocks.getOrPut(block) { isbnBlock(index, it) }[key] ?: -1
+        val isbns = isbnBlocks.getOrPut(block) {
+            buildMap { readIsbns(index, it) { isbn, local -> put(isbn, local) } }
+        }
+        return isbns[key] ?: -1
     }
 
     fun isbnsOf(local: Int): List<Int> {
@@ -363,14 +360,10 @@ class Segment(buffer: ByteBuffer) {
         for (local in 1..workCount) starts[local] += starts[local - 1]
         val keys = IntArray(starts[workCount])
         val filled = starts.copyOf()
-        blocks.forEach {
-            readIsbns(index, it) { isbn, local -> keys[filled[local]++] = isbn }
+        blocks.forEach { block ->
+            readIsbns(index, block) { isbn, local -> keys[filled[local]++] = isbn }
         }
         return starts to keys
-    }
-
-    private fun isbnBlock(index: BlockIndex, block: Int) = buildMap {
-        readIsbns(index, block) { isbn, local -> put(isbn, local) }
     }
 
     private fun readIsbns(index: BlockIndex, block: Int, action: (Int, Int) -> Unit) {

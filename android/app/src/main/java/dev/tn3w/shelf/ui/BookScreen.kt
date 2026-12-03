@@ -72,9 +72,8 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
         }
     }
 
-    fun chooseCover(work: Int, choice: String?) {
+    fun chooseCover(work: Int, choice: String?) =
         detached { library.chooseCover(work, choice) }
-    }
 
     suspend fun coverVariants(book: Book): List<String> {
         val language = book.language.ifEmpty {
@@ -84,22 +83,17 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
         return coverVariants(book, isbnsOf(book, catalogue = true), editions)
     }
 
-    fun edit(work: Int, change: (Saved) -> Saved) {
+    fun edit(work: Int, change: (Saved) -> Saved) =
         detached { library.edit(work, change) }
+
+    fun logPage(work: Int, page: Int) = detached { library.logPage(work, page) }
+
+    fun setHidden(book: Book, hidden: Boolean) = detached {
+        if (hidden) library.dismiss(book.work) else library.undismiss(setOf(book.work))
     }
 
-    fun logPage(work: Int, page: Int) {
-        detached { library.logPage(work, page) }
-    }
-
-    fun setHidden(book: Book, hidden: Boolean) {
-        val works = setOf(book.work)
-        detached { if (hidden) library.dismiss(book.work) else library.undismiss(works) }
-    }
-
-    fun delete(book: Book, keepShelves: Boolean) {
+    fun delete(book: Book, keepShelves: Boolean) =
         detached { library.deleteBook(book.work, keepShelves) }
-    }
 
     val narrator = app.narrator
     val audiobooks = app.audiobooks
@@ -113,9 +107,8 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
         audiobooks.attach(book.work, book.title, uris)
     }
 
-    fun import(book: Book, uri: Uri) {
+    fun import(book: Book, uri: Uri) =
         detached { app.open(book.work.takeIf { library.importBook(book, uri) }) }
-    }
 
     fun download(book: Book, offer: Offer) =
         fetch(book, offer) { library.download(book, offer, it) }
@@ -130,13 +123,13 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
             _offers.update { it + (key to Download.Running(progress)) }
         report(0f)
         viewModelScope.launch {
-            val done = transfer(::report) { work(it) }
-            if (done) {
-                report(1f)
-                delay(DOWNLOAD_SETTLE_MILLIS)
+            if (!transfer(::report) { work(it) }) {
+                return@launch _offers.update { it + (key to Download.Failed) }
             }
-            _offers.update { if (done) it - key else it + (key to Download.Failed) }
-            if (done) app.open(book.work)
+            report(1f)
+            delay(DOWNLOAD_SETTLE_MILLIS)
+            _offers.update { it - key }
+            app.open(book.work)
         }
     }
 }
@@ -176,10 +169,9 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
             }
             if (book == null) return@LazyColumn
             item {
-                val shelf = entry?.shelf
                 val language = entry?.language?.ifEmpty { null } ?: book.language
                 BookHeader(
-                    book, language, shelf, position, hasFile, origin, navigator,
+                    book, language, entry?.shelf, position, hasFile, origin, navigator,
                     viewModel, import,
                 )
             }
@@ -208,10 +200,9 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
                     val size = books.size
                     val count =
                         pluralStringResource(R.plurals.books_in_series, size, size)
-                    val more = { navigator.series(work) }
                     BookSection(
-                        name, books, "series", navigator::book,
-                        count, more, shared = false, curated = false,
+                        name, books, "series", navigator::book, count,
+                        { navigator.series(work) }, shared = false, curated = false,
                     )
                 }
             }
@@ -220,10 +211,9 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
                 item {
                     val author = book.authors.first()
                     val title = stringResource(R.string.more_by, author.name)
-                    val more = { navigator.author(author) }
                     BookSection(
                         title, byAuthor, "author", navigator::book,
-                        onMore = more, shared = false,
+                        onMore = { navigator.author(author) }, shared = false,
                     )
                 }
             }
@@ -315,22 +305,16 @@ private fun DeleteSheet(
         color = Look.colors.soft,
         style = Look.type.body,
     )
-    Pill(stringResource(R.string.remove), Modifier.fillMaxWidth(), danger = true) {
+    val wide = Modifier.fillMaxWidth()
+    Pill(stringResource(R.string.remove), wide, danger = true) {
         delete(keepShelves = false)
     }
     if (fileOnly) {
-        Pill(
-            stringResource(R.string.remove_file_only),
-            Modifier.fillMaxWidth(),
-            kind = PillKind.Line,
-        ) { delete(keepShelves = true) }
+        Pill(stringResource(R.string.remove_file_only), wide, kind = PillKind.Line) {
+            delete(keepShelves = true)
+        }
     }
-    Pill(
-        stringResource(R.string.cancel),
-        Modifier.fillMaxWidth(),
-        kind = PillKind.Line,
-        onClick = onDismiss,
-    )
+    Pill(stringResource(R.string.cancel), wide, kind = PillKind.Line, onClick = onDismiss)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -364,7 +348,6 @@ private fun BookHeader(
     val unplaced = if (book.isLocal) Shelf.Reading else null
     fun place(target: Shelf) =
         viewModel.place(book, if (shelf == target) unplaced else target)
-    fun changeCover(image: Uri) = viewModel.changeCover(book, shelf, image)
     val covers by viewModel.library.covers.collectAsStateWithLifecycle(emptyMap())
     val coverChoices = CoverChoices(
         { viewModel.coverVariants(book) },
@@ -380,7 +363,7 @@ private fun BookHeader(
         EditableCover(
             book.title,
             book.author,
-            ::changeCover,
+            { viewModel.changeCover(book, shelf, it) },
             space,
             coverChoices,
             changing = coverChoices != null || (book.isLocal && book.cover != 0),
@@ -403,11 +386,8 @@ private fun BookHeader(
             }
         }
         if (book.isLocal && book.author.isNotBlank()) {
-            Text(
-                book.author,
-                Modifier.padding(vertical = 8.dp),
-                style = Look.type.subhead,
-            )
+            val gap = Modifier.padding(vertical = 8.dp)
+            Text(book.author, gap, style = Look.type.subhead)
         }
         Hint(facts(book, language), textAlign = TextAlign.Center)
         Row(
@@ -421,9 +401,8 @@ private fun BookHeader(
                 book, position, hasFile, getFree, navigator, viewModel, onImport, read,
             )
             val listenLabel = stringResource(R.string.listen)
-            Pill(listenLabel, icon = Icons.Rounded.Headphones, kind = PillKind.Soft) {
-                listen()
-            }
+            val headphones = Icons.Rounded.Headphones
+            Pill(listenLabel, icon = headphones, kind = PillKind.Soft, onClick = ::listen)
         }
         ShelfPicker(shelf, onSelect = ::place)
     }
@@ -475,15 +454,12 @@ private fun ReadButton(
 
 @Composable
 private fun facts(book: Book, language: String): String {
-    val popularity = book.popularity
+    val readers = book.popularity?.readers?.takeIf { it > 0 }
     return listOfNotNull(
         language.ifEmpty { null }?.let(::nativeName),
         book.year.takeIf { it > 0 }?.toString(),
         ratingLabel(book),
-        popularity
-            ?.readers
-            ?.takeIf { it > 0 }
-            ?.let { pluralStringResource(R.plurals.readers, it, it) },
+        readers?.let { pluralStringResource(R.plurals.readers, it, it) },
     ).joinToString("  ·  ")
 }
 

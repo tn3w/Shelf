@@ -39,6 +39,8 @@ private fun Loaded?.genresOf(work: Int): List<Tag> {
         .filter { it.category == GENRE }
 }
 
+private val MonthStats.isActive get() = pages > 0 || allBooks.isNotEmpty()
+
 internal fun recapState(
     saved: List<Saved>,
     activity: Map<String, Int>,
@@ -55,9 +57,7 @@ class StatsViewModel(app: ShelfApp) : ShelfViewModel(app) {
     val recap = combine(library.saved, library.activity, loaded, year, ::recapState)
         .asState()
 
-    fun choose(year: Int) {
-        _year.value = year
-    }
+    fun choose(year: Int) = _year.update { year }
 }
 
 @Composable
@@ -86,7 +86,7 @@ fun StatsScreen(navigator: Navigator) {
         if (current.showsRecap(LocalDate.now())) {
             item { WrappedBanner(current, onPlay = { navigator.wrapped(year) }) }
         }
-        if (current.months.count { it.pages > 0 || it.allBooks.isNotEmpty() } > 1) {
+        if (current.months.count { it.isActive } > 1) {
             item { SectionHeader(stringResource(R.string.month_by_month)) }
             item { MonthSection(current) }
         }
@@ -165,7 +165,7 @@ private fun YearChips(years: List<Int>, selected: Int, onSelect: (Int) -> Unit) 
 @Composable
 private fun MonthSection(recap: Recap) {
     var byBooks by rememberSaveable { mutableStateOf(false) }
-    val active = recap.months.lastOrNull { it.pages > 0 || it.allBooks.isNotEmpty() }
+    val active = recap.months.lastOrNull { it.isActive }
     var chosen by rememberSaveable(recap.year) {
         mutableStateOf(active?.month?.monthValue)
     }
@@ -239,11 +239,8 @@ private fun MonthBar(
                     .background(color),
             )
         }
-        Eyebrow(
-            label,
-            Modifier.padding(top = 8.dp),
-            if (selected) colors.accent else colors.faint,
-        )
+        val tint = if (selected) colors.accent else colors.faint
+        Eyebrow(label, Modifier.padding(top = 8.dp), tint)
     }
 }
 

@@ -549,8 +549,7 @@ class Sources(private val context: Context) {
             .getOrDefault(emptyList())
 
     suspend fun save(recipe: Recipe) = write { recipes ->
-        val replaced = recipes.map { if (it.id == recipe.id) recipe else it }
-        if (recipes.any { it.id == recipe.id }) replaced else recipes + recipe
+        recipes.upserted(recipe) { it.id == recipe.id }
     }
 
     suspend fun remove(id: String) = write { recipes -> recipes.filter { it.id != id } }

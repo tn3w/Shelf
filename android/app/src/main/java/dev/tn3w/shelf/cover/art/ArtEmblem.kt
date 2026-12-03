@@ -13,12 +13,8 @@ import kotlin.math.sin
 internal fun spiritualMandala(cover: CoverCanvas): Typeset = with(cover) {
     val hue = random.pick(listOf(0.62f, 0.70f, 0.78f, 0.48f, 0.95f))
     val deep = hsv(hue, random.range(0.55f, 0.75f), random.range(0.16f, 0.24f))
-    val gold = hsv(
-        random.range(0.10f, 0.13f),
-        random.range(0.45f, 0.65f),
-        random.range(0.85f, 0.95f),
-    )
-    canvas.drawRect(0f, 0f, width, height, fillPaint(deep))
+    val gold = random.color(0.10f..0.13f, 0.45f..0.65f, 0.85f..0.95f)
+    canvas.drawColor(deep)
 
     val centerX = width * 0.5f
     val centerY = height * random.range(0.58f, 0.62f)
@@ -71,19 +67,11 @@ private fun petalRing(
 }
 
 internal fun natureLeaves(cover: CoverCanvas): Typeset = with(cover) {
-    val paper = hsv(
-        random.range(0.10f, 0.14f),
-        random.range(0.08f, 0.16f),
-        random.range(0.93f, 0.97f),
-    )
+    val paper = random.color(0.10f..0.14f, 0.08f..0.16f, 0.93f..0.97f)
     val greens = List(2) {
-        hsv(
-            random.range(0.24f, 0.42f),
-            random.range(0.40f, 0.75f),
-            random.range(0.30f, 0.70f),
-        )
+        random.color(0.24f..0.42f, 0.40f..0.75f, 0.30f..0.70f)
     }
-    canvas.drawRect(0f, 0f, width, height, fillPaint(paper))
+    canvas.drawColor(paper)
 
     var placed = 0
     repeat(200) {
@@ -134,17 +122,9 @@ private fun leaf(
 }
 
 internal fun poetryMoons(cover: CoverCanvas): Typeset = with(cover) {
-    val night = hsv(
-        random.range(0.60f, 0.70f),
-        random.range(0.45f, 0.65f),
-        random.range(0.14f, 0.22f),
-    )
-    val pale = hsv(
-        random.range(0.10f, 0.14f),
-        random.range(0.10f, 0.25f),
-        random.range(0.90f, 0.97f),
-    )
-    canvas.drawRect(0f, 0f, width, height, fillPaint(night))
+    val night = random.color(0.60f..0.70f, 0.45f..0.65f, 0.14f..0.22f)
+    val pale = random.color(0.10f..0.14f, 0.10f..0.25f, 0.90f..0.97f)
+    canvas.drawColor(night)
 
     val count = random.pick(listOf(5, 7))
     val centerX = width * 0.5f
@@ -189,16 +169,8 @@ private fun moonPhase(
 }
 
 internal fun adventureCompass(cover: CoverCanvas): Typeset = with(cover) {
-    val sea = hsv(
-        random.range(0.50f, 0.58f),
-        random.range(0.45f, 0.65f),
-        random.range(0.28f, 0.40f),
-    )
-    val brass = hsv(
-        random.range(0.10f, 0.12f),
-        random.range(0.45f, 0.60f),
-        random.range(0.82f, 0.92f),
-    )
+    val sea = random.color(0.50f..0.58f, 0.45f..0.65f, 0.28f..0.40f)
+    val brass = random.color(0.10f..0.12f, 0.45f..0.60f, 0.82f..0.92f)
     val cream = Color.rgb(244, 236, 216)
     canvas.drawColor(sea)
 
@@ -240,11 +212,11 @@ private fun compassPoint(
     val sideX = cos(angle + TAU / 4) * length * 0.16f
     val sideY = sin(angle + TAU / 4) * length * 0.16f
     for ((sign, color) in listOf(1f to light, -1f to dark)) {
-        val half = Path()
-        half.moveTo(centerX, centerY)
-        half.lineTo(tipX, tipY)
-        half.lineTo(centerX + sideX * sign, centerY + sideY * sign)
-        half.close()
+        val half = polygon(
+            centerX to centerY,
+            tipX to tipY,
+            centerX + sideX * sign to centerY + sideY * sign,
+        )
         canvas.drawPath(half, fillPaint(color))
     }
 }
@@ -258,11 +230,7 @@ internal fun historyLaurel(cover: CoverCanvas): Typeset = with(cover) {
             hsv(0.08f, 0.35f, 0.20f),
         ),
     )
-    val gold = hsv(
-        random.range(0.10f, 0.12f),
-        random.range(0.50f, 0.65f),
-        random.range(0.78f, 0.90f),
-    )
+    val gold = random.color(0.10f..0.12f, 0.50f..0.65f, 0.78f..0.90f)
     canvas.drawColor(ground)
 
     val centerX = width * 0.5f
@@ -320,7 +288,7 @@ internal fun mysteryBlinds(cover: CoverCanvas): Typeset = with(cover) {
     val hue = random.pick(listOf(0.08f, 0.55f, 0.95f, 0.12f))
     val wall = hsv(hue, random.range(0.35f, 0.55f), random.range(0.10f, 0.16f))
     val light = hsv(hue, random.range(0.25f, 0.45f), random.range(0.85f, 0.95f))
-    canvas.drawRect(0f, 0f, width, height, fillPaint(wall))
+    canvas.drawColor(wall)
     val lightY = height * random.range(0.40f, 0.55f)
 
     canvas.save()
@@ -357,12 +325,12 @@ private fun silhouette(
     color: Int,
 ) = with(cover) {
     val paint = fillPaint(color)
-    val coat = Path()
-    coat.moveTo(x - head * 1.6f, headY + head * 1.7f)
-    coat.lineTo(x + head * 1.6f, headY + head * 1.7f)
-    coat.lineTo(x + head * 2.3f, height)
-    coat.lineTo(x - head * 2.3f, height)
-    coat.close()
+    val coat = polygon(
+        x - head * 1.6f to headY + head * 1.7f,
+        x + head * 1.6f to headY + head * 1.7f,
+        x + head * 2.3f to height,
+        x - head * 2.3f to height,
+    )
     canvas.drawPath(coat, paint)
     canvas.drawOval(
         RectF(x - head * 1.6f, headY + head * 1.1f, x + head * 1.6f, headY + head * 2.4f),
@@ -395,18 +363,13 @@ internal fun biographyCameo(cover: CoverCanvas): Typeset = with(cover) {
 
     val centerX = width / 2f
     val centerY = height * 0.60f
-    val oval = RectF(
-        centerX - width * 0.26f,
-        centerY - width * 0.34f,
-        centerX + width * 0.26f,
-        centerY + width * 0.34f,
-    )
+    val frame = oval(centerX, centerY, width * 0.26f, width * 0.34f)
     canvas.drawOval(
-        RectF(oval).apply { inset(-unit(0.03f), -unit(0.03f)) }, fillPaint(gold),
+        RectF(frame).apply { inset(-unit(0.03f), -unit(0.03f)) }, fillPaint(gold),
     )
-    canvas.drawOval(oval, fillPaint(cream))
+    canvas.drawOval(frame, fillPaint(cream))
     canvas.save()
-    canvas.clipPath(Path().apply { addOval(oval, Path.Direction.CW) })
+    canvas.clipPath(Path().apply { addOval(frame, Path.Direction.CW) })
     canvas.drawPath(
         profile(centerX, centerY + width * 0.02f, width * 0.24f, random.chance(0.5f)),
         fillPaint(shade(ground, 0.6f)),

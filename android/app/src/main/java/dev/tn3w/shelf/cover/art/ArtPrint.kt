@@ -25,7 +25,7 @@ private val SWISS = listOf(
 
 internal fun swissGrid(cover: CoverCanvas): Typeset = with(cover) {
     val palette = random.pick(SWISS)
-    canvas.drawRect(0f, 0f, width, height, fillPaint(palette.paper))
+    canvas.drawColor(palette.paper)
     val cell = width / 6f
 
     val centerX = cell * random.between(2, 4)
@@ -55,7 +55,7 @@ private val BAUHAUS = listOf(
 )
 
 internal fun bauhausTiles(cover: CoverCanvas): Typeset = with(cover) {
-    canvas.drawRect(0f, 0f, width, height, fillPaint(Color.rgb(240, 234, 220)))
+    canvas.drawColor(Color.rgb(240, 234, 220))
     val columns = random.between(2, 3)
     val cell = width * 0.76f / columns
     val rows = (height * 0.44f / cell).toInt().coerceIn(1, 2)
@@ -86,14 +86,10 @@ private fun bauhausTile(cover: CoverCanvas, box: RectF) = with(cover) {
 
         2 -> canvas.drawCircle(box.centerX(), box.bottom, size / 2f, figure)
 
-        3 -> {
-            val triangle = Path()
-            triangle.moveTo(box.left, box.bottom)
-            triangle.lineTo(box.right, box.bottom)
-            triangle.lineTo(box.left, box.top)
-            triangle.close()
-            canvas.drawPath(triangle, figure)
-        }
+        3 -> canvas.drawPath(
+            polygon(box.left to box.bottom, box.right to box.bottom, box.left to box.top),
+            figure,
+        )
 
         else -> {
             canvas.drawCircle(box.centerX(), box.centerY(), size * 0.20f, figure)
@@ -115,7 +111,7 @@ private val RISO = listOf(
 internal fun risoHalftone(cover: CoverCanvas): Typeset = with(cover) {
     val (first, second) = random.pick(RISO)
     val paper = Color.rgb(246, 241, 230)
-    canvas.drawRect(0f, 0f, width, height, fillPaint(paper))
+    canvas.drawColor(paper)
     halftone(
         first,
         width * random.range(0.3f, 0.7f),
@@ -175,7 +171,7 @@ internal fun penguinBands(cover: CoverCanvas): Typeset = with(cover) {
         ),
     )
     val cream = Color.rgb(246, 242, 232)
-    canvas.drawRect(0f, 0f, width, height, fillPaint(band))
+    canvas.drawColor(band)
     val top = height * 0.32f
     val bottom = height * 0.68f
     canvas.drawRect(0f, top, width, bottom, fillPaint(cream))
@@ -192,7 +188,7 @@ internal fun travelStamp(cover: CoverCanvas): Typeset = with(cover) {
     val hue = random.pick(listOf(0.02f, 0.08f, 0.52f, 0.58f, 0.95f))
     val ground = hsv(hue, random.range(0.40f, 0.60f), random.range(0.50f, 0.68f))
     val paper = Color.rgb(248, 244, 234)
-    canvas.drawRect(0f, 0f, width, height, fillPaint(ground))
+    canvas.drawColor(ground)
 
     val stamp = RectF(width * 0.17f, height * 0.37f, width * 0.83f, height * 0.83f)
     perforate(cover, stamp, paper, ground)
@@ -258,17 +254,9 @@ private fun stampScene(cover: CoverCanvas, window: RectF, hue: Float) = with(cov
 }
 
 internal fun seigaihaWaves(cover: CoverCanvas): Typeset = with(cover) {
-    val indigo = hsv(
-        random.range(0.58f, 0.64f),
-        random.range(0.55f, 0.75f),
-        random.range(0.30f, 0.45f),
-    )
-    val paper = hsv(
-        random.range(0.08f, 0.12f),
-        random.range(0.08f, 0.16f),
-        random.range(0.93f, 0.97f),
-    )
-    canvas.drawRect(0f, 0f, width, height, fillPaint(paper))
+    val indigo = random.color(0.58f..0.64f, 0.55f..0.75f, 0.30f..0.45f)
+    val paper = random.color(0.08f..0.12f, 0.08f..0.16f, 0.93f..0.97f)
+    canvas.drawColor(paper)
     var y = height * random.range(0.56f, 0.62f)
     val sun = width * random.range(0.13f, 0.17f)
     val sunY = y - sun * random.range(0.2f, 0.6f)

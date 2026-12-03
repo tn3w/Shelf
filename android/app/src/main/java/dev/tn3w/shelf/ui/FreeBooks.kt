@@ -58,10 +58,7 @@ fun ProviderSwitch(
     onOpen: (() -> Unit)? = null,
 ) {
     val on = provider.id in settings.providers
-    fun toggle(value: Boolean) = update {
-        val others = it.providers - provider.id
-        it.copy(providers = if (value) others + provider.id else others)
-    }
+    fun toggle(value: Boolean) = update { it.withProvider(provider.id, value) }
     val language = LocalConfiguration.current.locales[0].language
     val descriptions = provider.recipe.about
     val description = descriptions[language] ?: descriptions["en"]
@@ -177,30 +174,27 @@ private fun Offers(
         results.remove(provider)
         attempts[provider] = (attempts[provider] ?: 0) + 1
     }
-    fun download(offer: Offer) = viewModel.download(book, offer)
 
     providers.forEach { provider ->
         val failed = results[provider]?.isFailure == true
         SideEffect { failures[provider.id] = failed }
         SettingsGroup(provider.name) {
-            ProviderResult(
-                results[provider],
-                downloads,
-                covers,
-                onRetry = { retry(provider) },
-                onDownload = ::download,
-            )
+            ProviderResult(results[provider], downloads, covers, { retry(provider) }) {
+                viewModel.download(book, it)
+            }
         }
     }
+}
+
+fun Settings.withProvider(id: String, on: Boolean): Settings {
+    val others = providers - id
+    return copy(providers = if (on) others + id else others)
 }
 
 @Composable
 private fun CatalogSwitch(catalog: Catalog, settings: Settings, update: SettingsUpdate) {
     val on = catalog.id in settings.providers
-    fun toggle(value: Boolean) = update {
-        val others = it.providers - catalog.id
-        it.copy(providers = if (value) others + catalog.id else others)
-    }
+    fun toggle(value: Boolean) = update { it.withProvider(catalog.id, value) }
     SettingRow(catalog.name, catalogSummary(catalog), onClick = { toggle(!on) }) {
         Toggle(on, ::toggle)
     }
@@ -339,7 +333,6 @@ private fun DownloadRow(
     }
 }
 
-/** A row led by a cover or symbol: one found book, file or folder. */
 @Composable
 fun MediaRow(
     title: String,
@@ -358,19 +351,15 @@ fun MediaRow(
     ) {
         leading()
         Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = Look.type.subhead,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val ellipsis = TextOverflow.Ellipsis
+            Text(title, style = Look.type.subhead, maxLines = 2, overflow = ellipsis)
             if (summary.isNotEmpty()) {
                 Text(
                     summary,
                     color = Look.colors.soft,
                     style = Look.type.note,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = ellipsis,
                 )
             }
         }
@@ -389,21 +378,15 @@ fun RemoteCover(
     Modifier.size(size).clip(Corners.cover).background(Look.colors.sunken),
     contentAlignment = Alignment.Center,
 ) {
-    Icon(
-        Icons.AutoMirrored.Rounded.MenuBook,
-        null,
-        Modifier.size(18.dp),
-        Look.colors.faint,
-    )
-    url?.let {
-        val request = ImageRequest.Builder(LocalPlatformContext.current).data(it)
-        authorization?.let { value ->
-            val headers = NetworkHeaders.Builder().set("Authorization", value)
-            request.httpHeaders(headers.build())
-        }
-        val image = request.build()
-        AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    val book = Icons.AutoMirrored.Rounded.MenuBook
+    Icon(book, null, Modifier.size(18.dp), Look.colors.faint)
+    if (url == null) return@Box
+    val request = ImageRequest.Builder(LocalPlatformContext.current).data(url)
+    authorization?.let {
+        request.httpHeaders(NetworkHeaders.Builder().set("Authorization", it).build())
     }
+    val crop = ContentScale.Crop
+    AsyncImage(request.build(), null, Modifier.fillMaxSize(), contentScale = crop)
 }
 
 @Composable

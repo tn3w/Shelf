@@ -60,7 +60,6 @@ private val SLEEP_OPTIONS =
 
 private enum class Choosing { Speed, Sleep, Voice, Bookmarks }
 
-/** The player: the book's cover, in the book's colours, over whatever is open. */
 @Composable
 fun ListenSheet(
     work: Int,
@@ -81,9 +80,8 @@ fun ListenSheet(
     val viewModel = shelfViewModel()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val book = remember(saved, work) { saved?.firstOrNull { it.work == work }?.toBook() }
-    val library = viewModel.library
     val ownCover by produceState<ByteArray?>(null, work) {
-        value = library.ownCover(work)
+        value = viewModel.library.ownCover(work)
     }
     var menu by rememberSaveable { mutableStateOf(false) }
     CoverTheme(coverTone(book)) {
@@ -104,17 +102,11 @@ fun ListenSheet(
                 }
                 Header(work, title, state)
                 val failure = if (isAudio) R.string.no_audio else R.string.listen_failed
+                val center = TextAlign.Center
+                val loading = state.work != work || !state.active
                 when {
-                    state.failed -> Hint(
-                        stringResource(failure),
-                        textAlign = TextAlign.Center,
-                    )
-
-                    state.work != work || !state.active -> Ring(
-                        null,
-                        Modifier.padding(28.dp),
-                    )
-
+                    state.failed -> Hint(stringResource(failure), textAlign = center)
+                    loading -> Ring(null, Modifier.padding(28.dp))
                     else -> Player(state, playback, isAudio)
                 }
             }
@@ -150,7 +142,6 @@ fun ListenSheet(
     }
 }
 
-/** What is being read aloud, shown in the dock: tap it to go back into the book. */
 @Composable
 fun MiniPlayer(narrator: Narrator, audiobooks: AudiobookPlayer, onOpen: () -> Unit) {
     val speech by narrator.state.collectAsStateWithLifecycle()
@@ -354,14 +345,11 @@ private fun Options(state: Narration, playback: Playback) {
         }
     }
     when (choosing) {
-        Choosing.Speed -> Choices(SPEECH_RATES, { it == state.rate }, { rateLabel(it) }) {
-            playback.setRate(it)
-        }
+        Choosing.Speed ->
+            Choices(SPEECH_RATES, state.rate, { rateLabel(it) }, playback::setRate)
 
         Choosing.Sleep ->
-            Choices(SLEEP_OPTIONS, { it == state.sleep }, { sleepLabel(it) }) {
-                playback.setSleep(it)
-            }
+            Choices(SLEEP_OPTIONS, state.sleep, { sleepLabel(it) }, playback::setSleep)
 
         Choosing.Voice -> (playback as? Narrator)?.let { VoiceList(voices, state, it) }
 
@@ -473,19 +461,18 @@ private fun BookmarkRow(
 
 private fun elapsed(second: Int) = DateUtils.formatElapsedTime(second.toLong())
 
-/** The values of one option, opened in place under the option itself. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> Choices(
     options: List<T>,
-    isSelected: (T) -> Boolean,
+    current: T,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) = FlowRow(
     Modifier.fillMaxWidth().surface(Corners.well, Look.colors.sunken).padding(10.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     verticalArrangement = Arrangement.spacedBy(8.dp),
-) { options.forEach { Tag(label(it), selected = isSelected(it)) { onSelect(it) } } }
+) { options.forEach { Tag(label(it), selected = it == current) { onSelect(it) } } }
 
 @Composable
 private fun VoiceList(voices: List<SpeechVoice>, state: Narration, narrator: Narrator) {

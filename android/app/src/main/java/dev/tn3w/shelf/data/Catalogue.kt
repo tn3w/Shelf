@@ -10,8 +10,8 @@ import kotlin.math.ln
 import kotlin.math.roundToInt
 
 const val COVERS = "https://covers.openlibrary.org"
-const val DNB_COVERS = "https://portal.dnb.de"
-const val DIGAR_COVERS = "https://www.digar.ee"
+private const val DNB_COVERS = "https://portal.dnb.de"
+private const val DIGAR_COVERS = "https://www.digar.ee"
 const val BOOKBITES_COVERS = "https://bookbites-prod-se.covers.bookbites.com"
 const val SYNTHETIC = 500_000_000
 const val DNB = 1
@@ -51,7 +51,6 @@ data class Book(
     val tags: List<Int> = emptyList(),
     val popularity: Popularity? = null,
     val libraryCover: LibraryCover? = null,
-    /** Catalogue the book was read from, empty for saved and own books. */
     val language: String = "",
 ) {
     val author
@@ -129,7 +128,6 @@ data class Tag(val id: Int, val slug: String, val label: String, val category: S
 const val THEME = "theme"
 private const val BOOK_TAG_LIMIT = 6
 
-/** The chips a book page shows: its strongest tags, keeping room for its themes. */
 fun shownTags(tags: List<Tag>): List<Tag> {
     val (themes, others) = tags.partition { it.category == THEME }
     val kept = themes.take(BOOK_TAG_LIMIT / 2)
@@ -179,7 +177,6 @@ class Catalogue(val language: String, val segments: List<Segment>, val ranks: Ra
     val tags = segments.maxByOrNull { it.tags.size }?.tags.orEmpty()
     val tagBySlug = tags.associateBy { it.slug }
 
-    /** Newest release among the segments, as the cover proxy names it. */
     val release = segments.map { it.month }.maxWithOrNull(releaseOrder)
     private val maxScore by lazy {
         works.indices.maxOfOrNull(::scoreAt)?.takeIf { it > 0 }?.toDouble() ?: 1.0
@@ -225,17 +222,12 @@ class Catalogue(val language: String, val segments: List<Segment>, val ranks: Ra
 
     fun popularity(work: Int) = ln(1 + score(work)) / ln(1 + maxScore)
 
-    /** Number of visible works; positions below index the score arrays. */
     val indexed get() = works.size
 
     fun workAt(index: Int) = works[index]
 
     fun popularityAt(index: Int) = ln(1 + scoreAt(index)) / ln(1 + maxScore)
 
-    /**
-     * Positions of [items] among all works, -1 for absent ones. Posting lists arrive as
-     * ascending runs, one per segment, so a moving pointer replaces most binary searches.
-     */
     fun indexesOf(items: IntArray): IntArray {
         val all = works
         val result = IntArray(items.size)
@@ -257,7 +249,6 @@ class Catalogue(val language: String, val segments: List<Segment>, val ranks: Ra
         return result
     }
 
-    /** Reader count and smoothed rating in [0, 1], see [qualityOf]. */
     fun quality(work: Int) = works.binarySearch(work).let {
         if (it < 0) 0.0 else (ranked.qualities[it].toInt() and 0xFF) / QUALITY_STEPS
     }
@@ -324,9 +315,7 @@ class Catalogue(val language: String, val segments: List<Segment>, val ranks: Ra
 
     fun series(work: Int): Series? {
         val (segment, local) = locate(work) ?: return null
-        val slot = segment.facts(local).series
-        if (slot < 0) return null
-        return segment.series(slot)
+        return segment.facts(local).series.takeIf { it >= 0 }?.let(segment::series)
     }
 
     fun visibleWorks(segment: Segment, locals: IntArray): IntArray {
@@ -336,29 +325,24 @@ class Catalogue(val language: String, val segments: List<Segment>, val ranks: Ra
         return result.toIntArray()
     }
 
-    fun tagWorks(tag: Int): IntArray {
+    private fun visibleWorks(locals: (Segment) -> IntArray): IntArray {
         val result = MutableIntList()
-        segments.forEach { segment ->
-            visibleWorks(segment, segment.tagWorks(tag)).forEach(result::add)
-        }
+        segments.forEach { visibleWorks(it, locals(it)).forEach(result::add) }
         return result.toIntArray()
     }
 
-    fun genreWorks(tags: List<Int>, era: IntRange? = null): IntArray {
-        val result = MutableIntList()
-        segments.forEach { segment ->
-            val locals = tags.flatMap { segment.tagWorks(it).asList() }
-                .distinct()
-                .filter { era == null || segment.facts(it).year in era }
-            visibleWorks(segment, locals.toIntArray()).forEach(result::add)
-        }
-        return result.toIntArray()
+    fun tagWorks(tag: Int) = visibleWorks { it.tagWorks(tag) }
+
+    fun genreWorks(tags: List<Int>, era: IntRange? = null) = visibleWorks { segment ->
+        tags.flatMap { segment.tagWorks(it).asList() }
+            .distinct()
+            .filter { era == null || segment.facts(it).year in era }
+            .toIntArray()
     }
 
     fun popularWorks(limit: Int, tag: Int? = null) =
         if (tag == null) topOfAll(limit) else topWorks(tagWorks(tag), limit)
 
-    /** [topWorks] over every work, reading scores by index instead of by lookup. */
     private fun topOfAll(limit: Int): List<Int> {
         if (limit <= 0) return emptyList()
         val heap = PriorityQueue<Int>(limit + 1) { left, right ->
@@ -419,7 +403,6 @@ class Catalogue(val language: String, val segments: List<Segment>, val ranks: Ra
         .distinct()
         .toList()
 
-    /** A book from another language's catalogue, its tag ids mapped onto this one's. */
     fun adopt(book: Book, from: Catalogue): Book {
         if (from === this || from.tags == tags) return book
         val ids = from.tags.associate { tag -> tag.id to tagBySlug[tag.slug]?.id }
@@ -476,7 +459,6 @@ class Loaded(
 
     fun book(work: Int) = catalogueOf(work)?.book(work)
 
-    /** A work only another installed language has, ready to seed this catalogue. */
     private fun foreignBook(work: Int) = others.firstNotNullOfOrNull { other ->
         other.book(work)?.let { catalogue.adopt(it, other) }
     }
@@ -486,6 +468,5 @@ class Loaded(
         if (loadingOthers.isInitialized()) others.forEach(Catalogue::trim)
     }
 
-    /** The book as a recommendation seed for the current catalogue. */
     fun seedBook(work: Int) = catalogue.book(work) ?: foreignBook(work)
 }

@@ -32,8 +32,7 @@ private class GgufReader(private val buffer: ByteBuffer) {
     fun value(type: Int): Any? = when (type) {
         TYPE_STRING -> string()
         TYPE_ARRAY -> array()
-        4 -> buffer.int
-        5 -> buffer.int
+        4, 5 -> buffer.int
         6 -> buffer.float
         else -> null.also { buffer.position(buffer.position() + VALUE_SIZES[type]) }
     }

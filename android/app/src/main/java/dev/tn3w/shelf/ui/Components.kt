@@ -85,7 +85,6 @@ private fun curation(
 @Composable
 fun statusBarHeight() = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-/** Room a scrolling screen leaves below its last item for the dock and system bar. */
 @Composable
 fun bottomSpace(): Dp {
     val bars = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -95,16 +94,13 @@ fun bottomSpace(): Dp {
 @Composable
 fun screenInsets() = PaddingValues(top = statusBarHeight(), bottom = bottomSpace())
 
-/** The cover's glow fading into the page: the backdrop of every cover-led screen. */
 @Composable
 fun Modifier.glow(): Modifier {
     val colors = Look.colors
     return background(colors.paper).drawBehind {
-        val fade = Brush.verticalGradient(
-            listOf(colors.glow, colors.paper),
-            endY = GlowHeight.toPx(),
-        )
-        drawRect(fade, size = Size(size.width, GlowHeight.toPx()))
+        val end = GlowHeight.toPx()
+        val fade = Brush.verticalGradient(listOf(colors.glow, colors.paper), endY = end)
+        drawRect(fade, size = Size(size.width, end))
     }
 }
 
@@ -152,7 +148,6 @@ private suspend fun learnTone(book: Book, image: Image) {
     tones[key] = tone
 }
 
-/** Colours of [book]'s cover once it has been shown, a steady stand-in until then. */
 @Composable
 fun coverTone(book: Book?): CoverTone? {
     if (book == null) return null
@@ -160,7 +155,6 @@ fun coverTone(book: Book?): CoverTone? {
     return tones[toneKey(book)] ?: CoverTone(fallback, fallback)
 }
 
-/** Proxy cover address for [book], or null when the source is loaded directly. */
 @Composable
 private fun proxiedCover(book: Book, base: String?, pixels: Int): String? {
     if (base == null) return null
@@ -273,7 +267,6 @@ fun coverRequest(book: Book, catalogue: Catalogue?): CoverRequest {
     return CoverRequest(book.work, book.title, book.author, slugs)
 }
 
-/** Horizontal bias that shows the front of a wraparound cover [width] by [height]. */
 fun frontCoverBias(width: Float, height: Float): Float {
     if (width <= height) return 0f
     val spread = width / height * 1.5f
@@ -337,14 +330,9 @@ private fun DrawnCover(book: Book, description: String, onShown: (Image) -> Unit
 
 @Composable
 private fun CoverPlaceholder(book: Book) {
+    val sheen = Brush.verticalGradient(listOf(Color.White.copy(0.14f), Color.Transparent))
     Column(
-        Modifier.fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(0.14f), Color.Transparent),
-                ),
-            )
-            .padding(10.dp),
+        Modifier.fillMaxSize().background(sheen).padding(10.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
@@ -395,27 +383,16 @@ fun SectionHeader(title: String, subtitle: String? = null, onMore: (() -> Unit)?
     Row(
         Modifier.fillMaxWidth()
             .then(clickable)
-            .padding(
-                start = ScreenPadding,
-                end = 14.dp,
-                top = Space.section,
-                bottom = 14.dp,
-            ),
+            .padding(start = ScreenPadding, end = 14.dp, top = 36.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = Look.type.heading,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val ellipsis = TextOverflow.Ellipsis
+            Text(title, style = Look.type.heading, maxLines = 2, overflow = ellipsis)
             subtitle?.let { Hint(it, Modifier.padding(top = 2.dp)) }
         }
-        if (onMore != null) {
-            val label = stringResource(R.string.show_all)
-            Pill(label, kind = PillKind.Bare, onClick = onMore)
-        }
+        val more = stringResource(R.string.show_all)
+        onMore?.let { Pill(more, kind = PillKind.Bare, onClick = it) }
     }
 }
 
@@ -476,11 +453,8 @@ private fun SelectionBar(
             .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconAction(
-            Icons.Rounded.Close,
-            stringResource(R.string.clear),
-            onClick = selection::clear,
-        )
+        val clear = stringResource(R.string.clear)
+        IconAction(Icons.Rounded.Close, clear, onClick = selection::clear)
         Text(
             pluralStringResource(R.plurals.selected_count, count, count),
             Modifier.weight(1f).padding(start = 4.dp),
@@ -496,7 +470,7 @@ private fun SelectionBar(
 }
 
 @Composable
-fun BookTile(
+private fun BookTile(
     book: Book,
     origin: String,
     onOpen: (Book, String) -> Unit,
@@ -545,7 +519,7 @@ fun BookTile(
 }
 
 @Composable
-fun BookRow(
+private fun BookRow(
     books: List<Book>?,
     origin: String,
     onOpen: (Book, String) -> Unit,
@@ -587,7 +561,7 @@ fun BookSection(
 }
 
 @Composable
-fun SkeletonTile(modifier: Modifier = Modifier.width(TileWidth)) {
+private fun SkeletonTile(modifier: Modifier = Modifier.width(TileWidth)) {
     val color = Look.colors.sunken
     val reduced = LocalReducedMotion.current
     val pulse = rememberInfiniteTransition().animateFloat(
@@ -670,26 +644,22 @@ private fun ReadyBadge(book: Book, modifier: Modifier, size: Dp = 22.dp) {
 }
 
 @Composable
-fun EmptyState(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
+fun EmptyState(icon: ImageVector, text: String) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 56.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Icon(icon, null, Modifier.size(36.dp), Look.colors.faint)
-        Text(
-            text,
-            color = Look.colors.soft,
-            style = Look.type.body,
-            textAlign = TextAlign.Center,
-        )
+        val center = TextAlign.Center
+        Text(text, color = Look.colors.soft, style = Look.type.body, textAlign = center)
     }
 }
 
 @Composable
 fun EmptyAction(icon: ImageVector, text: String, action: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        EmptyState(icon, text, Modifier.padding(bottom = 0.dp))
+        EmptyState(icon, text)
         Pill(action, kind = PillKind.Line, onClick = onClick)
     }
 }
@@ -790,17 +760,15 @@ private fun CoverVariants(choices: CoverChoices, title: String, onDismiss: () ->
         ) { choose(null) }
     }
     if (variants == null) Hint(stringResource(R.string.cover_variants_loading))
-    if (shown.isNotEmpty()) {
-        shown.chunked(VARIANT_COLUMNS).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { variant ->
-                    val selected = variant == choices.chosen
-                    CoverVariant(variant, title, selected, { broken += variant }) {
-                        choose(variant)
-                    }
+    shown.chunked(VARIANT_COLUMNS).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { variant ->
+                val selected = variant == choices.chosen
+                CoverVariant(variant, title, selected, { broken += variant }) {
+                    choose(variant)
                 }
-                repeat(VARIANT_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }
+            repeat(VARIANT_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -957,11 +925,8 @@ private fun DownloadRing(value: Float, label: String, onPause: (() -> Unit)?) {
     ) {
         Ring(progress, size = 28.dp)
         if (onPause == null) return@Box
-        Icon(
-            Icons.Rounded.Pause,
-            stringResource(R.string.pause_item, label),
-            Modifier.size(14.dp),
-        )
+        val pause = stringResource(R.string.pause_item, label)
+        Icon(Icons.Rounded.Pause, pause, Modifier.size(14.dp))
     }
 }
 
@@ -999,12 +964,7 @@ fun BackBar(
 @Composable
 private fun TileGrid(content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
     columns = GridCells.Adaptive(GridTileWidth),
-    contentPadding = PaddingValues(
-        start = ScreenPadding,
-        end = ScreenPadding,
-        top = 14.dp,
-        bottom = bottomSpace(),
-    ),
+    contentPadding = PaddingValues(ScreenPadding, 14.dp, ScreenPadding, bottomSpace()),
     horizontalArrangement = Arrangement.spacedBy(14.dp),
     verticalArrangement = Arrangement.spacedBy(22.dp),
     content = content,
@@ -1041,11 +1001,8 @@ fun BookGrid(
     val (shown, onDismiss) = curation(books, curated)
     TileGrid {
         header()
-        if (shown == null) {
-            skeletonTiles()
-        } else {
-            bookTiles(shown, origin, onOpen, selection, onDismiss)
-        }
+        if (shown == null) skeletonTiles()
+        shown?.let { bookTiles(it, origin, onOpen, selection, onDismiss) }
         footer()
     }
 }

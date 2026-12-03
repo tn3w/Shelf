@@ -402,17 +402,13 @@ class CatalogClient(private val catalog: Catalog) {
         val digest = challenges.firstOrNull {
             it.scheme.equals("Digest", ignoreCase = true)
         }
-        val header = when {
-            digest != null -> {
-                val path = request.url.encodedPath +
-                    request.url.encodedQuery?.let { "?$it" }.orEmpty()
-                digestAuthorization(login, digest, request.method, path)
-            }
-
-            else -> {
-                basicHosts += request.url.host
-                Credentials.basic(login.username, login.password, Charsets.UTF_8)
-            }
+        val header = if (digest != null) {
+            val path = request.url.encodedPath +
+                request.url.encodedQuery?.let { "?$it" }.orEmpty()
+            digestAuthorization(login, digest, request.method, path)
+        } else {
+            basicHosts += request.url.host
+            Credentials.basic(login.username, login.password, Charsets.UTF_8)
         }
         return request.newBuilder().header("Authorization", header).build()
     }
@@ -559,6 +555,9 @@ private fun loginNeeded(response: Response, text: String): LoginNeeded {
     return LoginNeeded(host, realm, tokenUrl, failed)
 }
 
+internal fun <T> List<T>.upserted(item: T, same: (T) -> Boolean) =
+    if (any(same)) map { if (same(it)) item else it } else this + item
+
 class Catalogs(context: Context) {
     private val file = context.filesDir.resolve(CATALOGS_FILE)
     private val writing = Mutex()
@@ -585,8 +584,7 @@ class Catalogs(context: Context) {
     } + stored.filterNot { it.isBundled }
 
     suspend fun save(catalog: Catalog) = write { catalogs ->
-        val replaced = catalogs.map { if (it.id == catalog.id) catalog else it }
-        if (catalogs.any { it.id == catalog.id }) replaced else catalogs + catalog
+        catalogs.upserted(catalog) { it.id == catalog.id }
     }
 
     suspend fun remove(id: String) = write { catalogs -> catalogs.filter { it.id != id } }

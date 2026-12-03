@@ -77,22 +77,11 @@ object Corners {
     val sheet = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
 }
 
-object Space {
-    val tiny = 4.dp
-    val small = 8.dp
-    val medium = 12.dp
-    val large = 16.dp
-    val wide = 24.dp
-    val section = 36.dp
-}
-
 object Motion {
     const val QUICK = 140
     const val CALM = 320
     const val SLOW = 620
     val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-
-    fun <T> calm() = tween<T>(CALM, easing = ease)
 
     fun <T> slow() = tween<T>(SLOW, easing = ease)
 }
@@ -195,32 +184,29 @@ private fun inter(weight: Int) = Font(
 
 private val Inter = FontFamily(listOf(400, 500, 600, 700).map(::inter))
 
-private fun serif(size: Int, line: Int, weight: FontWeight, tracking: Double) = TextStyle(
-    fontFamily = FontFamily.Serif,
+private fun style(
+    family: FontFamily,
+    size: Int,
+    line: Int,
+    weight: FontWeight,
+    tracking: Double = 0.0,
+) = TextStyle(
+    fontFamily = family,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = line.sp,
     letterSpacing = tracking.em,
 )
 
-private fun sans(size: Int, line: Int, weight: FontWeight, tracking: Double = 0.0) =
-    TextStyle(
-        fontFamily = Inter,
-        fontWeight = weight,
-        fontSize = size.sp,
-        lineHeight = line.sp,
-        letterSpacing = tracking.em,
-    )
-
 private fun type() = ShelfType(
-    display = serif(36, 42, FontWeight.Medium, -0.02),
-    title = serif(27, 33, FontWeight.Medium, -0.015),
-    heading = serif(21, 27, FontWeight.Medium, -0.01),
-    subhead = sans(16, 22, FontWeight.SemiBold, -0.01),
-    body = sans(16, 24, FontWeight.Normal, -0.005),
-    note = sans(13, 18, FontWeight.Normal),
-    label = sans(14, 18, FontWeight.SemiBold),
-    eyebrow = sans(11, 14, FontWeight.SemiBold, 0.12),
+    display = style(FontFamily.Serif, 36, 42, FontWeight.Medium, -0.02),
+    title = style(FontFamily.Serif, 27, 33, FontWeight.Medium, -0.015),
+    heading = style(FontFamily.Serif, 21, 27, FontWeight.Medium, -0.01),
+    subhead = style(Inter, 16, 22, FontWeight.SemiBold, -0.01),
+    body = style(Inter, 16, 24, FontWeight.Normal, -0.005),
+    note = style(Inter, 13, 18, FontWeight.Normal),
+    label = style(Inter, 14, 18, FontWeight.SemiBold),
+    eyebrow = style(Inter, 11, 14, FontWeight.SemiBold, 0.12),
 )
 
 @Composable
@@ -235,7 +221,6 @@ val wallpaperColorsSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 @Composable
 private fun ShelfColors.withWallpaperAccent(): ShelfColors {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
-
     val context = LocalContext.current
     val scheme =
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -324,7 +309,6 @@ private fun ShelfColors.material() = (if (dark) darkColorScheme() else lightColo
         error = danger,
     )
 
-/** Shelf's colours for everything inside [content]. */
 @Composable
 fun Palette(colors: ShelfColors, content: @Composable () -> Unit) {
     val selection = TextSelectionColors(colors.accent, colors.accent.copy(alpha = 0.3f))
@@ -336,7 +320,6 @@ fun Palette(colors: ShelfColors, content: @Composable () -> Unit) {
     )
 }
 
-/** Colours taken from a cover: its dominant hue on surfaces, its accent on controls. */
 @Composable
 fun CoverTheme(tone: CoverTone?, content: @Composable () -> Unit) {
     val tinted = Look.colors.tinted(tone)

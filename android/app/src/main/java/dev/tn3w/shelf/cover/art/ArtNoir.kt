@@ -16,35 +16,27 @@ private fun noirType(cover: CoverCanvas, accent: Int): Typeset = with(cover) {
 }
 
 internal fun mysteryStreet(cover: CoverCanvas): Typeset = with(cover) {
-    val night = hsv(
-        random.range(0.58f, 0.66f),
-        random.range(0.30f, 0.55f),
-        random.range(0.08f, 0.13f),
-    )
+    val night = random.color(0.58f..0.66f, 0.30f..0.55f, 0.08f..0.13f)
     val accent = hsv(random.range(0.09f, 0.13f), 0.70f, 0.95f)
     canvas.drawColor(night)
 
     val lampX = random.range(0.35f, 0.65f) * width
     val lampY = height * 0.36f
     val spread = width * random.range(0.28f, 0.38f)
-    val beam = Path()
-    beam.moveTo(lampX, lampY)
-    beam.lineTo(lampX - spread, height)
-    beam.lineTo(lampX + spread, height)
-    beam.close()
+    val beam = polygon(lampX to lampY, lampX - spread to height, lampX + spread to height)
     canvas.drawPath(beam, fillPaint(alpha(accent, 0.22f)))
 
     val ground = height * 0.90f
     val personX = lampX + random.range(-0.10f, 0.10f) * width
     val personHeight = random.range(0.20f, 0.26f) * height
     val shoulder = personHeight * 0.22f
-    val figure = Path()
-    figure.moveTo(personX - shoulder, ground)
-    figure.lineTo(personX - shoulder * 0.8f, ground - personHeight * 0.72f)
-    figure.lineTo(personX, ground - personHeight)
-    figure.lineTo(personX + shoulder * 0.8f, ground - personHeight * 0.72f)
-    figure.lineTo(personX + shoulder, ground)
-    figure.close()
+    val figure = polygon(
+        personX - shoulder to ground,
+        personX - shoulder * 0.8f to ground - personHeight * 0.72f,
+        personX to ground - personHeight,
+        personX + shoulder * 0.8f to ground - personHeight * 0.72f,
+        personX + shoulder to ground,
+    )
     val hat = personHeight * 0.20f
     figure.addOval(
         personX - hat,
@@ -60,11 +52,7 @@ internal fun mysteryStreet(cover: CoverCanvas): Typeset = with(cover) {
 }
 
 internal fun mysteryKeyhole(cover: CoverCanvas): Typeset = with(cover) {
-    val wall = hsv(
-        random.range(0.55f, 0.65f),
-        random.range(0.18f, 0.35f),
-        random.range(0.10f, 0.16f),
-    )
+    val wall = random.color(0.55f..0.65f, 0.18f..0.35f, 0.10f..0.16f)
     val warm = hsv(random.range(0.09f, 0.13f), random.range(0.35f, 0.55f), 1f)
     canvas.drawColor(wall)
 
@@ -81,23 +69,19 @@ internal fun mysteryKeyhole(cover: CoverCanvas): Typeset = with(cover) {
     keyhole.close()
     canvas.drawPath(keyhole, fillPaint(warm))
 
-    val floor = Path()
-    floor.moveTo(centerX - head * 0.80f, centerY + shaft)
-    floor.lineTo(centerX + head * 0.80f, centerY + shaft)
-    floor.lineTo(centerX + width * 0.40f, height)
-    floor.lineTo(centerX - width * 0.40f, height)
-    floor.close()
+    val floor = polygon(
+        centerX - head * 0.80f to centerY + shaft,
+        centerX + head * 0.80f to centerY + shaft,
+        centerX + width * 0.40f to height,
+        centerX - width * 0.40f to height,
+    )
     canvas.drawPath(floor, fillPaint(alpha(warm, 0.14f)))
 
     noirType(cover, warm)
 }
 
 internal fun mysteryPrint(cover: CoverCanvas): Typeset = with(cover) {
-    val charcoal = hsv(
-        random.range(0.55f, 0.68f),
-        random.range(0.10f, 0.25f),
-        random.range(0.11f, 0.15f),
-    )
+    val charcoal = random.color(0.55f..0.68f, 0.10f..0.25f, 0.11f..0.15f)
     val accent = hsv(
         random.pick(listOf(0f, 0.02f, 0.12f, 0.55f)),
         random.range(0.55f, 0.85f),
@@ -119,14 +103,11 @@ internal fun mysteryPrint(cover: CoverCanvas): Typeset = with(cover) {
         canvas.save()
         val angle = random.range(0f, TAU)
         val reach = radius * 3f
-        val gap = Path()
-        gap.moveTo(centerX, centerY)
-        gap.lineTo(centerX + cos(angle) * reach, centerY + sin(angle) * reach)
-        gap.lineTo(
-            centerX + cos(angle + 0.5f) * reach,
-            centerY + sin(angle + 0.5f) * reach,
+        val gap = polygon(
+            centerX to centerY,
+            centerX + cos(angle) * reach to centerY + sin(angle) * reach,
+            centerX + cos(angle + 0.5f) * reach to centerY + sin(angle + 0.5f) * reach,
         )
-        gap.close()
         canvas.clipOutPath(gap)
         canvas.drawPath(ring, paint)
         canvas.restore()
@@ -136,11 +117,7 @@ internal fun mysteryPrint(cover: CoverCanvas): Typeset = with(cover) {
 }
 
 internal fun horrorCracks(cover: CoverCanvas): Typeset = with(cover) {
-    val blood = hsv(
-        random.range(0.98f, 1.02f),
-        random.range(0.75f, 0.95f),
-        random.range(0.45f, 0.65f),
-    )
+    val blood = random.color(0.98f..1.02f, 0.75f..0.95f, 0.45f..0.65f)
     canvas.drawColor(Color.rgb(16, 11, 12))
     val centerX = width * random.range(0.4f, 0.6f)
     val centerY = height * random.range(0.45f, 0.55f)
@@ -160,7 +137,7 @@ internal fun horrorCracks(cover: CoverCanvas): Typeset = with(cover) {
     val ink = mix(blood, Color.rgb(255, 210, 200), 0.25f)
     canvas.drawPath(cracks, strokePaint(ink, unit(0.004f)))
 
-    horrorType(cover, blood)
+    horrorType(blood)
 }
 
 private fun branch(
@@ -190,26 +167,16 @@ private fun branch(
     }
 }
 
-private fun horrorType(cover: CoverCanvas, blood: Int): Typeset = with(cover) {
-    Typeset(
-        ink = mix(blood, Color.rgb(255, 245, 240), 0.55f),
-        authorInk = Color.rgb(190, 178, 175),
-        upper = true,
-    )
-}
+private fun horrorType(blood: Int) = Typeset(
+    ink = mix(blood, Color.rgb(255, 245, 240), 0.55f),
+    authorInk = Color.rgb(190, 178, 175),
+    upper = true,
+)
 
 internal fun horrorMoon(cover: CoverCanvas): Typeset = with(cover) {
-    val blood = hsv(
-        random.range(0.97f, 1.03f),
-        random.range(0.55f, 0.85f),
-        random.range(0.60f, 0.80f),
-    )
+    val blood = random.color(0.97f..1.03f, 0.55f..0.85f, 0.60f..0.80f)
     canvas.drawColor(
-        hsv(
-            random.range(0.62f, 0.72f),
-            random.range(0.45f, 0.70f),
-            random.range(0.06f, 0.10f),
-        ),
+        random.color(0.62f..0.72f, 0.45f..0.70f, 0.06f..0.10f),
     )
 
     canvas.drawCircle(
@@ -231,20 +198,12 @@ internal fun horrorMoon(cover: CoverCanvas): Typeset = with(cover) {
     )
     canvas.drawPath(branches, strokePaint(Color.rgb(8, 6, 9), unit(0.008f)))
 
-    horrorType(cover, blood)
+    horrorType(blood)
 }
 
 internal fun horrorDrip(cover: CoverCanvas): Typeset = with(cover) {
-    val blood = hsv(
-        random.range(0.98f, 1.01f),
-        random.range(0.85f, 0.95f),
-        random.range(0.55f, 0.68f),
-    )
-    val bone = hsv(
-        random.range(0.08f, 0.12f),
-        random.range(0.06f, 0.14f),
-        random.range(0.88f, 0.94f),
-    )
+    val blood = random.color(0.98f..1.01f, 0.85f..0.95f, 0.55f..0.68f)
+    val bone = random.color(0.08f..0.12f, 0.06f..0.14f, 0.88f..0.94f)
     canvas.drawColor(bone)
 
     val band = height * 0.11f
@@ -291,11 +250,7 @@ private fun drip(path: Path, x: Float, top: Float, length: Float, bulb: Float) {
 }
 
 internal fun horrorFog(cover: CoverCanvas): Typeset = with(cover) {
-    val haze = hsv(
-        random.range(0.30f, 0.55f),
-        random.range(0.06f, 0.18f),
-        random.range(0.55f, 0.70f),
-    )
+    val haze = random.color(0.30f..0.55f, 0.06f..0.18f, 0.55f..0.70f)
     canvas.drawColor(shade(haze, 0.5f))
     canvas.drawCircle(
         width * random.range(0.30f, 0.70f),

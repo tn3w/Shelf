@@ -49,7 +49,7 @@ private val BAR_EDGE = 12.dp
 private val HANDLE_TOUCH = 40.dp
 private val HANDLE_DOT = 16.dp
 
-val HighlightColor.swatch
+private val HighlightColor.swatch
     get() = when (this) {
         HighlightColor.Yellow -> Color(0xFFFFD54F)
         HighlightColor.Green -> Color(0xFF81C784)
@@ -170,8 +170,7 @@ fun SelectionBar(
     onShare: () -> Unit,
     onDefine: (() -> Unit)?,
 ) {
-    val gap = with(LocalDensity.current) { BAR_GAP.toPx() }
-    val edge = with(LocalDensity.current) { BAR_EDGE.toPx() }
+    val (gap, edge) = with(LocalDensity.current) { BAR_GAP.toPx() to BAR_EDGE.toPx() }
     val lift = if (Look.colors.plain) 0.dp else 12.dp
     Box(Modifier.fillMaxSize().floating(anchor, gap, edge)) {
         Row(
@@ -195,16 +194,10 @@ private fun SelectionButtons(
     HighlightColor.entries.forEach { color ->
         ColorDot(color, selected = false, size = 40) { onHighlight(color) }
     }
-    Box(
-        Modifier.padding(horizontal = 4.dp)
-            .size(1.dp, 24.dp)
-            .background(Look.colors.line),
-    )
-    IconAction(
-        Icons.Rounded.EditNote,
-        stringResource(R.string.add_note),
-        onClick = onNote,
-    )
+    val divider = Modifier.padding(horizontal = 4.dp).size(1.dp, 24.dp)
+    Box(divider.background(Look.colors.line))
+    val note = stringResource(R.string.add_note)
+    IconAction(Icons.Rounded.EditNote, note, onClick = onNote)
     IconAction(Icons.Rounded.ContentCopy, stringResource(R.string.copy), onClick = onCopy)
     val share = onDefine == null
     IconAction(
@@ -240,12 +233,8 @@ private fun ColorDot(
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
-                Icon(
-                    Icons.Rounded.Check,
-                    null,
-                    Modifier.size(16.dp),
-                    Color.Black.copy(0.7f),
-                )
+                val tick = Color.Black.copy(0.7f)
+                Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tick)
             }
         }
     }

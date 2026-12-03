@@ -118,11 +118,8 @@ fun WrappedScreen(year: Int, navigator: Navigator) {
     val recap by viewModel.recap.collectAsStateWithLifecycle()
     val author by viewModel.author.collectAsStateWithLifecycle()
     LightBars()
-    val current = recap
-    if (current == null) {
-        Box(Modifier.fillMaxSize().background(Slide.Intro.brush))
-        return
-    }
+    val backdrop = Modifier.fillMaxSize().background(Slide.Intro.brush)
+    val current = recap ?: return Box(backdrop)
     Story(current, author, navigator::back)
 }
 
@@ -249,10 +246,8 @@ private fun StoryBar(
             tint = White,
             onClick = onPause,
         )
-        IconAction(
-            Icons.Rounded.Close, stringResource(R.string.close),
-            tint = White, onClick = onClose,
-        )
+        val close = stringResource(R.string.close)
+        IconAction(Icons.Rounded.Close, close, tint = White, onClick = onClose)
     }
 }
 
@@ -319,20 +314,17 @@ private fun Modifier.reveal(order: Int): Modifier {
     }
 }
 
+private fun TextStyle.serif() =
+    copy(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+
 @Composable
-private fun Kicker(text: String, order: Int = 0) = Text(
-    text,
-    style = Look.type.heading,
-    color = White.copy(alpha = 0.85f),
-    modifier = Modifier.reveal(order),
-)
+private fun Kicker(text: String, order: Int = 0) =
+    Caption(text, order, White.copy(alpha = 0.85f))
 
 @Composable
 private fun Headline(text: String, order: Int, style: TextStyle = HeroStyle) = Text(
     text,
-    style = style,
-    fontWeight = FontWeight.Bold,
-    fontFamily = FontFamily.Serif,
+    style = style.serif(),
     color = White,
     maxLines = 3,
     overflow = TextOverflow.Ellipsis,
@@ -400,19 +392,9 @@ private fun booksCount(count: Int) = pluralStringResource(R.plurals.books, count
 private fun IntroSlide(recap: Recap, books: List<Book>) {
     Box(Modifier.fillMaxSize()) {
         if (books.isNotEmpty()) CoverWall(books)
-        Box(
-            Modifier.fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(Slide.Intro.top),
-                            Color.Transparent,
-                            Color.Transparent,
-                            Color(Slide.Intro.top),
-                        ),
-                    ),
-                ),
-        )
+        val edge = Color(Slide.Intro.top)
+        val fade = listOf(edge, Color.Transparent, Color.Transparent, edge)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(fade)))
         SlideColumn(if (books.isEmpty()) Arrangement.Center else Arrangement.Bottom) {
             Kicker(stringResource(R.string.year_in_books))
             Headline("${recap.year}", 1, YearStyle)
@@ -427,11 +409,9 @@ private fun CoverWall(books: List<Book>, cover: Dp = 96.dp, moving: Boolean = tr
     val drift = if (reduced || !moving) {
         0f
     } else {
-        rememberInfiniteTransition().animateFloat(
-            0f,
-            1f,
-            infiniteRepeatable(tween(40_000, easing = LinearEasing), RepeatMode.Reverse),
-        ).value
+        val linear = tween<Float>(40_000, easing = LinearEasing)
+        val spec = infiniteRepeatable(linear, RepeatMode.Reverse)
+        rememberInfiniteTransition().animateFloat(0f, 1f, spec).value
     }
     val cycle = List(WALL_ROWS * WALL_COVERS) { books[it % books.size] }
     Column(
@@ -506,9 +486,8 @@ private fun PagesSlide(recap: Recap) {
         CountUp(recap.pages, 1)
         Caption(stringResource(R.string.pages_metric), 1)
         Spacer(Modifier.height(32.dp))
-        val hours =
-            pluralStringResource(R.plurals.wrapped_hours, recap.hours, recap.hours)
-        Caption(hours, 3)
+        val hours = recap.hours
+        Caption(pluralStringResource(R.plurals.wrapped_hours, hours, hours), 3)
         if (best == null) return@SlideColumn
         Spacer(Modifier.height(16.dp))
         val day = dateLabel(best.first)
@@ -585,14 +564,7 @@ private fun RankRow(rank: Int, label: String, detail: String, order: Int) {
         Modifier.fillMaxWidth().padding(vertical = 4.dp).reveal(order),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "$rank",
-            style = Look.type.heading,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif,
-            color = Gold,
-            modifier = Modifier.width(36.dp),
-        )
+        Text("$rank", Modifier.width(36.dp), Gold, style = Look.type.heading.serif())
         Text(
             label,
             style = Look.type.subhead,
@@ -634,12 +606,7 @@ private fun DaysSlide(recap: Recap) {
         val streak = "$label: ${days(recap.longestStreak)}"
         Row(Modifier.reveal(4), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.LocalFireDepartment, null, tint = Gold)
-            Text(
-                streak,
-                style = Look.type.heading,
-                color = White,
-                modifier = Modifier.padding(start = 8.dp),
-            )
+            Text(streak, Modifier.padding(start = 8.dp), White, style = Look.type.heading)
         }
     }
 }
@@ -656,12 +623,8 @@ private fun YearHeatmap(recap: Recap) {
     Row {
         Column(Modifier.padding(end = 8.dp)) {
             labels.forEach {
-                Text(
-                    it,
-                    style = Look.type.eyebrow,
-                    color = White.copy(alpha = 0.7f),
-                    modifier = Modifier.height(16.dp),
-                )
+                val faded = White.copy(alpha = 0.7f)
+                Text(it, Modifier.height(16.dp), faded, style = Look.type.eyebrow)
             }
         }
         Canvas(Modifier.weight(1f).height(16.dp * 12)) {
@@ -797,11 +760,8 @@ private fun SummarySlide(recap: Recap, author: Author?, onClose: () -> Unit) {
                 line = White.copy(alpha = 0.5f),
             )
             CompositionLocalProvider(LocalColors provides onSlide) {
-                Pill(
-                    stringResource(R.string.close),
-                    kind = PillKind.Line,
-                    onClick = onClose,
-                )
+                val close = stringResource(R.string.close)
+                Pill(close, kind = PillKind.Line, onClick = onClose)
                 Pill(stringResource(R.string.share), icon = Icons.Rounded.IosShare) {
                     scope.launch {
                         context.shareImage(layer.toImageBitmap(), recap, text)
@@ -824,18 +784,9 @@ private fun SummaryCard(recap: Recap, author: Author?, modifier: Modifier) {
         if (books.isNotEmpty()) CoverWall(books, 72.dp, moving = false)
         Box(Modifier.fillMaxSize().background(CardScrim))
         Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.Bottom) {
-            Text(
-                stringResource(R.string.year_in_books),
-                style = Look.type.subhead,
-                color = White.copy(alpha = 0.85f),
-            )
-            Text(
-                "${recap.year}",
-                style = CardYearStyle,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif,
-                color = White,
-            )
+            val title = stringResource(R.string.year_in_books)
+            Text(title, color = White.copy(alpha = 0.85f), style = Look.type.subhead)
+            Text("${recap.year}", color = White, style = CardYearStyle.serif())
             Text(stats, style = Look.type.subhead, color = Gold)
             if (favorites.isNotEmpty()) {
                 Text(
@@ -864,19 +815,10 @@ private fun CardFooter() {
             Modifier.size(36.dp).padding(end = 4.dp),
             tint = White,
         )
-        Text(
-            stringResource(R.string.app_name),
-            style = Look.type.subhead,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif,
-            color = White,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            "github.com/$REPOSITORY",
-            style = Look.type.note,
-            color = White.copy(alpha = 0.7f),
-        )
+        val name = stringResource(R.string.app_name)
+        Text(name, Modifier.weight(1f), White, style = Look.type.subhead.serif())
+        val faded = White.copy(alpha = 0.7f)
+        Text("github.com/$REPOSITORY", color = faded, style = Look.type.note)
     }
 }
 
@@ -928,12 +870,8 @@ fun WrappedBanner(recap: Recap, onPlay: () -> Unit, corner: @Composable () -> Un
 @Composable
 private fun BannerText(recap: Recap, modifier: Modifier) {
     Column(modifier, Arrangement.spacedBy(4.dp)) {
-        Text(
-            stringResource(R.string.wrapped_banner, recap.year),
-            style = Look.type.heading,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif,
-        )
+        val title = stringResource(R.string.wrapped_banner, recap.year)
+        Text(title, style = Look.type.heading.serif())
         Hint(stringResource(R.string.wrapped_banner_text))
         Icon(
             Icons.Rounded.PlayCircle,

@@ -6,14 +6,12 @@ import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.Locale
 
-/** AVIF cover proxy, see `tooling/server/` in the repository. */
 const val COVER_PROXY = "https://shlf.bid"
 private val BOOK_WIDTHS = intArrayOf(160, 320, 640)
 private val AUTHOR_WIDTHS = intArrayOf(96, 192)
 private const val VARIANT_ISBNS = 24
 private const val MAX_VARIANTS = 48
 
-/** Android decodes AVIF from 12 on. */
 val avifSupported
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
@@ -23,7 +21,6 @@ fun isValidProxy(url: String): Boolean {
     return url.startsWith("https://") && parsed.query == null
 }
 
-/** Base address of the cover proxy, or null when covers load from their sources. */
 fun Settings.coverProxyBase(): String? {
     if (!coverProxy || !avifSupported) return null
     return coverProxyUrl.ifEmpty { COVER_PROXY }.takeIf(::isValidProxy)?.trimEnd('/')
@@ -32,7 +29,6 @@ fun Settings.coverProxyBase(): String? {
 private fun width(widths: IntArray, pixels: Int) =
     widths.firstOrNull { it >= pixels } ?: widths.last()
 
-/** Cover of [work] in the [language] catalogue, at least [pixels] wide, any release. */
 fun proxyCoverUrl(base: String, language: String, work: Int, pixels: Int) =
     "$base/b/$work/$language/${width(BOOK_WIDTHS, pixels)}.avif"
 

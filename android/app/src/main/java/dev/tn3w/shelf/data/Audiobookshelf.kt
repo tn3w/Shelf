@@ -57,14 +57,15 @@ class Audiobookshelf(url: String) {
         .map { item(it.child("libraryItem")) }
 
     private fun page(root: JsonObject, url: String): Feed {
+        val entries = root["results"].objects().map(::item)
         val (library, page) = LIBRARY_ITEMS.find(url)?.destructured
-            ?: return Feed("", root["results"].objects().map(::item))
-        val shown = (page.toInt() + 1) * root.number("limit")
+            ?: return Feed("", entries)
+        val next = page.toInt() + 1
         return Feed(
             title = "",
-            entries = root["results"].objects().map(::item),
-            next = items(library, page.toInt() + 1).takeIf {
-                shown < root.number("total")
+            entries = entries,
+            next = items(library, next).takeIf {
+                next * root.number("limit") < root.number("total")
             },
             search = "$libraries/$library/search?q={searchTerms}&limit=$PAGE_SIZE",
         )

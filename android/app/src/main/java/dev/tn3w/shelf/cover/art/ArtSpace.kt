@@ -2,7 +2,6 @@ package dev.tn3w.shelf.cover.art
 
 import android.graphics.Color
 import android.graphics.Path
-import android.graphics.RectF
 import dev.tn3w.shelf.cover.*
 import kotlin.math.cos
 import kotlin.math.sin
@@ -44,8 +43,7 @@ internal fun scifiCircuit(cover: CoverCanvas): Typeset = with(cover) {
             if (random.chance(0.5f)) {
                 x += span * random.sign()
             } else {
-                y +=
-                    span * random.sign()
+                y += span * random.sign()
             }
             traces.lineTo(x, y)
         }
@@ -77,10 +75,7 @@ internal fun scifiOrbit(cover: CoverCanvas): Typeset = with(cover) {
     for (index in 0 until 3) {
         val radius = sunRadius * (2f + index * 1.1f)
         canvas.drawOval(
-            RectF(
-                centerX - radius, centerY - radius * tilt, centerX + radius,
-                centerY + radius * tilt,
-            ),
+            oval(centerX, centerY, radius, radius * tilt),
             orbitPaint,
         )
         val angle = random.range(0f, TAU)
@@ -109,7 +104,7 @@ internal fun scifiTunnel(cover: CoverCanvas): Typeset = with(cover) {
         if (sides == 0) {
             canvas.drawCircle(centerX, centerY, reach, paint)
         } else {
-            canvas.drawPath(polygon(centerX, centerY, reach, sides), paint)
+            canvas.drawPath(regularPolygon(centerX, centerY, reach, sides), paint)
         }
         reach *= 0.74f
     }
@@ -117,15 +112,10 @@ internal fun scifiTunnel(cover: CoverCanvas): Typeset = with(cover) {
     Typeset(ink = SPACE_INK, authorInk = accent, font = CoverFont.Sans, upper = true)
 }
 
-private fun polygon(centerX: Float, centerY: Float, radius: Float, sides: Int): Path {
-    val path = Path()
-    val turn = if (sides == 4) TAU / 8 else 0f
-    for (index in 0 until sides) {
-        val angle = TAU * index / sides + turn
-        val x = centerX + cos(angle) * radius
-        val y = centerY + sin(angle) * radius
-        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    path.close()
-    return path
-}
+private fun regularPolygon(centerX: Float, centerY: Float, radius: Float, sides: Int) =
+    polygon(
+        List(sides) { index ->
+            val angle = TAU * index / sides + if (sides == 4) TAU / 8 else 0f
+            (centerX + cos(angle) * radius) to (centerY + sin(angle) * radius)
+        },
+    )

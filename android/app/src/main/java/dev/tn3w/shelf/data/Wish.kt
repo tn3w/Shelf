@@ -125,7 +125,6 @@ private fun readerOf(words: List<String>): String? {
 
 data class Wish(val tags: List<Tag>, val excluded: List<Tag>)
 
-/** The catalogue tags a wish like "cozy witches, no romance" asks for or rules out. */
 fun wishOf(query: String, tags: List<Tag>): Wish {
     val words = tokenize(query)
     val all = found(words, termsOf(tags))

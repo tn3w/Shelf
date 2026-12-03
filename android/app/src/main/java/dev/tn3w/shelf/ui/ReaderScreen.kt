@@ -103,15 +103,15 @@ private data class TextPage(
     val image: String? = null,
 )
 
-data class Hits(val query: String = "", val matches: List<Match> = emptyList())
+private data class Hits(val query: String = "", val matches: List<Match> = emptyList())
 
-sealed interface Opened {
+private sealed interface Opened {
     data class Ready(val progress: Progress, val document: Document) : Opened
 
     data object Failed : Opened
 }
 
-class ReaderViewModel(app: ShelfApp, val work: Int, listen: Boolean) :
+private class ReaderViewModel(app: ShelfApp, val work: Int, listen: Boolean) :
     ShelfViewModel(app) {
     private val opening = app.scope.async(Dispatchers.IO) {
         runSuspendCatching {
@@ -293,6 +293,9 @@ private data class ReaderState(
     val scroll: Boolean,
 )
 
+private fun ReaderState.language(settings: Settings) =
+    book?.language?.ifEmpty { null } ?: viewModel.bookLanguage(settings)
+
 @Composable
 fun readerFontFamily(font: ReaderFont): FontFamily {
     val app = LocalContext.current.applicationContext as ShelfApp
@@ -415,19 +418,11 @@ fun ReaderScreen(work: Int, listen: Boolean, navigator: Navigator) {
     }
 
     val book = remember(entry) { entry?.toBook() }
-    val state = remember(
-        viewModel, book, navigator, settings.volumeKeys, settings.scrollPages,
-    ) {
-        ReaderState(
-            viewModel,
-            title,
-            author,
-            book,
-            navigator,
-            viewModel::changeFont,
-            settings.volumeKeys,
-            settings.scrollPages,
-        )
+    val volumeKeys = settings.volumeKeys
+    val scroll = settings.scrollPages
+    val state = remember(viewModel, book, navigator, volumeKeys, scroll) {
+        val font = viewModel::changeFont
+        ReaderState(viewModel, title, author, book, navigator, font, volumeKeys, scroll)
     }
     val page = Look.colors.page(settings.pageColor)
     Palette(page) {
@@ -440,20 +435,19 @@ fun ReaderScreen(work: Int, listen: Boolean, navigator: Navigator) {
             ) {
                 when (val current = opened) {
                     null -> Loading()
-
                     Opened.Failed -> OpenFailed(navigator)
-
-                    is Opened.Ready ->
-                        when (val document = current.document) {
-                            is TextDocument ->
-                                TextReader(state, document, current.progress, settings)
-
-                            is PagedDocument ->
-                                PagedReader(state, document, current.progress)
-                        }
+                    is Opened.Ready -> OpenedReader(state, current, settings)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OpenedReader(state: ReaderState, opened: Opened.Ready, settings: Settings) {
+    when (val document = opened.document) {
+        is TextDocument -> TextReader(state, document, opened.progress, settings)
+        is PagedDocument -> PagedReader(state, document, opened.progress)
     }
 }
 
@@ -519,11 +513,8 @@ private fun BoxScope.BrightnessBadge(brightness: Float) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.BrightnessMedium, null, tint = colors.paper)
-        Text(
-            "${(brightness * 100).roundToInt()} %",
-            color = colors.paper,
-            style = Look.type.label,
-        )
+        val percent = "${(brightness * 100).roundToInt()} %"
+        Text(percent, color = colors.paper, style = Look.type.label)
     }
 }
 
@@ -545,10 +536,10 @@ private fun AnnotatedString.Builder.appendBlock(block: Block, layout: PageLayout
         val heading = HEADING_SCALE[block.heading]?.let {
             SpanStyle(fontSize = (fontSize * it).sp, fontWeight = FontWeight.Bold)
         }
-        if (heading != null) {
-            withStyle(heading) { append(block.text) }
-        } else {
+        if (heading == null) {
             append(block.text)
+        } else {
+            withStyle(heading) { append(block.text) }
         }
         block.spans.forEach { span ->
             val style = SpanStyle(
@@ -558,11 +549,9 @@ private fun AnnotatedString.Builder.appendBlock(block: Block, layout: PageLayout
             addStyle(style, start + span.start, start + span.end)
         }
         block.notes.forEach { note ->
-            addStyle(
-                SpanStyle(color = layout.noteColor), start + note.start,
-                start + note.end,
-            )
-            addStringAnnotation(NOTE, note.text, start + note.start, start + note.end)
+            val (from, to) = start + note.start to start + note.end
+            addStyle(SpanStyle(color = layout.noteColor), from, to)
+            addStringAnnotation(NOTE, note.text, from, to)
         }
     }
 }
@@ -720,11 +709,8 @@ private fun TextReader(
 ) {
     val viewModel = state.viewModel
     val measurer = rememberTextMeasurer(cacheSize = 0)
-    val language =
-        state.book?.language?.ifEmpty { null } ?: viewModel.bookLanguage(settings)
-    val style = readerStyle(
-        settings, Look.colors.ink, readerFontFamily(settings.readerFont), language,
-    )
+    val family = readerFontFamily(settings.readerFont)
+    val style = readerStyle(settings, Look.colors.ink, family, state.language(settings))
     val margin = settings.margin.dp
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val highlights by viewModel.highlights.collectAsStateWithLifecycle()
@@ -1043,20 +1029,14 @@ private fun DefinitionSheet(state: ReaderState) {
     val context = LocalContext.current
     val uri = LocalUriHandler.current
     val settings = loadedSettings() ?: Settings()
-    val language =
-        state.book?.language?.ifEmpty { null } ?: viewModel.bookLanguage(settings)
+    val language = state.language(settings)
     val definition by produceState<String?>("", word, language) {
         value = viewModel.define(word, language)
     }
     Sheet(onDismiss = { viewModel.defining = null }, title = word) {
         val text = definition ?: stringResource(R.string.no_definition)
-        val styled = if ('<' in
-            text
-        ) {
-            AnnotatedString.fromHtml(text)
-        } else {
-            AnnotatedString(text)
-        }
+        val html = '<' in text
+        val styled = if (html) AnnotatedString.fromHtml(text) else AnnotatedString(text)
         Text(styled, style = Look.type.body)
         if (settings.isOffline(context) || !context.isConnected()) return@Sheet
         Pill(stringResource(R.string.wikipedia), kind = PillKind.Bare) {
@@ -1226,9 +1206,8 @@ private fun DocumentPage(document: PagedDocument, index: Int, size: IntSize, zoo
         val image = page?.getOrNull()
         if (page == null) return@Box Ring(null, size = 32.dp)
         if (image == null || failed) {
-            return@Box EmptyState(
-                Icons.Rounded.BrokenImage, stringResource(R.string.page_failed),
-            )
+            val message = stringResource(R.string.page_failed)
+            return@Box EmptyState(Icons.Rounded.BrokenImage, message)
         }
         val request = remember(image, size) {
             ImageRequest.Builder(context)
@@ -1244,9 +1223,7 @@ private fun DocumentPage(document: PagedDocument, index: Int, size: IntSize, zoo
             onError = { failed = true },
             modifier = Modifier.fillMaxSize().zoomed(zoom),
         )
-        if (document is PdfDocument &&
-            zoom.zoomed
-        ) {
+        if (document is PdfDocument && zoom.zoomed) {
             SharpPdfPage(document, index, size, zoom)
         }
     }
@@ -1453,14 +1430,13 @@ private fun Pages(
                         .pointerInput(rightToLeft, zoom) {
                             val toggleZoom = zoom?.let {
                                 { at: Offset ->
-                                    it.value =
-                                        it.value.toggled(at, size.toSize())
+                                    it.value = it.value.toggled(at, size.toSize())
                                 }
                             }
-                            detectTapGestures(onDoubleTap = toggleZoom, onLongPress = {
-                            }) {
-                                tap(index, it, size.width)
-                            }
+                            detectTapGestures(
+                                onDoubleTap = toggleZoom,
+                                onLongPress = {},
+                            ) { tap(index, it, size.width) }
                         },
                 ) {
                     page(index)
@@ -1468,7 +1444,7 @@ private fun Pages(
                 }
             }
         }
-        Chrome(state.book) {
+        CoverTheme(coverTone(state.book)) {
             AnimatedVisibility(
                 chrome,
                 enter = chromeEnter(reduced) { -it / 2 },
@@ -1586,11 +1562,6 @@ private fun freeFling(): TargetedFlingBehavior {
     }
 }
 
-/** Everything laid over the page takes the colours of the book's cover. */
-@Composable
-private fun Chrome(book: Book?, content: @Composable () -> Unit) =
-    CoverTheme(coverTone(book), content)
-
 @Composable
 private fun Modifier.floating(shape: Shape): Modifier {
     val lift = if (Look.colors.plain) 0.dp else 14.dp
@@ -1664,14 +1635,10 @@ private fun ReaderTopBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        onSearch?.let {
-            val search = stringResource(R.string.search_book)
-            IconAction(Icons.Rounded.Search, search, onClick = it)
-        }
-        onListen?.let {
-            val listen = stringResource(R.string.listen)
-            IconAction(Icons.Rounded.Headphones, listen, onClick = it)
-        }
+        val search = stringResource(R.string.search_book)
+        onSearch?.let { IconAction(Icons.Rounded.Search, search, onClick = it) }
+        val listen = stringResource(R.string.listen)
+        onListen?.let { IconAction(Icons.Rounded.Headphones, listen, onClick = it) }
         onDirection?.let {
             IconAction(
                 Icons.Rounded.SwapHoriz,
@@ -1892,12 +1859,8 @@ private fun BookmarkRow(
     ) {
         Icon(Icons.Rounded.Bookmark, null, Modifier.size(20.dp), Look.colors.accent)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                title,
-                style = Look.type.subhead,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val ellipsis = TextOverflow.Ellipsis
+            Text(title, style = Look.type.subhead, maxLines = 1, overflow = ellipsis)
             if (mark.excerpt.isNotBlank()) {
                 Text(
                     mark.excerpt,
@@ -1910,12 +1873,8 @@ private fun BookmarkRow(
         }
         PageNumber(page)
         val remove = stringResource(R.string.remove_bookmark)
-        IconAction(
-            Icons.Rounded.Close,
-            remove,
-            tint = Look.colors.soft,
-            onClick = onRemove,
-        )
+        val soft = Look.colors.soft
+        IconAction(Icons.Rounded.Close, remove, tint = soft, onClick = onRemove)
     }
 }
 
@@ -1953,17 +1912,12 @@ private fun SearchPanel(
                 )
             }
             Box(Modifier.fillMaxWidth().height(4.dp)) { if (searching) Meter(null) }
+            val none = hits.query == needle && hits.matches.isEmpty()
+            val hint = stringResource(R.string.search_book_hint)
+            val noMatches = stringResource(R.string.no_matches)
             when {
-                needle.length < MIN_QUERY -> {
-                    val hint = stringResource(R.string.search_book_hint)
-                    EmptyState(Icons.Rounded.Search, hint)
-                }
-
-                hits.query == needle && hits.matches.isEmpty() -> {
-                    val none = stringResource(R.string.no_matches)
-                    EmptyState(Icons.Rounded.SearchOff, none)
-                }
-
+                needle.length < MIN_QUERY -> EmptyState(Icons.Rounded.Search, hint)
+                none -> EmptyState(Icons.Rounded.SearchOff, noMatches)
                 else -> SearchResults(hits, chapters, pageOf, onSelect)
             }
         }
@@ -2009,10 +1963,8 @@ private fun SearchResults(
                         Modifier.weight(1f),
                         Look.colors.accent,
                     )
-                    Hint(
-                        stringResource(R.string.page_number, page + 1),
-                        color = Look.colors.faint,
-                    )
+                    val number = stringResource(R.string.page_number, page + 1)
+                    Hint(number, color = Look.colors.faint)
                 }
                 Text(
                     snippet(match),

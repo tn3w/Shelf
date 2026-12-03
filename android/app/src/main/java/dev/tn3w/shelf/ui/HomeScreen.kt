@@ -105,12 +105,8 @@ fun HomeScreen(navigator: Navigator) {
         if (want.isNotEmpty()) {
             item {
                 BookSection(
-                    stringResource(R.string.want_to_read),
-                    want,
-                    "want",
-                    navigator::book,
-                    onMore = { navigator.library(Shelf.Want) },
-                    curated = false,
+                    stringResource(R.string.want_to_read), want, "want", navigator::book,
+                    onMore = { navigator.library(Shelf.Want) }, curated = false,
                 )
             }
         }
@@ -121,13 +117,8 @@ fun HomeScreen(navigator: Navigator) {
         homeRows.zip(uniqueRows).forEach { (row, books) ->
             if (books.isEmpty()) return@forEach
             item(key = row.key) {
-                BookSection(
-                    rowTitle(row),
-                    books,
-                    row.key,
-                    navigator::book,
-                    onMore = rowMore(row, navigator),
-                )
+                val more = rowMore(row, navigator)
+                BookSection(rowTitle(row), books, row.key, navigator::book, onMore = more)
             }
         }
     }
@@ -185,7 +176,6 @@ private fun PageDots(count: Int, current: Int) {
     }
 }
 
-/** The book being read, in its own colours: tap anywhere to pick it up again. */
 @Composable
 private fun ContinueCard(book: Book, progress: Float?, onOpen: () -> Unit) {
     CoverTheme(coverTone(book)) {
@@ -222,10 +212,8 @@ private fun ContinueCard(book: Book, progress: Float?, onOpen: () -> Unit) {
     }
 }
 
-internal fun personalRows(rows: List<HomeRow>): List<HomeRow> {
-    val personal = rows.filter { it.kind != RowKind.Popular }
-    return personal.ifEmpty { rows }
-}
+internal fun personalRows(rows: List<HomeRow>) =
+    rows.filter { it.kind != RowKind.Popular }.ifEmpty { rows }
 
 @Composable
 private fun rowTitle(row: HomeRow) = when (row.kind) {
@@ -329,15 +317,11 @@ private fun habitMessage(habit: Habit) = when {
 }
 
 @Composable
-private fun rememberFlamePulse(): Float {
-    val pulse by rememberInfiniteTransition()
-        .animateFloat(
-            initialValue = 1f,
-            targetValue = 1.12f,
-            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        )
-    return pulse
-}
+private fun rememberFlamePulse() = rememberInfiniteTransition().animateFloat(
+    initialValue = 1f,
+    targetValue = 1.12f,
+    animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+).value
 
 @Composable
 private fun StreakFlame(habit: Habit) {
@@ -361,10 +345,8 @@ private fun StreakCount(streak: Int) {
             slideInVertically { it } togetherWith slideOutVertically { -it }
         },
     ) { value ->
-        Text(
-            pluralStringResource(R.plurals.day_streak, value, value),
-            style = Look.type.heading,
-        )
+        val label = pluralStringResource(R.plurals.day_streak, value, value)
+        Text(label, style = Look.type.heading)
     }
 }
 

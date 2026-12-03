@@ -233,11 +233,8 @@ private fun piecesOf(document: TextDocument) =
     document.sections.flatMapIndexed { section, blocks ->
         val starts = blockStarts(blocks)
         blocks.mapIndexedNotNull { index, block ->
-            if (block.image != null) {
-                null
-            } else {
-                Piece(block.text, block.heading, section, starts[index])
-            }
+            Piece(block.text, block.heading, section, starts[index])
+                .takeIf { block.image == null }
         }
     }
 
@@ -378,11 +375,10 @@ private const val CHARACTERS_PER_SECOND = 15f
 
 fun fadeVolume(leftMillis: Long) = (leftMillis / FADE_MILLIS).coerceIn(MIN_VOLUME, 1f)
 
-fun secondsLeft(passages: List<Passage>, from: Int, rate: Float) = (
-    passages.drop(from).sumOf {
-        it.text.length + 1
-    } / (CHARACTERS_PER_SECOND * rate)
-    ).toLong()
+fun secondsLeft(passages: List<Passage>, from: Int, rate: Float): Long {
+    val characters = passages.drop(from).sumOf { it.text.length + 1 }
+    return (characters / (CHARACTERS_PER_SECOND * rate)).toLong()
+}
 
 fun chapterStarts(passages: List<Passage>, chapters: List<Chapter>) = chapters
     .map { chapter -> chapter to passages.indexOfFirst { it.section >= chapter.section } }

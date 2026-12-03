@@ -64,7 +64,7 @@ class Voicing(
     private val cacheFile = app.library.voiceCache(work)
     private val wanted = MutableStateFlow(0)
     private val progress = MutableStateFlow(0)
-    private val _characters = MutableStateFlow(listOf(Character(UNKNOWN_SPEAKER)))
+    private val _characters = MutableStateFlow(withUnknown(emptyList()))
     val characters = _characters.asStateFlow()
     private var cached = loadCache()
 
@@ -83,8 +83,11 @@ class Voicing(
         json.decodeFromString<VoiceCache>(cacheFile.readText())
     }.getOrNull()?.takeIf { it.paragraphs == paragraphs.size }?.also { cache ->
         speakers.putAll(cache.speakers)
-        _characters.value = listOf(Character(UNKNOWN_SPEAKER)) + cache.characters
+        _characters.value = withUnknown(cache.characters)
     }
+
+    private fun withUnknown(characters: List<Character>) =
+        listOf(Character(UNKNOWN_SPEAKER)) + characters
 
     private fun utterances(paragraph: Int) = parts[paragraph]
         ?: utterancesOf(paragraphs[paragraph], style).also { parts[paragraph] = it }
@@ -160,8 +163,7 @@ class Voicing(
             if (cursor >= learned) {
                 learned = (cursor + LEARN_WINDOW).coerceAtMost(paragraphs.size)
                 attributor.learn(paragraphs.subList(cursor, learned))
-                _characters.value =
-                    listOf(Character(UNKNOWN_SPEAKER)) + attributor.characters
+                _characters.value = withUnknown(attributor.characters)
             }
             if (!speakers.containsKey(cursor) && hasDialogue(cursor)) {
                 speakers[cursor] = attributor.speakers(paragraphs, cursor)

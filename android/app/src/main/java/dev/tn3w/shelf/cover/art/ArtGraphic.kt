@@ -111,7 +111,7 @@ internal fun scifiRetro(cover: CoverCanvas): Typeset = with(cover) {
 internal fun dystopianBarcode(cover: CoverCanvas): Typeset = with(cover) {
     val alarm = hsv(random.pick(listOf(1f, 0.03f, 0.08f)), 0.85f, 0.85f)
     canvas.drawColor(
-        hsv(random.range(0f, 1f), random.range(0.02f, 0.10f), random.range(0.14f, 0.20f)),
+        random.color(0f..1f, 0.02f..0.10f, 0.14f..0.20f),
     )
 
     val label = RectF(width * 0.18f, height * 0.46f, width * 0.82f, height * 0.74f)
@@ -247,7 +247,7 @@ internal fun vintageDeco(cover: CoverCanvas): Typeset = with(cover) {
     for (index in 0 until rays) {
         val start = 180f + 180f * index / rays
         canvas.drawArc(
-            circle(centerX, centerY, radius),
+            oval(centerX, centerY, radius),
             start,
             90f / rays,
             true,
@@ -302,9 +302,7 @@ internal fun technicalAtom(cover: CoverCanvas): Typeset = with(cover) {
     val centerY = height * 0.60f
     val reach = width * random.range(0.34f, 0.38f)
 
-    val orbit = RectF(
-        centerX - reach, centerY - reach * 0.3f, centerX + reach, centerY + reach * 0.3f,
-    )
+    val orbit = oval(centerX, centerY, reach, reach * 0.3f)
     for (index in 0 until 3) {
         canvas.save()
         canvas.rotate(60f * index + 30f, centerX, centerY)
@@ -372,6 +370,3 @@ internal fun travelRoute(cover: CoverCanvas): Typeset = with(cover) {
 
     Typeset(ink = shade(land, 0.45f), font = CoverFont.Condensed, upper = true)
 }
-
-private fun circle(centerX: Float, centerY: Float, radius: Float) =
-    RectF(centerX - radius, centerY - radius, centerX + radius, centerY + radius)

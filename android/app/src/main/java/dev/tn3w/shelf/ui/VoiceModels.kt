@@ -2,40 +2,19 @@ package dev.tn3w.shelf.ui
 
 import android.app.ActivityManager
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.tn3w.shelf.R
-import dev.tn3w.shelf.data.Download
-import dev.tn3w.shelf.data.Model
-import dev.tn3w.shelf.data.PackState
-import dev.tn3w.shelf.data.fits
-import dev.tn3w.shelf.data.isSupported
-import dev.tn3w.shelf.data.modelKey
-import dev.tn3w.shelf.data.preferredModel
-import dev.tn3w.shelf.data.stateOf
-import dev.tn3w.shelf.data.voicesByLanguage
+import dev.tn3w.shelf.data.*
 import kotlin.math.roundToInt
 
 @Composable
@@ -49,10 +28,10 @@ fun usableModels(): List<Model> {
 fun VoiceModels(offline: Boolean, language: String) {
     val usable = usableModels()
     if (usable.isEmpty()) return
-    SettingsGroup(
-        stringResource(R.string.voice_models),
-        stringResource(R.string.voice_models_hint),
-    ) { VoiceModelRows(usable, language, offline) }
+    val title = stringResource(R.string.voice_models)
+    SettingsGroup(title, stringResource(R.string.voice_models_hint)) {
+        VoiceModelRows(usable, language, offline)
+    }
 }
 
 @Composable
@@ -64,7 +43,7 @@ fun Dictionaries(offline: Boolean) {
         stringResource(R.string.dictionaries_hint),
     ) {
         dictionaries.groupBy { it.language }.forEach { (language, choices) ->
-            LanguageRow(language, choices, offline)
+            ModelRow(nativeName(language), choices, offline)
         }
     }
 }
@@ -93,12 +72,8 @@ fun VoiceModelRows(
         onClick = { expanded = !expanded },
     ) { Icon(icon, null, tint = Look.colors.faint) }
     if (!expanded) return
-    others.forEach { (other, choices) -> LanguageRow(other, choices, offline) }
+    others.forEach { (other, choices) -> ModelRow(nativeName(other), choices, offline) }
 }
-
-@Composable
-private fun LanguageRow(language: String, choices: List<Model>, offline: Boolean) =
-    ModelRow(nativeName(language), choices, offline)
 
 @Composable
 fun ModelRow(
@@ -122,12 +97,9 @@ fun ModelRow(
     val others = picked.orEmpty() - choices.map { it.id }.toSet()
     val checked = picked.orEmpty().any { id -> choices.any { it.id == id } }
     val picking = picked != null && state == PackState.Available && download == null
-    val paused = (download as? Download.Paused)?.let { "${percent(it.progress)} %" }
-    val summary = listOfNotNull(
-        stringResource(state.label),
-        paused,
-        bytes(model.size),
-    )
+    val paused = (download as? Download.Paused)
+        ?.let { "${(it.progress * 100).roundToInt()} %" }
+    val summary = listOfNotNull(stringResource(state.label), paused, bytes(model.size))
     Row(
         Modifier.fillMaxWidth()
             .padding(start = ScreenPadding, end = 10.dp)
@@ -174,17 +146,12 @@ private fun QualityChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         choices.forEach { model ->
-            val label = if (model.quality == "high") {
-                R.string.quality_high
-            } else {
-                R.string.quality_standard
-            }
+            val high = model.quality == "high"
+            val label = if (high) R.string.quality_high else R.string.quality_standard
             Tag(stringResource(label), selected = model == selected) { onSelect(model) }
         }
     }
 }
-
-private fun percent(progress: Float) = (progress * 100).roundToInt()
 
 @Composable
 private fun totalMemory(): Long {

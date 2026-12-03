@@ -37,10 +37,8 @@ private val SOURCE_TYPES =
     arrayOf("application/json", "text/plain", "application/octet-stream")
 private val SEARCH_FIELDS = listOf("title", "author", "cover")
 private const val TRACE_LINE_CHARACTERS = 3_000
-private val EDITOR_MODES = mapOf(
-    false to R.string.free_books_form,
-    true to R.string.free_books_file,
-)
+private val EDITOR_MODES =
+    mapOf(false to R.string.free_books_form, true to R.string.free_books_file)
 
 class SourcesViewModel(app: ShelfApp) : ShelfViewModel(app) {
     private val _imported = MutableStateFlow<Result<Imported>?>(null)
@@ -52,30 +50,23 @@ class SourcesViewModel(app: ShelfApp) : ShelfViewModel(app) {
     private val _running = MutableStateFlow(false)
     val running = _running.asStateFlow()
 
-    fun import(uri: Uri) {
-        viewModelScope.launch {
-            _imported.value = runSuspendCatching { checkNotNull(sources.import(uri)) }
-        }
+    fun import(uri: Uri) = viewModelScope.launch {
+        _imported.value = runSuspendCatching { checkNotNull(sources.import(uri)) }
     }
 
-    fun export(uri: Uri) {
+    fun export(uri: Uri) =
         viewModelScope.launch { _exportFailed.value = !sources.export(uri) }
+
+    fun save(initial: Recipe, ready: Recipe) = detached {
+        val id = initial.id.ifEmpty { UUID.randomUUID().toString() }
+        sources.save(ready.copy(id = id))
+        if (initial.id.isNotEmpty()) return@detached
+        library.updateSettings { it.copy(providers = it.providers + id) }
     }
 
-    fun save(initial: Recipe, ready: Recipe) {
-        detached {
-            val id = initial.id.ifEmpty { UUID.randomUUID().toString() }
-            sources.save(ready.copy(id = id))
-            if (initial.id.isNotEmpty()) return@detached
-            library.updateSettings { it.copy(providers = it.providers + id) }
-        }
-    }
-
-    fun remove(id: String) {
-        detached {
-            sources.remove(id)
-            library.updateSettings { it.copy(providers = it.providers - id) }
-        }
+    fun remove(id: String) = detached {
+        sources.remove(id)
+        library.updateSettings { it.copy(providers = it.providers - id) }
     }
 
     fun test(recipe: Recipe, query: Query) {
@@ -94,8 +85,8 @@ private fun sourcesViewModel() = shelfViewModel(create = ::SourcesViewModel)
 @Composable
 private fun importStatus(imported: Result<Imported>?) = imported?.fold(
     onSuccess = {
-        val (added, total) = it.added.size to it.total
-        pluralStringResource(R.plurals.free_books_imported, total, added, total)
+        val total = it.total
+        pluralStringResource(R.plurals.free_books_imported, total, it.added.size, total)
     },
     onFailure = { stringResource(R.string.import_failed) },
 )
@@ -109,8 +100,8 @@ fun AddSourceRow() {
     val imported by viewModel.imported.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf<NewSource?>(null) }
-    val importer = rememberLauncherForActivityResult(OpenDocument()) { uri ->
-        uri?.let(viewModel::import)
+    val importer = rememberLauncherForActivityResult(OpenDocument()) {
+        it?.let(viewModel::import)
     }
 
     ActionRow(R.string.add_source, Icons.Rounded.Add, importStatus(imported)) {
@@ -270,11 +261,8 @@ private fun EditorBar(
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconAction(
-            Icons.Rounded.Close,
-            stringResource(R.string.cancel),
-            onClick = onClose,
-        )
+        val cancel = stringResource(R.string.cancel)
+        IconAction(Icons.Rounded.Close, cancel, onClick = onClose)
         val isNew = recipe.id.isEmpty()
         val title = if (isNew) R.string.free_books_add else R.string.provider_own
         Text(
@@ -312,9 +300,10 @@ private fun RecipeForm(recipe: Recipe, onChange: (Recipe) -> Unit) {
     TextInput(R.string.free_books_url, recipe.download, monospace = true) {
         onChange(recipe.copy(download = it))
     }
-    Segments(BOOK_FORMATS, recipe.format, onSelect = {
-        onChange(recipe.copy(format = it))
-    }) { it.uppercase() }
+    val format = recipe.format
+    Segments(BOOK_FORMATS, format, onSelect = { onChange(recipe.copy(format = it)) }) {
+        it.uppercase()
+    }
     RecipeLanguages(recipe.languages) { onChange(recipe.copy(languages = it)) }
     Heading(R.string.free_books_headers)
     HeaderRows(recipe.headers) { onChange(recipe.copy(headers = it)) }
@@ -369,12 +358,8 @@ private fun RuleInput(
             Text(name, Modifier.weight(1f), style = Look.type.subhead)
             onRemove?.let {
                 val remove = stringResource(R.string.remove)
-                IconAction(
-                    Icons.Rounded.Close,
-                    remove,
-                    tint = Look.colors.soft,
-                    onClick = it,
-                )
+                val soft = Look.colors.soft
+                IconAction(Icons.Rounded.Close, remove, tint = soft, onClick = it)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -421,12 +406,8 @@ private fun Heading(title: String, onRemove: (() -> Unit)? = null) {
         Text(title, Modifier.weight(1f), style = Look.type.heading)
         onRemove?.let {
             val remove = stringResource(R.string.remove)
-            IconAction(
-                Icons.Rounded.DeleteOutline,
-                remove,
-                tint = Look.colors.soft,
-                onClick = it,
-            )
+            val soft = Look.colors.soft
+            IconAction(Icons.Rounded.DeleteOutline, remove, tint = soft, onClick = it)
         }
     }
 }
@@ -477,10 +458,8 @@ private fun NameDialog(
     val error = problem(trimmed).takeIf { trimmed.isNotEmpty() }
     val valid = trimmed.isNotEmpty() && error == null
     Sheet(onDismiss, stringResource(title)) {
-        Field(
-            name, { name = it },
-            label = stringResource(R.string.free_books_name), error = error,
-        )
+        val label = stringResource(R.string.free_books_name)
+        Field(name, { name = it }, label = label, error = error)
         valueLabel?.let { Field(value, { value = it }, label = stringResource(it)) }
         SheetButtons {
             val cancel = stringResource(R.string.cancel)
@@ -556,7 +535,7 @@ private fun TestPanel(recipe: Recipe?) {
     val lines by viewModel.lines.collectAsStateWithLifecycle()
 
     fun run(ready: Recipe) {
-        val isbns = listOf(isbn.trim()).filter { it.isNotEmpty() }
+        val isbns = listOfNotNull(isbn.trim().ifEmpty { null })
             .map { normalizedIsbn(it) ?: it }
         val query = Query(title, author, viewModel.bookLanguage(settings), isbns)
         viewModel.test(ready, query)

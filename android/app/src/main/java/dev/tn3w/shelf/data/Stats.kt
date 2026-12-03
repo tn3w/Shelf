@@ -18,7 +18,6 @@ private const val EXPLORER_GENRES = 5
 private const val DEVOTED_BOOKS = 3
 private val WEEKEND = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 
-/** Seconds of audio heard between two positions; seeks and skips count nothing. */
 fun heardSeconds(before: Int, after: Int) =
     (after - before).takeIf { it in 1..MAX_HEARD_STEP } ?: 0
 

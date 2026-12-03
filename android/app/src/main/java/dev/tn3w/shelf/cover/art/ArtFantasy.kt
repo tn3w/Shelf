@@ -89,12 +89,12 @@ internal fun fantasyForest(cover: CoverCanvas): Typeset = with(cover) {
         val tone = mix(
             mix(haze, canopy, 0.45f), Color.rgb(5, 9, 7), 0.25f + depth * 0.70f,
         )
-        val trunk = Path()
-        trunk.moveTo(position - thickness, height)
-        trunk.lineTo(position - thickness * 0.62f + lean, 0f)
-        trunk.lineTo(position + thickness * 0.62f + lean, 0f)
-        trunk.lineTo(position + thickness, height)
-        trunk.close()
+        val trunk = polygon(
+            position - thickness to height,
+            position - thickness * 0.62f + lean to 0f,
+            position + thickness * 0.62f + lean to 0f,
+            position + thickness to height,
+        )
         canvas.drawPath(trunk, fillPaint(tone))
     }
 
@@ -204,20 +204,14 @@ private fun shard(
     canvas.rotate(tilt, x, baseY)
     val shoulder = baseY - length * 0.78f
     val tip = baseY - length
-    val left = Path()
-    left.moveTo(x - breadth, baseY)
-    left.lineTo(x - breadth, shoulder)
-    left.lineTo(x, tip)
-    left.lineTo(x, baseY)
-    left.close()
-    val right = Path()
-    right.moveTo(x + breadth, baseY)
-    right.lineTo(x + breadth, shoulder)
-    right.lineTo(x, tip)
-    right.lineTo(x, baseY)
-    right.close()
-    canvas.drawPath(left, fillPaint(mix(tone, Color.WHITE, 0.35f)))
-    canvas.drawPath(right, fillPaint(shade(tone, 0.55f)))
+    val faces = listOf(-1f to mix(tone, Color.WHITE, 0.35f), 1f to shade(tone, 0.55f))
+    for ((side, color) in faces) {
+        val edge = x + side * breadth
+        canvas.drawPath(
+            polygon(edge to baseY, edge to shoulder, x to tip, x to baseY),
+            fillPaint(color),
+        )
+    }
     canvas.restore()
 }
 
@@ -245,13 +239,13 @@ internal fun fantasySword(cover: CoverCanvas): Typeset = with(cover) {
 
 private fun sword(cover: CoverCanvas, x: Float, guardY: Float, ink: Int) = with(cover) {
     val paint = fillPaint(ink)
-    val blade = Path()
-    blade.moveTo(x - unit(0.034f), guardY)
-    blade.lineTo(x + unit(0.034f), guardY)
-    blade.lineTo(x + unit(0.024f), height * 0.86f)
-    blade.lineTo(x, height * 0.89f)
-    blade.lineTo(x - unit(0.024f), height * 0.86f)
-    blade.close()
+    val blade = polygon(
+        x - unit(0.034f) to guardY,
+        x + unit(0.034f) to guardY,
+        x + unit(0.024f) to height * 0.86f,
+        x to height * 0.89f,
+        x - unit(0.024f) to height * 0.86f,
+    )
     canvas.drawPath(blade, paint)
     val guard = unit(0.012f)
     val reach = unit(0.14f)
