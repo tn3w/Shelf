@@ -82,7 +82,7 @@
     <string name="nlk_note">Open Library ಮತ್ತು ಕೊರಿಯಾ ರಾಷ್ಟ್ರೀಯ ಗ್ರಂಥಾಲಯದಿಂದ ಪುಸ್ತಕ ಡೇಟಾ, ಅವುಗಳ ಸಾರ್ವಜನಿಕ ಡಂಪ್‌ಗಳಿಂದ ಪ್ರತಿ ತಿಂಗಳು ನಿರ್ಮಿಸಲಾಗುತ್ತದೆ.</string>
     <string name="fennica_note">Open Library ಮತ್ತು ಫಿನ್‌ಲ್ಯಾಂಡ್ ರಾಷ್ಟ್ರೀಯ ಗ್ರಂಥಾಲಯ (Fennica) ನಿಂದ ಪುಸ್ತಕ ಡೇಟಾ, ಅವುಗಳ ಸಾರ್ವಜನಿಕ ಡಂಪ್‌ಗಳಿಂದ ಪ್ರತಿ ತಿಂಗಳು ನಿರ್ಮಿಸಲಾಗುತ್ತದೆ.</string>
     <string name="pack_available">ಸ್ಥಾಪಿಸಲಾಗಿಲ್ಲ</string>
-    <string name="pack_core">ಮೂಲ</string>
+    <string name="pack_core">ಪ್ರಮುಖ</string>
     <string name="pack_failed">ಡೌನ್‌ಲೋಡ್ ವಿಫಲವಾಯಿತು. ನಿಮ್ಮ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
     <string name="pack_fantasy">ಫ್ಯಾಂಟಸಿ</string>
     <string name="pack_general">ಸಾಮಾನ್ಯ ಸಾಹಿತ್ಯ</string>

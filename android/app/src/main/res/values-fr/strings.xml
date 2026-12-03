@@ -497,7 +497,7 @@
     <string name="page_number">Page %d</string>
     <string name="log_page_hint">Les nouvelles pages comptent pour votre objectif quotidien, votre série et vos statistiques.</string>
     <string name="listen">Écouter</string>
-    <string name="play">Lire</string>
+    <string name="play">Démarrer</string>
     <string name="pause">Pause</string>
     <string name="stop">Arrêter</string>
     <string name="previous_chapter">Chapitre précédent</string>

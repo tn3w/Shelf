@@ -583,7 +583,7 @@
     <string name="get_free_ebook">Hämta gratis e-bok</string>
     <string name="read">Läs</string>
     <string name="add_source">Lägg till källa</string>
-    <string name="add_source_library">Onlinebibliotek</string>
+    <string name="add_source_library">Bibliotek på nätet</string>
     <string name="add_source_library_hint">OPDS-katalog, t.ex. din egen server</string>
     <string name="add_source_own_hint">Beskriv en webbplats eller ett API som data</string>
     <string name="add_source_file">Källfil</string>

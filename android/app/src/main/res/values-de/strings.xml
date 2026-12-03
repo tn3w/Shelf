@@ -206,7 +206,7 @@
     <string name="language">Sprache</string>
     <string name="packs_language">Pakete · %s</string>
     <string name="language_auto">Auto</string>
-    <string name="reading_settings">Lesen</string>
+    <string name="reading_settings">Leseansicht</string>
     <string name="reading_hint">Tagesziel, Schrift und Umblättern.</string>
     <string name="privacy_requests_hint">Anfragen nur über https, ohne Kennungen oder Cookies.</string>
     <string name="black_theme">Reines Schwarz</string>

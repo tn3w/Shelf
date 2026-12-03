@@ -548,7 +548,7 @@
     <string name="scan_suggestion">Skannaa kansi tai viivakoodi löytääksesi kirjan</string>
     <string name="longest_streak_value">Pisin putki: %d</string>
     <string name="more_options">Lisää valintoja</string>
-    <string name="more">Lisää</string>
+    <string name="more">Näytä lisää</string>
     <string name="free_books_offline">Ei internetyhteyttä</string>
     <string name="free_books_blocked">Estetty maassasi</string>
     <string name="free_books_down">Palvelin ei vastannut</string>

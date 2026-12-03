@@ -219,7 +219,7 @@
     <string name="language">Taal</string>
     <string name="packs_language">Pakketten · %s</string>
     <string name="language_auto">Automatisch</string>
-    <string name="reading_settings">Lezen</string>
+    <string name="reading_settings">Leesweergave</string>
     <string name="reading_hint">Dagdoel, tekst en omslaan.</string>
     <string name="privacy_requests_hint">Verzoeken gaan alleen via https, zonder identificatoren of cookies.</string>
     <string name="black_theme">Puur zwart</string>
