@@ -861,15 +861,6 @@ fun <T : Any> FilterMenuChip(
 }
 
 @Composable
-fun <T> SortChip(options: List<Pair<String, T>>, current: T, onSelect: (T) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val label = options.firstOrNull { it.second == current }?.first.orEmpty()
-    Tag(label, selected = true, icon = Icons.Rounded.ExpandMore) { open = true }
-    val title = stringResource(R.string.sort)
-    if (open) OptionSheet(title, options, current, { open = false }, onSelect = onSelect)
-}
-
-@Composable
 fun ShelfPicker(
     selected: Shelf?,
     modifier: Modifier = Modifier,

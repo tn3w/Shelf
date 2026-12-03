@@ -4,6 +4,7 @@ import androidx.collection.LruCache
 import androidx.collection.MutableIntList
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
 import java.util.BitSet
 import java.util.PriorityQueue
 import kotlin.math.ln
@@ -39,6 +40,13 @@ data class LibraryCover(val source: Int, @SerialName("isbn") val key: String) {
             else -> null
         }
 }
+
+private const val PUBLIC_DOMAIN_YEARS = 100
+private const val PUBLIC_DOMAIN_BIRTH_YEARS = 150
+
+fun mayBePublicDomain(year: Int, authorBorn: Int, today: Int = LocalDate.now().year) =
+    year in 1..today - PUBLIC_DOMAIN_YEARS ||
+        authorBorn in 1..today - PUBLIC_DOMAIN_BIRTH_YEARS
 
 data class Book(
     val work: Int,

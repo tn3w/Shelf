@@ -6,9 +6,11 @@ import androidx.compose.ui.geometry.Size
 import dev.tn3w.shelf.ui.frontCover
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import kotlin.random.Random
@@ -388,5 +390,15 @@ class PackForTest {
             },
         )
         assertEquals((0 until 6).toList(), shownTags(genres).map { it.id })
+    }
+}
+
+class PublicDomainTest {
+    @Test
+    fun onlyOldBooksOrLongDeadAuthorsMayBeFree() {
+        assertTrue(mayBePublicDomain(1900, 0, today = 2030))
+        assertTrue(mayBePublicDomain(0, 1850, today = 2030))
+        assertFalse(mayBePublicDomain(1997, 1965, today = 2030))
+        assertFalse(mayBePublicDomain(0, 0, today = 2030))
     }
 }

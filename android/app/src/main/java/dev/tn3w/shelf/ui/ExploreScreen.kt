@@ -143,20 +143,33 @@ class TagViewModel(app: ShelfApp, id: Int) : ShelfViewModel(app) {
     val sort = _sort.asStateFlow()
     private val _era = MutableStateFlow<Int?>(null)
     val era = _era.asStateFlow()
+    private val _part = MutableStateFlow<Int?>(null)
+    val part = _part.asStateFlow()
     val tag = catalogueState { catalogue.tags.getOrNull(id) }
+    val parts =
+        catalogueState { catalogue.tags.getOrNull(id)?.let { partsOf(it) }.orEmpty() }
     val missingPack = catalogueState {
         app.missingPack(catalogue.language, listOfNotNull(catalogue.tags.getOrNull(id)))
     }
-    val books = combine(loaded.filterNotNull(), sort, era) { current, order, chosen ->
+    val books = combine(loaded.filterNotNull(), sort, era, part) {
+            current,
+            order,
+            chosen,
+            pick,
+        ->
+        val range = chosen?.let(ERAS::get)
+        val recommender = current.recommender
+        if (pick != null) return@combine recommender.popular(90, pick, order, era = range)
         val tag = current.catalogue.tags.getOrNull(id)
         val parts = tag?.let { current.partsOf(it) }.orEmpty().map { it.id }
-        val range = chosen?.let(ERAS::get)
         current.recommender.popular(90, id, order, parts = parts, era = range)
     }.asState()
 
     fun sortBy(order: TagSort) = _sort.update { order }
 
     fun filterBy(chosen: Int?) = _era.update { chosen }
+
+    fun narrowTo(chosen: Int?) = _part.update { chosen }
 
     fun download(language: String, pack: String) = app.download(language, pack)
 }
@@ -411,6 +424,12 @@ fun TagScreen(id: Int, navigator: Navigator) {
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val offline = loadedSettings()?.isOffline(LocalContext.current) ?: true
     val era by viewModel.era.collectAsStateWithLifecycle()
+    val part by viewModel.part.collectAsStateWithLifecycle()
+    val parts by viewModel.parts.collectAsStateWithLifecycle()
+    val readable by viewModel.readable.collectAsStateWithLifecycle()
+    var onlyReadable by rememberSaveable { mutableStateOf(false) }
+    var options by rememberSaveable { mutableStateOf(false) }
+    val shown = books?.filter { !onlyReadable || it.work in readable.orEmpty() }
     Column(Modifier.padding(top = statusBarHeight())) {
         BackBar(navigator::back)
         Text(
@@ -419,14 +438,21 @@ fun TagScreen(id: Int, navigator: Navigator) {
             style = Look.type.display,
         )
         FilterRow {
-            val sorts = TagSort.entries.map { stringResource(it.label) to it }
-            SortChip(sorts, sort, viewModel::sortBy)
+            FilterChip(sort != TagSort.Popular || onlyReadable) { options = true }
+            val subgenres = parts.orEmpty()
+            if (subgenres.isNotEmpty()) GenreChip(subgenres, part, viewModel::narrowTo)
             EraChip(era, viewModel::filterBy)
         }
-        BookGrid(books, "tag-$id", navigator::book, footer = {
+        BookGrid(shown, "tag-$id", navigator::book, footer = {
             val missing = missingPack.takeUnless { offline }
             missingPackFooter(missing, downloads, viewModel::download)
         })
+    }
+    if (!options) return
+    Sheet({ options = false }, stringResource(R.string.sort_filter)) {
+        val sorts = TagSort.entries.map { stringResource(it.label) to it }
+        ChoiceGroup(stringResource(R.string.sort), sorts, sort, viewModel::sortBy)
+        ReadyChip(onlyReadable) { onlyReadable = it }
     }
 }
 

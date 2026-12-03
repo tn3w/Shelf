@@ -31,12 +31,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-private const val SHOWN_TAGS = 3
-
 data class Details(
     val book: Book,
     val description: Description,
     val tags: List<Pair<Int, String>>,
+    val mayBeFree: Boolean,
 )
 
 data class Related(
@@ -53,7 +52,8 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
         val book = source.book(work) ?: return@catalogueState null
         val tags = shownTags(book.tags.mapNotNull(source.tags::getOrNull))
             .map { it.id to it.label }
-        Details(book, source.description(work), tags)
+        val born = book.authors.firstOrNull()?.let(source::authorBorn) ?: 0
+        Details(book, source.description(work), tags, mayBePublicDomain(book.year, born))
     }
     val related = catalogueState {
         val found = book(work) ?: return@catalogueState null
@@ -100,11 +100,6 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
 
     fun listen(book: Book) = viewModelScope.launch {
         if (audiobooks.open(book.work, book.title)) audiobooks.play()
-    }
-
-    fun attachAudio(book: Book, shelf: Shelf?, uris: List<Uri>) {
-        if (shelf == null) place(book, Shelf.Reading)
-        audiobooks.attach(book.work, book.title, uris)
     }
 
     fun import(book: Book, uri: Uri) =
@@ -172,7 +167,7 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
                 val language = entry?.language?.ifEmpty { null } ?: book.language
                 BookHeader(
                     book, language, entry?.shelf, position, hasFile, origin, navigator,
-                    viewModel, import,
+                    viewModel, import, details?.mayBeFree == true,
                 )
             }
             val tags = details?.tags.orEmpty()
@@ -329,18 +324,14 @@ private fun BookHeader(
     navigator: Navigator,
     viewModel: BookViewModel,
     onImport: () -> Unit,
+    mayBeFree: Boolean,
 ) {
     val online = loadedSettings()?.isOffline(LocalContext.current) == false
     val audiobooks by viewModel.library.audiobooks.collectAsStateWithLifecycle(emptyMap())
     val hasAudio = book.work in audiobooks
     var listening by rememberSaveable { mutableStateOf(false) }
-    val audioPicker = rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        viewModel.attachAudio(book, shelf, uris)
-        listening = true
-    }
     fun listen() {
-        if (!hasAudio) return audioPicker.launch(arrayOf("audio/*"))
+        if (!hasAudio) return navigator.reader(book.work, listen = true)
         viewModel.listen(book)
         listening = true
     }
@@ -395,14 +386,17 @@ private fun BookHeader(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val getFree = { findFree = true }.takeIf { online && !hasFile }
+            val getFree = { findFree = true }.takeIf { online && !hasFile && mayBeFree }
             val read = Modifier.weight(1f)
             ReadButton(
                 book, position, hasFile, getFree, navigator, viewModel, onImport, read,
             )
-            val listenLabel = stringResource(R.string.listen)
-            val headphones = Icons.Rounded.Headphones
-            Pill(listenLabel, icon = headphones, kind = PillKind.Soft, onClick = ::listen)
+            if (hasFile || hasAudio) {
+                val label = stringResource(R.string.listen)
+                Pill(label, icon = Icons.Rounded.Headphones, kind = PillKind.Soft) {
+                    listen()
+                }
+            }
         }
         ShelfPicker(shelf, onSelect = ::place)
     }
@@ -489,9 +483,6 @@ private fun TagFlow(tags: List<Pair<Int, String>>, navigator: Navigator) {
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        var expanded by rememberSaveable { mutableStateOf(false) }
-        val shown = if (expanded) tags else tags.take(SHOWN_TAGS)
-        shown.forEach { (id, label) -> Tag(label) { navigator.tag(id) } }
-        if (shown.size < tags.size) Tag(stringResource(R.string.more)) { expanded = true }
+        tags.forEach { (id, label) -> Tag(label) { navigator.tag(id) } }
     }
 }
