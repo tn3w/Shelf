@@ -309,8 +309,15 @@ fun CardTitle(
     val books = pluralStringResource(R.plurals.books, count, count)
     val detail = listOfNotNull(books, parts.joinToString(", ").ifEmpty { null })
     Column(Modifier.padding(top = 4.dp)) {
-        Text(label, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Hint(detail.joinToString(" · "))
+        Text(label, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            detail.joinToString(" · "),
+            color = Look.colors.soft,
+            style = Look.type.note,
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
