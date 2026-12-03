@@ -104,6 +104,8 @@
     <string name="previous_slide">Diapositiva precedente</string>
     <string name="percent_read">%d%% letto</string>
     <string name="popular">Popolari</string>
+    <string name="start_a_series">Inizia una saga</string>
+    <string name="popular_in">Popolari in %s</string>
     <string name="privacy">Privacy</string>
     <string name="privacy_note">Niente tracciamento, pubblicità o account. Shelf va online solo per ciò che attivi o tocchi, e la modalità offline ferma tutto.</string>
     <string name="reading">In lettura</string>

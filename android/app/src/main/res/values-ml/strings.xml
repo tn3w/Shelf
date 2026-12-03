@@ -103,6 +103,8 @@
     <string name="previous_slide">മുമ്പത്തെ സ്ലൈഡ്</string>
     <string name="percent_read">%d%% വായിച്ചു</string>
     <string name="popular">ജനപ്രിയം</string>
+    <string name="start_a_series">ഒരു പരമ്പര തുടങ്ങൂ</string>
+    <string name="popular_in">%s വിഭാഗത്തിൽ ജനപ്രിയം</string>
     <string name="privacy">സ്വകാര്യത</string>
     <string name="privacy_note">ട്രാക്കിംഗും പരസ്യങ്ങളും അക്കൗണ്ടുകളും ഇല്ല. നിങ്ങൾ ഓണാക്കുന്നതിനോ ടാപ്പ് ചെയ്യുന്നതിനോ മാത്രമേ Shelf ഓൺലൈനിൽ പോകൂ, ഓഫ്‌ലൈൻ മോഡ് എല്ലാം നിർത്തുന്നു.</string>
     <string name="reading">വായിക്കുന്നവ</string>

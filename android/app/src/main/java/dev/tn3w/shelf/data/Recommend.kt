@@ -33,6 +33,8 @@ private const val MIN_OWN_ROW_TAGS = 2
 private const val MAX_PER_AUTHOR = 2
 private const val MAX_AUTHOR_ROWS = 2
 private const val MIN_ROW = 4
+private const val STARTER_GENRES = 4
+private const val STARTER_POOL = 20
 private const val MIN_SERIES_ROW = 2
 private const val MAX_AUDIENCE_GAP = 2.0
 private const val JITTER = 0.15
@@ -192,6 +194,8 @@ enum class RowKind {
     Because,
     Author,
     Popular,
+    Starters,
+    Genre,
 }
 
 fun withoutRepeats(rows: List<List<Book>>): List<List<Book>> {
@@ -204,9 +208,11 @@ class HomeRow(
     val books: List<Book>,
     val sources: List<Book> = emptyList(),
     val author: Author? = null,
+    val tag: Tag? = null,
 ) {
     val key = listOf(
         kind.name,
+        "${tag?.id}",
         "${books.firstOrNull()?.work}",
         sources.joinToString("-") { "${it.work}" },
         "${author?.number}",
@@ -1012,9 +1018,7 @@ class Recommender(
         size: Int = 12,
     ): List<HomeRow> {
         val profile = buildProfile(entries, hidden)
-        if (profile.clusters.isEmpty()) {
-            return listOf(HomeRow(RowKind.Popular, popular(size, hidden = hidden)))
-        }
+        if (profile.clusters.isEmpty()) return starterRows(size, hidden)
         val random = Random(seed)
         val taken = profile.seen.toMutableSet()
         val rows = mutableListOf<HomeRow>()
@@ -1042,6 +1046,30 @@ class Recommender(
         }
         rows += authorRows(profile, taken, size)
         return rows
+    }
+
+    private fun opensSeries(work: Int): Boolean {
+        val members = catalogue.series(work)?.members.orEmpty()
+        return members.size > 1 && members.first() == work
+    }
+
+    private fun starterRows(size: Int, hidden: Set<Int>): List<HomeRow> {
+        val picker = Picker(hidden = hidden)
+        val starters = catalogue.popularWorks(size * STARTER_POOL)
+            .filter(::opensSeries)
+            .mapNotNull(picker::accept)
+            .take(size)
+        val genres = catalogue.tags
+            .filter { it.category == "genre" && catalogue.tagCount(it.id) > 0 }
+            .sortedByDescending { catalogue.tagCount(it.id) }
+            .take(STARTER_GENRES)
+            .map {
+                HomeRow(RowKind.Genre, popular(size, it.id, hidden = hidden), tag = it)
+            }
+        val popular = HomeRow(RowKind.Popular, popular(size, hidden = hidden))
+        val series = HomeRow(RowKind.Starters, starters)
+            .takeIf { starters.size >= MIN_SERIES_ROW }
+        return listOfNotNull(popular, series) + genres.filter { it.books.size >= MIN_ROW }
     }
 
     internal fun blindRanking(book: Book, depth: Int): List<Int> {

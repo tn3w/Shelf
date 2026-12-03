@@ -104,6 +104,8 @@
     <string name="previous_slide">Vorige dia</string>
     <string name="percent_read">%d%% gelezen</string>
     <string name="popular">Populair</string>
+    <string name="start_a_series">Begin aan een serie</string>
+    <string name="popular_in">Populair in %s</string>
     <string name="privacy">Privacy</string>
     <string name="privacy_note">Geen tracking, advertenties of accounts. Shelf gaat alleen online voor wat je aanzet of aantikt, en Offlinemodus stopt alles.</string>
     <string name="reading">Aan het lezen</string>

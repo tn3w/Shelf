@@ -100,6 +100,8 @@
     <string name="previous_slide">Diapositive précédente</string>
     <string name="percent_read">%d%% lu</string>
     <string name="popular">Populaires</string>
+    <string name="start_a_series">Commencer une série</string>
+    <string name="popular_in">Populaires en %s</string>
     <string name="privacy">Confidentialité</string>
     <string name="privacy_note">Ni pistage, ni publicité, ni compte. Shelf ne se connecte que pour ce que vous activez ou touchez, et le mode hors ligne arrête tout.</string>
     <string name="reading">En cours</string>

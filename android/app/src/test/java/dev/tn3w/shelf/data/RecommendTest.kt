@@ -36,11 +36,21 @@ class RecommendTest {
 
     @Test
     fun popularRowForNewReadersSkipsHidden() {
-        val popular = recommender.rows(emptyList()).single().books.map { it.work }
+        val popular = recommender.rows(emptyList()).first().books.map { it.work }
         val hidden = popular.take(2).toSet()
         val rows = recommender.rows(emptyList(), hidden = hidden)
-        assertEquals(RowKind.Popular, rows.single().kind)
-        assertTrue(rows.single().books.none { it.work in hidden })
+        assertEquals(RowKind.Popular, rows.first().kind)
+        assertTrue(rows.flatMap { it.books }.none { it.work in hidden })
+    }
+
+    @Test
+    fun newReadersGetSeriesStartersAndGenreRows() {
+        val rows = recommender.rows(emptyList())
+        val starters = rows.first { it.kind == RowKind.Starters }.books.map { it.work }
+        assertTrue(starters.containsAll(listOf(1, 11)))
+        assertTrue(starters.none { it in listOf(2, 3, 12) })
+        val genres = rows.filter { it.kind == RowKind.Genre }.map { it.tag?.slug }
+        assertEquals("fiction", genres.first())
     }
 
     @Test

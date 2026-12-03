@@ -100,6 +100,8 @@
     <string name="previous_slide">Föregående bild</string>
     <string name="percent_read">%d%% läst</string>
     <string name="popular">Populärt</string>
+    <string name="start_a_series">Börja en serie</string>
+    <string name="popular_in">Populärt inom %s</string>
     <string name="privacy">Integritet</string>
     <string name="privacy_note">Ingen spårning, inga annonser eller konton. Shelf går bara online för det du slår på eller trycker på, och offlineläget stoppar allt.</string>
     <string name="reading">Läser</string>

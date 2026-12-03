@@ -100,6 +100,8 @@
     <string name="previous_slide">Předchozí snímek</string>
     <string name="percent_read">Přečteno %d %%</string>
     <string name="popular">Oblíbené</string>
+    <string name="start_a_series">Začněte sérii</string>
+    <string name="popular_in">Oblíbené: %s</string>
     <string name="privacy">Soukromí</string>
     <string name="privacy_note">Žádné sledování, reklamy ani účty. Shelf jde online jen kvůli tomu, co zapnete nebo klepnete, a Režim offline to vše zastaví.</string>
     <string name="reading">Čtu</string>

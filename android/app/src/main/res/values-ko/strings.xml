@@ -100,6 +100,8 @@
     <string name="previous_slide">이전 슬라이드</string>
     <string name="percent_read">%d%% 읽음</string>
     <string name="popular">인기</string>
+    <string name="start_a_series">시리즈 시작하기</string>
+    <string name="popular_in">%s 인기 도서</string>
     <string name="privacy">개인정보</string>
     <string name="privacy_note">추적, 광고, 계정이 없습니다. Shelf는 사용자가 켜거나 탭한 것에만 온라인에 연결하며, 오프라인 모드는 모두 중지합니다.</string>
     <string name="reading">읽는 중</string>

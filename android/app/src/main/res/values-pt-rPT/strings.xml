@@ -183,6 +183,8 @@
     <string name="previous_slide">Diapositivo anterior</string>
     <string name="percent_read">%d%% lido</string>
     <string name="popular">Populares</string>
+    <string name="start_a_series">Começar uma série</string>
+    <string name="popular_in">Populares em %s</string>
     <string name="privacy">Privacidade</string>
     <string name="remove_bookmark">Remover marcador</string>
     <string name="remove_pack">Remover %s</string>

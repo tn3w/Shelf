@@ -103,6 +103,8 @@
     <string name="previous_slide">ಹಿಂದಿನ ಸ್ಲೈಡ್</string>
     <string name="percent_read">%d%% ಓದಿದೆ</string>
     <string name="popular">ಜನಪ್ರಿಯ</string>
+    <string name="start_a_series">ಒಂದು ಸರಣಿಯನ್ನು ಪ್ರಾರಂಭಿಸಿ</string>
+    <string name="popular_in">%s ನಲ್ಲಿ ಜನಪ್ರಿಯ</string>
     <string name="privacy">ಗೌಪ್ಯತೆ</string>
     <string name="privacy_note">ಟ್ರ್ಯಾಕಿಂಗ್, ಜಾಹೀರಾತು ಅಥವಾ ಖಾತೆಗಳಿಲ್ಲ. ನೀವು ಆನ್ ಮಾಡಿದ ಅಥವಾ ಟ್ಯಾಪ್ ಮಾಡಿದದಕ್ಕೆ ಮಾತ್ರ Shelf ಆನ್‌ಲೈನ್ ಹೋಗುತ್ತದೆ, ಮತ್ತು ಆಫ್‌ಲೈನ್ ಮೋಡ್ ಎಲ್ಲವನ್ನೂ ನಿಲ್ಲಿಸುತ್ತದೆ.</string>
     <string name="reading">ಓದುತ್ತಿರುವುದು</string>

@@ -104,6 +104,8 @@
     <string name="previous_slide">Previous slide</string>
     <string name="percent_read">%d%% read</string>
     <string name="popular">Popular</string>
+    <string name="start_a_series">Start a series</string>
+    <string name="popular_in">Popular in %s</string>
     <string name="privacy">Privacy</string>
     <string name="privacy_note">No tracking, ads or accounts. Shelf goes online only for what you switch on or tap, and Offline mode stops all of it.</string>
     <string name="reading">Reading</string>

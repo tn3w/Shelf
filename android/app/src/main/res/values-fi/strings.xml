@@ -100,6 +100,8 @@
     <string name="previous_slide">Edellinen dia</string>
     <string name="percent_read">%d %% luettu</string>
     <string name="popular">Suositut</string>
+    <string name="start_a_series">Aloita sarja</string>
+    <string name="popular_in">Suositut: %s</string>
     <string name="privacy">Yksityisyys</string>
     <string name="privacy_note">Ei seurantaa, mainoksia eikä tilejä. Shelf menee verkkoon vain sen takia, minkä kytket päälle tai napautat, ja offline-tila pysäyttää kaiken.</string>
     <string name="reading">Luen</string>

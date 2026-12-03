@@ -103,6 +103,8 @@
     <string name="previous_slide">முந்தைய ஸ்லைடு</string>
     <string name="percent_read">%d%% வாசித்தது</string>
     <string name="popular">பிரபலமானவை</string>
+    <string name="start_a_series">ஒரு தொடரைத் தொடங்குங்கள்</string>
+    <string name="popular_in">%s இல் பிரபலமானவை</string>
     <string name="privacy">தனியுரிமை</string>
     <string name="privacy_note">கண்காணிப்பு, விளம்பரங்கள், கணக்குகள் எதுவும் இல்லை. நீங்கள் இயக்கும் அல்லது தட்டும் விஷயங்களுக்கு மட்டுமே Shelf இணையத்துக்குச் செல்லும், ஆஃப்லைன் பயன்முறை அனைத்தையும் நிறுத்தும்.</string>
     <string name="reading">வாசிப்பவை</string>

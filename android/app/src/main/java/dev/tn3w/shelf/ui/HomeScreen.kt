@@ -52,7 +52,6 @@ class HomeViewModel(app: ShelfApp) : ShelfViewModel(app) {
         wrappedYear(day)?.let { recapOf(it, saved, pages) }?.takeIf { it.showsRecap(day) }
     }.asState()
     val habit = library.habit.asState()
-    val hasRead = library.activity.map { it.isNotEmpty() }.asState()
     val progress = library.progress.asState()
 
     fun resumeAudio(entry: Saved) = detached {
@@ -67,7 +66,6 @@ fun HomeScreen(navigator: Navigator) {
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val habit by viewModel.habit.collectAsStateWithLifecycle()
-    val hasRead by viewModel.hasRead.collectAsStateWithLifecycle()
     val settings = loadedSettings() ?: Settings()
     val scope = rememberCoroutineScope()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
@@ -75,7 +73,7 @@ fun HomeScreen(navigator: Navigator) {
     val wrapped by viewModel.wrapped.collectAsStateWithLifecycle()
     val reading = saved.orEmpty().filter { it.shelf == Shelf.Reading }
     val want = saved.orEmpty().filter { it.shelf == Shelf.Want }.map { it.toBook() }
-    val homeRows = personalRows(rows.orEmpty())
+    val homeRows = rows.orEmpty()
     val uniqueRows = withoutRepeats(listOf(want) + homeRows.map { it.books }).drop(1)
     fun resume(entry: Saved) = scope.launch {
         if (library.hasFile(progress?.get(entry.work))) {
@@ -91,7 +89,7 @@ fun HomeScreen(navigator: Navigator) {
         if (reading.isNotEmpty()) {
             item { ContinueReading(reading, progress.orEmpty(), ::resume) }
         }
-        val streak = habit?.takeIf { settings.dailyGoal > 0 && hasRead == true }
+        val streak = habit?.takeIf { settings.dailyGoal > 0 }
         val recap = wrapped
         when {
             recap != null -> item {
@@ -212,9 +210,6 @@ private fun ContinueCard(book: Book, progress: Float?, onOpen: () -> Unit) {
     }
 }
 
-internal fun personalRows(rows: List<HomeRow>) =
-    rows.filter { it.kind != RowKind.Popular }.ifEmpty { rows }
-
 @Composable
 private fun rowTitle(row: HomeRow) = when (row.kind) {
     RowKind.Series -> stringResource(R.string.next_in_series)
@@ -222,6 +217,10 @@ private fun rowTitle(row: HomeRow) = when (row.kind) {
     RowKind.Author -> stringResource(R.string.more_by, row.author?.name.orEmpty())
 
     RowKind.Popular -> stringResource(R.string.popular)
+
+    RowKind.Starters -> stringResource(R.string.start_a_series)
+
+    RowKind.Genre -> stringResource(R.string.popular_in, row.tag?.label.orEmpty())
 
     RowKind.Because ->
         row.sources.firstOrNull()?.let {
@@ -236,6 +235,8 @@ private fun rowMore(row: HomeRow, navigator: Navigator): (() -> Unit)? = when {
     }
 
     row.kind == RowKind.Author && row.author != null -> ({ navigator.author(row.author) })
+
+    row.tag != null -> ({ navigator.tag(row.tag.id) })
 
     else -> null
 }

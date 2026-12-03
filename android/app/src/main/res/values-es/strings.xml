@@ -100,6 +100,8 @@
     <string name="previous_slide">Diapositiva anterior</string>
     <string name="percent_read">%d%% leído</string>
     <string name="popular">Populares</string>
+    <string name="start_a_series">Empieza una saga</string>
+    <string name="popular_in">Populares en %s</string>
     <string name="privacy">Privacidad</string>
     <string name="privacy_note">Sin rastreo, anuncios ni cuentas. Shelf solo se conecta para lo que activas o tocas, y el modo sin conexión lo detiene todo.</string>
     <string name="reading">Leyendo</string>

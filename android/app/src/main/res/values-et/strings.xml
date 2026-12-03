@@ -100,6 +100,8 @@
     <string name="previous_slide">Eelmine slaid</string>
     <string name="percent_read">%d%% loetud</string>
     <string name="popular">Populaarne</string>
+    <string name="start_a_series">Alusta sarja</string>
+    <string name="popular_in">Populaarne: %s</string>
     <string name="privacy">Privaatsus</string>
     <string name="privacy_note">Ei jälgimist, reklaame ega kontosid. Shelf läheb võrku ainult selle jaoks, mille sisse lülitad või mida puudutad, ja võrguühenduseta režiim peatab kõik.</string>
     <string name="reading">Loen</string>

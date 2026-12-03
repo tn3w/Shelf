@@ -103,6 +103,8 @@
     <string name="previous_slide">पिछली स्लाइड</string>
     <string name="percent_read">%d%% पढ़ा</string>
     <string name="popular">लोकप्रिय</string>
+    <string name="start_a_series">कोई शृंखला शुरू करें</string>
+    <string name="popular_in">%s में लोकप्रिय</string>
     <string name="privacy">निजता</string>
     <string name="privacy_note">कोई ट्रैकिंग, विज्ञापन या खाता नहीं। Shelf सिर्फ़ उसी के लिए ऑनलाइन जाता है जिसे आप चालू करते या टैप करते हैं, और ऑफ़लाइन मोड सब रोक देता है।</string>
     <string name="reading">पढ़ रहे हैं</string>

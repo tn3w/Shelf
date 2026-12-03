@@ -103,6 +103,8 @@
     <string name="previous_slide">前のスライド</string>
     <string name="percent_read">%d%% 読了</string>
     <string name="popular">人気</string>
+    <string name="start_a_series">シリーズを始める</string>
+    <string name="popular_in">%sで人気</string>
     <string name="privacy">プライバシー</string>
     <string name="privacy_note">トラッキング、広告、アカウントはありません。Shelf はあなたがオンにしたりタップしたりしたときだけ接続し、オフラインモードですべて停止します。</string>
     <string name="reading">読書中</string>

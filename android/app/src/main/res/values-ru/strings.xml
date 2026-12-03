@@ -100,6 +100,8 @@
     <string name="previous_slide">Предыдущий слайд</string>
     <string name="percent_read">Прочитано: %d%%</string>
     <string name="popular">Популярное</string>
+    <string name="start_a_series">Начните серию</string>
+    <string name="popular_in">Популярное: %s</string>
     <string name="privacy">Конфиденциальность</string>
     <string name="privacy_note">Никакой слежки, рекламы и аккаунтов. Shelf выходит в сеть только для того, что вы включили или нажали, а автономный режим всё это отключает.</string>
     <string name="reading">Читаю</string>

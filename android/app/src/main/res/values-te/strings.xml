@@ -103,6 +103,8 @@
     <string name="previous_slide">మునుపటి స్లయిడ్</string>
     <string name="percent_read">%d%% చదివారు</string>
     <string name="popular">ప్రజాదరణ పొందినవి</string>
+    <string name="start_a_series">ఒక సిరీస్ ప్రారంభించండి</string>
+    <string name="popular_in">%sలో ప్రజాదరణ పొందినవి</string>
     <string name="privacy">గోప్యత</string>
     <string name="privacy_note">ట్రాకింగ్, ప్రకటనలు, ఖాతాలు లేవు. మీరు ఆన్ చేసిన లేదా ట్యాప్ చేసిన వాటికి మాత్రమే Shelf ఆన్‌లైన్‌కు వెళ్తుంది, ఆఫ్‌లైన్ మోడ్ అన్నింటినీ ఆపుతుంది.</string>
     <string name="reading">చదువుతున్నవి</string>

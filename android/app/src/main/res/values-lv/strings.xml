@@ -104,6 +104,8 @@
     <string name="previous_slide">Iepriekšējais slaids</string>
     <string name="percent_read">Izlasīti %d%%</string>
     <string name="popular">Populāras</string>
+    <string name="start_a_series">Sāc sēriju</string>
+    <string name="popular_in">Populāras: %s</string>
     <string name="privacy">Privātums</string>
     <string name="privacy_note">Nav izsekošanas, reklāmu vai kontu. Shelf iet tiešsaistē tikai tam, ko ieslēdzat vai pieskaraties, un bezsaistes režīms to visu aptur.</string>
     <string name="reading">Lasu</string>

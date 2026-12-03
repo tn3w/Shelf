@@ -104,6 +104,8 @@
     <string name="previous_slide">Slide anterior</string>
     <string name="percent_read">%d%% lido</string>
     <string name="popular">Populares</string>
+    <string name="start_a_series">Comece uma série</string>
+    <string name="popular_in">Populares em %s</string>
     <string name="privacy">Privacidade</string>
     <string name="privacy_note">Sem rastreamento, anúncios ou contas. O Shelf só se conecta para o que você ativa ou toca, e o modo offline interrompe tudo.</string>
     <string name="reading">Lendo</string>

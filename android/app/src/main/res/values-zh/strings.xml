@@ -103,6 +103,8 @@
     <string name="previous_slide">上一张幻灯片</string>
     <string name="percent_read">已读 %d%%</string>
     <string name="popular">热门</string>
+    <string name="start_a_series">开始一个系列</string>
+    <string name="popular_in">热门%s</string>
     <string name="privacy">隐私</string>
     <string name="privacy_note">没有跟踪、广告或账户。Shelf 只在你开启或点按的功能中联网,离线模式会停止所有联网。</string>
     <string name="reading">在读</string>
