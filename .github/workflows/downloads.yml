@@ -23,19 +23,19 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Collect the newest releases and README badges
+      - name: Collect all releases and README badges
         run: |
           mkdir site
           excluded='"/", "/latest/*", "/catalogue/*", "/voices/*", "/sources/*", "/badges/*"'
           limit=$((25 * 1024 * 1024))
-          newest() {
-            gh release list --limit 100 --exclude-drafts --exclude-pre-releases \
-              --json tagName --jq "[.[].tagName | select(startswith(\"$1\"))][:2][]"
+          releases() {
+            gh release list --limit 1000 --exclude-drafts --exclude-pre-releases \
+              --json tagName --jq ".[].tagName | select(startswith(\"$1\"))"
           }
           for pair in v:latest catalogue-:catalogue voices-:voices sources-:sources; do
             prefix=${pair%%:*}
             alias=${pair#*:}
-            tags=$(newest "$prefix")
+            tags=$(releases "$prefix")
             echo "/$alias/* /$(echo "$tags" | head -1)/:splat 302" >> site/_redirects
             for tag in $tags; do
               gh release view "$tag" --json assets \
@@ -47,9 +47,9 @@ jobs:
               excluded="$excluded, \"/$tag/*\""
               printf '/%s/*\n  Cache-Control: public, max-age=31536000, immutable\n' "$tag" \
                 >> site/_headers
-              for name in $small; do
-                gh release download "$tag" --pattern "$name" --dir "site/$tag"
-              done
+              [ -n "$small" ] || continue
+              gh release download "$tag" --dir "site/$tag" \
+                $(printf -- '--pattern %s ' $small)
             done
           done
           mkdir -p site/badges/v2
