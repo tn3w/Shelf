@@ -2856,6 +2856,167 @@
      "sha256": "b50779f4f547917a648d38976a664cab8952563112ce03209ff568b1eb364090"
     }
    ]
+  },
+  {
+   "id": "dictionary-de",
+   "kind": "dictionary",
+   "version": "2026-11",
+   "licence": "CC-BY-SA-4.0",
+   "language": "de",
+   "attribution": "Wiktionary (de), CC BY-SA 4.0; extracted by Wiktextract (kaikki.org)",
+   "source": "https://kaikki.org/dictionary/downloads/de/de-extract.jsonl.gz",
+   "files": [
+    {
+     "name": "shelf-dictionary-de.idx",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-de.idx",
+     "size": 20470822,
+     "sha256": "82334fc064d90ae0f2689fd2ef591aa2f874214ef348bce8e6cf154a5e7104d9"
+    },
+    {
+     "name": "shelf-dictionary-de.dict",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-de.dict",
+     "size": 267074592,
+     "sha256": "7157ff74c82862eff4dbea1b2bab76e99bf6a66239ce15eae270230ec2f37169"
+    }
+   ]
+  },
+  {
+   "id": "dictionary-en",
+   "kind": "dictionary",
+   "version": "2026-11",
+   "licence": "CC-BY-SA-4.0",
+   "language": "en",
+   "attribution": "Wiktionary (en), CC BY-SA 4.0; extracted by Wiktextract (kaikki.org)",
+   "source": "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz",
+   "files": [
+    {
+     "name": "shelf-dictionary-en.idx",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-en.idx",
+     "size": 27098332,
+     "sha256": "0f4528fb955e998284e3d51a034b9e5287a717a3622899627c0c5c98ad5d5941"
+    },
+    {
+     "name": "shelf-dictionary-en.dict",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-en.dict",
+     "size": 113565825,
+     "sha256": "72422379a46660caeaa707212a0a8c7a1702d71456c5801b61a63da97965dfc4"
+    }
+   ]
+  },
+  {
+   "id": "dictionary-es",
+   "kind": "dictionary",
+   "version": "2026-11",
+   "licence": "CC-BY-SA-4.0",
+   "language": "es",
+   "attribution": "Wiktionary (es), CC BY-SA 4.0; extracted by Wiktextract (kaikki.org)",
+   "source": "https://kaikki.org/dictionary/downloads/es/es-extract.jsonl.gz",
+   "files": [
+    {
+     "name": "shelf-dictionary-es.idx",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-es.idx",
+     "size": 16258323,
+     "sha256": "6c35267a821f75d83ad70bfd9c6843a4bbcdad96561d1d67d1e3178eb4bbe2a6"
+    },
+    {
+     "name": "shelf-dictionary-es.dict",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-es.dict",
+     "size": 108411472,
+     "sha256": "7fa36f17c17f530a8cbf6f708c241eec57d8fa57b68a99c91c03a6d481a589bf"
+    }
+   ]
+  },
+  {
+   "id": "dictionary-fr",
+   "kind": "dictionary",
+   "version": "2026-11",
+   "licence": "CC-BY-SA-4.0",
+   "language": "fr",
+   "attribution": "Wiktionary (fr), CC BY-SA 4.0; extracted by Wiktextract (kaikki.org)",
+   "source": "https://kaikki.org/dictionary/downloads/fr/fr-extract.jsonl.gz",
+   "files": [
+    {
+     "name": "shelf-dictionary-fr.idx",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-fr.idx",
+     "size": 41524539,
+     "sha256": "4c32c361ea5e488971a91146cfd16761bdcc69b0f8901f57d830c94e584e1717"
+    },
+    {
+     "name": "shelf-dictionary-fr.dict",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-fr.dict",
+     "size": 233270968,
+     "sha256": "0ca24cf1b516cc3921ccf0b5ff139f0c0800f4da4f9cc190fb940c9b36c9e59a"
+    }
+   ]
+  },
+  {
+   "id": "dictionary-it",
+   "kind": "dictionary",
+   "version": "2026-11",
+   "licence": "CC-BY-SA-4.0",
+   "language": "it",
+   "attribution": "Wiktionary (it), CC BY-SA 4.0; extracted by Wiktextract (kaikki.org)",
+   "source": "https://kaikki.org/dictionary/downloads/it/it-extract.jsonl.gz",
+   "files": [
+    {
+     "name": "shelf-dictionary-it.idx",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-it.idx",
+     "size": 10735959,
+     "sha256": "ef98f33548500c56bf0496a9de0747bdac2ec7d7806e66d3d2fa03948c43741d"
+    },
+    {
+     "name": "shelf-dictionary-it.dict",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-it.dict",
+     "size": 59039902,
+     "sha256": "9a345c9e00ae9f996f2ba88f7f59298935bcba3fc42dec0d9d76f541f99e1cef"
+    }
+   ]
+  },
+  {
+   "id": "dictionary-nl",
+   "kind": "dictionary",
+   "version": "2026-11",
+   "licence": "CC-BY-SA-4.0",
+   "language": "nl",
+   "attribution": "Wiktionary (nl), CC BY-SA 4.0; extracted by Wiktextract (kaikki.org)",
+   "source": "https://kaikki.org/dictionary/downloads/nl/nl-extract.jsonl.gz",
+   "files": [
+    {
+     "name": "shelf-dictionary-nl.idx",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-nl.idx",
+     "size": 13951931,
+     "sha256": "5c998b140cd3f4453068b9b638eeb3a1a55dd62935057dc8a4c095a5d5bbfe50"
+    },
+    {
+     "name": "shelf-dictionary-nl.dict",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-nl.dict",
+     "size": 70360016,
+     "sha256": "d6d261c452afbc5c600962a45026409f2d5cbb3d66a8f6c25eba935e7d5640b9"
+    }
+   ]
+  },
+  {
+   "id": "dictionary-pt",
+   "kind": "dictionary",
+   "version": "2026-11",
+   "licence": "CC-BY-SA-4.0",
+   "language": "pt",
+   "attribution": "Wiktionary (pt), CC BY-SA 4.0; extracted by Wiktextract (kaikki.org)",
+   "source": "https://kaikki.org/dictionary/downloads/pt/pt-extract.jsonl.gz",
+   "files": [
+    {
+     "name": "shelf-dictionary-pt.idx",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-pt.idx",
+     "size": 7381552,
+     "sha256": "930f603421c6bf797030275ba99918ed60c0c3c1a037c81b1eb5b91df8a9213d"
+    },
+    {
+     "name": "shelf-dictionary-pt.dict",
+     "url": "https://github.com/tn3w/Shelf/releases/download/voices-2026-11/shelf-dictionary-pt.dict",
+     "size": 47602136,
+     "sha256": "ce0b73bff47c47549084bba56c3d643a3fd55c4a44b3dede1b10ab57f7149bad"
+    }
+   ]
   }
  ]
 }
