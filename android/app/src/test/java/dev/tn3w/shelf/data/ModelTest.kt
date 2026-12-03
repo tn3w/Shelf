@@ -72,8 +72,7 @@ class ModelTest {
 
     @Test
     fun resolvesReleaseUrls() {
-        val official = "https://api.github.com/repos/$REPOSITORY/releases?per_page=100"
-        assertEquals(official, releasesUrl(""))
+        assertEquals("https://dl.shlf.bid/catalogue/manifest.json", releasesUrl(""))
         assertEquals(
             "https://api.github.com/repos/$REPOSITORY/releases/latest",
             LATEST_RELEASE,

@@ -90,10 +90,13 @@ val releaseOrder = Comparator<String> { first, second ->
 const val REPOSITORY = "tn3w/Shelf"
 private val GITHUB_REPOSITORY = Regex("""[\w.-]+/[\w.-]+""")
 
-fun releasesUrl(source: String): String {
-    val repository = source.ifEmpty { REPOSITORY }
-    if (!GITHUB_REPOSITORY.matches(repository)) return repository
-    return "https://api.github.com/repos/$repository/releases?per_page=100"
+fun releasesUrl(source: String) = when {
+    source.isEmpty() -> "${DOWNLOAD_MIRROR}catalogue/$MANIFEST_NAME"
+
+    GITHUB_REPOSITORY.matches(source) ->
+        "https://api.github.com/repos/$source/releases?per_page=100"
+
+    else -> source
 }
 
 const val LATEST_RELEASE = "https://api.github.com/repos/$REPOSITORY/releases/latest"
