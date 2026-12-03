@@ -492,7 +492,7 @@
     <string name="voice_models_hint">可选下载,用于自然语音和说话人识别。</string>
     <string name="model_speaker">说话人识别</string>
     <string name="dictionaries">词典</string>
-    <string name="dictionaries_hint">离线查词:阅读时长按单词,然后点按书本图标。</string>
+    <string name="dictionaries_hint">离线查词：阅读时长按单词，然后点按“查词”。</string>
     <string name="define">查词</string>
     <string name="no_definition">未找到释义。可在设置中下载词典。</string>
     <string name="not_enough_space">存储空间不足。</string>

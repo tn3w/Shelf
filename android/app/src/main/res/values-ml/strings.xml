@@ -507,7 +507,7 @@
     <string name="voice_models_hint">സ്വാഭാവിക ശബ്ദങ്ങൾക്കും സ്പീക്കർ കണ്ടെത്തലിനുമുള്ള ഐച്ഛിക ഡൗൺലോഡുകൾ.</string>
     <string name="model_speaker">സംസാരിക്കുന്നവരെ തിരിച്ചറിയൽ</string>
     <string name="dictionaries">നിഘണ്ടുക്കൾ</string>
-    <string name="dictionaries_hint">ഓഫ്‌ലൈനായി വാക്ക് നോക്കുക: വായിക്കുമ്പോൾ അത് ദീർഘനേരം അമർത്തി പുസ്തക ഐക്കൺ ടാപ്പ് ചെയ്യുക.</string>
+    <string name="dictionaries_hint">ഓഫ്‌ലൈനായി വാക്ക് നോക്കുക: വായിക്കുമ്പോൾ അത് ദീർഘനേരം അമർത്തി “അർത്ഥം നോക്കുക” ടാപ്പ് ചെയ്യുക.</string>
     <string name="define">അർത്ഥം നോക്കുക</string>
     <string name="no_definition">നിർവചനം കണ്ടെത്തിയില്ല. നിഘണ്ടുക്കൾ ക്രമീകരണങ്ങളിൽ ഡൗൺലോഡ് ചെയ്യാം.</string>
     <string name="not_enough_space">ആവശ്യത്തിന് സംഭരണ ഇടമില്ല.</string>

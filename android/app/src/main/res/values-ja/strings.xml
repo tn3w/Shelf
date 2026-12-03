@@ -492,7 +492,7 @@
     <string name="voice_models_hint">自然な音声と話者判定のための任意のダウンロードです。</string>
     <string name="model_speaker">話者判定</string>
     <string name="dictionaries">辞書</string>
-    <string name="dictionaries_hint">オフラインで単語を調べる：読書中に単語を長押しし、本のアイコンをタップします。</string>
+    <string name="dictionaries_hint">オフラインで単語を調べる：読書中に単語を長押しし、「調べる」をタップします。</string>
     <string name="define">調べる</string>
     <string name="no_definition">定義が見つかりません。辞書は設定からダウンロードできます。</string>
     <string name="not_enough_space">ストレージの空き容量が足りません。</string>

@@ -523,7 +523,7 @@
     <string name="voice_models_hint">Téléchargements facultatifs pour des voix naturelles et la détection des locuteurs.</string>
     <string name="model_speaker">Détection des locuteurs</string>
     <string name="dictionaries">Dictionnaires</string>
-    <string name="dictionaries_hint">Cherchez un mot hors ligne : appuyez longuement dessus pendant la lecture, puis touchez l’icône du livre.</string>
+    <string name="dictionaries_hint">Cherchez un mot hors ligne : appuyez longuement dessus pendant la lecture, puis touchez « Définir ».</string>
     <string name="define">Définir</string>
     <string name="no_definition">Aucune définition trouvée. Des dictionnaires peuvent être téléchargés dans les Réglages.</string>
     <string name="not_enough_space">Espace de stockage insuffisant.</string>

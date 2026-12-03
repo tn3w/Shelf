@@ -507,7 +507,7 @@
     <string name="voice_models_hint">సహజ స్వరాలు మరియు స్పీకర్ గుర్తింపు కోసం ఐచ్ఛిక డౌన్‌లోడ్‌లు.</string>
     <string name="model_speaker">వక్త గుర్తింపు</string>
     <string name="dictionaries">నిఘంటువులు</string>
-    <string name="dictionaries_hint">ఆఫ్‌లైన్‌లో పదాన్ని చూడండి: చదువుతున్నప్పుడు దాన్ని ఎక్కువసేపు నొక్కి పుస్తకం చిహ్నాన్ని నొక్కండి.</string>
+    <string name="dictionaries_hint">ఆఫ్‌లైన్‌లో పదాన్ని చూడండి: చదువుతున్నప్పుడు దాన్ని ఎక్కువసేపు నొక్కి “అర్థం చూడండి” నొక్కండి.</string>
     <string name="define">అర్థం చూడండి</string>
     <string name="no_definition">నిర్వచనం కనుగొనబడలేదు. నిఘంటువులను సెట్టింగ్‌లలో డౌన్‌లోడ్ చేయవచ్చు.</string>
     <string name="not_enough_space">తగినంత నిల్వ స్థలం లేదు.</string>

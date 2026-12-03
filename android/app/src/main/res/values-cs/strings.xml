@@ -538,7 +538,7 @@
     <string name="voice_models_hint">Volitelná stahování pro přirozené hlasy a rozpoznávání mluvčích.</string>
     <string name="model_speaker">Rozpoznání mluvčích</string>
     <string name="dictionaries">Slovníky</string>
-    <string name="dictionaries_hint">Vyhledávejte slova offline: podržte slovo při čtení a klepněte na ikonu knihy.</string>
+    <string name="dictionaries_hint">Vyhledávejte slova offline: podržte slovo při čtení a klepněte na „Vyhledat“.</string>
     <string name="define">Vyhledat</string>
     <string name="no_definition">Definice nenalezena. Slovníky lze stáhnout v Nastavení.</string>
     <string name="not_enough_space">Nedostatek úložného prostoru.</string>

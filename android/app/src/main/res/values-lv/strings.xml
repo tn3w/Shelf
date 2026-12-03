@@ -523,7 +523,7 @@
     <string name="voice_models_hint">Neobligātas lejupielādes dabiskām balsīm un runātāju noteikšanai.</string>
     <string name="model_speaker">Runātāja noteikšana</string>
     <string name="dictionaries">Vārdnīcas</string>
-    <string name="dictionaries_hint">Meklējiet vārdus bezsaistē: lasot ilgi turiet vārdu un pieskarieties grāmatas ikonai.</string>
+    <string name="dictionaries_hint">Meklējiet vārdus bezsaistē: lasot ilgi turiet vārdu un pieskarieties “Skatīt vārdnīcā”.</string>
     <string name="define">Skatīt vārdnīcā</string>
     <string name="no_definition">Definīcija nav atrasta. Vārdnīcas var lejupielādēt iestatījumos.</string>
     <string name="not_enough_space">Nepietiek krātuves vietas.</string>

@@ -507,7 +507,7 @@
     <string name="voice_models_hint">இயல்பான குரல்கள் மற்றும் பேச்சாளர் கண்டறிதலுக்கான விருப்பப் பதிவிறக்கங்கள்.</string>
     <string name="model_speaker">பேச்சாளர் கண்டறிதல்</string>
     <string name="dictionaries">அகராதிகள்</string>
-    <string name="dictionaries_hint">ஆஃப்லைனில் சொல்லைப் பார்: வாசிக்கும்போது அதை நீண்ட நேரம் அழுத்தி புத்தக ஐகானைத் தட்டு.</string>
+    <string name="dictionaries_hint">ஆஃப்லைனில் சொல்லைப் பாருங்கள்: படிக்கும்போது அதை நீண்ட நேரம் அழுத்தி “பொருள் பார்” என்பதைத் தட்டவும்.</string>
     <string name="define">பொருள் பார்</string>
     <string name="no_definition">வரையறை கிடைக்கவில்லை. அகராதிகளை அமைப்புகளில் பதிவிறக்கலாம்.</string>
     <string name="not_enough_space">போதுமான சேமிப்பிடம் இல்லை.</string>
