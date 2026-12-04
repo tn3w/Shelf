@@ -787,7 +787,7 @@ async fn images_keep_their_own_cache_rules() {
         "public, max-age=31536000, immutable"
     );
     assert!(found.headers().get(header::ETAG).is_none());
-    for path in ["/b/13/en/160.avif", "/b/10/xx/160.avif", "/b/404/en/160.avif"] {
+    for path in ["/b/10/xx/160.avif", "/b/404/en/160.avif"] {
         let missing = send(&app, get(path)).await;
         assert_eq!(missing.status(), StatusCode::NOT_FOUND, "{path}");
         assert_eq!(

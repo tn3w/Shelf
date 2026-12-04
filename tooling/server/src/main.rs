@@ -17,7 +17,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use builder::libraries::is_open_library;
 use http::{NO_STORE, with_cache};
-use images::{Images, Outcome, Shape, author_url, cover_url};
+use images::{Images, Outcome, Shape, author_url, book_sources};
 use library::{Library, Member};
 use sha2::{Digest, Sha256};
 use std::path::{Path as FilePath, PathBuf};
@@ -100,8 +100,8 @@ fn width(file: &str, shape: Shape) -> Option<u32> {
     shape.widths().contains(&width).then_some(width)
 }
 
-async fn image(app: &App, url: String, shape: Shape, width: u32) -> Response {
-    match app.images.get(&url, shape, width).await {
+async fn image(app: &App, sources: &[Vec<String>], shape: Shape, width: u32) -> Response {
+    match app.images.get(sources, shape, width).await {
         Outcome::Found(bytes) => {
             let headers = [(axum::http::header::CONTENT_TYPE, "image/avif")];
             with_cache((headers, bytes).into_response(), FOUND)
@@ -128,12 +128,13 @@ async fn book_image(
     };
     let found = blocking(&app, move |library| {
         let language = library.language(&code)?;
-        cover_url(&library.book(Member { language, work })?)
+        let member = Member { language, work };
+        Some(book_sources(&library.book(member)?, &library.isbns(member)))
     });
     match found.await {
         None => with_cache(StatusCode::SERVICE_UNAVAILABLE.into_response(), NO_STORE),
         Some(None) => with_cache(StatusCode::NOT_FOUND.into_response(), MISSING),
-        Some(Some(url)) => image(&app, url, Shape::Book, width).await,
+        Some(Some(sources)) => image(&app, &sources, Shape::Book, width).await,
     }
 }
 
@@ -153,7 +154,7 @@ async fn author_file(
     if author == 0 || !is_open_library(author) {
         return invalid();
     }
-    image(&app, author_url(author), Shape::Author, width).await
+    image(&app, &[vec![author_url(author)]], Shape::Author, width).await
 }
 
 async fn health(State(app): State<Arc<App>>) -> Response {

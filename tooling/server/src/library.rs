@@ -5,7 +5,7 @@ use crate::images::cover_url;
 use builder::LANGUAGES;
 use builder::reader::Series as ListedSeries;
 use builder::reader::{
-    Book, Catalogue, Description, Popularity, Ranks, Segment, current_segments,
+    Book, Catalogue, Description, Popularity, Ranks, Segment, current_segments, isbn_of,
 };
 use builder::search::{Hit, search_all};
 use builder::sidecar::{EXTRAS, Extras, PEOPLE, Person, Sidecar};
@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 const POPULAR: usize = 2500;
+const COVER_ISBNS: usize = 3;
 const FORM_WEIGHT: f64 = 0.25;
 const SIMILARITY_SHARE: f64 = 0.7;
 const MIN_SIMILARITY: f64 = 0.2;
@@ -74,6 +75,7 @@ pub struct Library {
     author_aliases: HashMap<u32, u32>,
     author_groups: HashMap<u32, Vec<u32>>,
     popular: Vec<Vec<(u32, Vec<u8>)>>,
+    isbns: Vec<Vec<(u32, u32)>>,
     weights: Vec<Vec<f64>>,
     pub work_count: usize,
     pub author_count: usize,
@@ -244,6 +246,30 @@ fn author_entries(language: usize, catalogue: &Catalogue) -> Vec<AuthorEntry> {
         .collect()
 }
 
+/// Up to `COVER_ISBNS` ISBNs of every work, newest segment first, sorted by work.
+fn work_isbns(catalogue: &Catalogue) -> Vec<(u32, u32)> {
+    let mut pairs: Vec<(u32, u32)> = catalogue
+        .segments
+        .iter()
+        .rev()
+        .flat_map(|segment| {
+            let owners = segment.isbn_owners().into_iter();
+            owners.map(|(isbn, local)| (segment.work(local), isbn))
+        })
+        .collect();
+    pairs.sort_by_key(|&(work, _)| work);
+    pairs.dedup();
+    let mut kept = Vec::with_capacity(pairs.len());
+    for pair in pairs {
+        let taken = kept.iter().rev().take_while(|&&(work, _)| work == pair.0).count();
+        if taken < COVER_ISBNS {
+            kept.push(pair);
+        }
+    }
+    kept.shrink_to_fit();
+    kept
+}
+
 /// The most read works with their tags, the pool similar books come from.
 fn popular(catalogue: &Catalogue) -> Vec<(u32, Vec<u8>)> {
     let mut works: Vec<(f64, u32)> =
@@ -280,6 +306,7 @@ struct Loaded {
     authors: Vec<AuthorEntry>,
     popular: Vec<(u32, Vec<u8>)>,
     weights: Vec<f64>,
+    isbns: Vec<(u32, u32)>,
 }
 
 impl Library {
@@ -304,6 +331,7 @@ impl Library {
                             authors: author_entries(language, &catalogue),
                             popular: popular(&catalogue),
                             weights: tag_weights(&catalogue),
+                            isbns: work_isbns(&catalogue),
                             catalogue,
                         })
                     })
@@ -331,6 +359,7 @@ impl Library {
             author_aliases: works.authors.iter().copied().collect(),
             author_groups,
             popular: Vec::new(),
+            isbns: Vec::new(),
             weights: Vec::new(),
             work_count: 0,
             author_count: 0,
@@ -340,6 +369,7 @@ impl Library {
             library.authors.extend(each.authors);
             library.popular.push(each.popular);
             library.weights.push(each.weights);
+            library.isbns.push(each.isbns);
         }
         library.authors.sort_unstable_by_key(|entry| (entry.number, entry.language));
         let mut numbers: Vec<u32> =
@@ -447,6 +477,13 @@ impl Library {
 
     pub fn book(&self, member: Member) -> Option<Book> {
         self.catalogues[member.language].book(member.work)
+    }
+
+    pub fn isbns(&self, member: Member) -> Vec<String> {
+        let pairs = &self.isbns[member.language];
+        let start = pairs.partition_point(|&(work, _)| work < member.work);
+        let owned = pairs[start..].iter().take_while(|&&(work, _)| work == member.work);
+        owned.map(|&(_, isbn)| isbn_of(isbn)).collect()
     }
 
     pub fn description(&self, member: Member) -> Option<Description> {
