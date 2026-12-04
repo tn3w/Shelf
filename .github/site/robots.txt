@@ -2,5 +2,7 @@ User-agent: *
 Disallow: /api/
 Disallow: /s?
 Disallow: /random
+Disallow: /suggest
 
 Sitemap: https://shlf.bid/sitemap.xml
+Sitemap: https://shlf.bid/books/sitemap.xml

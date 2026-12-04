@@ -11,6 +11,7 @@ use builder::reader::Book;
 use builder::search::{Hit, tokenize};
 use builder::sidecar::Extras;
 use serde::Deserialize;
+use serde_json::{Value, json};
 use std::hash::{BuildHasher, RandomState};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -114,6 +115,8 @@ struct Results {
 #[derive(Template)]
 #[template(path = "book.html")]
 struct BookPage {
+    link: String,
+    data: String,
     code: String,
     title: String,
     subtitle: String,
@@ -138,6 +141,8 @@ struct BookPage {
 #[derive(Template)]
 #[template(path = "author.html")]
 struct AuthorPage {
+    link: String,
+    data: String,
     name: String,
     dates: String,
     names: String,
@@ -153,6 +158,8 @@ struct AuthorPage {
 #[derive(Template)]
 #[template(path = "list.html")]
 struct ListPage {
+    link: String,
+    kind: String,
     name: String,
     note: String,
     start: usize,
@@ -173,6 +180,55 @@ pub struct SearchParams {
 pub struct ListParams {
     #[serde(default)]
     p: usize,
+}
+
+/// JSON-LD for a `<script>` block: `<` escaped so text can't close the tag.
+fn linked_data(mut data: Value) -> String {
+    if let Value::Object(fields) = &mut data {
+        fields.retain(|_, value| !matches!(value, Value::Null) && *value != json!(""));
+        fields.insert("@context".into(), json!("https://schema.org"));
+    }
+    data.to_string().replace('<', "\\u003c")
+}
+
+fn book_data(
+    library: &Library,
+    member: Member,
+    page: &BookPage,
+    year: Option<String>,
+) -> String {
+    let authors = page.authors.iter().map(|(id, name)| {
+        json!({"@type": "Person", "name": name, "url": format!("https://shlf.bid/a/{id}")})
+    });
+    let series = page.series.as_ref().map(|shelf| {
+        let url = format!("https://shlf.bid{}", shelf.link);
+        json!({"@type": "BookSeries", "name": shelf.name, "url": url})
+    });
+    let rated = library.popularity(member).filter(|found| found.ratings >= MIN_RATINGS);
+    let rating = rated.map(|found| {
+        let value = format!("{:.1}", found.rating);
+        json!({"@type": "AggregateRating", "ratingValue": value,
+            "ratingCount": found.ratings, "bestRating": 5})
+    });
+    let isbns: Vec<&str> = page.editions.iter().map(|e| e.isbn.as_str()).collect();
+    let isbn = isbns.into_iter().find(|isbn| !isbn.is_empty());
+    let image =
+        (!page.cover.is_empty()).then(|| format!("https://shlf.bid{}", page.cover));
+    linked_data(json!({
+        "@type": "Book",
+        "name": page.title,
+        "alternativeHeadline": page.subtitle,
+        "url": format!("https://shlf.bid{}", page.link),
+        "author": authors.collect::<Vec<_>>(),
+        "inLanguage": page.code,
+        "datePublished": year,
+        "description": page.description,
+        "image": image,
+        "isbn": isbn,
+        "isPartOf": series,
+        "aggregateRating": rating,
+        "keywords": page.tags.join(", "),
+    }))
 }
 
 fn render(template: impl Template) -> Response {
@@ -252,6 +308,10 @@ fn page_links(base: &str, page: usize, more: bool) -> (Option<String>, Option<St
         _ => format!("{base}{}p={page}", if base.contains('?') { "&" } else { "?" }),
     };
     ((page > 0).then(|| link(page - 1)), more.then(|| link(page + 1)))
+}
+
+fn paged(base: String, page: usize) -> String {
+    if page == 0 { base } else { format!("{base}?p={page}") }
 }
 
 fn external_links(identifiers: &[String]) -> Vec<Link> {
@@ -607,7 +667,10 @@ fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
         format: format_names(edition.format),
         isbn: edition.isbn.clone(),
     });
-    Some(BookPage {
+    let year = (book.year > 0).then(|| book.year.to_string());
+    let mut page = BookPage {
+        link: book_link(library, member),
+        data: String::new(),
         code: code.to_string(),
         cover: cover_path(&book, COVER).unwrap_or_default(),
         icon: cover_path(&book, THUMBNAIL).unwrap_or_default(),
@@ -631,7 +694,9 @@ fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
         translated,
         series,
         author,
-    })
+    };
+    page.data = book_data(library, member, &page, year);
+    Some(page)
 }
 
 pub async fn author(
@@ -685,7 +750,18 @@ async fn author_page(
             (0, died) => format!("Died {died}"),
             (born, died) => format!("{born}–{died}"),
         };
+        let link = paged(format!("/a/{number}{suffix}"), page);
+        let data = linked_data(json!({
+            "@type": "Person",
+            "name": author.name,
+            "url": format!("https://shlf.bid/a/{number}"),
+            "alternateName": author.person.names,
+            "description": author.person.bio,
+            "image": photo_path(number, PHOTO).map(|path| format!("https://shlf.bid{path}")),
+        }));
         render(AuthorPage {
+            link,
+            data,
             name: author.name,
             dates,
             names: author.person.names.join(" · "),
@@ -739,6 +815,8 @@ async fn series_page(
         let more = (page + 1) * LIST_PER_PAGE < total;
         let (previous, next) = page_links(&format!("/series/{id}{suffix}"), page, more);
         render(ListPage {
+            link: paged(format!("/series/{id}{suffix}"), page),
+            kind: format!("all {total} books in order"),
             note: format!("{total} books in reading order"),
             start: 0,
             name: series.name,
@@ -748,6 +826,57 @@ async fn series_page(
         })
     });
     respond(found.await)
+}
+
+const SITEMAP_BOOKS: usize = 25_000;
+
+fn sitemap_xml(tag: &str, links: impl Iterator<Item = String>) -> Response {
+    let entries: String = links
+        .map(|link| format!("<{tag}><loc>https://shlf.bid{link}</loc></{tag}>"))
+        .collect();
+    let set = if tag == "url" { "urlset" } else { "sitemapindex" };
+    let body = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <{set} xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">{entries}</{set}>"
+    );
+    let headers = [(header::CONTENT_TYPE, "application/xml; charset=utf-8")];
+    with_cache((headers, body).into_response(), CACHE_DAILY)
+}
+
+/// `/books/sitemap.xml`: one sitemap per catalogue language.
+pub async fn sitemaps(State(app): Shared) -> Response {
+    let page = blocking(&app, |library| {
+        let codes = library.catalogues.iter().map(|catalogue| &catalogue.language);
+        let links = codes.map(|code| format!("/books/sitemap/{code}.xml"));
+        sitemap_xml("sitemap", links)
+    });
+    respond(page.await)
+}
+
+/// `/books/sitemap/{language}.xml`: the most read books of a language, their first
+/// authors and series, and the language's list.
+pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {
+    let Some(code) = file.strip_suffix(".xml").map(str::to_string) else {
+        return not_found();
+    };
+    let page = blocking(&app, move |library| {
+        let Some(language) = library.language(&code) else { return not_found() };
+        let mut seen = std::collections::HashSet::new();
+        let mut links = vec![format!("/l/{code}")];
+        for work in library.popular(language).into_iter().take(SITEMAP_BOOKS) {
+            let member = Member { language, work };
+            let Some(book) = library.book(member) else { continue };
+            let link = Some(book_link(library, member));
+            let author = book.authors.first().map(|a| library.author_of(a.number));
+            let author = author.filter(|&id| id > 0).map(|id| format!("/a/{id}/{code}"));
+            let series = library.series(member);
+            let series = series.map(|s| format!("/series/{}/{code}", s.first));
+            let found = [link, author, series].into_iter().flatten();
+            links.extend(found.filter(|link| seen.insert(link.clone())));
+        }
+        sitemap_xml("url", links.into_iter())
+    });
+    respond(page.await)
 }
 
 pub async fn catalogue(
@@ -765,6 +894,8 @@ pub async fn catalogue(
         let (previous, next) = page_links(&format!("/l/{code}"), page, more);
         let total = library.catalogues[language].work_count();
         render(ListPage {
+            link: paged(format!("/l/{code}"), page),
+            kind: format!("popular {} books", language_name(&code)),
             name: native_name(&code).to_string(),
             note: format!(
                 "{} books in {}, most read first",

@@ -641,6 +641,40 @@ async fn pages_render_the_catalogue() {
 }
 
 #[tokio::test]
+async fn pages_carry_search_engine_metadata() {
+    let app = app();
+    let token = token(&app).await;
+    let stone = page(&app, "/b/10", &token).await;
+    assert!(
+        stone.contains("<title>Harry Potter and the Philosopher&#39;s Stone by J. K.")
+    );
+    assert!(stone.contains("<link rel=canonical href=\"https://shlf.bid/b/10/en\">"));
+    let data = stone.split("application/ld+json>").nth(1).unwrap();
+    let data: serde_json::Value =
+        serde_json::from_str(data.split("</script>").next().unwrap()).unwrap();
+    assert_eq!(
+        (data["@type"].as_str(), data["isbn"].as_str()),
+        (Some("Book"), Some(STONE_ISBN))
+    );
+    assert_eq!(data["isPartOf"]["url"], "https://shlf.bid/series/10/en");
+    assert_eq!(data["author"][0]["url"], "https://shlf.bid/a/100");
+    let rowling = page(&app, "/a/100", &token).await;
+    assert!(rowling.contains("\"@type\":\"Person\"") && rowling.contains("all 4 books"));
+    let series = page(&app, "/series/10/en?p=1", &token).await;
+    assert!(series.contains("href=\"https://shlf.bid/series/10/en?p=1\""));
+    assert!(page(&app, "/s?q=dune", &token).await.contains("content=noindex"));
+    let index = page(&app, "/books/sitemap.xml", &token).await;
+    assert!(index.contains("<loc>https://shlf.bid/books/sitemap/de.xml</loc>"));
+    let english = page(&app, "/books/sitemap/en.xml", &token).await;
+    for link in ["/l/en", "/b/10/en", "/b/12/en", "/a/100/en", "/series/10/en"] {
+        let entry = format!("<loc>https://shlf.bid{link}</loc>");
+        assert_eq!(english.matches(&entry).count(), 1, "{link}");
+    }
+    let missing = send(&app, get("/books/sitemap/xx.xml", Some(&token))).await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn json_api_answers_every_route() {
     let app = app();
     let token = token(&app).await;

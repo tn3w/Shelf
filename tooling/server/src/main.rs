@@ -188,6 +188,8 @@ pub fn router(app: Arc<App>, gate: Arc<Gate>) -> Router {
     let content = Router::new()
         .route("/", get(|| async { Redirect::permanent("/books") }))
         .route("/books", get(pages::home))
+        .route("/books/sitemap.xml", get(pages::sitemaps))
+        .route("/books/sitemap/{file}", get(pages::sitemap))
         .route("/s", get(pages::search))
         .route("/b/{work}", get(pages::book))
         .route("/b/{work}/{language}", get(pages::book_in))

@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shelf · The private book app for Android</title>
-  <meta name="description" content="Find, track, read and listen to books on Android, fully
-    offline. No account, no ads, no tracking. Free and open source.">
+  <title>Shelf: Free Book App for Android · Book Tracker, Ebook Reader, Audiobooks</title>
+  <meta name="description" content="Shelf is a free, open source book app for Android:
+    track your reading, read EPUB ebooks, listen to audiobooks and search millions of
+    books offline. A private Goodreads alternative with no account and no ads.">
   <meta name="theme-color" content="#16110d">
   <meta property="og:title" content="Shelf · Your books, offline">
   <meta property="og:description" content="The private book app for Android.">
@@ -23,8 +24,16 @@
       "@context": "https://schema.org",
       "@type": "MobileApplication",
       "name": "Shelf",
+      "alternateName": "Shelf: Book App for Android",
       "url": "https://shlf.bid/",
-      "description": "Find, track, read and listen to books on Android, fully offline.",
+      "description": "Free, open source book app for Android: book tracker, ebook reader and audiobook player with an offline catalogue of millions of books.",
+      "featureList": [
+        "Offline search across millions of books, series and authors",
+        "Reading tracker with shelves, streaks and a yearly review",
+        "EPUB ebook reader and audiobook player with Android Auto",
+        "Barcode and cover scanner",
+        "Goodreads and StoryGraph import"
+      ],
       "applicationCategory": "BookApplication",
       "operatingSystem": "Android 8.0 or newer",
       "softwareVersion": "1.7.0",
@@ -36,6 +45,19 @@
         "https://github.com/tn3w/Shelf",
         "https://f-droid.org/packages/dev.tn3w.shelf/"
       ]
+    }
+  </script>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Shelf",
+      "url": "https://shlf.bid/",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://shlf.bid/s?q={search_term_string}",
+        "query-input": "required name=search_term_string"
+      }
     }
   </script>
   <link rel="stylesheet" href="/style.css">
@@ -346,7 +368,7 @@
       <div class="hero-text wrap">
         <h1>Your books, offline.</h1>
         <p>
-          Find, track, read and listen to books on Android.
+          The free book app for Android: find, track, read and listen to books.
           No account, no ads, no tracking.
         </p>
         <a class="button" href="https://dl.shlf.bid/latest/shelf.apk">Download for Android</a>

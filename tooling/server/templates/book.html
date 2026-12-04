@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block icon %}{% if icon.is_empty() %}{{ crate::assets::FAVICON }}{% else %}{{ icon }}{% endif %}{% endblock %}
-{% block title %}{{ title }} – Shelf{% endblock %}
-{% block description %}{{ title }}{% if let Some((_, name)) = author %} by {{ name }}{% endif %}. {{ overview }}{% endblock %}
+{% block title %}{{ title }}{% if let Some((_, name)) = author %} by {{ name }}{% endif %} – Shelf{% endblock %}
+{% block head %}<link rel=canonical href="https://shlf.bid{{ link }}"><meta property=og:type content=book><meta property=og:title content="{{ title }}"><meta property=og:url content="https://shlf.bid{{ link }}">{% if !cover.is_empty() %}<meta property=og:image content="https://shlf.bid{{ cover }}">{% endif %}
+<script type=application/ld+json>{{ data|safe }}</script>{% endblock %}
+{% block description %}{{ title }}{% if let Some((_, name)) = author %} by {{ name }}{% endif %}. {{ overview }}. {{ description|truncate(160) }}{% endblock %}
 {% block body %}<main><div class=head>{% if !cover.is_empty() %}<img src={{ cover }} width=160 height=240 alt=Cover>{% endif %}<div><h1>{{ title }}</h1>{% if !subtitle.is_empty() %}<p class=sub>{{ subtitle }}</p>{% endif %}
 {% if !authors.is_empty() %}<p>by {% for (id, name) in authors %}{% if !loop.first %}, {% endif %}<a href=/a/{{ id }}/{{ code }}>{{ name }}</a>{% endfor %}</p>{% endif %}<p class=muted>{{ overview }}</p>{% if !stats.is_empty() %}<p class=stats>{{ stats }}</p>{% endif %}{% include "links.html" %}</div></div>
 {% if !description.is_empty() %}<p>{{ description }}</p>{% if translated %}<p class=muted>Translated description.</p>{% endif %}{% endif %}{% if !tags.is_empty() %}<p class=tags>{% for tag in tags %}<span>{{ tag }}</span>{% endfor %}</p>{% endif %}
