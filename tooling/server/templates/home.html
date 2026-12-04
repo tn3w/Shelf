@@ -3,7 +3,7 @@
 {% block description %}Search {{ works }} books and {{ authors }} authors in {{ languages.len() }} languages: series in reading order, every book by an author, editions and ISBNs. Free, no account.{% endblock %}
 {% block head %}<link rel=canonical href=https://shlf.bid/books>{% endblock %}
 {% block search %}{% endblock %}
-{% block body %}<main class=home><img src={{ crate::assets::FAVICON }} alt><h1>Shelf</h1><p class=muted>{{ works }} books · {{ authors }} authors · {{ languages.len() }} languages</p><form action=/s role=search><input name=q type=search placeholder="Search by title, author or ISBN" aria-label=Search autocomplete=off autofocus></form><p><a href=/random>Surprise me</a></p></main>
+{% block body %}<main class=home><img src={{ crate::assets::FAVICON }} alt><h1>Shelf Books</h1><p>Find any book, read a series in order or see every book by an author.</p><p class=muted>{{ works }} books · {{ authors }} authors · {{ languages.len() }} languages</p><form action=/s role=search><input name=q type=search placeholder="Search by title, author or ISBN" aria-label=Search autocomplete=off autofocus></form><p><a href=/random>Surprise me</a></p></main>
 {% if !rows.is_empty() %}<h2>Popular today</h2>{% include "shelf.html" %}{% endif %}
 <h2>Browse by language</h2><div class=languages>{% for language in languages %}<a href=/l/{{ language.code }} lang={{ language.code }}><b>{{ language.native }}</b><small>{% if language.native != language.name %}{{ language.name }} · {% endif %}{{ language.books }} books</small></a>{% endfor %}</div>
 <p class=muted>Catalogue {{ release }}, built from Open Library, Wikidata and national libraries. The same catalogue works offline in the Shelf app.</p>{% endblock %}

@@ -59,6 +59,7 @@ struct Link {
 }
 
 struct Other {
+    code: String,
     language: &'static str,
     link: String,
     title: String,
@@ -117,6 +118,7 @@ struct Results {
 struct BookPage {
     link: String,
     data: String,
+    crumbs: String,
     code: String,
     title: String,
     subtitle: String,
@@ -189,6 +191,23 @@ fn linked_data(mut data: Value) -> String {
         fields.insert("@context".into(), json!("https://schema.org"));
     }
     data.to_string().replace('<', "\\u003c")
+}
+
+fn breadcrumbs(page: &BookPage) -> String {
+    let language = (language_name(&page.code), format!("/l/{}", page.code));
+    let series =
+        page.series.as_ref().map(|shelf| (shelf.name.as_str(), shelf.link.clone()));
+    let trail = [Some(("Books", "/books".to_string())), Some(language), series]
+        .into_iter()
+        .flatten()
+        .chain([(page.title.as_str(), page.link.clone())]);
+    let items = trail.enumerate().map(|(index, (name, link))| {
+        json!({"@type": "ListItem", "position": index + 1, "name": name,
+            "item": format!("https://shlf.bid{link}")})
+    });
+    linked_data(
+        json!({"@type": "BreadcrumbList", "itemListElement": items.collect::<Vec<_>>()}),
+    )
 }
 
 fn book_data(
@@ -555,6 +574,7 @@ fn others(library: &Library, id: u32, member: Member, extras: &Extras) -> Vec<Ot
             let book = library.book(other)?;
             let code = library.code(other);
             Some(Other {
+                code: code.to_string(),
                 language: language_name(code),
                 link: format!("/b/{id}/{code}"),
                 title: book.title,
@@ -569,6 +589,7 @@ fn others(library: &Library, id: u32, member: Member, extras: &Extras) -> Vec<Ot
     let descriptions =
         extras.descriptions.iter().filter(|(code, _)| !covered.contains(&&**code));
     others.extend(descriptions.map(|(code, text)| Other {
+        code: code.clone(),
         language: language_name(code),
         link: String::new(),
         title: String::new(),
@@ -671,6 +692,7 @@ fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
     let mut page = BookPage {
         link: book_link(library, member),
         data: String::new(),
+        crumbs: String::new(),
         code: code.to_string(),
         cover: cover_path(&book, COVER).unwrap_or_default(),
         icon: cover_path(&book, THUMBNAIL).unwrap_or_default(),
@@ -696,6 +718,7 @@ fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
         author,
     };
     page.data = book_data(library, member, &page, year);
+    page.crumbs = breadcrumbs(&page);
     Some(page)
 }
 
@@ -830,14 +853,25 @@ async fn series_page(
 
 const SITEMAP_BOOKS: usize = 25_000;
 
-fn sitemap_xml(tag: &str, links: impl Iterator<Item = String>) -> Response {
+type Entry = (String, Option<String>);
+
+fn sitemap_xml(tag: &str, links: impl Iterator<Item = Entry>) -> Response {
+    let image = |path: String| {
+        format!(
+            "<image:image><image:loc>https://shlf.bid{path}</image:loc></image:image>"
+        )
+    };
     let entries: String = links
-        .map(|link| format!("<{tag}><loc>https://shlf.bid{link}</loc></{tag}>"))
+        .map(|(link, picture)| {
+            let picture = picture.map(image).unwrap_or_default();
+            format!("<{tag}><loc>https://shlf.bid{link}</loc>{picture}</{tag}>")
+        })
         .collect();
     let set = if tag == "url" { "urlset" } else { "sitemapindex" };
     let body = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
-         <{set} xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">{entries}</{set}>"
+         <{set} xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" \
+         xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">{entries}</{set}>"
     );
     let headers = [(header::CONTENT_TYPE, "application/xml; charset=utf-8")];
     with_cache((headers, body).into_response(), CACHE_DAILY)
@@ -847,7 +881,7 @@ fn sitemap_xml(tag: &str, links: impl Iterator<Item = String>) -> Response {
 pub async fn sitemaps(State(app): Shared) -> Response {
     let page = blocking(&app, |library| {
         let codes = library.catalogues.iter().map(|catalogue| &catalogue.language);
-        let links = codes.map(|code| format!("/books/sitemap/{code}.xml"));
+        let links = codes.map(|code| (format!("/books/sitemap/{code}.xml"), None));
         sitemap_xml("sitemap", links)
     });
     respond(page.await)
@@ -862,17 +896,19 @@ pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {
     let page = blocking(&app, move |library| {
         let Some(language) = library.language(&code) else { return not_found() };
         let mut seen = std::collections::HashSet::new();
-        let mut links = vec![format!("/l/{code}")];
+        let mut links: Vec<Entry> = vec![(format!("/l/{code}"), None)];
         for work in library.popular(language).into_iter().take(SITEMAP_BOOKS) {
             let member = Member { language, work };
             let Some(book) = library.book(member) else { continue };
-            let link = Some(book_link(library, member));
+            let link = Some((book_link(library, member), cover_path(&book, COVER)));
             let author = book.authors.first().map(|a| library.author_of(a.number));
-            let author = author.filter(|&id| id > 0).map(|id| format!("/a/{id}/{code}"));
+            let author = author
+                .filter(|&id| id > 0)
+                .map(|id| (format!("/a/{id}/{code}"), photo_path(id, PHOTO)));
             let series = library.series(member);
-            let series = series.map(|s| format!("/series/{}/{code}", s.first));
+            let series = series.map(|s| (format!("/series/{}/{code}", s.first), None));
             let found = [link, author, series].into_iter().flatten();
-            links.extend(found.filter(|link| seen.insert(link.clone())));
+            links.extend(found.filter(|(link, _)| seen.insert(link.clone())));
         }
         sitemap_xml("url", links.into_iter())
     });

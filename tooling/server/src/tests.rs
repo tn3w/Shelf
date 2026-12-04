@@ -658,6 +658,12 @@ async fn pages_carry_search_engine_metadata() {
     );
     assert_eq!(data["isPartOf"]["url"], "https://shlf.bid/series/10/en");
     assert_eq!(data["author"][0]["url"], "https://shlf.bid/a/100");
+    assert!(stone.contains("hreflang=de href=\"https://shlf.bid/b/10/de\""));
+    assert!(stone.contains("alt=\"Cover of Harry Potter and the Philosopher"));
+    assert!(
+        stone.contains("\"BreadcrumbList\"")
+            && stone.contains("\"item\":\"https://shlf.bid/l/en\"")
+    );
     let rowling = page(&app, "/a/100", &token).await;
     assert!(rowling.contains("\"@type\":\"Person\"") && rowling.contains("all 4 books"));
     let series = page(&app, "/series/10/en?p=1", &token).await;
@@ -670,6 +676,10 @@ async fn pages_carry_search_engine_metadata() {
         let entry = format!("<loc>https://shlf.bid{link}</loc>");
         assert_eq!(english.matches(&entry).count(), 1, "{link}");
     }
+    let cover = "<loc>https://shlf.bid/b/10/en</loc><image:image>\
+        <image:loc>https://shlf.bid/b/10/en/320.avif</image:loc></image:image>";
+    assert!(english.contains(cover));
+    assert!(english.contains("<image:loc>https://shlf.bid/a/100/192.avif</image:loc>"));
     let missing = send(&app, get("/books/sitemap/xx.xml", Some(&token))).await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 }

@@ -3,5 +3,5 @@
 {% block description %}{{ name }}{% if !dates.is_empty() %} ({{ dates }}){% endif %}: all {{ total }} books in reading lists, with covers, series and editions. {{ bio|truncate(200) }}{% endblock %}
 {% block head %}<link rel=canonical href="https://shlf.bid{{ link }}"><meta property=og:type content=profile><meta property=og:title content="{{ name }}">
 <script type=application/ld+json>{{ data|safe }}</script>{% endblock %}
-{% block body %}<main><div class=head>{% if !photo.is_empty() %}<img src={{ photo }} width=160 height=160 alt>{% endif %}<div><h1>{{ name }}</h1>{% if !dates.is_empty() %}<p class=sub>{{ dates }}</p>{% endif %}{% if !names.is_empty() %}<p class=muted>Also: {{ names }}</p>{% endif %}<p class=muted>{{ total }} books in the catalogue</p>{% include "links.html" %}</div></div>
+{% block body %}<main><div class=head>{% if !photo.is_empty() %}<img src={{ photo }} width=160 height=160 alt="{{ name }}">{% endif %}<div><h1>{{ name }}</h1>{% if !dates.is_empty() %}<p class=sub>{{ dates }}</p>{% endif %}{% if !names.is_empty() %}<p class=muted>Also: {{ names }}</p>{% endif %}<p class=muted>{{ total }} books in the catalogue</p>{% include "links.html" %}</div></div>
 {% if !bio.is_empty() %}<p>{{ bio }}</p>{% endif %}{% if !rows.is_empty() %}<h2>Books</h2><ul>{% include "rows.html" %}</ul>{% endif %}{% include "pager.html" %}</main>{% endblock %}
