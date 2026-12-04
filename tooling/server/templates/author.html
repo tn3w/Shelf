@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}{{ name }}: all {{ total }} books – Shelf{% endblock %}
-{% block description %}{{ name }}{% if !dates.is_empty() %} ({{ dates }}){% endif %}: all {{ total }} books in reading lists, with covers, series and editions. {{ bio|truncate(200) }}{% endblock %}
-{% block head %}<link rel=canonical href="https://shlf.bid{{ link }}"><meta property=og:type content=profile><meta property=og:title content="{{ name }}">
+{% block title %}{{ name }} Books in Order: all {{ total }} books – Shelf{% endblock %}
+{% block description %}{{ name }}{% if !dates.is_empty() %} ({{ dates }}){% endif %}: all {{ total }} books in order of publication{% if !series.is_empty() %} and {{ series.len() }} series in reading order{% endif %}. {{ bio|truncate(200) }}{% endblock %}
+{% block head %}<link rel=canonical href="https://shlf.bid{{ link }}">{% include "alternates.html" %}<meta property=og:type content=profile><meta property=og:title content="{{ name }}">
 <script type=application/ld+json>{{ data|safe }}</script>{% endblock %}
 {% block body %}<main><div class=head>{% if !photo.is_empty() %}<img src={{ photo }} width=160 height=160 alt="{{ name }}">{% endif %}<div><h1>{{ name }}</h1>{% if !dates.is_empty() %}<p class=sub>{{ dates }}</p>{% endif %}{% if !names.is_empty() %}<p class=muted>Also: {{ names }}</p>{% endif %}<p class=muted>{{ total }} books in the catalogue</p>{% include "links.html" %}</div></div>
-{% if !bio.is_empty() %}<p>{{ bio }}</p>{% endif %}{% if !rows.is_empty() %}<h2>Books</h2><ul>{% include "rows.html" %}</ul>{% endif %}{% include "pager.html" %}</main>{% endblock %}
+{% if !bio.is_empty() %}<p>{{ bio }}</p>{% endif %}{% if !series.is_empty() %}<h2>Series</h2><ul>{% for (link, title, count) in series %}<li><a href={{ link }}>{{ title }}</a> <small>{{ count }} books</small></li>{% endfor %}</ul>{% endif %}{% if !rows.is_empty() %}<h2>Books in order of publication</h2><ul>{% include "rows.html" %}</ul>{% endif %}{% include "pager.html" %}</main>{% endblock %}

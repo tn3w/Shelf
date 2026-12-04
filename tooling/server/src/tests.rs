@@ -78,7 +78,9 @@ fn extras(work: u32, publisher: &str) -> Extras {
     Extras {
         work,
         descriptions: vec![("fr".to_string(), "Un garçon apprend la magie.".to_string())],
-        identifiers: vec!["ol:OL82563W".to_string(), "wikidata:Q43361".to_string()],
+        identifiers: ["ol:OL82563W", "wikidata:Q43361", "pg:1342"]
+            .map(String::from)
+            .to_vec(),
         titles: vec![("ja".to_string(), "ハリー・ポッターと賢者の石".to_string())],
         translators: vec!["Klaus Fritz".to_string()],
         original_title: "Harry Potter and the Philosopher's Stone".to_string(),
@@ -648,8 +650,24 @@ async fn pages_carry_search_engine_metadata() {
         stone.contains("\"BreadcrumbList\"")
             && stone.contains("\"item\":\"https://shlf.bid/l/en\"")
     );
+    assert!(stone.contains("by J. K. Rowling · Free ebook – Shelf</title>"));
+    assert!(stone.contains("content=\"Free ebook: Harry Potter and the Philosopher"));
+    assert!(
+        stone.contains("<a href=\"https://www.gutenberg.org/ebooks/1342\">Read the free")
+    );
+    assert!(stone.contains("<a href=/>Shelf book app for Android</a>"));
     let rowling = page(&app, "/a/100").await;
-    assert!(rowling.contains("\"@type\":\"Person\"") && rowling.contains("all 4 books"));
+    assert!(rowling.contains("\"@type\":\"Person\""));
+    assert!(rowling.contains("<title>J. K. Rowling Books in Order: all 4 books – Shelf"));
+    assert!(
+        rowling.contains("<h2>Series</h2><ul><li><a href=/series/10>Harry Potter</a>")
+    );
+    assert!(rowling.contains("hreflang=de href=\"https://shlf.bid/a/100/de\""));
+    let order = rowling.split("in order of publication</h2>").nth(1).unwrap();
+    assert!(order.find("Philosopher").unwrap() < order.find("Chamber").unwrap());
+    let harry = page(&app, "/series/10/en").await;
+    assert!(harry.contains("<title>Harry Potter: Books in Reading Order (3) – Shelf"));
+    assert!(harry.contains("hreflang=de href=\"https://shlf.bid/series/10/de\""));
     let series = page(&app, "/series/10/en?p=1").await;
     assert!(series.contains("href=\"https://shlf.bid/series/10/en?p=1\""));
     assert!(page(&app, "/s?q=dune").await.contains("content=noindex"));

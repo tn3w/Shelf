@@ -636,6 +636,25 @@ impl Library {
     /// An author over all catalogues and alias numbers; works most read first, each shown
     /// in `wanted` language, else the first catalogue language that has it; with `wanted`,
     /// books in that language lead.
+    /// Catalogue languages that credit the author or one of their aliases.
+    pub fn author_languages(&self, number: u32) -> Vec<usize> {
+        let number = self.author_of(number);
+        let mut numbers = vec![number];
+        numbers.extend(self.author_groups.get(&number).into_iter().flatten());
+        let mut languages: Vec<usize> = numbers
+            .iter()
+            .flat_map(|&credited| {
+                let start = self.authors.partition_point(|entry| entry.number < credited);
+                let entries = self.authors[start..].iter();
+                entries.take_while(move |entry| entry.number == credited)
+            })
+            .map(|entry| entry.language as usize)
+            .collect();
+        languages.sort_unstable();
+        languages.dedup();
+        languages
+    }
+
     pub fn author(&self, number: u32, wanted: Option<usize>) -> Option<Author> {
         let number = self.author_of(number);
         let mut numbers = vec![number];

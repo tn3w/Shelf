@@ -21,6 +21,7 @@ const LIST_PER_PAGE: usize = 50;
 const MAX_PAGE: usize = 50;
 const MAX_SEARCH_PAGE: usize = 11;
 const SHELF_BOOKS: usize = 12;
+const AUTHOR_SERIES_WORKS: usize = 100;
 const MIN_RATINGS: u32 = 5;
 const SIMILAR_BOOKS: usize = 8;
 const DAILY_PICKS: usize = 12;
@@ -125,6 +126,9 @@ struct Results {
 #[derive(Template)]
 #[template(path = "book.html")]
 struct BookPage {
+    headline: String,
+    summary: String,
+    free: String,
     link: String,
     data: String,
     crumbs: String,
@@ -152,6 +156,8 @@ struct BookPage {
 #[derive(Template)]
 #[template(path = "author.html")]
 struct AuthorPage {
+    alternates: Vec<(String, String)>,
+    series: Vec<(String, String, usize)>,
     link: String,
     data: String,
     name: String,
@@ -169,6 +175,7 @@ struct AuthorPage {
 #[derive(Template)]
 #[template(path = "list.html")]
 struct ListPage {
+    alternates: Vec<(String, String)>,
     link: String,
     kind: String,
     name: String,
@@ -340,6 +347,36 @@ fn page_links(base: &str, page: usize, more: bool) -> (Option<String>, Option<St
 
 fn paged(base: String, page: usize) -> String {
     if page == 0 { base } else { format!("{base}?p={page}") }
+}
+
+/// `rel=alternate` links: one `(language, path)` per catalogue language.
+fn alternates<'a>(
+    base: &str,
+    codes: impl Iterator<Item = &'a str>,
+) -> Vec<(String, String)> {
+    let mut found: Vec<(String, String)> = Vec::new();
+    for code in codes {
+        if !found.iter().any(|(known, _)| known == code) {
+            found.push((code.to_string(), format!("{base}/{code}")));
+        }
+    }
+    found
+}
+
+fn author_series(
+    library: &Library,
+    works: &[Member],
+    suffix: &str,
+) -> Vec<(String, String, usize)> {
+    let mut found: Vec<(String, String, usize)> = Vec::new();
+    for &member in works.iter().take(AUTHOR_SERIES_WORKS) {
+        let Some(series) = library.series(member) else { continue };
+        let link = format!("/series/{}{suffix}", series.first);
+        if !found.iter().any(|(known, _, _)| *known == link) {
+            found.push((link, series.name, series.members.len()));
+        }
+    }
+    found
 }
 
 fn external_links(identifiers: &[String]) -> Vec<Link> {
@@ -712,7 +749,7 @@ fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
     let overview = [
         (book.year > 0).then(|| book.year.to_string()),
         Some(language_name(code).to_string()),
-        series_name,
+        series_name.clone(),
     ];
     let editions = extras.editions.iter().map(|edition| EditionRow {
         year: edition.year,
@@ -721,7 +758,25 @@ fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
         isbn: edition.isbn.clone(),
     });
     let year = (book.year > 0).then(|| book.year.to_string());
+    let links = external_links(&extras.identifiers);
+    let free = links.iter().find(|link| link.label == "Project Gutenberg");
+    let free = free.map(|link| link.url.clone()).unwrap_or_default();
+    let author_name = book.authors.first().map(|a| a.name.clone()).unwrap_or_default();
+    let listed = series_name.clone().filter(|name| {
+        let series = name.split(" #").next().unwrap_or(name);
+        !book.title.contains(series)
+    });
+    let headline = [
+        Some(book.title.clone()),
+        listed.as_ref().map(|name| format!("({name})")),
+        (!author_name.is_empty()).then(|| format!("by {author_name}")),
+        (!free.is_empty()).then(|| "· Free ebook".to_string()),
+    ];
+    let headline = headline.into_iter().flatten().collect::<Vec<_>>().join(" ");
     let mut page = BookPage {
+        headline,
+        summary: String::new(),
+        free,
         link: book_link(library, member),
         data: String::new(),
         crumbs: String::new(),
@@ -735,7 +790,7 @@ fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
             .collect(),
         overview: overview.into_iter().flatten().collect::<Vec<_>>().join(" · "),
         stats: stats(library, member),
-        links: external_links(&extras.identifiers),
+        links,
         tags: tags(library, id, member, &book),
         facts: facts(&book, &extras),
         others: others(library, id, member, &extras),
@@ -751,6 +806,15 @@ fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
     };
     page.data = book_data(library, member, &page, year);
     page.crumbs = breadcrumbs(&page);
+    let lead = match page.free.is_empty() {
+        true => page.headline.clone(),
+        false => {
+            format!("Free ebook: {}", page.headline.trim_end_matches(" · Free ebook"))
+        }
+    };
+    let body =
+        if page.description.is_empty() { &page.overview } else { &page.description };
+    page.summary = format!("{lead}. {body}");
     Some(page)
 }
 
@@ -791,7 +855,23 @@ async fn author_page(
             return moved(format!("/a/{}{suffix}", author.number));
         }
         let total = author.works.len();
-        let shown = author.works.iter().skip(page * LIST_PER_PAGE).take(LIST_PER_PAGE);
+        let mut works: Vec<(u32, Member)> = author
+            .works
+            .iter()
+            .map(|&member| {
+                let year = library.book(member).map_or(0, |book| book.year);
+                (if year == 0 { u32::MAX } else { year }, member)
+            })
+            .collect();
+        works.sort_by_key(|(year, _)| *year);
+        let works: Vec<Member> = works.into_iter().map(|(_, member)| member).collect();
+        let languages = library.author_languages(number);
+        let codes = languages
+            .iter()
+            .map(|&language| library.catalogues[language].language.as_str());
+        let alternates = alternates(&format!("/a/{number}"), codes);
+        let series = author_series(library, &author.works, &suffix);
+        let shown = works.iter().skip(page * LIST_PER_PAGE).take(LIST_PER_PAGE);
         let shown: Vec<Member> = shown.copied().collect();
         let more = (page + 1) * LIST_PER_PAGE < total;
         let (previous, next) = page_links(&format!("/a/{number}{suffix}"), page, more);
@@ -815,6 +895,8 @@ async fn author_page(
             "image": photo_path(number, PHOTO).map(|path| format!("https://shlf.bid{path}")),
         }));
         render(AuthorPage {
+            alternates,
+            series,
             link,
             data,
             name: author.name,
@@ -869,9 +951,15 @@ async fn series_page(
         let shown: Vec<Member> = shown.copied().collect();
         let more = (page + 1) * LIST_PER_PAGE < total;
         let (previous, next) = page_links(&format!("/series/{id}{suffix}"), page, more);
+        let codes = library
+            .members(id)
+            .into_iter()
+            .filter(|&other| library.series(other).is_some());
+        let codes: Vec<&str> = codes.map(|other| library.code(other)).collect();
         render(ListPage {
+            alternates: alternates(&format!("/series/{id}"), codes.into_iter()),
             link: paged(format!("/series/{id}{suffix}"), page),
-            kind: format!("all {total} books in order"),
+            kind: format!("Books in Reading Order ({total})"),
             note: format!("{total} books in reading order"),
             start: 0,
             name: series.name,
@@ -974,6 +1062,7 @@ pub async fn catalogue(
         let (previous, next) = page_links(&format!("/l/{code}"), page, more);
         let total = library.catalogues[language].work_count();
         render(ListPage {
+            alternates: Vec::new(),
             link: paged(format!("/l/{code}"), page),
             kind: format!("popular {} books", language_name(&code)),
             name: native_name(&code).to_string(),
