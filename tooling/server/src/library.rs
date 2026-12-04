@@ -705,6 +705,31 @@ impl Library {
         self.popular[language].iter().map(|(work, _)| *work).collect()
     }
 
+    /// The most read works of a language with their tag ids, most read first.
+    pub fn pool(&self, language: usize) -> &[(u32, Vec<u8>)] {
+        &self.popular[language]
+    }
+
+    /// Every tag of a language as `(slug, label, category, works)`, most used first.
+    pub fn tag_list(&self, language: usize) -> Vec<(String, String, String, u32)> {
+        let catalogue = &self.catalogues[language];
+        let segments = catalogue.segments.iter();
+        let Some(tags) = segments.map(|segment| &segment.tags).max_by_key(|t| t.len())
+        else {
+            return Vec::new();
+        };
+        let mut counted: Vec<(String, String, String, u32)> = tags
+            .iter()
+            .map(|tag| {
+                let works = catalogue.segments.iter().map(|s| s.tag_count(tag.id)).sum();
+                (tag.slug.clone(), tag.label.clone(), tag.category.clone(), works)
+            })
+            .filter(|(.., works)| *works > 0)
+            .collect();
+        counted.sort_by(|a, b| b.3.cmp(&a.3).then_with(|| a.0.cmp(&b.0)));
+        counted
+    }
+
     /// Popular books with covers, a different dozen every day.
     pub fn daily(&self, day: u64, count: usize) -> Vec<Member> {
         let mut seen = HashSet::new();

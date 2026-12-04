@@ -15,7 +15,6 @@ builder = { path = "../builder" }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 listenfd = "1.0.2"
 mimalloc = "0.1.52"
-pow = { path = "pow" }
 ravif = "0.13.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2", "json"] }
 rgb = "0.8.53"
@@ -31,7 +30,6 @@ oxc = { version = "0.160", features = ["minifier", "codegen"] }
 sha2 = "0.11.1"
 
 [workspace]
-members = ["pow"]
 
 [profile.release]
 lto = true

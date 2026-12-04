@@ -12,7 +12,6 @@ pub const NO_STORE: &str = "no-store";
 pub const CACHE_LONG: &str = "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800";
 pub const CACHE_SHORT: &str = "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800";
 pub const CACHE_DAILY: &str = "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800";
-const CACHE_PRIVATE: &str = "private, max-age=600";
 const CACHE_IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const POLICY: &str = "default-src 'none'; \
 style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/; \
@@ -20,6 +19,9 @@ script-src 'self' https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/; \
 img-src 'self' data:; connect-src 'self'; \
 base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const QUERY_KEYS: [&str; 5] = ["q", "p", "page", "limit", "language"];
+const API_KEYS: [&str; 8] =
+    ["ids", "isbns", "author", "tag", "year_from", "year_to", "cover", "sort"];
+const EXPOSED: &str = "ETag, Retry-After";
 const ROBOTS: &str = "User-agent: *\nDisallow: /api/\nDisallow: /s?\nDisallow: /random\nDisallow: /suggest\n";
 
 #[derive(Serialize)]
@@ -88,15 +90,19 @@ fn canonical_path(path: &str) -> String {
     segments.collect::<Vec<_>>().join("/")
 }
 
-fn canonical_query(query: &str) -> String {
-    let known = |pair: &&str| QUERY_KEYS.contains(&pair.split('=').next().unwrap_or(""));
+fn canonical_query(path: &str, query: &str) -> String {
+    let api = path.starts_with("/api/");
+    let known = |pair: &&str| {
+        let key = pair.split('=').next().unwrap_or("");
+        QUERY_KEYS.contains(&key) || api && API_KEYS.contains(&key)
+    };
     query.split('&').filter(known).collect::<Vec<_>>().join("&")
 }
 
 pub async fn canonical(request: Request, next: Next) -> Response {
     let uri = request.uri();
     let path = canonical_path(uri.path());
-    let query = canonical_query(uri.query().unwrap_or_default());
+    let query = canonical_query(&path, uri.query().unwrap_or_default());
     let target = if query.is_empty() { path } else { format!("{path}?{query}") };
     if uri.path_and_query().is_some_and(|original| original.as_str() == target) {
         return next.run(request).await;
@@ -107,9 +113,20 @@ pub async fn canonical(request: Request, next: Next) -> Response {
     response
 }
 
+fn is_shared(path: &str) -> bool {
+    path.starts_with("/api/v1/") || path == "/openapi.json" || is_image(path)
+}
+
 pub async fn harden(request: Request, next: Next) -> Response {
+    let shared = is_shared(request.uri().path());
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
+    if shared {
+        let any = HeaderValue::from_static("*");
+        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, any);
+        let exposed = HeaderValue::from_static(EXPOSED);
+        headers.insert(header::ACCESS_CONTROL_EXPOSE_HEADERS, exposed);
+    }
     headers.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(POLICY));
     headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
@@ -122,14 +139,14 @@ pub async fn cached(
     next: Next,
 ) -> Response {
     let path = request.uri().path();
-    if !matches!(*request.method(), Method::GET | Method::HEAD) || is_image(path) {
+    let fresh = is_image(path) || path.ends_with("/random");
+    if !matches!(*request.method(), Method::GET | Method::HEAD) || fresh {
         return next.run(request).await;
     }
-    let found = if path.starts_with("/api/") { CACHE_PRIVATE } else { CACHE_LONG };
     let etag = app.etag(request.uri());
     if etag.as_ref().is_some_and(|etag| matches_etag(request.headers(), etag)) {
         let mut response = StatusCode::NOT_MODIFIED.into_response();
-        label(&mut response, found, etag.as_deref());
+        label(&mut response, CACHE_LONG, etag.as_deref());
         return response;
     }
     let mut response = next.run(request).await;
@@ -138,7 +155,7 @@ pub async fn cached(
     }
     let status = response.status();
     match status {
-        StatusCode::OK => label(&mut response, found, etag.as_deref()),
+        StatusCode::OK => label(&mut response, CACHE_LONG, etag.as_deref()),
         _ if status.is_redirection() || status.is_client_error() => {
             label(&mut response, CACHE_SHORT, None)
         }

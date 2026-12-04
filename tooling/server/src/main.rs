@@ -16,11 +16,9 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use builder::libraries::is_open_library;
-use gate::Gate;
 use http::{NO_STORE, with_cache};
 use images::{Images, Outcome, Shape, author_url, cover_url};
 use library::{Library, Member};
-use pow::{DEFAULT_DIFFICULTY, DEFAULT_REQUESTS_PER_MINUTE, Pow};
 use sha2::{Digest, Sha256};
 use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, RwLock};
@@ -173,18 +171,7 @@ async fn missing(uri: Uri) -> Response {
     pages::not_found()
 }
 
-async fn gated(
-    state: State<Arc<Gate>>,
-    request: axum::extract::Request,
-    next: axum::middleware::Next,
-) -> Response {
-    if !request.uri().path().starts_with("/api/") {
-        return next.run(request).await;
-    }
-    gate::guard(state, request, next).await
-}
-
-pub fn router(app: Arc<App>, gate: Arc<Gate>) -> Router {
+pub fn router(app: Arc<App>) -> Router {
     let content = Router::new()
         .route("/", get(|| async { Redirect::permanent("/books") }))
         .route("/books", get(pages::home))
@@ -204,17 +191,25 @@ pub fn router(app: Arc<App>, gate: Arc<Gate>) -> Router {
         .route("/random", get(pages::random))
         .route("/suggest", get(v1::suggest))
         .route("/api/v1/search", get(v1::search))
-        .route("/api/v1/works/{id}", get(v1::work))
-        .route("/api/v1/authors/{id}", get(v1::author))
-        .route("/api/v1/series/{id}", get(v1::series))
-        .route("/api/v1/isbn/{isbn}", get(v1::isbn))
         .route("/api/v1/suggest", get(v1::suggest))
+        .route("/api/v1/works", get(v1::works))
+        .route("/api/v1/works/{id}", get(v1::work))
         .route("/api/v1/similar/{id}", get(v1::similar))
+        .route("/api/v1/recommend", get(v1::recommend))
+        .route("/api/v1/random", get(v1::random))
+        .route("/api/v1/authors", get(v1::authors))
+        .route("/api/v1/authors/{id}", get(v1::author))
+        .route("/api/v1/authors/{id}/works", get(v1::author_works))
+        .route("/api/v1/series", get(v1::series_search))
+        .route("/api/v1/series/{id}", get(v1::series))
+        .route("/api/v1/isbn", get(v1::isbns))
+        .route("/api/v1/isbn/{isbn}", get(v1::isbn))
+        .route("/api/v1/isbn/{isbn}/check", get(v1::isbn_check))
         .route("/api/v1/languages", get(v1::languages))
+        .route("/api/v1/tags", get(v1::tags))
         .route("/api/v1/catalogue/{language}", get(v1::catalogue))
         .fallback(missing)
         .layer(from_fn_with_state(app.clone(), http::cached))
-        .layer(from_fn_with_state(gate.clone(), gated))
         .layer(from_fn(http::canonical));
     let open = Router::new()
         .route("/health", get(health))
@@ -222,11 +217,7 @@ pub fn router(app: Arc<App>, gate: Arc<Gate>) -> Router {
         .route("/robots.txt", get(http::robots))
         .route("/docs", get(docs::page))
         .route("/openapi.json", get(docs::spec));
-    content
-        .merge(open)
-        .with_state(app)
-        .merge(gate::routes(gate))
-        .layer(from_fn(http::harden))
+    content.merge(open).with_state(app).merge(gate::routes()).layer(from_fn(http::harden))
 }
 
 async fn open(directory: PathBuf) -> Result<Library, String> {
@@ -272,18 +263,6 @@ fn variable<T: std::str::FromStr>(name: &str, default: T) -> T {
     std::env::var(name).ok().and_then(|value| value.parse().ok()).unwrap_or(default)
 }
 
-fn credential(name: &str) -> Option<Vec<u8>> {
-    let directory =
-        std::env::var("CREDENTIALS_DIRECTORY").expect("$CREDENTIALS_DIRECTORY");
-    std::fs::read(PathBuf::from(directory).join(name)).ok()
-}
-
-fn secret() -> Vec<u8> {
-    let secret = credential("secrets").expect("secret");
-    assert!(secret.len() >= 16, "secret must have at least 16 bytes");
-    secret
-}
-
 async fn shutdown() {
     let kind = tokio::signal::unix::SignalKind::terminate();
     let mut terminate = tokio::signal::unix::signal(kind).expect("signal handler");
@@ -295,15 +274,10 @@ async fn shutdown() {
 
 #[tokio::main]
 async fn main() {
-    let pow = Pow::new(
-        secret(),
-        variable("SHELF_DIFFICULTY", DEFAULT_DIFFICULTY),
-        variable("SHELF_RATE", DEFAULT_REQUESTS_PER_MINUTE),
-    );
     let data = PathBuf::from(variable("SHELF_DATA", "data".to_string()));
     let app = Arc::new(App::new(None, Images::new(data.join("images"))));
     tokio::spawn(keep_current(app.clone(), data));
-    let router = router(app, Gate::new(pow));
+    let router = router(app);
     if let Ok(address) = std::env::var("SHELF_LISTEN") {
         let listener = tokio::net::TcpListener::bind(&address).await.expect("bind");
         eprintln!("listening on http://{address}");

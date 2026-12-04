@@ -1,4 +1,3 @@
-use crate::gate::Gate;
 use crate::images::{Images, key};
 use crate::library::{Library, isbn_key, shortened};
 use crate::{App, assets, router};
@@ -13,14 +12,12 @@ use builder::sidecar::{self, EXTRAS, Edition, Extras, Person};
 use builder::works::Works;
 use builder::{LANGUAGE_COUNT, LANGUAGES};
 use http_body_util::BodyExt;
-use pow::{DEFAULT_REQUESTS_PER_MINUTE, Pow};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 use tower::ServiceExt;
 
 const RELEASE: &str = "2026-11-05";
-const DIFFICULTY: u32 = 1;
 const STONE_ISBN: &str = "9780747532699";
 const GERMAN_STONE: u32 = 2_000_010;
 const GERMAN_PRISONER: u32 = 2_000_011;
@@ -268,17 +265,9 @@ fn release() -> &'static Path {
     })
 }
 
-fn pow() -> Pow {
-    Pow::new(
-        b"test secret, long enough".to_vec(),
-        DIFFICULTY,
-        DEFAULT_REQUESTS_PER_MINUTE,
-    )
-}
-
 fn app_with(library: Option<Library>, images: &Path) -> Router {
     let app = App::new(library, Images::new(images.to_path_buf()));
-    router(Arc::new(app), Gate::new(pow()))
+    router(Arc::new(app))
 }
 
 fn app() -> Router {
@@ -294,47 +283,28 @@ async fn text_of(response: Response<Body>) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
-fn get(uri: &str, token: Option<&str>) -> Request<Body> {
-    let mut request = Request::get(uri);
-    if let Some(token) = token {
-        request = request.header(header::COOKIE, format!("__Host-t={token}"));
-    }
-    request.body(Body::empty()).expect("request")
+fn get(uri: &str) -> Request<Body> {
+    Request::get(uri).body(Body::empty()).expect("request")
 }
 
 fn header_of(response: &Response<Body>, name: header::HeaderName) -> &str {
     response.headers().get(name).and_then(|value| value.to_str().ok()).unwrap_or_default()
 }
 
-async fn token(app: &Router) -> String {
-    let challenge = send(app, get("/api/pow", None)).await;
-    assert_eq!(header_of(&challenge, header::CACHE_CONTROL), "no-store");
-    let body: serde_json::Value =
-        serde_json::from_str(&text_of(challenge).await).unwrap();
-    let challenge = body["c"].as_str().expect("challenge").to_string();
-    let counters = pow::solve(&challenge, DIFFICULTY).expect("solution");
-    let payload = serde_json::json!({ "c": challenge, "n": counters }).to_string();
-    let request = Request::post("/api/pow").body(Body::from(payload)).unwrap();
-    let response = send(app, request).await;
-    assert_eq!(response.status(), StatusCode::OK);
-    let body: serde_json::Value = serde_json::from_str(&text_of(response).await).unwrap();
-    body["t"].as_str().expect("token").to_string()
-}
-
-async fn page(app: &Router, uri: &str, token: &str) -> String {
-    let response = send(app, get(uri, Some(token))).await;
+async fn page(app: &Router, uri: &str) -> String {
+    let response = send(app, get(uri)).await;
     assert_eq!(response.status(), StatusCode::OK, "{uri}");
     text_of(response).await
 }
 
-async fn json(app: &Router, uri: &str, token: &str) -> serde_json::Value {
-    let response = send(app, get(uri, Some(token))).await;
+async fn json(app: &Router, uri: &str) -> serde_json::Value {
+    let response = send(app, get(uri)).await;
     assert_eq!(header_of(&response, header::CONTENT_TYPE), "application/json", "{uri}");
     serde_json::from_str(&text_of(response).await).expect("json")
 }
 
-async fn redirect(app: &Router, uri: &str, token: Option<&str>) -> (StatusCode, String) {
-    let response = send(app, get(uri, token)).await;
+async fn redirect(app: &Router, uri: &str) -> (StatusCode, String) {
+    let response = send(app, get(uri)).await;
     (response.status(), header_of(&response, header::LOCATION).to_string())
 }
 
@@ -354,55 +324,60 @@ async fn long_queries_are_cut_before_searching() {
     assert_eq!(shortened("dune"), "dune");
     let app = app();
     let uri = format!("/s?q={}", "dune+".repeat(2000));
-    assert_eq!(send(&app, get(&uri, None)).await.status(), StatusCode::OK);
+    assert_eq!(send(&app, get(&uri)).await.status(), StatusCode::OK);
 }
 
 #[tokio::test]
-async fn only_the_api_needs_a_token() {
+async fn the_api_is_open_and_old_tokens_are_ignored() {
     let app = app();
     for open in ["/books", "/b/10", "/a/100/en", "/health", "/robots.txt", assets::STYLE]
     {
-        assert_eq!(send(&app, get(open, None)).await.status(), StatusCode::OK, "{open}");
+        assert_eq!(send(&app, get(open)).await.status(), StatusCode::OK, "{open}");
     }
-    for open in ["/b/10/en/160.avif", "/a/100/96.avif"] {
-        let status = send(&app, get(open, None)).await.status();
-        assert_ne!(status, StatusCode::UNAUTHORIZED, "{open}");
+    assert_eq!(send(&app, get("/api/v1/search?q=dune")).await.status(), StatusCode::OK);
+    let challenge = send(&app, get("/api/pow")).await;
+    assert_eq!(header_of(&challenge, header::CACHE_CONTROL), "no-store");
+    let challenge: serde_json::Value =
+        serde_json::from_str(&text_of(challenge).await).unwrap();
+    assert_eq!((challenge["d"].clone(), challenge["k"].clone()), (0.into(), 1.into()));
+    assert_eq!(challenge["c"].as_str().unwrap().len(), 48);
+    let answer = Request::post("/api/pow").body(Body::from(r#"{"c":"00","n":[1]}"#));
+    let issued = send(&app, answer.unwrap()).await;
+    assert_eq!(issued.status(), StatusCode::OK);
+    assert_eq!(header_of(&issued, header::CACHE_CONTROL), "no-store");
+    let issued: serde_json::Value = serde_json::from_str(&text_of(issued).await).unwrap();
+    let token = issued["t"].as_str().unwrap();
+    for authorization in [format!("Bearer {token}"), "Bearer forged".to_string()] {
+        let request = Request::get("/api/v1/languages")
+            .header(header::AUTHORIZATION, authorization)
+            .header("x-tor-gate", "passed")
+            .body(Body::empty())
+            .unwrap();
+        let response = send(&app, request).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(response.headers().get(header::WWW_AUTHENTICATE).is_none());
     }
-    let api = send(&app, get("/api/v1/search?q=dune", None)).await;
-    assert_eq!(api.status(), StatusCode::UNAUTHORIZED);
-    assert_eq!(header_of(&api, header::WWW_AUTHENTICATE), r#"Bearer realm="shelf""#);
-    let body: serde_json::Value = serde_json::from_str(&text_of(api).await).unwrap();
-    assert_eq!(body["error"]["code"], "pow_required");
-    let forged = send(&app, get("/api/v1/languages", Some(&"ab".repeat(32)))).await;
-    assert_eq!(forged.status(), StatusCode::UNAUTHORIZED);
-    let token = token(&app).await;
-    let bearer = Request::get("/api/v1/languages")
-        .header(header::AUTHORIZATION, format!("Bearer {token}"))
-        .body(Body::empty())
-        .unwrap();
-    assert_eq!(send(&app, bearer).await.status(), StatusCode::OK);
-    let mut other = get("/api/v1/languages", Some(&token));
-    other.headers_mut().insert(header::USER_AGENT, "other".parse().unwrap());
-    assert_eq!(send(&app, other).await.status(), StatusCode::UNAUTHORIZED);
-    let replay =
-        Request::post("/api/pow").body(Body::from(r#"{"c":"00","n":[1]}"#)).unwrap();
-    let rejected = send(&app, replay).await;
-    assert_eq!(rejected.status(), StatusCode::FORBIDDEN);
-    assert_eq!(header_of(&rejected, header::CACHE_CONTROL), "no-store");
 }
 
 #[tokio::test]
-async fn onion_requests_that_passed_the_tor_gate_skip_the_token() {
+async fn shared_responses_allow_any_origin() {
     let app = app();
-    let mut request = get("/api/v1/languages", None);
-    request.headers_mut().insert("x-tor-gate", "passed".parse().unwrap());
-    assert_eq!(send(&app, request).await.status(), StatusCode::OK);
+    for shared in ["/api/v1/languages", "/api/v1/works/999", "/openapi.json"] {
+        let response = send(&app, get(shared)).await;
+        assert_eq!(header_of(&response, header::ACCESS_CONTROL_ALLOW_ORIGIN), "*");
+        let exposed = header_of(&response, header::ACCESS_CONTROL_EXPOSE_HEADERS);
+        assert!(exposed.contains("ETag"), "{shared}");
+    }
+    let image = send(&app, get("/b/13/en/160.avif")).await;
+    assert_eq!(header_of(&image, header::ACCESS_CONTROL_ALLOW_ORIGIN), "*");
+    let page = send(&app, get("/b/10")).await;
+    assert!(page.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN).is_none());
 }
 
 #[tokio::test]
 async fn browsers_get_suggestions_without_a_token() {
     let app = app();
-    let response = send(&app, get("/suggest?q=dun", None)).await;
+    let response = send(&app, get("/suggest?q=dun")).await;
     assert_eq!(response.status(), StatusCode::OK);
     let suggested: serde_json::Value =
         serde_json::from_str(&text_of(response).await).expect("json");
@@ -416,24 +391,31 @@ async fn browsers_get_suggestions_without_a_token() {
 #[tokio::test]
 async fn docs_serve_swagger_and_the_openapi_spec() {
     let app = app();
-    let page = text_of(send(&app, get("/docs", None)).await).await;
+    let page = text_of(send(&app, get("/docs")).await).await;
     assert!(page.contains("swagger-ui-bundle.js") && page.contains(assets::SCRIPT));
     assert_eq!(page.matches("integrity=sha384-").count(), 2);
     assert_eq!(page.matches("crossorigin=anonymous").count(), 2);
-    let spec = send(&app, get("/openapi.json", None)).await;
+    let spec = send(&app, get("/openapi.json")).await;
     assert_eq!(header_of(&spec, header::CONTENT_TYPE), "application/json");
     let spec: serde_json::Value = serde_json::from_str(&text_of(spec).await).unwrap();
     let paths = spec["paths"].as_object().expect("paths");
-    for route in ["/api/pow", "/api/v1/search", "/api/v1/works/{id}"] {
-        assert!(paths.contains_key(route), "{route}");
+    assert!(paths.contains_key("/api/pow") && spec.get("security").is_none());
+    for route in paths.keys().filter(|route| route.starts_with("/api/v1/")) {
+        let uri = route
+            .replace("authors/{id}", "authors/100")
+            .replace("{id}", "10")
+            .replace("{isbn}", STONE_ISBN)
+            .replace("{language}", "en");
+        let uri = format!("{uri}?ids=10&isbns={STONE_ISBN}");
+        let response = send(&app, get(&uri)).await;
+        assert_eq!(response.status(), StatusCode::OK, "{route}");
     }
 }
 
 #[tokio::test]
 async fn responses_carry_the_cache_table() {
     let app = app();
-    let token = token(&app).await;
-    let book = send(&app, get("/b/10", Some(&token))).await;
+    let book = send(&app, get("/b/10")).await;
     assert_eq!(
         header_of(&book, header::CACHE_CONTROL),
         "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800"
@@ -442,40 +424,46 @@ async fn responses_carry_the_cache_table() {
     let etag = header_of(&book, header::ETAG).to_string();
     assert!(etag.starts_with('"'));
     let conditional = Request::get("/b/10")
-        .header(header::COOKIE, format!("__Host-t={token}"))
         .header(header::IF_NONE_MATCH, format!("W/{etag}"))
         .body(Body::empty())
         .unwrap();
     let unchanged = send(&app, conditional).await;
     assert_eq!(unchanged.status(), StatusCode::NOT_MODIFIED);
     assert_eq!(header_of(&unchanged, header::ETAG), etag);
-    let other = send(&app, get("/b/12", Some(&token))).await;
+    let other = send(&app, get("/b/12")).await;
     assert_ne!(header_of(&other, header::ETAG), etag);
-    let home = send(&app, get("/books", Some(&token))).await;
+    let home = send(&app, get("/books")).await;
     assert_eq!(
         header_of(&home, header::CACHE_CONTROL),
         "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800"
     );
     assert!(home.headers().get(header::ETAG).is_none());
-    let random = send(&app, get("/random", Some(&token))).await;
+    let random = send(&app, get("/random")).await;
     assert_eq!(random.status(), StatusCode::SEE_OTHER);
     assert_eq!(header_of(&random, header::CACHE_CONTROL), "no-store");
     for missing in ["/b/999", "/nowhere", "/api/v1/works/999"] {
-        let response = send(&app, get(missing, Some(&token))).await;
+        let response = send(&app, get(missing)).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{missing}");
         assert_eq!(
             header_of(&response, header::CACHE_CONTROL),
             "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800"
         );
     }
-    let api = send(&app, get("/api/v1/works/10", Some(&token))).await;
+    let api = send(&app, get("/api/v1/works/10")).await;
     assert_eq!(api.status(), StatusCode::OK);
-    assert_eq!(header_of(&api, header::CACHE_CONTROL), "private, max-age=600");
-    let challenge = send(&app, get("/api/pow", None)).await;
+    assert_eq!(
+        header_of(&api, header::CACHE_CONTROL),
+        "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800"
+    );
+    let random = send(&app, get("/api/v1/random")).await;
+    assert_eq!(random.status(), StatusCode::OK);
+    assert_eq!(header_of(&random, header::CACHE_CONTROL), "no-store");
+    assert!(random.headers().get(header::ETAG).is_none());
+    let challenge = send(&app, get("/api/pow")).await;
     assert_eq!(header_of(&challenge, header::CACHE_CONTROL), "no-store");
-    let robots = send(&app, get("/robots.txt", None)).await;
+    let robots = send(&app, get("/robots.txt")).await;
     assert!(header_of(&robots, header::CACHE_CONTROL).starts_with("public"));
-    let health = send(&app, get("/health", None)).await;
+    let health = send(&app, get("/health")).await;
     assert_eq!(header_of(&health, header::CACHE_CONTROL), "no-store");
     let headers = book.headers();
     assert!(
@@ -499,7 +487,7 @@ async fn variants_redirect_to_one_url() {
         ("//books?x=1", "/books"),
         ("///b/10", "/b/10"),
     ] {
-        let response = send(&app, get(from, None)).await;
+        let response = send(&app, get(from)).await;
         assert_eq!(response.status(), StatusCode::MOVED_PERMANENTLY, "{from}");
         assert_eq!(header_of(&response, header::LOCATION), to);
         assert_eq!(
@@ -507,9 +495,8 @@ async fn variants_redirect_to_one_url() {
             "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800"
         );
     }
-    let isbn = redirect(&app, "/isbn/0747532699", None).await;
+    let isbn = redirect(&app, "/isbn/0747532699").await;
     assert_eq!(isbn, (StatusCode::SEE_OTHER, "/b/10/en".to_string()));
-    let token = token(&app).await;
     for (from, to) in [
         ("/b/5", "/b/10"),
         ("/b/5/de", "/b/10/de"),
@@ -519,7 +506,7 @@ async fn variants_redirect_to_one_url() {
         ("/api/v1/works/5?language=de", "/api/v1/works/10?language=de"),
         ("/api/v1/similar/9", "/api/v1/similar/12"),
     ] {
-        let (status, location) = redirect(&app, from, Some(&token)).await;
+        let (status, location) = redirect(&app, from).await;
         assert_eq!(
             (status, location.as_str()),
             (StatusCode::MOVED_PERMANENTLY, to),
@@ -529,7 +516,7 @@ async fn variants_redirect_to_one_url() {
     for (from, to) in
         [("/isbn/0747532699", "/b/10/en"), ("/s?q=978-0-7475-3269-9", "/b/10/en")]
     {
-        let (status, location) = redirect(&app, from, Some(&token)).await;
+        let (status, location) = redirect(&app, from).await;
         assert_eq!((status, location.as_str()), (StatusCode::SEE_OTHER, to), "{from}");
     }
 }
@@ -537,24 +524,23 @@ async fn variants_redirect_to_one_url() {
 #[tokio::test]
 async fn pages_render_the_catalogue() {
     let app = app();
-    let token = token(&app).await;
-    let root = redirect(&app, "/", Some(&token)).await;
+    let root = redirect(&app, "/").await;
     assert_eq!(root, (StatusCode::PERMANENT_REDIRECT, "/books".to_string()));
-    let home = page(&app, "/books", &token).await;
+    let home = page(&app, "/books").await;
     assert!(home.contains("<a href=/l/en lang=en><b>English</b><small>"));
     assert!(home.contains("<b>Deutsch</b><small>German · "));
     assert!(home.contains("languages") && home.contains("Popular today"));
     assert!(home.contains("<footer>") && home.contains("href=/random"));
     assert!(home.contains("9 books") && home.contains("/b/10/en/160.avif"));
-    let results = page(&app, "/s?q=dune", &token).await;
+    let results = page(&app, "/s?q=dune").await;
     assert!(
         results.contains("<a href=/b/12/en>Dune</a>")
             && results.contains("Frank Herbert")
     );
-    let herbert = page(&app, "/s?q=herbert", &token).await;
+    let herbert = page(&app, "/s?q=herbert").await;
     assert!(herbert.contains("<a href=/a/101>Frank Herbert</a>"));
-    assert!(page(&app, "/s?q=zzzzqx", &token).await.contains("No results."));
-    let stone = page(&app, "/b/10", &token).await;
+    assert!(page(&app, "/s?q=zzzzqx").await.contains("No results."));
+    let stone = page(&app, "/b/10").await;
     assert!(stone.contains("<h1>Harry Potter and the Philosopher&#39;s Stone</h1>"));
     assert!(stone.contains("<img src=/b/10/en/320.avif"));
     assert!(stone.contains("rel=icon href=/b/10/en/160.avif"));
@@ -572,7 +558,7 @@ async fn pages_render_the_catalogue() {
     assert!(stone.contains("https://www.wikidata.org/wiki/Q43361"));
     assert!(stone.contains("<a href=/series/10/en>Harry Potter</a> <small>3 books"));
     assert!(stone.contains("Prisoner of Azkaban") && stone.contains("Harry Potter #1"));
-    let english_prisoner = page(&app, &format!("/b/{GERMAN_PRISONER}/en"), &token).await;
+    let english_prisoner = page(&app, &format!("/b/{GERMAN_PRISONER}/en")).await;
     assert!(english_prisoner.contains("<a href=/series/10/en>Harry Potter</a>"));
     assert!(!english_prisoner.contains("Harry-Potter-Reihe"));
     let series_shelf = stone.split("More by").next().unwrap();
@@ -580,7 +566,7 @@ async fn pages_render_the_catalogue() {
     assert!(stone.contains("<dt>Illustrated by<dd>Mary GrandPré"));
     assert!(stone.contains("Chamber of Secrets") && stone.contains("More by"));
     assert!(stone.contains("Bloomsbury") && stone.contains(STONE_ISBN));
-    let german = page(&app, "/b/10/de", &token).await;
+    let german = page(&app, "/b/10/de").await;
     assert!(german.contains("<h1>Harry Potter und der Stein der Weisen</h1>"));
     assert!(german.contains("Carlsen") && german.contains("Ein Junge erfährt"));
     let german_cover = format!("/b/{GERMAN_STONE}/de/320.avif");
@@ -589,28 +575,27 @@ async fn pages_render_the_catalogue() {
     assert!(german.contains("Kammer des Schreckens") && !german.contains("Bloomsbury"));
     assert!(german.contains("<a href=/series/10/de>Harry-Potter-Reihe</a>"));
     assert!(german.contains("Romane") && !german.contains(">Fiction<"));
-    let german_rowling = page(&app, "/a/100/de", &token).await;
+    let german_rowling = page(&app, "/a/100/de").await;
     assert!(german_rowling.contains("Harry Potter und der Stein der Weisen"));
     assert!(!german_rowling.contains("Philosopher"));
-    let swedish = page(&app, "/a/100/sv", &token).await;
+    let swedish = page(&app, "/a/100/sv").await;
     assert!(swedish.find("Nästa serie").unwrap() < swedish.find("Chamber").unwrap());
-    let (status, location) =
-        redirect(&app, &format!("/a/{ROWLING_TWIN}/de"), Some(&token)).await;
+    let (status, location) = redirect(&app, &format!("/a/{ROWLING_TWIN}/de")).await;
     assert_eq!((status, location.as_str()), (StatusCode::MOVED_PERMANENTLY, "/a/100/de"));
-    let missing = send(&app, get("/a/100/xx", Some(&token))).await;
+    let missing = send(&app, get("/a/100/xx")).await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-    let dune = page(&app, "/b/12", &token).await;
+    let dune = page(&app, "/b/12").await;
     assert!(!dune.contains("Sandvärlden"));
-    assert!(page(&app, "/b/12/sv", &token).await.contains("Sandvärlden</a>"));
+    assert!(page(&app, "/b/12/sv").await.contains("Sandvärlden</a>"));
     assert!(dune.contains("You might also like") && dune.contains("<a href=/b/13/en"));
     for missing in
         ["/b/10/fr", "/b/10/xx", "/a/999", "/series/12", "/l/fr", "/isbn/9780000000002"]
     {
-        let response = send(&app, get(missing, Some(&token))).await;
+        let response = send(&app, get(missing)).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{missing}");
         assert!(text_of(response).await.contains("Not found."));
     }
-    let rowling = page(&app, "/a/100", &token).await;
+    let rowling = page(&app, "/a/100").await;
     assert!(rowling.contains("<h1>J. K. Rowling</h1>") && rowling.contains("4 books"));
     assert!(rowling.contains("<img src=/a/100/192.avif") && rowling.contains("OL100A"));
     assert!(
@@ -620,14 +605,14 @@ async fn pages_render_the_catalogue() {
     assert!(rowling.contains(
         "Chamber of Secrets</a><br><small>J. K. Rowling · English · Harry Potter #2"
     ));
-    let twin = send(&app, get(&format!("/a/{ROWLING_TWIN}"), Some(&token))).await;
+    let twin = send(&app, get(&format!("/a/{ROWLING_TWIN}"))).await;
     assert_eq!(twin.status(), StatusCode::MOVED_PERMANENTLY);
     assert_eq!(header_of(&twin, header::LOCATION), "/a/100");
-    let series = page(&app, "/series/10", &token).await;
+    let series = page(&app, "/series/10").await;
     assert!(
         series.contains("<h1>Harry Potter</h1>") && series.contains("Chamber of Secrets")
     );
-    let english = page(&app, "/l/en", &token).await;
+    let english = page(&app, "/l/en").await;
     assert!(
         english.contains("<h1>English</h1>")
             && english.contains("5 books in English, most read first")
@@ -643,8 +628,7 @@ async fn pages_render_the_catalogue() {
 #[tokio::test]
 async fn pages_carry_search_engine_metadata() {
     let app = app();
-    let token = token(&app).await;
-    let stone = page(&app, "/b/10", &token).await;
+    let stone = page(&app, "/b/10").await;
     assert!(
         stone.contains("<title>Harry Potter and the Philosopher&#39;s Stone by J. K.")
     );
@@ -664,14 +648,14 @@ async fn pages_carry_search_engine_metadata() {
         stone.contains("\"BreadcrumbList\"")
             && stone.contains("\"item\":\"https://shlf.bid/l/en\"")
     );
-    let rowling = page(&app, "/a/100", &token).await;
+    let rowling = page(&app, "/a/100").await;
     assert!(rowling.contains("\"@type\":\"Person\"") && rowling.contains("all 4 books"));
-    let series = page(&app, "/series/10/en?p=1", &token).await;
+    let series = page(&app, "/series/10/en?p=1").await;
     assert!(series.contains("href=\"https://shlf.bid/series/10/en?p=1\""));
-    assert!(page(&app, "/s?q=dune", &token).await.contains("content=noindex"));
-    let index = page(&app, "/books/sitemap.xml", &token).await;
+    assert!(page(&app, "/s?q=dune").await.contains("content=noindex"));
+    let index = page(&app, "/books/sitemap.xml").await;
     assert!(index.contains("<loc>https://shlf.bid/books/sitemap/de-0.xml</loc>"));
-    let english = page(&app, "/books/sitemap/en-0.xml", &token).await;
+    let english = page(&app, "/books/sitemap/en-0.xml").await;
     for link in ["/l/en", "/b/10/en", "/b/12/en", "/a/100/en", "/series/10/en"] {
         let entry = format!("<loc>https://shlf.bid{link}</loc>");
         assert_eq!(english.matches(&entry).count(), 1, "{link}");
@@ -680,13 +664,13 @@ async fn pages_carry_search_engine_metadata() {
         <image:loc>https://shlf.bid/b/10/en/320.avif</image:loc></image:image>";
     assert!(english.contains(cover));
     assert!(english.contains("<image:loc>https://shlf.bid/a/100/192.avif</image:loc>"));
-    let missing = send(&app, get("/books/sitemap/xx-0.xml", Some(&token))).await;
+    let missing = send(&app, get("/books/sitemap/xx-0.xml")).await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
     for missing in ["/books/sitemap/en-1.xml", "/books/sitemap/en.xml"] {
-        let response = send(&app, get(missing, Some(&token))).await;
+        let response = send(&app, get(missing)).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{missing}");
     }
-    let api = text_of(send(&app, get("/api", None)).await).await;
+    let api = text_of(send(&app, get("/api")).await).await;
     assert!(api.contains("<h1>Free Book API</h1>") && api.contains("\"WebAPI\""));
     assert!(api.contains("/api/v1/isbn/{isbn}") && api.contains("href=/docs"));
 }
@@ -694,14 +678,13 @@ async fn pages_carry_search_engine_metadata() {
 #[tokio::test]
 async fn json_api_answers_every_route() {
     let app = app();
-    let token = token(&app).await;
-    let found = json(&app, "/api/v1/search?q=harry&limit=1", &token).await;
+    let found = json(&app, "/api/v1/search?q=harry&limit=1").await;
     assert_eq!(found["results"][0]["id"], 10);
     assert_eq!(found["results"][0]["authors"][0]["name"], "J. K. Rowling");
     assert_eq!(found["more"], true);
-    let invalid = json(&app, "/api/v1/search?q=dune&page=0", &token).await;
+    let invalid = json(&app, "/api/v1/search?q=dune&page=0").await;
     assert_eq!(invalid["error"]["code"], "invalid_parameter");
-    let stone = json(&app, "/api/v1/works/10", &token).await;
+    let stone = json(&app, "/api/v1/works/10").await;
     assert_eq!(stone["language"], "en");
     assert_eq!(stone["series"]["name"], "Harry Potter");
     assert_eq!(stone["series"]["position"], 1);
@@ -710,69 +693,60 @@ async fn json_api_answers_every_route() {
     assert_eq!(stone["description"]["text"], "A boy learns he is a wizard.");
     assert_eq!(stone["cover"], "/b/10/en/320.avif");
     assert!(stone["tags"].as_array().unwrap().iter().any(|tag| tag["slug"] == "fantasy"));
-    let german = json(&app, "/api/v1/works/10?language=de", &token).await;
+    let german = json(&app, "/api/v1/works/10?language=de").await;
     assert_eq!(german["title"], "Harry Potter und der Stein der Weisen");
-    let bad = json(&app, "/api/v1/works/10?language=xx", &token).await;
+    let bad = json(&app, "/api/v1/works/10?language=xx").await;
     assert_eq!(bad["error"]["code"], "invalid_parameter");
     assert_eq!(
-        json(&app, "/api/v1/works/abc", &token).await["error"]["code"],
+        json(&app, "/api/v1/works/abc").await["error"]["code"],
         "invalid_parameter"
     );
-    assert_eq!(
-        json(&app, "/api/v1/works/999", &token).await["error"]["code"],
-        "not_found"
-    );
-    let dune = json(&app, "/api/v1/works/12", &token).await;
+    assert_eq!(json(&app, "/api/v1/works/999").await["error"]["code"], "not_found");
+    let dune = json(&app, "/api/v1/works/12").await;
     assert!(dune["series"].is_null() && dune["editions"].as_array().unwrap().is_empty());
     let dune = dune.as_object().unwrap();
     assert!(!dune.contains_key("series") && !dune.contains_key("original_title"));
-    let rowling = json(&app, "/api/v1/authors/100", &token).await;
+    let rowling = json(&app, "/api/v1/authors/100").await;
     assert_eq!(rowling["name"], "J. K. Rowling");
     assert_eq!(
         rowling["works"],
         serde_json::json!([10, 11, GERMAN_PRISONER, SWEDISH_LATER])
     );
     assert_eq!(rowling["bio"], "British author of the Harry Potter books.");
-    let series = json(&app, "/api/v1/series/10", &token).await;
+    let series = json(&app, "/api/v1/series/10").await;
     assert_eq!(series["works"][1]["work"], 11);
     assert_eq!(series["works"][2]["position"], 3);
-    assert_eq!(json(&app, "/api/v1/series/12", &token).await["name"], "Sandvärlden");
-    assert_eq!(
-        json(&app, "/api/v1/series/999", &token).await["error"]["code"],
-        "not_found"
-    );
-    let isbn = json(&app, "/api/v1/isbn/978-0-7475-3269-9", &token).await;
+    assert_eq!(json(&app, "/api/v1/series/12").await["name"], "Sandvärlden");
+    assert_eq!(json(&app, "/api/v1/series/999").await["error"]["code"], "not_found");
+    let isbn = json(&app, "/api/v1/isbn/978-0-7475-3269-9").await;
     assert_eq!(
         (isbn["work"].clone(), isbn["isbn"].clone()),
         (10.into(), STONE_ISBN.into())
     );
     assert_eq!(
-        json(&app, "/api/v1/isbn/abc", &token).await["error"]["code"],
+        json(&app, "/api/v1/isbn/abc").await["error"]["code"],
         "invalid_parameter"
     );
-    let suggested = json(&app, "/api/v1/suggest?q=dun", &token).await;
+    let suggested = json(&app, "/api/v1/suggest?q=dun").await;
     assert_eq!(suggested["suggestions"][0]["label"], "Dune");
     assert_eq!(suggested["suggestions"][0]["language"], "en");
-    let author = json(&app, "/api/v1/suggest?q=herbert", &token).await;
+    let author = json(&app, "/api/v1/suggest?q=herbert").await;
     assert_eq!(author["suggestions"][0]["kind"], "author");
-    let similar = json(&app, "/api/v1/similar/12", &token).await;
+    let similar = json(&app, "/api/v1/similar/12").await;
     assert_eq!(similar["results"][0]["title"], "Foundation");
-    let languages = json(&app, "/api/v1/languages", &token).await;
+    let languages = json(&app, "/api/v1/languages").await;
     assert_eq!(languages["languages"][0]["code"], "en");
     assert_eq!(languages["languages"][0]["works"], 5);
-    let catalogue = json(&app, "/api/v1/catalogue/en?limit=2", &token).await;
+    let catalogue = json(&app, "/api/v1/catalogue/en?limit=2").await;
     assert_eq!(catalogue["results"][0]["id"], 10);
     assert_eq!(
         (catalogue["total"].clone(), catalogue["more"].clone()),
         (5.into(), true.into())
     );
-    let unknown = json(&app, "/api/v1/catalogue/xx", &token).await;
+    let unknown = json(&app, "/api/v1/catalogue/xx").await;
     assert_eq!(unknown["error"]["code"], "invalid_parameter");
-    assert_eq!(
-        json(&app, "/api/v1/catalogue/fr", &token).await["error"]["code"],
-        "not_found"
-    );
-    assert_eq!(json(&app, "/api/v1/nowhere", &token).await["error"]["code"], "not_found");
+    assert_eq!(json(&app, "/api/v1/catalogue/fr").await["error"]["code"], "not_found");
+    assert_eq!(json(&app, "/api/v1/nowhere").await["error"]["code"], "not_found");
 }
 
 fn cache(images: &Path, url: &str, width: u32) {
@@ -787,8 +761,7 @@ async fn images_keep_their_own_cache_rules() {
     let images = scratch("images");
     cache(&images, COVER_URL, 160);
     let app = app_with(Some(Library::open(release()).unwrap()), &images);
-    let token = token(&app).await;
-    let found = send(&app, get("/b/10/en/160.avif", Some(&token))).await;
+    let found = send(&app, get("/b/10/en/160.avif")).await;
     assert_eq!(found.status(), StatusCode::OK);
     assert_eq!(header_of(&found, header::CONTENT_TYPE), "image/avif");
     assert_eq!(
@@ -797,7 +770,7 @@ async fn images_keep_their_own_cache_rules() {
     );
     assert!(found.headers().get(header::ETAG).is_none());
     for path in ["/b/13/en/160.avif", "/b/10/xx/160.avif", "/b/404/en/160.avif"] {
-        let missing = send(&app, get(path, Some(&token))).await;
+        let missing = send(&app, get(path)).await;
         assert_eq!(missing.status(), StatusCode::NOT_FOUND, "{path}");
         assert_eq!(
             header_of(&missing, header::CACHE_CONTROL),
@@ -811,7 +784,7 @@ async fn images_keep_their_own_cache_rules() {
         "/a/1000000000/96.avif",
         "/a/7/320.avif",
     ] {
-        let response = send(&app, get(path, Some(&token))).await;
+        let response = send(&app, get(path)).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
         assert_eq!(
             header_of(&response, header::CACHE_CONTROL),
@@ -830,10 +803,9 @@ async fn covers_follow_aliases_and_library_sources() {
     );
     cache(&images, &german, 640);
     let app = app_with(Some(Library::open(release()).unwrap()), &images);
-    let token = token(&app).await;
     for path in ["/b/9/en/320.avif".to_string(), format!("/b/{GERMAN_STONE}/de/640.avif")]
     {
-        let response = send(&app, get(&path, Some(&token))).await;
+        let response = send(&app, get(&path)).await;
         assert_eq!(response.status(), StatusCode::OK, "{path}");
     }
 }
@@ -841,20 +813,19 @@ async fn covers_follow_aliases_and_library_sources() {
 #[tokio::test]
 async fn nothing_is_cached_before_a_catalogue_loads() {
     let app = app_with(None, &scratch("images"));
-    let token = token(&app).await;
     for path in ["/books", "/b/10", "/api/v1/works/10", "/b/10/en/160.avif"] {
-        let response = send(&app, get(path, Some(&token))).await;
+        let response = send(&app, get(path)).await;
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE, "{path}");
         assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store", "{path}");
     }
-    let health = send(&app, get("/health", None)).await;
+    let health = send(&app, get("/health")).await;
     assert_eq!(health.status(), StatusCode::SERVICE_UNAVAILABLE);
 }
 
 #[tokio::test]
 async fn health_and_assets_need_no_token() {
     let app = app();
-    assert_eq!(text_of(send(&app, get("/health", None)).await).await, RELEASE);
+    assert_eq!(text_of(send(&app, get("/health")).await).await, RELEASE);
     for asset in [assets::STYLE, assets::SCRIPT, assets::FAVICON] {
         let request = Request::get(asset).header(header::ACCEPT_ENCODING, "gzip, br");
         let response = send(&app, request.body(Body::empty()).unwrap()).await;
@@ -862,12 +833,9 @@ async fn health_and_assets_need_no_token() {
         assert_eq!(header_of(&response, header::CONTENT_ENCODING), "br");
         assert!(header_of(&response, header::CACHE_CONTROL).contains("immutable"));
     }
-    let plain = send(&app, get(assets::STYLE, None)).await;
+    let plain = send(&app, get(assets::STYLE)).await;
     assert!(plain.headers().get(header::CONTENT_ENCODING).is_none());
-    assert_eq!(
-        send(&app, get("/s/missing.css", None)).await.status(),
-        StatusCode::NOT_FOUND
-    );
+    assert_eq!(send(&app, get("/s/missing.css")).await.status(), StatusCode::NOT_FOUND);
 }
 
 const SUGGEST_HARNESS: &str = "const source = require('fs').readFileSync(0, 'utf8');
@@ -928,14 +896,155 @@ async fn real_release_pages() {
     let library = Library::open(&directory).expect("open release");
     eprintln!("loaded {} in {:?}", library.release, started.elapsed());
     let app = app_with(Some(library), &scratch("images"));
-    let token = token(&app).await;
     let paths =
         std::env::var("SHELF_PATHS").unwrap_or_else(|_| "/ /s?q=dune".to_string());
     for path in paths.split_whitespace() {
         let started = std::time::Instant::now();
-        let response = send(&app, get(path, Some(&token))).await;
+        let response = send(&app, get(path)).await;
         let status = response.status();
         let body = text_of(response).await;
         eprintln!("{path}: {status} {:?} {} bytes", started.elapsed(), body.len());
     }
+}
+
+fn ids(found: &serde_json::Value) -> Vec<u64> {
+    let results = found["results"].as_array().expect("results");
+    results.iter().map(|result| result["id"].as_u64().unwrap()).collect()
+}
+
+#[tokio::test]
+async fn search_and_lists_take_filters() {
+    let app = app();
+    let german = json(&app, "/api/v1/search?q=harry&language=de").await;
+    assert!(german["results"].as_array().unwrap().iter().all(|r| r["language"] == "de"));
+    assert_eq!(german["results"][0]["title"], "Harry Potter und der Stein der Weisen");
+    assert_eq!(ids(&json(&app, "/api/v1/search?q=harry&cover=true").await), [10]);
+    let dated = json(&app, "/api/v1/search?q=harry&year_from=1990&year_to=2000").await;
+    assert_eq!(ids(&dated), [10]);
+    assert_eq!(ids(&json(&app, "/api/v1/search?q=dune&tag=science-fiction").await), [12]);
+    assert!(
+        ids(&json(&app, "/api/v1/search?q=harry&tag=science-fiction").await).is_empty()
+    );
+    assert!(ids(&json(&app, "/api/v1/search?q=harry&author=101").await).is_empty());
+    for invalid in ["cover=maybe", "author=x", "year_from=old", "language=xx"] {
+        let found = json(&app, &format!("/api/v1/search?q=harry&{invalid}")).await;
+        assert_eq!(found["error"]["code"], "invalid_parameter", "{invalid}");
+    }
+    let tagged = json(&app, "/api/v1/catalogue/en?tag=science-fiction").await;
+    assert_eq!(ids(&tagged), [12, 13]);
+    assert_eq!(ids(&json(&app, "/api/v1/catalogue/en?cover=true").await), [10, 12]);
+    let paged = json(&app, "/api/v1/catalogue/en?limit=2&page=2").await;
+    assert_eq!((ids(&paged), paged["more"].clone()), (vec![11, 13], true.into()));
+}
+
+#[tokio::test]
+async fn works_carry_links_covers_and_reading_order() {
+    let app = app();
+    let stone = json(&app, "/api/v1/works/10").await;
+    assert_eq!(stone["url"], "https://shlf.bid/b/10/en");
+    assert_eq!(stone["covers"]["640"], "https://shlf.bid/b/10/en/640.avif");
+    assert_eq!(stone["languages"][1]["url"], "https://shlf.bid/b/10/de");
+    assert_eq!(
+        (stone["series"]["next"].clone(), stone["series"]["previous"].is_null()),
+        (11.into(), true)
+    );
+    assert_eq!(stone["stats"]["readers"], 12_345);
+    assert_eq!(json(&app, "/api/v1/works/11").await["series"]["previous"], 10);
+    assert!(json(&app, "/api/v1/works/12").await.get("covers").is_some());
+    assert!(json(&app, "/api/v1/works/13").await.get("covers").is_none());
+    let batch = json(&app, "/api/v1/works?ids=10,5,999,12&language=de").await;
+    assert_eq!(ids(&batch), [10, 10, 12]);
+    assert_eq!(batch["results"][0]["language"], "de");
+    assert_eq!(batch["missing"], serde_json::json!([999]));
+    for invalid in ["/api/v1/works", "/api/v1/works?ids=1,x"] {
+        assert_eq!(json(&app, invalid).await["error"]["code"], "invalid_parameter");
+    }
+    let many = (1..=51).map(|id| id.to_string()).collect::<Vec<_>>().join(",");
+    let too_many = json(&app, &format!("/api/v1/works?ids={many}")).await;
+    assert_eq!(too_many["error"]["code"], "invalid_parameter");
+}
+
+#[tokio::test]
+async fn recommendations_and_random_books_follow_their_seeds() {
+    let app = app();
+    let similar = json(&app, "/api/v1/recommend?ids=12").await;
+    assert_eq!(similar["results"][0]["title"], "Foundation");
+    let mixed = ids(&json(&app, "/api/v1/recommend?ids=10,12").await);
+    assert!(!mixed.contains(&10) && !mixed.contains(&12));
+    let seeds = (1..=11).map(|id| id.to_string()).collect::<Vec<_>>().join(",");
+    let too_many = json(&app, &format!("/api/v1/recommend?ids={seeds}")).await;
+    assert_eq!(too_many["error"]["code"], "invalid_parameter");
+    for _ in 0..5 {
+        let picked = json(&app, "/api/v1/random?language=en&tag=science-fiction").await;
+        assert!([12, 13].contains(&picked["id"].as_u64().unwrap()));
+    }
+    let none = json(&app, "/api/v1/random?tag=no-such-tag").await;
+    assert_eq!(none["error"]["code"], "not_found");
+}
+
+#[tokio::test]
+async fn authors_and_series_can_be_searched_and_listed() {
+    let app = app();
+    let herbert = json(&app, "/api/v1/authors?q=herbert").await;
+    assert_eq!(herbert["results"][0]["id"], 101);
+    assert_eq!(herbert["results"][0]["works"], 1);
+    assert_eq!(herbert["results"][0]["url"], "https://shlf.bid/a/101");
+    let rowling = json(&app, "/api/v1/authors/100").await;
+    assert_eq!(rowling["url"], "https://shlf.bid/a/100");
+    let titled = json(&app, "/api/v1/authors/100/works?sort=title").await;
+    assert_eq!(titled["total"], 4);
+    assert_eq!(titled["results"][0]["title"], "Harry Potter and the Chamber of Secrets");
+    let dated = json(&app, "/api/v1/authors/100/works?sort=year&limit=1").await;
+    assert_eq!((ids(&dated), dated["more"].clone()), (vec![10], true.into()));
+    let invalid = json(&app, "/api/v1/authors/100/works?sort=size").await;
+    assert_eq!(invalid["error"]["code"], "invalid_parameter");
+    let missing = json(&app, "/api/v1/authors/999/works").await;
+    assert_eq!(missing["error"]["code"], "not_found");
+    let found = json(&app, "/api/v1/series?q=harry").await;
+    assert_eq!(found["results"][0]["name"], "Harry Potter");
+    assert_eq!(found["results"][0]["id"], 10);
+    let series = json(&app, "/api/v1/series/10").await;
+    assert_eq!(series["works"][0]["title"], "Harry Potter and the Philosopher's Stone");
+    assert_eq!(series["url"], "https://shlf.bid/series/10/en");
+    let german = json(&app, "/api/v1/series/10?language=de").await;
+    assert_eq!(german["name"], "Harry-Potter-Reihe");
+}
+
+#[tokio::test]
+async fn isbns_are_checked_converted_and_looked_up_in_batches() {
+    let app = app();
+    let stone = json(&app, &format!("/api/v1/isbn/{STONE_ISBN}")).await;
+    assert_eq!(stone["isbn10"], "0747532699");
+    assert_eq!(stone["book"]["title"], "Harry Potter and the Philosopher's Stone");
+    let checked = json(&app, "/api/v1/isbn/0-306-40615-2/check").await;
+    assert_eq!(checked["valid"], true);
+    assert_eq!(checked["isbn13"], "9780306406157");
+    assert_eq!(checked["isbn10"], "0306406152");
+    let x = json(&app, "/api/v1/isbn/080442957X/check").await;
+    assert_eq!(x["isbn10"], "080442957X");
+    let wrong = json(&app, "/api/v1/isbn/9780306406158/check").await;
+    assert_eq!((wrong["valid"].clone(), wrong.get("isbn13")), (false.into(), None));
+    let batch = json(&app, "/api/v1/isbn?isbns=0747532699,9780306406157,abc").await;
+    assert_eq!(batch["results"][0]["work"], 10);
+    assert_eq!(batch["missing"], serde_json::json!(["9780306406157"]));
+    assert_eq!(batch["invalid"], serde_json::json!(["abc"]));
+}
+
+#[tokio::test]
+async fn tags_list_each_catalogue() {
+    let app = app();
+    let tags = json(&app, "/api/v1/tags?language=en").await;
+    assert_eq!(tags["tags"][0]["slug"], "fiction");
+    assert_eq!(tags["tags"][0]["works"], 5);
+    let all = tags["tags"].as_array().unwrap();
+    assert!(all.iter().any(|tag| tag["slug"] == "fantasy" && tag["works"] == 3));
+    assert_eq!(json(&app, "/api/v1/tags").await["language"], "en");
+    assert_eq!(
+        json(&app, "/api/v1/tags?language=xx").await["error"]["code"],
+        "invalid_parameter"
+    );
+    assert_eq!(
+        json(&app, "/api/v1/tags?language=fr").await["error"]["code"],
+        "not_found"
+    );
 }
