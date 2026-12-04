@@ -670,8 +670,8 @@ async fn pages_carry_search_engine_metadata() {
     assert!(series.contains("href=\"https://shlf.bid/series/10/en?p=1\""));
     assert!(page(&app, "/s?q=dune", &token).await.contains("content=noindex"));
     let index = page(&app, "/books/sitemap.xml", &token).await;
-    assert!(index.contains("<loc>https://shlf.bid/books/sitemap/de.xml</loc>"));
-    let english = page(&app, "/books/sitemap/en.xml", &token).await;
+    assert!(index.contains("<loc>https://shlf.bid/books/sitemap/de-0.xml</loc>"));
+    let english = page(&app, "/books/sitemap/en-0.xml", &token).await;
     for link in ["/l/en", "/b/10/en", "/b/12/en", "/a/100/en", "/series/10/en"] {
         let entry = format!("<loc>https://shlf.bid{link}</loc>");
         assert_eq!(english.matches(&entry).count(), 1, "{link}");
@@ -680,8 +680,15 @@ async fn pages_carry_search_engine_metadata() {
         <image:loc>https://shlf.bid/b/10/en/320.avif</image:loc></image:image>";
     assert!(english.contains(cover));
     assert!(english.contains("<image:loc>https://shlf.bid/a/100/192.avif</image:loc>"));
-    let missing = send(&app, get("/books/sitemap/xx.xml", Some(&token))).await;
+    let missing = send(&app, get("/books/sitemap/xx-0.xml", Some(&token))).await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    for missing in ["/books/sitemap/en-1.xml", "/books/sitemap/en.xml"] {
+        let response = send(&app, get(missing, Some(&token))).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{missing}");
+    }
+    let api = text_of(send(&app, get("/api", None)).await).await;
+    assert!(api.contains("<h1>Free Book API</h1>") && api.contains("\"WebAPI\""));
+    assert!(api.contains("/api/v1/isbn/{isbn}") && api.contains("href=/docs"));
 }
 
 #[tokio::test]

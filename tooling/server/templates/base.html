@@ -7,4 +7,4 @@
 <script src={{ crate::assets::SCRIPT }} defer></script>
 {% block search %}<header><a href=/books><img src={{ crate::assets::FAVICON }} width=24 height=24 alt>Shelf</a><form action=/s role=search><input name=q type=search value="{% block query %}{% endblock %}" placeholder="Title, author or ISBN" aria-label=Search autocomplete=off></form></header>{% endblock %}
 {% block body %}{% endblock %}
-<footer><a href=/books>Catalogue</a><a href=/random>Random book</a><a href=/docs>API</a><a href=/>Get the app</a></footer>
+<footer><a href=/books>Catalogue</a><a href=/random>Random book</a><a href=/api>Book API</a><a href=/>Get the app</a></footer>

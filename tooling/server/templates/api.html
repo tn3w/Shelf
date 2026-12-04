@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Free Book API: search {{ works }} books, authors and series – Shelf{% endblock %}
+{% block description %}Free book API with no API key: search {{ works }} books and {{ authors }} authors in {{ languages }} languages, look up ISBNs, get series in reading order, covers and recommendations as JSON.{% endblock %}
+{% block head %}<link rel=canonical href=https://shlf.bid/api><meta property=og:title content="Shelf Book API"><meta property=og:url content=https://shlf.bid/api>
+<script type=application/ld+json>{{ data|safe }}</script>{% endblock %}
+{% block body %}<main><h1>Free Book API</h1>
+<p>Search {{ works }} books and {{ authors }} authors in {{ languages }} languages with one open JSON API. No API key, no sign-up, no paid tier. Titles, authors, series in reading order, ISBNs, editions, descriptions, tags, covers and similar books come from Open Library, Wikidata and national libraries.</p>
+<p><a href=/docs>API reference</a> · <a href=/openapi.json>OpenAPI spec</a></p>
+<h2>Endpoints</h2><div class=scroll><table><tr><th>Request<th>Answer</tr>
+<tr><td><code>GET /api/v1/search?q=dune</code><td>Books matching a title, author or ISBN</tr>
+<tr><td><code>GET /api/v1/suggest?q=harry</code><td>Autocomplete for books and authors</tr>
+<tr><td><code>GET /api/v1/works/{id}?language=en</code><td>A book: authors, year, description, tags, series, editions, other languages</tr>
+<tr><td><code>GET /api/v1/isbn/{isbn}</code><td>The book behind an ISBN-10 or ISBN-13</tr>
+<tr><td><code>GET /api/v1/series/{id}</code><td>Every book of a series in reading order</tr>
+<tr><td><code>GET /api/v1/authors/{id}</code><td>An author with dates, bio and all their books</tr>
+<tr><td><code>GET /api/v1/similar/{id}</code><td>Recommendations: books like this one</tr>
+<tr><td><code>GET /api/v1/catalogue/{language}</code><td>Most read books in a language</tr>
+<tr><td><code>GET /api/v1/languages</code><td>Every catalogue language</tr>
+<tr><td><code>GET /b/{id}/{language}/{160,320,640}.avif</code><td>Book cover</tr>
+<tr><td><code>GET /a/{id}/{96,192}.avif</code><td>Author photo</tr>
+</table></div>
+<h2>Example</h2><pre><code>curl https://shlf.bid/api/v1/works/82563?language=en</code></pre>
+<pre><code>{"id": 82563, "language": "en", "title": "Harry Potter and the Philosopher's Stone",
+ "authors": [{"id": 23919, "name": "J. K. Rowling"}], "year": 1997,
+ "cover": "/b/82563/en/320.avif", "series": {"name": "Harry Potter", "position": 1},
+ "languages": [{"language": "de", "title": "Harry Potter und der Stein der Weisen"}],
+ "tags": [{"slug": "fantasy", "label": "Fantasy"}]}</code></pre>
+<h2>Compared with other book APIs</h2><div class=scroll><table><tr><th><th>API key<th>Price<th>Series in order<th>Covers<th>Languages</tr>
+<tr><td><b>Shelf</b><td>None<td>Free<td>Yes<td>Yes<td>{{ languages }} catalogues</tr>
+<tr><td>Google Books<td>For most use<td>Free with quota<td>No<td>Yes<td>Many</tr>
+<tr><td>Open Library<td>None<td>Free<td>No<td>Yes<td>Mostly English</tr>
+<tr><td>ISBNdb<td>Required<td>Paid<td>No<td>Yes<td>Many</tr>
+<tr><td>Goodreads<td colspan=5>Closed to new developers since 2020</tr>
+</table></div>
+<h2>Questions</h2>
+<details><summary>Is the book API really free?</summary><p>Yes. No API key, no account and no paid plan. Please keep to a few requests per second.</p></details>
+<details><summary>Where does the data come from?</summary><p>Open Library, Wikidata, Project Gutenberg, the Library of Congress and national libraries, merged into one catalogue that updates every month. The same catalogue runs offline in the <a href=/>Shelf app</a>.</p></details>
+<details><summary>Can I use it in my app or website?</summary><p>Yes. Answers are JSON, covers are AVIF, and every book, author and series also has a page on <a href=/books>shlf.bid/books</a> you can link to.</p></details>
+</main>{% endblock %}

@@ -2,4 +2,6 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://shlf.bid/</loc></url>
   <url><loc>https://shlf.bid/books</loc></url>
+  <url><loc>https://shlf.bid/api</loc></url>
+  <url><loc>https://shlf.bid/docs</loc></url>
 </urlset>

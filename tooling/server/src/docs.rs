@@ -13,10 +13,15 @@ pub async fn page() -> Response {
     let page = format!(
         "<!doctype html><html lang=en><meta charset=utf-8>\
 <meta name=viewport content=\"width=device-width,initial-scale=1\">\
-<title>Shelf API</title><link rel=icon href={icon}>\
+<title>Shelf Book API reference: free JSON API for books, authors and ISBNs</title>\
+<meta name=description content=\"OpenAPI reference of the free Shelf book API: search, \
+works, ISBN lookup, series, authors, similar books and covers. No API key.\">\
+<link rel=canonical href=https://shlf.bid/docs><link rel=icon href={icon}>\
 <link rel=stylesheet href={SWAGGER}/swagger-ui.css integrity={STYLE_HASH} \
 crossorigin=anonymous>\
-<div id=swagger-ui></div>\
+<div id=swagger-ui><noscript><h1>Shelf Book API reference</h1>\
+<p>Free JSON book API. Overview and endpoints: <a href=/api>shlf.bid/api</a>, \
+spec: <a href=/openapi.json>openapi.json</a>.</p></noscript></div>\
 <script src={SWAGGER}/swagger-ui-bundle.js integrity={BUNDLE_HASH} \
 crossorigin=anonymous></script>\
 <script src={script} defer></script>",

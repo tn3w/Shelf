@@ -98,6 +98,15 @@ struct Home {
 }
 
 #[derive(Template)]
+#[template(path = "api.html")]
+struct ApiPage {
+    works: String,
+    authors: String,
+    languages: usize,
+    data: String,
+}
+
+#[derive(Template)]
 #[template(path = "message.html")]
 struct Message {
     text: &'static str,
@@ -431,6 +440,29 @@ pub async fn home(State(app): Shared) -> Response {
             rows: rows(library, &library.daily(day, DAILY_PICKS)),
         };
         with_cache(render(home), CACHE_DAILY)
+    });
+    respond(page.await)
+}
+
+pub async fn api(State(app): Shared) -> Response {
+    let page = blocking(&app, |library| {
+        let data = linked_data(json!({
+            "@type": "WebAPI",
+            "name": "Shelf Book API",
+            "url": "https://shlf.bid/api",
+            "documentation": "https://shlf.bid/docs",
+            "description": "Free book API without API key: search books, authors, \
+                series, ISBNs, covers and similar books as JSON.",
+            "isAccessibleForFree": true,
+            "provider": {"@type": "Organization", "name": "Shelf", "url": "https://shlf.bid/"},
+        }));
+        let page = ApiPage {
+            works: millions(library.work_count),
+            authors: millions(library.author_count),
+            languages: library.catalogues.len(),
+            data,
+        };
+        with_cache(render(page), CACHE_DAILY)
     });
     respond(page.await)
 }
@@ -851,7 +883,7 @@ async fn series_page(
     respond(found.await)
 }
 
-const SITEMAP_BOOKS: usize = 25_000;
+const SITEMAP_BOOKS: usize = 15_000;
 
 type Entry = (String, Option<String>);
 
@@ -880,24 +912,36 @@ fn sitemap_xml(tag: &str, links: impl Iterator<Item = Entry>) -> Response {
 /// `/books/sitemap.xml`: one sitemap per catalogue language.
 pub async fn sitemaps(State(app): Shared) -> Response {
     let page = blocking(&app, |library| {
-        let codes = library.catalogues.iter().map(|catalogue| &catalogue.language);
-        let links = codes.map(|code| (format!("/books/sitemap/{code}.xml"), None));
+        let links = library.catalogues.iter().flat_map(|catalogue| {
+            let chunks = (catalogue.work_count() as usize).div_ceil(SITEMAP_BOOKS);
+            let code = &catalogue.language;
+            (0..chunks)
+                .map(move |chunk| (format!("/books/sitemap/{code}-{chunk}.xml"), None))
+        });
         sitemap_xml("sitemap", links)
     });
     respond(page.await)
 }
 
-/// `/books/sitemap/{language}.xml`: the most read books of a language, their first
-/// authors and series, and the language's list.
+fn sitemap_chunk(file: &str) -> Option<(String, usize)> {
+    let (code, chunk) = file.strip_suffix(".xml")?.rsplit_once('-')?;
+    Some((code.to_string(), chunk.parse().ok()?))
+}
+
+/// `/books/sitemap/{language}-{chunk}.xml`: a slice of a language's books with their
+/// covers, first authors and series; the first slice also lists the language page.
 pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {
-    let Some(code) = file.strip_suffix(".xml").map(str::to_string) else {
-        return not_found();
-    };
+    let Some((code, chunk)) = sitemap_chunk(&file) else { return not_found() };
     let page = blocking(&app, move |library| {
         let Some(language) = library.language(&code) else { return not_found() };
+        let works = library.catalogues[language].works();
+        let Some(works) = works.chunks(SITEMAP_BOOKS).nth(chunk) else {
+            return not_found();
+        };
         let mut seen = std::collections::HashSet::new();
-        let mut links: Vec<Entry> = vec![(format!("/l/{code}"), None)];
-        for work in library.popular(language).into_iter().take(SITEMAP_BOOKS) {
+        let first = (chunk == 0).then(|| (format!("/l/{code}"), None));
+        let mut links: Vec<Entry> = first.into_iter().collect();
+        for &work in works {
             let member = Member { language, work };
             let Some(book) = library.book(member) else { continue };
             let link = Some((book_link(library, member), cover_path(&book, COVER)));
