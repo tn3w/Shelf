@@ -7,10 +7,12 @@ deploy their own and enter its address under Settings → Covers.
 One request finds the source, transforms it with the Images binding into every width of its
 shape, and caches them all, so the other sizes never touch a source again.
 
-Sources, in order: the catalogue's cover (Open Library id or library cover), Open Library and
-Google Books by the work's ISBNs, then Open Library editions (language-matched first). Each
-tier gets a short head start over the next and the first valid image of the highest tier
-wins; archived Open Library covers are also fetched straight from their archive.org server.
+Sources, in order: the catalogue's cover (Open Library id or library cover), Open Library,
+Google Books and Amazon by the work's ISBNs, then Open Library editions (language-matched
+first). Each tier gets a short head start over the next and the first valid image of the
+highest tier wins; archived Open Library covers are also fetched from archive.org. Known
+placeholders (Google "image not available", Amazon "cover coming soon") are skipped, and
+covers are scaled to cover the 2:3 box of each width, keeping their aspect ratio.
 
 ## Deploy
 
