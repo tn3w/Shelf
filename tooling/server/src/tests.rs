@@ -1066,3 +1066,204 @@ async fn tags_list_each_catalogue() {
         "not_found"
     );
 }
+
+fn lab_line(
+    kind: &str,
+    id: u32,
+    field: &str,
+    value: &str,
+    extra: serde_json::Value,
+) -> String {
+    let mut line = serde_json::json!({
+        "kind": kind, "id": id.to_string(), "field": field, "value": value,
+        "confirmed": true, "sources": ["https://en.example.org/wiki/Stone"],
+    });
+    line.as_object_mut().unwrap().extend(extra.as_object().cloned().unwrap_or_default());
+    line.to_string()
+}
+
+fn lab_file(lines: &[String]) -> PathBuf {
+    let path = scratch("lab").join("extended.jsonl");
+    std::fs::write(&path, lines.join("\n")).unwrap();
+    path
+}
+
+fn lab_fixture() -> Vec<String> {
+    let none = serde_json::Value::Null;
+    vec![
+        "not json".to_string(),
+        "{\"kind\":\"work\"}".to_string(),
+        lab_line("shelf", 10, "theme", "magic", none.clone()),
+        lab_line("work", 10, "unknown_field", "x", none.clone()),
+        lab_line(
+            "work",
+            10,
+            "related_work",
+            "Harry Potter and the Chamber of Secrets",
+            serde_json::json!({"detail": "sequel"}),
+        ),
+        lab_line(
+            "work",
+            12,
+            "summary",
+            "Spice and sand.",
+            serde_json::json!({"language": "en"}),
+        ),
+        lab_line("work", 12, "theme", "coming-of-age", none.clone()),
+        lab_line("work", 12, "main_character", "<script>alert(1)</script>", none.clone()),
+        lab_line("work", 12, "setting_place", "Arrakis", none.clone()),
+        lab_line("work", 12, "audience", "adult", none.clone()),
+        lab_line("work", 12, "page_count", "412", none.clone()),
+        lab_line("work", 12, "original_language", "en", none.clone()),
+        lab_line(
+            "work",
+            12,
+            "series",
+            "Dune Chronicles",
+            serde_json::json!({"detail": "1"}),
+        ),
+        lab_line(
+            "work",
+            12,
+            "award",
+            "Hugo Award",
+            serde_json::json!({"detail": "won", "year": 1966,
+                "sources": ["javascript:alert(1)", "https://www.hugo.example/1966"]}),
+        ),
+        lab_line("work", 12, "comparable_work", "Foundation", none.clone()),
+        lab_line(
+            "work",
+            12,
+            "title_translation",
+            "Der Wüstenplanet",
+            serde_json::json!({"detail": "de", "year": 1967}),
+        ),
+        lab_line("author", 100, "born", "1965-07-31", serde_json::json!({"year": 1965})),
+        lab_line("author", 100, "birthplace", "Yate", none.clone()),
+        lab_line("author", 100, "pseudonym", "Robert Galbraith", none.clone()),
+        lab_line(
+            "author",
+            100,
+            "missing_work",
+            "The Ickabog",
+            serde_json::json!({"year": 2020}),
+        ),
+        lab_line(
+            "author",
+            101,
+            "bio",
+            "American science fiction author.",
+            serde_json::json!({"language": "en"}),
+        ),
+    ]
+}
+
+fn app_with_lab(lines: &[String]) -> (Router, Arc<App>) {
+    let library = Library::open(release()).expect("fixture");
+    let app = Arc::new(App::new(Some(library), Images::new(scratch("images"))));
+    app.replace_lab(crate::lab::load(&lab_file(lines)).unwrap());
+    (router(app.clone()), app)
+}
+
+#[test]
+fn lab_lines_are_parsed_and_junk_is_skipped() {
+    let path = lab_file(&lab_fixture());
+    let lab = crate::lab::load(&path).unwrap();
+    assert_eq!(lab.work(10).len(), 1);
+    let dune = lab.work(12);
+    assert_eq!(dune.len(), 11);
+    let award = dune.iter().find(|fact| fact.field == "award").unwrap();
+    assert_eq!(award.sources, ["https://www.hugo.example/1966"]);
+    assert_eq!((award.detail.as_str(), award.year), ("won", Some(1966)));
+    assert_eq!(lab.author(100).len(), 4);
+    assert!(crate::lab::load(&path.with_extension("missing")).is_none());
+    let many: Vec<String> = (0..50)
+        .map(|n| lab_line("work", 12, "tag", &format!("t{n}"), Default::default()))
+        .collect();
+    assert_eq!(crate::lab::load(&lab_file(&many)).unwrap().work(12).len(), 10);
+    assert_eq!(crate::lab::humanize("coming-of-age"), "Coming Of Age");
+}
+
+#[tokio::test]
+async fn lab_facts_render_on_pages_escaped() {
+    let (app, _) = app_with_lab(&lab_fixture());
+    let dune = page(&app, "/b/12").await;
+    assert!(
+        dune.contains("<h2>About this book</h2>") && dune.contains("Spice and sand.")
+    );
+    assert!(dune.contains("<span>Coming Of Age</span>"));
+    assert!(dune.contains("<dd>&#60;script&#62;alert(1)&#60;/script&#62;"));
+    assert!(!dune.contains("<script>alert"));
+    assert!(!dune.contains("javascript:"));
+    assert!(dune.contains("<dt>Awards<dd>Hugo Award (won, 1966)"));
+    assert!(dune.contains("<dt>Series<dd>Dune Chronicles #1"));
+    assert!(dune.contains("Der Wüstenplanet (German, 1967)"));
+    assert!(dune.contains("<dt>Comparable books<dd>Foundation<"));
+    assert!(dune.contains("<dt>Audience<dd>Adult<"));
+    let stone = page(&app, "/b/10").await;
+    let chamber =
+        "<a href=\"/b/11/en\">Harry Potter and the Chamber of Secrets (sequel)</a>";
+    assert!(stone.contains(&format!("<dt>Related books<dd>{chamber}")));
+    assert!(dune.contains("rel=\"nofollow noopener\">hugo.example</a>"));
+    assert!(dune.contains("content=\"Dune by Frank Herbert. Spice and sand."));
+    let rowling = page(&app, "/a/100").await;
+    assert!(rowling.contains("<dt>Born<dd>1965-07-31") && rowling.contains("Yate"));
+    assert!(rowling.contains("<h2>Books not in the catalogue</h2>"));
+    assert!(rowling.contains("<li>The Ickabog (2020)</li>"));
+    assert!(page(&app, "/a/101").await.contains("American science fiction author."));
+    assert!(!page(&app, "/b/13").await.contains("About this book"));
+}
+
+fn linked_data_of(html: &str) -> serde_json::Value {
+    let data = html.split("application/ld+json>").nth(1).unwrap();
+    serde_json::from_str(data.split("</script>").next().unwrap()).unwrap()
+}
+
+#[tokio::test]
+async fn lab_facts_extend_linked_data() {
+    let (app, _) = app_with_lab(&lab_fixture());
+    let dune = linked_data_of(&page(&app, "/b/12").await);
+    assert_eq!(dune["character"][0]["name"], "<script>alert(1)</script>");
+    assert_eq!(dune["contentLocation"][0]["name"], "Arrakis");
+    assert_eq!(dune["about"][0]["name"], "Coming Of Age");
+    assert_eq!(dune["audience"]["suggestedMinAge"], 18);
+    assert_eq!(dune["numberOfPages"], 412);
+    assert_eq!(dune["isPartOf"]["name"], "Dune Chronicles");
+    assert_eq!(dune["position"], "1");
+    assert_eq!(dune["award"][0], "Hugo Award (won, 1966)");
+    assert_eq!(dune["workTranslation"][0]["inLanguage"], "de");
+    assert_eq!(dune["description"], "Spice and sand.");
+    assert!(dune.get("translationOfWork").is_none());
+    let rowling = linked_data_of(&page(&app, "/a/100").await);
+    assert_eq!(rowling["birthDate"], "1965-07-31");
+    assert_eq!(rowling["birthPlace"]["name"], "Yate");
+    let names = rowling["alternateName"].as_array().unwrap();
+    assert!(names.contains(&"Robert Galbraith".into()) && names.len() == 2);
+}
+
+#[tokio::test]
+async fn lab_facts_join_the_api_only_when_present() {
+    let (app, _) = app_with_lab(&lab_fixture());
+    let dune = json(&app, "/api/v1/works/12").await;
+    let award = &dune["extended"]["award"][0];
+    assert_eq!(
+        (award["detail"].as_str(), award["year"].as_i64()),
+        (Some("won"), Some(1966))
+    );
+    assert_eq!(award["confirmed"], true);
+    assert!(dune["extended"]["theme"][0].get("language").is_none());
+    assert!(json(&app, "/api/v1/works/13").await.get("extended").is_none());
+    let rowling = json(&app, "/api/v1/authors/100").await;
+    assert_eq!(rowling["extended"]["missing_work"][0]["year"], 2020);
+    assert!(json(&app, "/api/v1/authors/102").await.get("extended").is_none());
+}
+
+#[tokio::test]
+async fn etags_change_with_lab_data() {
+    let (app, state) = app_with_lab(&lab_fixture());
+    let etag = |response: Response<Body>| header_of(&response, header::ETAG).to_string();
+    let before = etag(send(&app, get("/b/12")).await);
+    state.replace_lab(crate::lab::load(&lab_file(&lab_fixture()[..5])).unwrap());
+    let after = etag(send(&app, get("/b/12")).await);
+    assert!(!before.is_empty() && before != after);
+}

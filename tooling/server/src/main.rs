@@ -2,6 +2,7 @@ mod docs;
 mod gate;
 mod http;
 mod images;
+mod lab;
 mod library;
 mod pages;
 mod release;
@@ -49,6 +50,7 @@ pub struct App {
     library: RwLock<Option<Arc<Library>>>,
     images: Images,
     queries: Semaphore,
+    lab: RwLock<Arc<lab::Lab>>,
 }
 
 fn short_hash(text: &str) -> String {
@@ -61,6 +63,7 @@ impl App {
             library: RwLock::new(library.map(Arc::new)),
             images,
             queries: Semaphore::new(CONCURRENT_QUERIES),
+            lab: RwLock::default(),
         }
     }
 
@@ -72,10 +75,19 @@ impl App {
         *self.library.write().expect("library") = Some(Arc::new(library));
     }
 
+    pub fn lab(&self) -> Arc<lab::Lab> {
+        self.lab.read().expect("lab").clone()
+    }
+
+    pub fn replace_lab(&self, lab: lab::Lab) {
+        *self.lab.write().expect("lab") = Arc::new(lab);
+    }
+
     pub fn etag(&self, uri: &Uri) -> Option<String> {
         let release = self.library()?.release.clone();
         let path = uri.path_and_query().map_or("", |path| path.as_str());
-        let version = short_hash(&format!("{}{release}", assets::BUILD));
+        let lab = &self.lab().version;
+        let version = short_hash(&format!("{}{release}{lab}", assets::BUILD));
         Some(format!("\"{version}{}\"", short_hash(path)))
     }
 }
@@ -277,6 +289,9 @@ async fn shutdown() {
 async fn main() {
     let data = PathBuf::from(variable("SHELF_DATA", "data".to_string()));
     let app = Arc::new(App::new(None, Images::new(data.join("images"))));
+    if let Some(path) = lab::path(&data) {
+        tokio::spawn(lab::keep_current(app.clone(), path));
+    }
     tokio::spawn(keep_current(app.clone(), data));
     let router = router(app);
     if let Ok(address) = std::env::var("SHELF_LISTEN") {

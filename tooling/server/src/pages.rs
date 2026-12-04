@@ -1,5 +1,6 @@
 use crate::http::{CACHE_DAILY, NO_STORE, with_cache};
 use crate::images::cover_url;
+use crate::lab::{self, AUTHOR_FIELDS, Fact, View, WORK_FIELDS};
 use crate::library::{Choice, Library, Member, isbn_key, language_name, native_name};
 use crate::{App, blocking, number};
 use askama::Template;
@@ -151,6 +152,7 @@ struct BookPage {
     author_rows: Vec<Row>,
     rows: Vec<Row>,
     editions: Vec<EditionRow>,
+    lab: View,
 }
 
 #[derive(Template)]
@@ -170,6 +172,7 @@ struct AuthorPage {
     rows: Vec<Row>,
     previous: Option<String>,
     next: Option<String>,
+    lab: View,
 }
 
 #[derive(Template)]
@@ -226,11 +229,86 @@ fn breadcrumbs(page: &BookPage) -> String {
     )
 }
 
+fn names_of(facts: &[Fact], field: &str, kind: &str) -> Vec<Value> {
+    let named = lab::all(facts, field);
+    named.map(|fact| json!({"@type": kind, "name": fact.value})).collect()
+}
+
+fn audience(value: &str) -> Value {
+    let age = match value {
+        "middle-grade" => Some(8),
+        "young-adult" => Some(12),
+        "adult" => Some(18),
+        _ => None,
+    };
+    json!({"@type": "PeopleAudience", "audienceType": value, "suggestedMinAge": age})
+}
+
+fn extend(data: &mut Value, extra: Value) {
+    let (Value::Object(fields), Value::Object(extra)) = (data, extra) else { return };
+    let filled = |value: &Value| match value {
+        Value::Null => false,
+        Value::Array(items) => !items.is_empty(),
+        Value::String(text) => !text.is_empty(),
+        _ => true,
+    };
+    for (key, value) in extra.into_iter().filter(|(_, value)| filled(value)) {
+        match (fields.get_mut(&key), value) {
+            (Some(Value::Array(known)), Value::Array(more)) => known.extend(more),
+            (Some(known), _) if filled(known) => {}
+            (_, value) => {
+                fields.insert(key, value);
+            }
+        }
+    }
+}
+
+fn book_lab_data(facts: &[Fact], page: &BookPage) -> Value {
+    let awards: Vec<String> = lab::all(facts, "award").map(lab::describe).collect();
+    let themes: Vec<String> = ["theme", "tone"]
+        .iter()
+        .flat_map(|field| lab::all(facts, field))
+        .map(lab::describe)
+        .collect();
+    let about: Vec<Value> =
+        themes.iter().map(|name| json!({"@type": "Thing", "name": name})).collect();
+    let original = lab::first(facts, "original_language")
+        .filter(|fact| fact.value != page.code)
+        .map(|fact| {
+            let title = lab::first(facts, "original_title").map(|f| f.value.clone());
+            json!({"@type": "Book", "inLanguage": fact.value, "name": title})
+        });
+    let translations: Vec<Value> = lab::all(facts, "title_translation")
+        .map(|fact| {
+            json!({"@type": "Book", "name": fact.value, "inLanguage": fact.detail})
+        })
+        .collect();
+    let series = lab::first(facts, "series").filter(|_| page.series.is_none());
+    let pages = lab::first(facts, "page_count").and_then(|f| f.value.parse::<u32>().ok());
+    let mut keywords = page.tags.clone();
+    keywords.extend(themes);
+    json!({
+        "award": awards,
+        "character": names_of(facts, "main_character", "Person"),
+        "contentLocation": names_of(facts, "setting_place", "Place"),
+        "about": about,
+        "keywords": keywords.join(", "),
+        "audience": lab::first(facts, "audience").map(|fact| audience(&fact.value)),
+        "numberOfPages": pages,
+        "translationOfWork": original,
+        "workTranslation": translations,
+        "isPartOf": series.map(|fact| json!({"@type": "BookSeries", "name": fact.value})),
+        "position": series.map(|fact| fact.detail.clone()).filter(|d| !d.is_empty()),
+        "datePublished": lab::first(facts, "first_published").map(|f| f.value.clone()),
+    })
+}
+
 fn book_data(
     library: &Library,
     member: Member,
     page: &BookPage,
     year: Option<String>,
+    facts: &[Fact],
 ) -> String {
     let authors = page.authors.iter().map(|(id, name)| {
         json!({"@type": "Person", "name": name, "url": format!("https://shlf.bid/a/{id}")})
@@ -249,7 +327,7 @@ fn book_data(
     let isbn = isbns.into_iter().find(|isbn| !isbn.is_empty());
     let image =
         (!page.cover.is_empty()).then(|| format!("https://shlf.bid{}", page.cover));
-    linked_data(json!({
+    let mut data = json!({
         "@type": "Book",
         "name": page.title,
         "alternativeHeadline": page.subtitle,
@@ -262,8 +340,12 @@ fn book_data(
         "isbn": isbn,
         "isPartOf": series,
         "aggregateRating": rating,
-        "keywords": page.tags.join(", "),
-    }))
+    });
+    if let Value::Object(fields) = &mut data {
+        fields.retain(|_, value| !value.is_null() && *value != json!(""));
+    }
+    extend(&mut data, book_lab_data(facts, page));
+    linked_data(data)
 }
 
 fn render(template: impl Template) -> Response {
@@ -621,6 +703,7 @@ pub async fn book_in(
 
 async fn book_page(app: Arc<App>, raw: String, code: Option<String>) -> Response {
     let Some(id) = number(&raw) else { return not_found() };
+    let lab = app.lab();
     let page = blocking(&app, move |library| {
         let member = match library.choose(id, code.as_deref()) {
             Choice::Member(member) => member,
@@ -630,7 +713,7 @@ async fn book_page(app: Arc<App>, raw: String, code: Option<String>) -> Response
             }
             Choice::Missing => return not_found(),
         };
-        book_view(library, id, member).map_or_else(not_found, render)
+        book_view(library, id, member, lab.work(id)).map_or_else(not_found, render)
     });
     respond(page.await)
 }
@@ -709,16 +792,65 @@ fn tags(library: &Library, id: u32, member: Member, book: &Book) -> Vec<String> 
     found.into_iter().map(|(_, label)| label).collect()
 }
 
-fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
+fn catalogue_link(library: &Library, title: &str, author: u32) -> String {
+    let hits = library.search(title, 5);
+    let found =
+        hits.iter().filter_map(|hit| hit_member(library, hit)).find(|(_, book)| {
+            book.title.eq_ignore_ascii_case(title)
+                && book.authors.iter().any(|a| library.author_of(a.number) == author)
+        });
+    found.map(|(member, _)| book_link(library, member)).unwrap_or_default()
+}
+
+fn book_lab(
+    library: &Library,
+    facts: &[Fact],
+    code: &str,
+    known: &[&str],
+    author: Option<u32>,
+) -> View {
+    let shown: Vec<&Fact> = facts
+        .iter()
+        .filter(|fact| !known.contains(&fact.field))
+        .filter(|fact| fact.field != "summary" || fact.language == code)
+        .collect();
+    lab::view("About this book", &shown, &WORK_FIELDS, |fact| {
+        let linkable = ["related_work", "comparable_work"].contains(&fact.field);
+        match author.filter(|_| linkable) {
+            Some(author) => catalogue_link(library, &fact.value, author),
+            None => String::new(),
+        }
+    })
+}
+
+fn book_view(
+    library: &Library,
+    id: u32,
+    member: Member,
+    lab_facts: &[Fact],
+) -> Option<BookPage> {
     let book = library.book(member)?;
     let code = library.code(member);
     let extras = library.work_extras(id, member);
     let own = extras.descriptions.iter().find(|(language, _)| language == code);
-    let (description, translated) = match library.description(member) {
+    let (description_text, translated) = match library.description(member) {
         Some(found) => (found.text, found.translated),
         None => (own.map(|(_, text)| text.clone()).unwrap_or_default(), false),
     };
+    let mut known = Vec::new();
+    if !description_text.is_empty() {
+        known.push("summary");
+    }
+    let description =
+        lab::text_in(lab_facts, "summary", code).filter(|_| description_text.is_empty());
+    let description = description.unwrap_or(description_text);
     let series = library.series(member);
+    if series.is_some() {
+        known.push("series");
+    }
+    if !extras.original_title.is_empty() {
+        known.push("original_title");
+    }
     let mut shown: Vec<u32> = vec![id];
     let series_name = series.as_ref().map(|series| match series.position {
         0 => series.name.clone(),
@@ -777,6 +909,7 @@ fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
         headline,
         summary: String::new(),
         free,
+        lab: book_lab(library, lab_facts, code, &known, author.as_ref().map(|a| a.0)),
         link: book_link(library, member),
         data: String::new(),
         crumbs: String::new(),
@@ -804,7 +937,7 @@ fn book_view(library: &Library, id: u32, member: Member) -> Option<BookPage> {
         series,
         author,
     };
-    page.data = book_data(library, member, &page, year);
+    page.data = book_data(library, member, &page, year, lab_facts);
     page.crumbs = breadcrumbs(&page);
     let lead = match page.free.is_empty() {
         true => page.headline.clone(),
@@ -844,6 +977,7 @@ async fn author_page(
 ) -> Response {
     let Some(number) = number(&raw) else { return not_found() };
     let page = params.p.min(MAX_PAGE);
+    let lab = app.lab();
     let found = blocking(&app, move |library| {
         let wanted = match code.as_deref().map(|code| library.language(code)) {
             Some(None) => return not_found(),
@@ -886,14 +1020,28 @@ async fn author_page(
             (born, died) => format!("{born}–{died}"),
         };
         let link = paged(format!("/a/{number}{suffix}"), page);
-        let data = linked_data(json!({
+        let facts = lab.author(number);
+        let page_code = code_of(library, wanted);
+        let lab_bio = lab::text_in(facts, "bio", page_code);
+        let bio = match author.person.bio.is_empty() {
+            true => lab_bio.clone().unwrap_or_default(),
+            false => author.person.bio.clone(),
+        };
+        let lab_shown: Vec<&Fact> = facts
+            .iter()
+            .filter(|fact| fact.field != "bio" || author.person.bio.is_empty())
+            .filter(|fact| fact.field != "bio" || fact.language == page_code)
+            .collect();
+        let mut data = json!({
             "@type": "Person",
             "name": author.name,
             "url": format!("https://shlf.bid/a/{number}"),
             "alternateName": author.person.names,
-            "description": author.person.bio,
+            "description": bio,
             "image": photo_path(number, PHOTO).map(|path| format!("https://shlf.bid{path}")),
-        }));
+        });
+        extend(&mut data, person_lab_data(facts));
+        let data = linked_data(data);
         render(AuthorPage {
             alternates,
             series,
@@ -902,7 +1050,10 @@ async fn author_page(
             name: author.name,
             dates,
             names: author.person.names.join(" · "),
-            bio: author.person.bio,
+            bio,
+            lab: lab::view("About the author", &lab_shown, &AUTHOR_FIELDS, |_| {
+                String::new()
+            }),
             photo: photo_path(number, PHOTO).unwrap_or_default(),
             links: external_links(&identifiers),
             rows: rows(library, &shown),
@@ -912,6 +1063,30 @@ async fn author_page(
         })
     });
     respond(found.await)
+}
+
+fn code_of(library: &Library, language: Option<usize>) -> &str {
+    let first = library.catalogues.first().map_or("en", |c| c.language.as_str());
+    language.map_or(first, |language| library.catalogues[language].language.as_str())
+}
+
+fn person_lab_data(facts: &[Fact]) -> Value {
+    let place = |field: &str| {
+        let found = lab::first(facts, field);
+        found.map(|fact| json!({"@type": "Place", "name": fact.value}))
+    };
+    let mut names = lab::values(facts, "pseudonym");
+    names.extend(lab::values(facts, "legal_name"));
+    json!({
+        "alternateName": names,
+        "birthDate": lab::first(facts, "born").map(|fact| fact.value.clone()),
+        "deathDate": lab::first(facts, "died").map(|fact| fact.value.clone()),
+        "birthPlace": place("birthplace"),
+        "deathPlace": place("deathplace"),
+        "nationality": names_of(facts, "nationality", "Country"),
+        "award": lab::all(facts, "award").map(lab::describe).collect::<Vec<_>>(),
+        "jobTitle": lab::values(facts, "occupation"),
+    })
 }
 
 pub async fn series(

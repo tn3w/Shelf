@@ -1,5 +1,6 @@
 use crate::http::{ApiError, NO_STORE, with_cache};
 use crate::images::{Shape, cover_url};
+use crate::lab::{self, Fact};
 use crate::library::{Choice, Library, Member, isbn_key, language_name};
 use crate::pages::{cover_path, hit_member, is_named, moved, photo_path};
 use crate::{App, blocking, number};
@@ -121,6 +122,7 @@ struct WorkDetail {
     contributors: Vec<Contributor>,
     identifiers: Vec<String>,
     editions: Vec<EditionDetail>,
+    extended: Option<Value>,
 }
 
 #[derive(Serialize)]
@@ -384,7 +386,16 @@ fn series_ref(library: &Library, member: Member) -> Option<SeriesRef> {
     })
 }
 
-fn work_detail(library: &Library, id: u32, member: Member) -> Option<WorkDetail> {
+fn extended(facts: &[Fact]) -> Option<Value> {
+    serde_json::to_value(lab::grouped(facts)?).ok()
+}
+
+fn work_detail(
+    library: &Library,
+    id: u32,
+    member: Member,
+    facts: &[Fact],
+) -> Option<WorkDetail> {
     let book = library.book(member)?;
     let code = library.code(member).to_string();
     let extras = library.work_extras(id, member);
@@ -430,6 +441,7 @@ fn work_detail(library: &Library, id: u32, member: Member) -> Option<WorkDetail>
             .map(|(role, name)| Contributor { role, name })
             .collect(),
         identifiers: extras.identifiers,
+        extended: extended(facts),
     })
 }
 
@@ -508,12 +520,13 @@ pub async fn work(
         Ok(checked) => checked,
         Err(error) => return error.into_response(),
     };
+    let lab = app.lab();
     let found = blocking(&app, move |library| {
         let member = match library.choose(id, code.as_deref()) {
             Choice::Member(member) => member,
             other => return elsewhere(other, "works", code.as_deref()),
         };
-        match work_detail(library, id, member) {
+        match work_detail(library, id, member, lab.work(id)) {
             Some(detail) => compact(detail),
             None => ApiError::not_found("Work").into_response(),
         }
@@ -670,6 +683,7 @@ fn author_body(
     library: &Library,
     id: u32,
     code: Option<&str>,
+    facts: &lab::Lab,
 ) -> Result<Value, ApiError> {
     let wanted = code.and_then(|code| library.language(code));
     let author =
@@ -690,6 +704,7 @@ fn author_body(
         "photos": images(photo.clone(), Shape::Author, PHOTO),
         "photo": photo,
         "works": works,
+        "extended": extended(facts.author(author.number)),
     }))
 }
 
@@ -704,7 +719,9 @@ pub async fn author(
         Ok(checked) => checked,
         Err(error) => return error.into_response(),
     };
-    let found = blocking(&app, move |library| author_body(library, id, code.as_deref()));
+    let lab = app.lab();
+    let found =
+        blocking(&app, move |library| author_body(library, id, code.as_deref(), &lab));
     reply(found.await)
 }
 

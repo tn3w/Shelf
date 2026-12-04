@@ -9,6 +9,7 @@ Swagger UI at `/docs`, spec at `/openapi.json` (`openapi.json`).
 | `src/main.rs` | State, router, image routes, refresh loop, listener |
 | `src/library.rs` | Loaded release: unified works, author index, similar books |
 | `src/release.rs` | Mirrors the newest `catalogue-*` release into `SHELF_DATA` |
+| `src/lab.rs` | Lab export: extended work and author facts |
 | `src/pages.rs`, `templates/` | HTML pages (askama) |
 | `src/v1.rs` | JSON API |
 | `src/http.rs` | Canonical URLs, cache and security headers, ETag, assets |
@@ -24,6 +25,16 @@ chain, ranks, `works.bin`, `extras.bin`, `people.bin`; unchanged files hard-link
 SHA-256 checked) → atomic swap → `SHELF_DATA/catalogue`. Broken download keeps the old
 release. Before the first load everything but `/health` answers 503. The sidecars are
 optional: without them works stand alone and pages drop extras.
+
+Lab export: `SHELF_LAB` (JSON lines, one fact per line: `kind`, `id`, `field`, `value`,
+`detail`, `year`, `language`, `confirmed`, `sources`), read at start and again when its
+modification time changes (checked every minute). Junk lines, unknown fields and non-http(s)
+sources are skipped; at most 10 facts per field and 200 per work or author. Missing file:
+no extended data. Book and author pages show the facts (summary or bio only where the
+catalogue has none, series and original title only as gaps) with their sources, JSON-LD
+gains award, character, places, audience, translations and person details, and
+`/api/v1/works/{id}`, `/api/v1/authors/{id}` add `extended` (facts grouped by field). The
+export's hash is part of every ETag.
 
 Ids: works are unified ids (`works.bin`); `/b/{work}` shows one member,
 `/b/{work}/{language}` a chosen one. Old ids and aliases answer 301. Authors are segment
@@ -55,8 +66,8 @@ page language where present. Rows show
 | --- | --- |
 | `/` | Counts, languages, 12 popular books (daily) |
 | `/s?q=&p=` | Unified search; ISBN → 303 |
-| `/b/{work}[/{language}]` | Book: cover, description, tags, links, translators, illustrators, editors, narrators, other languages, series, more by author, similar, editions |
-| `/a/{author}[/{language}]?p=` | Author: dates, other names, bio, authority links (Open Library, VIAF, GND, ISNI, LoC, BNE, Wikidata), books |
+| `/b/{work}[/{language}]` | Book: cover, description, tags, links, translators, illustrators, editors, narrators, other languages, lab facts, series, more by author, similar, editions |
+| `/a/{author}[/{language}]?p=` | Author: dates, other names, bio, authority links (Open Library, VIAF, GND, ISNI, LoC, BNE, Wikidata), lab facts, books not in the catalogue, books |
 | `/series/{id}[/{language}]?p=`, `/l/{language}?p=` | Series in reading order, language catalogue |
 | `/isbn/{isbn}`, `/random` | 303 to a book |
 | `/suggest?q=` | Search suggestions as JSON, for the page script |
@@ -88,6 +99,7 @@ Junk URLs (leading zeros, unknown query keys) 301 to one spelling. CSP
 | --- | --- | --- |
 | `SHELF_DATA` | `data` | Release mirror and AVIF cache |
 | `SHELF_LISTEN` | unset | TCP `host:port`; unset → systemd socket fd 3 |
+| `SHELF_LAB` | `SHELF_DATA/lab/extended.jsonl` | Lab export; empty → off |
 
 ```bash
 cargo test
