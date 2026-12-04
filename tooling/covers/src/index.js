@@ -4,6 +4,7 @@ const AUTHOR_WIDTHS = [96, 192];
 const SHARDS = 512;
 const SYNTHETIC = 1e9;
 const MIN_BYTES = 2000;
+const MIN_AVIF_BYTES = 700;
 const HEADER_BYTES = 1800;
 const HEAD_START = 400;
 const SOURCE_TIMEOUT = 6000;
@@ -188,7 +189,9 @@ async function avif(env, bytes, width) {
   const image = await env.IMAGES.input(new Response(bytes).body)
     .transform({ width: Math.min(covering, size.width) })
     .output({ format: "image/avif", quality: width <= 200 ? 62 : 56 });
-  return new Response(image.response().body, {
+  const encoded = await image.response().arrayBuffer();
+  if (encoded.byteLength < MIN_AVIF_BYTES) return null;
+  return new Response(encoded, {
     headers: { "Content-Type": "image/avif", "Cache-Control": FOUND },
   });
 }
@@ -196,9 +199,9 @@ async function avif(env, bytes, width) {
 async function render(env, context, target) {
   const bytes = await target.source();
   const store = async ({ width, url }) => {
-    const response = bytes
-      ? await avif(env, bytes, width)
-      : new Response(null, { status: 404, headers: { "Cache-Control": MISSING } });
+    const encoded = bytes && (await avif(env, bytes, width));
+    const response = encoded ||
+      new Response(null, { status: 404, headers: { "Cache-Control": MISSING } });
     context.waitUntil(caches.default.put(url, response.clone()));
     return response;
   };
