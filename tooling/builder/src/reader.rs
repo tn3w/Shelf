@@ -701,6 +701,11 @@ impl Segment {
         rows
     }
 
+    pub fn isbn_owners(&self) -> Vec<(u32, usize)> {
+        let blocks = self.isbns.as_ref().map_or(0, |index| index.firsts.len());
+        (0..blocks).flat_map(|block| self.isbn_rows(block)).collect()
+    }
+
     pub fn local_of_isbn(&self, key: u32) -> Option<usize> {
         let block = last_at_most(&self.isbns.as_ref()?.firsts, &key)?;
         let rows = self.isbn_rows(block);

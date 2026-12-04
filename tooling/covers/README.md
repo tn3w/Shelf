@@ -1,0 +1,24 @@
+# Cover proxy Worker
+
+A Cloudflare Worker serving the app's cover proxy paths (`/b/{work}/{language}/{160,320,640}.avif`,
+`/a/{author}/{96,192}.avif`) as AVIF. Live at `https://covers.shlf.bid`; any Shelf user can
+deploy their own and enter its address under Settings → Covers.
+
+One request finds the source, transforms it with the Images binding into every width of its
+shape, and caches them all, so the other sizes never touch a source again.
+
+Sources, in order: the catalogue's cover (Open Library id or library cover), Open Library and
+Google Books by the work's ISBNs, then Open Library editions (language-matched first).
+
+## Deploy
+
+```sh
+gh release download <catalogue-release> -R tn3w/Shelf -p '*.bin' -D segments
+cargo run --release -- segments public
+npx wrangler deploy
+```
+
+The lookup in `public/` (work → cover and ISBNs, 512 shards per language) is optional:
+without it the Worker still finds Open Library covers. Rebuild it for each catalogue release.
+
+`python3 bench.py <base url> <samples.tsv> 320` compares proxies on `language\twork\tkind` rows.
