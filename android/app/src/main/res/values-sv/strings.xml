@@ -70,14 +70,7 @@
     <string name="online_covers_hint">Hämta omslagsbilder från Open Library, DNB, DIGAR och Bookbites, författarfoton från Open Library.</string>
     <string name="open_failed">Filen kunde inte öppnas.</string>
     <string name="page_failed">Sidan kunde inte visas.</string>
-    <string name="open_library_note">Bokdata från Open Library, byggd varje månad från dess öppna dumpar.</string>
-    <string name="dnb_note">Bokdata från Open Library och Tysklands nationalbibliotek (DNB), byggd varje månad från deras öppna dumpar.</string>
-    <string name="erb_note">Bokdata från Open Library och Estlands nationalbibliotek (ERB), byggd varje månad från deras öppna dumpar.</string>
-    <string name="libris_note">Bokdata från Open Library och den svenska samkatalogen (LIBRIS), byggd varje månad från deras öppna dumpar.</string>
-    <string name="bnp_note">Bokdata från Open Library och Polens nationalbibliotek, byggd varje månad från deras öppna dumpar.</string>
-    <string name="nkp_note">Bokdata från Open Library och Tjeckiens nationalbibliotek, byggd varje månad från deras öppna dumpar.</string>
-    <string name="nlk_note">Bokdata från Open Library och Koreas nationalbibliotek, byggd varje månad från deras öppna dumpar.</string>
-    <string name="fennica_note">Bokdata från Open Library och Finlands nationalbibliotek (Fennica), byggd varje månad från deras öppna dumpar.</string>
+    <string name="catalogue_built">Byggs varje månad från biblioteks öppna datadumpar.</string>
     <string name="pack_available">Inte installerat</string>
     <string name="pack_core">Kärna</string>
     <string name="pack_failed">Nedladdningen misslyckades. Kontrollera anslutningen och försök igen.</string>

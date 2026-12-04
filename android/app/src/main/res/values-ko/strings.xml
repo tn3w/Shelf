@@ -70,14 +70,7 @@
     <string name="online_covers_hint">Open Library, DNB, DIGAR, Bookbites에서 표지 이미지를, Open Library에서 작가 사진을 가져옵니다.</string>
     <string name="open_failed">이 파일을 열 수 없습니다.</string>
     <string name="page_failed">이 페이지를 표시할 수 없습니다.</string>
-    <string name="open_library_note">Open Library의 공개 덤프로 매달 만드는 도서 데이터.</string>
-    <string name="dnb_note">Open Library와 독일 국립도서관(DNB)의 공개 덤프로 매달 만드는 도서 데이터.</string>
-    <string name="erb_note">Open Library와 에스토니아 국립도서관(ERB)의 공개 덤프로 매달 만드는 도서 데이터.</string>
-    <string name="libris_note">Open Library와 스웨덴 종합목록(LIBRIS)의 공개 덤프로 매달 만드는 도서 데이터.</string>
-    <string name="bnp_note">Open Library와 폴란드 국립도서관의 공개 덤프로 매달 만드는 도서 데이터.</string>
-    <string name="nkp_note">Open Library와 체코 국립도서관의 공개 덤프로 매달 만드는 도서 데이터.</string>
-    <string name="nlk_note">Open Library와 국립중앙도서관의 공개 덤프로 매달 만드는 도서 데이터.</string>
-    <string name="fennica_note">Open Library와 핀란드 국립도서관(Fennica)의 공개 덤프로 매달 만드는 도서 데이터.</string>
+    <string name="catalogue_built">도서관 공개 덤프로 매월 만들어집니다.</string>
     <string name="pack_available">설치 안 됨</string>
     <string name="pack_core">기본</string>
     <string name="pack_failed">다운로드에 실패했습니다. 연결을 확인하고 다시 시도하세요.</string>

@@ -95,12 +95,6 @@ private fun PackList(language: String, packs: List<PackInfo>?, offline: Boolean)
         fun pickable(info: PackInfo) = !offline && info.state == PackState.Available &&
             downloads["$language-${info.pack}"] == null
         val chosen = packs.filter { pickable(it) && it.pack in selected }
-        if (chosen.isNotEmpty()) {
-            DownloadSelectedRow(chosen) {
-                chosen.forEach { viewModel.downloadPack(language, it.pack) }
-                selected = emptyList()
-            }
-        }
         packs.forEach { info ->
             val label = stringResource(PACKS.getValue(info.pack))
             if (pickable(info)) {
@@ -119,7 +113,12 @@ private fun PackList(language: String, packs: List<PackInfo>?, offline: Boolean)
         val pending = packs.filter { it.state != PackState.Installed }
         val pendingBytes = pending.sumOf { it.bytes }
         Rule(Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp))
-        if (!offline && pendingBytes > 0) {
+        if (chosen.isNotEmpty()) {
+            DownloadSelectedRow(chosen) {
+                chosen.forEach { viewModel.downloadPack(language, it.pack) }
+                selected = emptyList()
+            }
+        } else if (!offline && pendingBytes > 0) {
             ActionRow(
                 R.string.download_all_short, Icons.Rounded.Download, bytes(pendingBytes),
             ) { pending.forEach { viewModel.downloadPack(language, it.pack) } }
@@ -168,8 +167,8 @@ fun CatalogueRelease() {
         release.ifEmpty { null }?.let { stringResource(R.string.release_date, it) },
         stringResource(R.string.storage_used, bytes(storage)),
     )
-    val note = stringResource(LIBRARY_NOTES[language] ?: R.string.open_library_note)
-    val summary = details.joinToString(" · ") + "\n" + note
+    val summary =
+        details.joinToString(" · ") + "\n" + stringResource(R.string.catalogue_built)
     SettingRow(stringResource(R.string.catalogue), summary)
 }
 
@@ -181,16 +180,6 @@ private fun CatalogueCheck(language: String) {
         viewModel.checkCatalogue(language)
     }
 }
-
-private val LIBRARY_NOTES = mapOf(
-    "de" to R.string.dnb_note,
-    "et" to R.string.erb_note,
-    "sv" to R.string.libris_note,
-    "pl" to R.string.bnp_note,
-    "cs" to R.string.nkp_note,
-    "ko" to R.string.nlk_note,
-    "fi" to R.string.fennica_note,
-)
 
 @Composable
 fun SourceRows(language: String, settings: Settings) {

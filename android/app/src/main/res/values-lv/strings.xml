@@ -74,14 +74,7 @@
     <string name="online_covers_hint">Iegūt vākus no Open Library, DNB, DIGAR un Bookbites, autoru fotoattēlus no Open Library.</string>
     <string name="open_failed">Šo failu nevarēja atvērt.</string>
     <string name="page_failed">Šo lapu nevarēja parādīt.</string>
-    <string name="open_library_note">Grāmatu dati no Open Library, katru mēnesi veidoti no tās publiskajām datu kopām.</string>
-    <string name="dnb_note">Grāmatu dati no Open Library un Vācijas Nacionālās bibliotēkas (DNB), katru mēnesi veidoti no to publiskajām datu kopām.</string>
-    <string name="erb_note">Grāmatu dati no Open Library un Igaunijas Nacionālās bibliotēkas (ERB), katru mēnesi veidoti no to publiskajām datu kopām.</string>
-    <string name="libris_note">Grāmatu dati no Open Library un Zviedrijas kopkataloga (LIBRIS), katru mēnesi veidoti no to publiskajām datu kopām.</string>
-    <string name="bnp_note">Grāmatu dati no Open Library un Polijas Nacionālās bibliotēkas, katru mēnesi veidoti no to publiskajām datu kopām.</string>
-    <string name="nkp_note">Grāmatu dati no Open Library un Čehijas Republikas Nacionālās bibliotēkas, katru mēnesi veidoti no to publiskajām datu kopām.</string>
-    <string name="nlk_note">Grāmatu dati no Open Library un Korejas Nacionālās bibliotēkas, katru mēnesi veidoti no to publiskajām datu kopām.</string>
-    <string name="fennica_note">Grāmatu dati no Open Library un Somijas Nacionālās bibliotēkas (Fennica), katru mēnesi veidoti no to publiskajām datu kopām.</string>
+    <string name="catalogue_built">Veidots katru mēnesi no bibliotēku publiskajām izgāztnēm.</string>
     <string name="pack_available">Nav instalēta</string>
     <string name="pack_core">Pamata</string>
     <string name="pack_failed">Lejupielāde neizdevās. Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>

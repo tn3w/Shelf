@@ -73,14 +73,7 @@
     <string name="online_covers_hint">Open Library, DNB, DIGAR, Bookbites എന്നിവയിൽ നിന്ന് കവറുകളും Open Library-ൽ നിന്ന് എഴുത്തുകാരുടെ ഫോട്ടോകളും എടുക്കുന്നു.</string>
     <string name="open_failed">ഈ ഫയൽ തുറക്കാനായില്ല.</string>
     <string name="page_failed">ഈ പേജ് പ്രദർശിപ്പിക്കാനായില്ല.</string>
-    <string name="open_library_note">Open Library-ൽ നിന്നുള്ള പുസ്തക ഡാറ്റ, അതിന്റെ പൊതു ഡമ്പുകളിൽ നിന്ന് എല്ലാ മാസവും നിർമ്മിക്കുന്നു.</string>
-    <string name="dnb_note">Open Library, ജർമ്മൻ ദേശീയ ലൈബ്രറി (DNB) എന്നിവയിൽ നിന്നുള്ള പുസ്തക ഡാറ്റ, അവയുടെ പൊതു ഡമ്പുകളിൽ നിന്ന് എല്ലാ മാസവും നിർമ്മിക്കുന്നു.</string>
-    <string name="erb_note">Open Library, എസ്റ്റോണിയ ദേശീയ ലൈബ്രറി (ERB) എന്നിവയിൽ നിന്നുള്ള പുസ്തക ഡാറ്റ, അവയുടെ പൊതു ഡമ്പുകളിൽ നിന്ന് എല്ലാ മാസവും നിർമ്മിക്കുന്നു.</string>
-    <string name="libris_note">Open Library, സ്വീഡിഷ് സംയുക്ത കാറ്റലോഗ് (LIBRIS) എന്നിവയിൽ നിന്നുള്ള പുസ്തക ഡാറ്റ, അവയുടെ പൊതു ഡമ്പുകളിൽ നിന്ന് എല്ലാ മാസവും നിർമ്മിക്കുന്നു.</string>
-    <string name="bnp_note">Open Library, പോളണ്ട് ദേശീയ ലൈബ്രറി എന്നിവയിൽ നിന്നുള്ള പുസ്തക ഡാറ്റ, അവയുടെ പൊതു ഡമ്പുകളിൽ നിന്ന് എല്ലാ മാസവും നിർമ്മിക്കുന്നു.</string>
-    <string name="nkp_note">Open Library, ചെക്ക് റിപ്പബ്ലിക് ദേശീയ ലൈബ്രറി എന്നിവയിൽ നിന്നുള്ള പുസ്തക ഡാറ്റ, അവയുടെ പൊതു ഡമ്പുകളിൽ നിന്ന് എല്ലാ മാസവും നിർമ്മിക്കുന്നു.</string>
-    <string name="nlk_note">Open Library, കൊറിയ ദേശീയ ലൈബ്രറി എന്നിവയിൽ നിന്നുള്ള പുസ്തക ഡാറ്റ, അവയുടെ പൊതു ഡമ്പുകളിൽ നിന്ന് എല്ലാ മാസവും നിർമ്മിക്കുന്നു.</string>
-    <string name="fennica_note">Open Library, ഫിൻലൻഡ് ദേശീയ ലൈബ്രറി (Fennica) എന്നിവയിൽ നിന്നുള്ള പുസ്തക ഡാറ്റ, അവയുടെ പൊതു ഡമ്പുകളിൽ നിന്ന് എല്ലാ മാസവും നിർമ്മിക്കുന്നു.</string>
+    <string name="catalogue_built">ലൈബ്രറികളുടെ പൊതു ഡമ്പുകളിൽ നിന്ന് പ്രതിമാസം നിർമ്മിക്കുന്നു.</string>
     <string name="pack_available">ഇൻസ്റ്റാൾ ചെയ്തിട്ടില്ല</string>
     <string name="pack_core">അടിസ്ഥാനം</string>
     <string name="pack_failed">ഡൗൺലോഡ് പരാജയപ്പെട്ടു. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>

@@ -73,14 +73,7 @@
     <string name="online_covers_hint">表紙を Open Library、DNB、DIGAR、Bookbites から、著者の写真を Open Library から取得します。</string>
     <string name="open_failed">このファイルを開けませんでした。</string>
     <string name="page_failed">このページを表示できませんでした。</string>
-    <string name="open_library_note">書籍データは Open Library の公開ダンプから毎月作成しています。</string>
-    <string name="dnb_note">書籍データは Open Library とドイツ国立図書館 (DNB) の公開ダンプから毎月作成しています。</string>
-    <string name="erb_note">書籍データは Open Library とエストニア国立図書館 (ERB) の公開ダンプから毎月作成しています。</string>
-    <string name="libris_note">書籍データは Open Library とスウェーデン総合目録 (LIBRIS) の公開ダンプから毎月作成しています。</string>
-    <string name="bnp_note">書籍データは Open Library とポーランド国立図書館の公開ダンプから毎月作成しています。</string>
-    <string name="nkp_note">書籍データは Open Library とチェコ国立図書館の公開ダンプから毎月作成しています。</string>
-    <string name="nlk_note">書籍データは Open Library と韓国国立中央図書館の公開ダンプから毎月作成しています。</string>
-    <string name="fennica_note">書籍データは Open Library とフィンランド国立図書館 (Fennica) の公開ダンプから毎月作成しています。</string>
+    <string name="catalogue_built">図書館の公開ダンプから毎月作成されます。</string>
     <string name="pack_available">未インストール</string>
     <string name="pack_core">コア</string>
     <string name="pack_failed">ダウンロードに失敗しました。接続を確認してもう一度お試しください。</string>

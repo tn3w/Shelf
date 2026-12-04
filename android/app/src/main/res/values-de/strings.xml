@@ -70,14 +70,7 @@
     <string name="online_covers_hint">Coverbilder von Open Library, DNB, DIGAR und Bookbites laden, Autorenfotos von Open Library.</string>
     <string name="open_failed">Datei konnte nicht geöffnet werden.</string>
     <string name="page_failed">Diese Seite konnte nicht angezeigt werden.</string>
-    <string name="open_library_note">Buchdaten von Open Library, monatlich aus den öffentlichen Dumps erstellt.</string>
-    <string name="dnb_note">Buchdaten von Open Library und der Deutschen Nationalbibliothek (DNB), monatlich aus deren öffentlichen Dumps erstellt.</string>
-    <string name="erb_note">Buchdaten von Open Library und der Estnischen Nationalbibliothek (ERB), monatlich aus deren öffentlichen Dumps erstellt.</string>
-    <string name="fennica_note">Buchdaten von Open Library und der Finnischen Nationalbibliothek (Fennica), monatlich aus deren öffentlichen Dumps erstellt.</string>
-    <string name="nlk_note">Buchdaten von Open Library und der Koreanischen Nationalbibliothek, monatlich aus deren öffentlichen Dumps erstellt.</string>
-    <string name="nkp_note">Buchdaten von Open Library und der Tschechischen Nationalbibliothek, monatlich aus deren öffentlichen Dumps erstellt.</string>
-    <string name="bnp_note">Buchdaten von Open Library und der Polnischen Nationalbibliothek, monatlich aus deren öffentlichen Dumps erstellt.</string>
-    <string name="libris_note">Buchdaten von Open Library und dem schwedischen Verbundkatalog (LIBRIS), monatlich aus deren öffentlichen Dumps erstellt.</string>
+    <string name="catalogue_built">Monatlich aus öffentlichen Bibliotheks-Dumps erstellt.</string>
     <string name="pack_available">Nicht installiert</string>
     <string name="pack_core">Basis</string>
     <string name="pack_failed">Download fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.</string>

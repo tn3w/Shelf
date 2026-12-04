@@ -74,14 +74,7 @@
     <string name="online_covers_hint">Fetch covers from Open Library, DNB, DIGAR and Bookbites, author photos from Open Library.</string>
     <string name="open_failed">This file could not be opened.</string>
     <string name="page_failed">This page could not be displayed.</string>
-    <string name="open_library_note">Book data from Open Library, built monthly from its public dumps.</string>
-    <string name="dnb_note">Book data from Open Library and the German National Library (DNB), built monthly from their public dumps.</string>
-    <string name="erb_note">Book data from Open Library and the National Library of Estonia (ERB), built monthly from their public dumps.</string>
-    <string name="libris_note">Book data from Open Library and the Swedish union catalogue (LIBRIS), built monthly from their public dumps.</string>
-    <string name="bnp_note">Book data from Open Library and the National Library of Poland, built monthly from their public dumps.</string>
-    <string name="nkp_note">Book data from Open Library and the National Library of the Czech Republic, built monthly from their public dumps.</string>
-    <string name="nlk_note">Book data from Open Library and the National Library of Korea, built monthly from their public dumps.</string>
-    <string name="fennica_note">Book data from Open Library and the National Library of Finland (Fennica), built monthly from their public dumps.</string>
+    <string name="catalogue_built">Built monthly from public library dumps.</string>
     <string name="pack_available">Not installed</string>
     <string name="pack_core">Core</string>
     <string name="pack_failed">Download failed. Check your connection and try again.</string>

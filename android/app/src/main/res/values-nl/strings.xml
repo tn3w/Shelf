@@ -74,14 +74,7 @@
     <string name="online_covers_hint">Haal omslagen op bij Open Library, DNB, DIGAR en Bookbites, auteursfoto’s bij Open Library.</string>
     <string name="open_failed">Dit bestand kon niet worden geopend.</string>
     <string name="page_failed">Deze pagina kon niet worden weergegeven.</string>
-    <string name="open_library_note">Boekgegevens van Open Library, maandelijks opgebouwd uit de openbare dumps.</string>
-    <string name="dnb_note">Boekgegevens van Open Library en de Duitse Nationale Bibliotheek (DNB), maandelijks opgebouwd uit hun openbare dumps.</string>
-    <string name="erb_note">Boekgegevens van Open Library en de Nationale Bibliotheek van Estland (ERB), maandelijks opgebouwd uit hun openbare dumps.</string>
-    <string name="libris_note">Boekgegevens van Open Library en de Zweedse centrale catalogus (LIBRIS), maandelijks opgebouwd uit hun openbare dumps.</string>
-    <string name="bnp_note">Boekgegevens van Open Library en de Nationale Bibliotheek van Polen, maandelijks opgebouwd uit hun openbare dumps.</string>
-    <string name="nkp_note">Boekgegevens van Open Library en de Nationale Bibliotheek van Tsjechië, maandelijks opgebouwd uit hun openbare dumps.</string>
-    <string name="nlk_note">Boekgegevens van Open Library en de Nationale Bibliotheek van Korea, maandelijks opgebouwd uit hun openbare dumps.</string>
-    <string name="fennica_note">Boekgegevens van Open Library en de Nationale Bibliotheek van Finland (Fennica), maandelijks opgebouwd uit hun openbare dumps.</string>
+    <string name="catalogue_built">Maandelijks samengesteld uit openbare bibliotheekdumps.</string>
     <string name="pack_available">Niet geïnstalleerd</string>
     <string name="pack_core">Basis</string>
     <string name="pack_failed">Download mislukt. Controleer je verbinding en probeer het opnieuw.</string>

@@ -70,14 +70,7 @@
     <string name="online_covers_hint">Stahovat obálky z Open Library, DNB, DIGAR a Bookbites, fotografie autorů z Open Library.</string>
     <string name="open_failed">Tento soubor nelze otevřít.</string>
     <string name="page_failed">Tuto stránku nelze zobrazit.</string>
-    <string name="open_library_note">Data o knihách z Open Library, sestavovaná každý měsíc z jejích veřejných exportů.</string>
-    <string name="dnb_note">Data o knihách z Open Library a Německé národní knihovny (DNB), sestavovaná každý měsíc z jejich veřejných exportů.</string>
-    <string name="erb_note">Data o knihách z Open Library a Estonské národní knihovny (ERB), sestavovaná každý měsíc z jejich veřejných exportů.</string>
-    <string name="libris_note">Data o knihách z Open Library a švédského souborného katalogu (LIBRIS), sestavovaná každý měsíc z jejich veřejných exportů.</string>
-    <string name="bnp_note">Data o knihách z Open Library a Polské národní knihovny, sestavovaná každý měsíc z jejich veřejných exportů.</string>
-    <string name="nkp_note">Data o knihách z Open Library a Národní knihovny České republiky, sestavovaná každý měsíc z jejich veřejných exportů.</string>
-    <string name="nlk_note">Data o knihách z Open Library a Korejské národní knihovny, sestavovaná každý měsíc z jejich veřejných exportů.</string>
-    <string name="fennica_note">Data o knihách z Open Library a Finské národní knihovny (Fennica), sestavovaná každý měsíc z jejich veřejných exportů.</string>
+    <string name="catalogue_built">Sestavováno měsíčně z veřejných exportů knihoven.</string>
     <string name="pack_available">Nenainstalováno</string>
     <string name="pack_core">Základ</string>
     <string name="pack_failed">Stahování selhalo. Zkontrolujte připojení a zkuste to znovu.</string>

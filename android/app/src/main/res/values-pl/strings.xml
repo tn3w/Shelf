@@ -70,14 +70,7 @@
     <string name="online_covers_hint">Pobieraj okładki z Open Library, DNB, DIGAR i Bookbites, zdjęcia autorów z Open Library.</string>
     <string name="open_failed">Nie można otworzyć tego pliku.</string>
     <string name="page_failed">Nie można wyświetlić tej strony.</string>
-    <string name="open_library_note">Dane książek z Open Library, budowane co miesiąc z jej publicznych zrzutów.</string>
-    <string name="dnb_note">Dane książek z Open Library i Niemieckiej Biblioteki Narodowej (DNB), budowane co miesiąc z ich publicznych zrzutów.</string>
-    <string name="erb_note">Dane książek z Open Library i Estońskiej Biblioteki Narodowej (ERB), budowane co miesiąc z ich publicznych zrzutów.</string>
-    <string name="libris_note">Dane książek z Open Library i szwedzkiego katalogu centralnego (LIBRIS), budowane co miesiąc z ich publicznych zrzutów.</string>
-    <string name="bnp_note">Dane książek z Open Library i Biblioteki Narodowej, budowane co miesiąc z ich publicznych zrzutów.</string>
-    <string name="nkp_note">Dane książek z Open Library i Czeskiej Biblioteki Narodowej, budowane co miesiąc z ich publicznych zrzutów.</string>
-    <string name="nlk_note">Dane książek z Open Library i Koreańskiej Biblioteki Narodowej, budowane co miesiąc z ich publicznych zrzutów.</string>
-    <string name="fennica_note">Dane książek z Open Library i Fińskiej Biblioteki Narodowej (Fennica), budowane co miesiąc z ich publicznych zrzutów.</string>
+    <string name="catalogue_built">Tworzone co miesiąc z publicznych zrzutów bibliotek.</string>
     <string name="pack_available">Niezainstalowany</string>
     <string name="pack_core">Podstawowy</string>
     <string name="pack_failed">Pobieranie nie powiodło się. Sprawdź połączenie i spróbuj ponownie.</string>

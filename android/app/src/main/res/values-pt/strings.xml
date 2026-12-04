@@ -74,14 +74,7 @@
     <string name="online_covers_hint">Busca capas no Open Library, DNB, DIGAR e Bookbites, e fotos de autores no Open Library.</string>
     <string name="open_failed">Não foi possível abrir este arquivo.</string>
     <string name="page_failed">Não foi possível exibir esta página.</string>
-    <string name="open_library_note">Dados de livros do Open Library, gerados mensalmente a partir dos seus dumps públicos.</string>
-    <string name="dnb_note">Dados de livros do Open Library e da Biblioteca Nacional da Alemanha (DNB), gerados mensalmente a partir dos seus dumps públicos.</string>
-    <string name="erb_note">Dados de livros do Open Library e da Biblioteca Nacional da Estônia (ERB), gerados mensalmente a partir dos seus dumps públicos.</string>
-    <string name="libris_note">Dados de livros do Open Library e do catálogo coletivo sueco (LIBRIS), gerados mensalmente a partir dos seus dumps públicos.</string>
-    <string name="bnp_note">Dados de livros do Open Library e da Biblioteca Nacional da Polônia, gerados mensalmente a partir dos seus dumps públicos.</string>
-    <string name="nkp_note">Dados de livros do Open Library e da Biblioteca Nacional da República Tcheca, gerados mensalmente a partir dos seus dumps públicos.</string>
-    <string name="nlk_note">Dados de livros do Open Library e da Biblioteca Nacional da Coreia, gerados mensalmente a partir dos seus dumps públicos.</string>
-    <string name="fennica_note">Dados de livros do Open Library e da Biblioteca Nacional da Finlândia (Fennica), gerados mensalmente a partir dos seus dumps públicos.</string>
+    <string name="catalogue_built">Gerado mensalmente a partir de dumps públicos de bibliotecas.</string>
     <string name="pack_available">Não instalado</string>
     <string name="pack_core">Básico</string>
     <string name="pack_failed">Falha no download. Verifique sua conexão e tente de novo.</string>

@@ -73,14 +73,7 @@
     <string name="online_covers_hint">Open Library, DNB, DIGAR और Bookbites से कवर, Open Library से लेखकों की फ़ोटो लाएं।</string>
     <string name="open_failed">यह फ़ाइल खोली नहीं जा सकी।</string>
     <string name="page_failed">यह पेज दिखाया नहीं जा सका।</string>
-    <string name="open_library_note">Open Library से किताबों का डेटा, उसके सार्वजनिक डंप से हर महीने बनाया जाता है।</string>
-    <string name="dnb_note">Open Library और जर्मन राष्ट्रीय पुस्तकालय (DNB) से किताबों का डेटा, उनके सार्वजनिक डंप से हर महीने बनाया जाता है।</string>
-    <string name="erb_note">Open Library और एस्टोनिया के राष्ट्रीय पुस्तकालय (ERB) से किताबों का डेटा, उनके सार्वजनिक डंप से हर महीने बनाया जाता है।</string>
-    <string name="libris_note">Open Library और स्वीडिश संयुक्त कैटलॉग (LIBRIS) से किताबों का डेटा, उनके सार्वजनिक डंप से हर महीने बनाया जाता है।</string>
-    <string name="bnp_note">Open Library और पोलैंड के राष्ट्रीय पुस्तकालय से किताबों का डेटा, उनके सार्वजनिक डंप से हर महीने बनाया जाता है।</string>
-    <string name="nkp_note">Open Library और चेक गणराज्य के राष्ट्रीय पुस्तकालय से किताबों का डेटा, उनके सार्वजनिक डंप से हर महीने बनाया जाता है।</string>
-    <string name="nlk_note">Open Library और कोरिया के राष्ट्रीय पुस्तकालय से किताबों का डेटा, उनके सार्वजनिक डंप से हर महीने बनाया जाता है।</string>
-    <string name="fennica_note">Open Library और फ़िनलैंड के राष्ट्रीय पुस्तकालय (Fennica) से किताबों का डेटा, उनके सार्वजनिक डंप से हर महीने बनाया जाता है।</string>
+    <string name="catalogue_built">पुस्तकालयों के सार्वजनिक डंप से हर महीने बनाया जाता है।</string>
     <string name="pack_available">इंस्टॉल नहीं है</string>
     <string name="pack_core">मुख्य</string>
     <string name="pack_failed">डाउनलोड विफल रहा। अपना कनेक्शन जांचें और फिर से कोशिश करें।</string>

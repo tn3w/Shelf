@@ -70,14 +70,7 @@
     <string name="online_covers_hint">Получать обложки из Open Library, DNB, DIGAR и Bookbites, фото авторов — из Open Library.</string>
     <string name="open_failed">Не удалось открыть этот файл.</string>
     <string name="page_failed">Не удалось отобразить эту страницу.</string>
-    <string name="open_library_note">Данные о книгах из Open Library, формируемые ежемесячно из её публичных дампов.</string>
-    <string name="dnb_note">Данные о книгах из Open Library и Немецкой национальной библиотеки (DNB), формируемые ежемесячно из их публичных дампов.</string>
-    <string name="erb_note">Данные о книгах из Open Library и Национальной библиотеки Эстонии (ERB), формируемые ежемесячно из их публичных дампов.</string>
-    <string name="libris_note">Данные о книгах из Open Library и шведского сводного каталога (LIBRIS), формируемые ежемесячно из их публичных дампов.</string>
-    <string name="bnp_note">Данные о книгах из Open Library и Национальной библиотеки Польши, формируемые ежемесячно из их публичных дампов.</string>
-    <string name="nkp_note">Данные о книгах из Open Library и Национальной библиотеки Чешской Республики, формируемые ежемесячно из их публичных дампов.</string>
-    <string name="nlk_note">Данные о книгах из Open Library и Национальной библиотеки Кореи, формируемые ежемесячно из их публичных дампов.</string>
-    <string name="fennica_note">Данные о книгах из Open Library и Национальной библиотеки Финляндии (Fennica), формируемые ежемесячно из их публичных дампов.</string>
+    <string name="catalogue_built">Собирается ежемесячно из открытых выгрузок библиотек.</string>
     <string name="pack_available">Не установлен</string>
     <string name="pack_core">Основной</string>
     <string name="pack_failed">Не удалось скачать. Проверьте соединение и повторите попытку.</string>

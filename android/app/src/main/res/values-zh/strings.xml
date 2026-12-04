@@ -73,14 +73,7 @@
     <string name="online_covers_hint">从 Open Library、DNB、DIGAR 和 Bookbites 获取封面,从 Open Library 获取作者照片。</string>
     <string name="open_failed">无法打开此文件。</string>
     <string name="page_failed">无法显示此页面。</string>
-    <string name="open_library_note">书籍数据来自 Open Library,每月根据其公开数据转储生成。</string>
-    <string name="dnb_note">书籍数据来自 Open Library 和德国国家图书馆 (DNB),每月根据其公开数据转储生成。</string>
-    <string name="erb_note">书籍数据来自 Open Library 和爱沙尼亚国家图书馆 (ERB),每月根据其公开数据转储生成。</string>
-    <string name="libris_note">书籍数据来自 Open Library 和瑞典联合目录 (LIBRIS),每月根据其公开数据转储生成。</string>
-    <string name="bnp_note">书籍数据来自 Open Library 和波兰国家图书馆,每月根据其公开数据转储生成。</string>
-    <string name="nkp_note">书籍数据来自 Open Library 和捷克国家图书馆,每月根据其公开数据转储生成。</string>
-    <string name="nlk_note">书籍数据来自 Open Library 和韩国国立中央图书馆,每月根据其公开数据转储生成。</string>
-    <string name="fennica_note">书籍数据来自 Open Library 和芬兰国家图书馆 (Fennica),每月根据其公开数据转储生成。</string>
+    <string name="catalogue_built">每月根据图书馆公开数据转储生成。</string>
     <string name="pack_available">未安装</string>
     <string name="pack_core">核心</string>
     <string name="pack_failed">下载失败。请检查网络连接后重试。</string>

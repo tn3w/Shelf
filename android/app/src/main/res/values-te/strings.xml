@@ -73,14 +73,7 @@
     <string name="online_covers_hint">Open Library, DNB, DIGAR, Bookbites నుండి ముఖచిత్రాలు, Open Library నుండి రచయిత ఫోటోలు తెస్తుంది.</string>
     <string name="open_failed">ఈ ఫైల్‌ను తెరవలేకపోయాము.</string>
     <string name="page_failed">ఈ పేజీని ప్రదర్శించలేకపోయాము.</string>
-    <string name="open_library_note">Open Library నుండి పుస్తక డేటా, దాని పబ్లిక్ డంప్‌ల నుండి ప్రతి నెలా నిర్మించబడుతుంది.</string>
-    <string name="dnb_note">Open Library, జర్మన్ నేషనల్ లైబ్రరీ (DNB) నుండి పుస్తక డేటా, వాటి పబ్లిక్ డంప్‌ల నుండి ప్రతి నెలా నిర్మించబడుతుంది.</string>
-    <string name="erb_note">Open Library, ఎస్టోనియా నేషనల్ లైబ్రరీ (ERB) నుండి పుస్తక డేటా, వాటి పబ్లిక్ డంప్‌ల నుండి ప్రతి నెలా నిర్మించబడుతుంది.</string>
-    <string name="libris_note">Open Library, స్వీడిష్ యూనియన్ కేటలాగ్ (LIBRIS) నుండి పుస్తక డేటా, వాటి పబ్లిక్ డంప్‌ల నుండి ప్రతి నెలా నిర్మించబడుతుంది.</string>
-    <string name="bnp_note">Open Library, పోలాండ్ నేషనల్ లైబ్రరీ నుండి పుస్తక డేటా, వాటి పబ్లిక్ డంప్‌ల నుండి ప్రతి నెలా నిర్మించబడుతుంది.</string>
-    <string name="nkp_note">Open Library, చెక్ రిపబ్లిక్ నేషనల్ లైబ్రరీ నుండి పుస్తక డేటా, వాటి పబ్లిక్ డంప్‌ల నుండి ప్రతి నెలా నిర్మించబడుతుంది.</string>
-    <string name="nlk_note">Open Library, కొరియా నేషనల్ లైబ్రరీ నుండి పుస్తక డేటా, వాటి పబ్లిక్ డంప్‌ల నుండి ప్రతి నెలా నిర్మించబడుతుంది.</string>
-    <string name="fennica_note">Open Library, ఫిన్లాండ్ నేషనల్ లైబ్రరీ (Fennica) నుండి పుస్తక డేటా, వాటి పబ్లిక్ డంప్‌ల నుండి ప్రతి నెలా నిర్మించబడుతుంది.</string>
+    <string name="catalogue_built">గ్రంథాలయాల పబ్లిక్ డంప్‌ల నుండి ప్రతి నెలా రూపొందించబడుతుంది.</string>
     <string name="pack_available">ఇన్‌స్టాల్ కాలేదు</string>
     <string name="pack_core">ప్రధానం</string>
     <string name="pack_failed">డౌన్‌లోడ్ విఫలమైంది. మీ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.</string>

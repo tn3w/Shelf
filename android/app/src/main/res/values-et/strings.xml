@@ -70,14 +70,7 @@
     <string name="online_covers_hint">Too kaanepildid Open Libraryst, DNB-st, DIGARist ja Bookbitesist, autorite fotod Open Libraryst.</string>
     <string name="open_failed">Seda faili ei saanud avada.</string>
     <string name="page_failed">Seda lehte ei saanud kuvada.</string>
-    <string name="open_library_note">Raamatuandmed pärinevad Open Libraryst, koostatud igakuiselt selle avalikest väljavõtetest.</string>
-    <string name="dnb_note">Raamatuandmed pärinevad Open Libraryst ja Saksa Rahvusraamatukogust (DNB), koostatud igakuiselt nende avalikest väljavõtetest.</string>
-    <string name="erb_note">Raamatuandmed pärinevad Open Libraryst ja Eesti Rahvusraamatukogust (ERB), koostatud igakuiselt nende avalikest väljavõtetest.</string>
-    <string name="fennica_note">Raamatuandmed pärinevad Open Libraryst ja Soome Rahvusraamatukogust (Fennica), koostatud igakuiselt nende avalikest väljavõtetest.</string>
-    <string name="nlk_note">Raamatuandmed pärinevad Open Libraryst ja Korea Rahvusraamatukogust, koostatud igakuiselt nende avalikest väljavõtetest.</string>
-    <string name="nkp_note">Raamatuandmed pärinevad Open Libraryst ja Tšehhi Rahvusraamatukogust, koostatud igakuiselt nende avalikest väljavõtetest.</string>
-    <string name="bnp_note">Raamatuandmed pärinevad Open Libraryst ja Poola Rahvusraamatukogust, koostatud igakuiselt nende avalikest väljavõtetest.</string>
-    <string name="libris_note">Raamatuandmed pärinevad Open Libraryst ja Rootsi koondkataloogist (LIBRIS), koostatud igakuiselt nende avalikest väljavõtetest.</string>
+    <string name="catalogue_built">Koostatakse igakuiselt raamatukogude avalikest andmetõmmistest.</string>
     <string name="pack_available">Paigaldamata</string>
     <string name="pack_core">Põhikataloog</string>
     <string name="pack_failed">Allalaadimine ebaõnnestus. Kontrolli ühendust ja proovi uuesti.</string>

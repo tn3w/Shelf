@@ -70,14 +70,7 @@
     <string name="online_covers_hint">Hae kansikuvat Open Librarysta, DNB:stä, DIGARista ja Bookbitesista, kirjailijakuvat Open Librarysta.</string>
     <string name="open_failed">Tiedostoa ei voitu avata.</string>
     <string name="page_failed">Sivua ei voitu näyttää.</string>
-    <string name="open_library_note">Kirjatiedot Open Librarysta, koottu kuukausittain sen julkisista vedoksista.</string>
-    <string name="dnb_note">Kirjatiedot Open Librarysta ja Saksan kansalliskirjastosta (DNB), koottu kuukausittain niiden julkisista vedoksista.</string>
-    <string name="erb_note">Kirjatiedot Open Librarysta ja Viron kansalliskirjastosta (ERB), koottu kuukausittain niiden julkisista vedoksista.</string>
-    <string name="libris_note">Kirjatiedot Open Librarysta ja Ruotsin yhteisluettelosta (LIBRIS), koottu kuukausittain niiden julkisista vedoksista.</string>
-    <string name="bnp_note">Kirjatiedot Open Librarysta ja Puolan kansalliskirjastosta, koottu kuukausittain niiden julkisista vedoksista.</string>
-    <string name="nkp_note">Kirjatiedot Open Librarysta ja Tšekin kansalliskirjastosta, koottu kuukausittain niiden julkisista vedoksista.</string>
-    <string name="nlk_note">Kirjatiedot Open Librarysta ja Korean kansalliskirjastosta, koottu kuukausittain niiden julkisista vedoksista.</string>
-    <string name="fennica_note">Kirjatiedot Open Librarysta ja Kansalliskirjastosta (Fennica), koottu kuukausittain niiden julkisista vedoksista.</string>
+    <string name="catalogue_built">Koostetaan kuukausittain kirjastojen julkisista tietovedoksista.</string>
     <string name="pack_available">Ei asennettu</string>
     <string name="pack_core">Perus</string>
     <string name="pack_failed">Lataus epäonnistui. Tarkista yhteys ja yritä uudelleen.</string>

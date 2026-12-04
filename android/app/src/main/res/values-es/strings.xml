@@ -70,14 +70,7 @@
     <string name="online_covers_hint">Descargar portadas de Open Library, la DNB, DIGAR y Bookbites, y fotos de autores de Open Library.</string>
     <string name="open_failed">No se pudo abrir el archivo.</string>
     <string name="page_failed">No se pudo mostrar esta página.</string>
-    <string name="open_library_note">Datos de Open Library, generados cada mes a partir de sus volcados públicos.</string>
-    <string name="dnb_note">Datos de Open Library y de la Biblioteca Nacional de Alemania (DNB), generados cada mes a partir de sus volcados públicos.</string>
-    <string name="erb_note">Datos de Open Library y de la Biblioteca Nacional de Estonia (ERB), generados cada mes a partir de sus volcados públicos.</string>
-    <string name="fennica_note">Datos de Open Library y de la Biblioteca Nacional de Finlandia (Fennica), generados cada mes a partir de sus volcados públicos.</string>
-    <string name="nlk_note">Datos de Open Library y de la Biblioteca Nacional de Corea, generados cada mes a partir de sus volcados públicos.</string>
-    <string name="nkp_note">Datos de Open Library y de la Biblioteca Nacional de la República Checa, generados cada mes a partir de sus volcados públicos.</string>
-    <string name="bnp_note">Datos de Open Library y de la Biblioteca Nacional de Polonia, generados cada mes a partir de sus volcados públicos.</string>
-    <string name="libris_note">Datos de Open Library y del catálogo colectivo sueco (LIBRIS), generados cada mes a partir de sus volcados públicos.</string>
+    <string name="catalogue_built">Se genera cada mes a partir de volcados públicos de bibliotecas.</string>
     <string name="pack_available">No instalado</string>
     <string name="pack_core">Básico</string>
     <string name="pack_failed">Error de descarga. Comprueba tu conexión e inténtalo de nuevo.</string>

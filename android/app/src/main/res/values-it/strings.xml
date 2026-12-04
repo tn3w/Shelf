@@ -74,14 +74,7 @@
     <string name="online_covers_hint">Scarica le copertine da Open Library, DNB, DIGAR e Bookbites e le foto degli autori da Open Library.</string>
     <string name="open_failed">Impossibile aprire questo file.</string>
     <string name="page_failed">Impossibile mostrare questa pagina.</string>
-    <string name="open_library_note">Dati dei libri da Open Library, generati ogni mese dai suoi dump pubblici.</string>
-    <string name="dnb_note">Dati dei libri da Open Library e dalla Biblioteca nazionale tedesca (DNB), generati ogni mese dai loro dump pubblici.</string>
-    <string name="erb_note">Dati dei libri da Open Library e dalla Biblioteca nazionale dell’Estonia (ERB), generati ogni mese dai loro dump pubblici.</string>
-    <string name="libris_note">Dati dei libri da Open Library e dal catalogo collettivo svedese (LIBRIS), generati ogni mese dai loro dump pubblici.</string>
-    <string name="bnp_note">Dati dei libri da Open Library e dalla Biblioteca nazionale della Polonia, generati ogni mese dai loro dump pubblici.</string>
-    <string name="nkp_note">Dati dei libri da Open Library e dalla Biblioteca nazionale della Repubblica Ceca, generati ogni mese dai loro dump pubblici.</string>
-    <string name="nlk_note">Dati dei libri da Open Library e dalla Biblioteca nazionale della Corea, generati ogni mese dai loro dump pubblici.</string>
-    <string name="fennica_note">Dati dei libri da Open Library e dalla Biblioteca nazionale della Finlandia (Fennica), generati ogni mese dai loro dump pubblici.</string>
+    <string name="catalogue_built">Generato ogni mese dai dump pubblici delle biblioteche.</string>
     <string name="pack_available">Non installato</string>
     <string name="pack_core">Base</string>
     <string name="pack_failed">Download non riuscito. Controlla la connessione e riprova.</string>
