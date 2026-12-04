@@ -4,6 +4,8 @@ const AUTHOR_WIDTHS = [96, 192];
 const SHARDS = 512;
 const SYNTHETIC = 1e9;
 const MIN_BYTES = 2000;
+const HEAD_START = 400;
+const SOURCE_TIMEOUT = 6000;
 const FOUND = "public, max-age=31536000, immutable";
 const MISSING = "public, max-age=604800";
 const MARC = {
@@ -25,26 +27,73 @@ const LIBRARIES = {
   b: (key) => `https://bookbites-prod-se.covers.bookbites.com/${key}`,
 };
 
-const sourceUrl = (cover) =>
-  /^\d+$/.test(cover) ? openLibrary(cover) : LIBRARIES[cover[0]]?.(cover.slice(1));
+const sourceUrls = (cover) =>
+  /^\d+$/.test(cover)
+    ? [openLibraryUrls(+cover)]
+    : [LIBRARIES[cover[0]]?.(cover.slice(1))];
 
-async function download(url) {
-  const response = await fetch(url, {
-    headers: { "User-Agent": AGENT },
-    cf: { cacheTtl: 2592000, cacheEverything: true },
-  }).catch(() => null);
-  const type = response?.headers.get("Content-Type") ?? "";
-  if (!response?.ok || !type.startsWith("image/")) return null;
-  const bytes = await response.arrayBuffer();
-  return bytes.byteLength >= MIN_BYTES ? bytes : null;
+const get = (url, signal, cacheTtl) => fetch(url, {
+  headers: { "User-Agent": AGENT },
+  signal: AbortSignal.any([signal, AbortSignal.timeout(SOURCE_TIMEOUT)]),
+  cf: { cacheTtl, cacheEverything: true },
+}).catch(() => null);
+
+async function archived(id, signal) {
+  const millions = String(Math.floor(id / 1e6)).padStart(4, "0");
+  const hundreds = String(Math.floor(id / 1e4) % 100).padStart(2, "0");
+  const old = `olcovers${Math.floor(id / 1e4)}`;
+  const [item, zip, file] = id < 8e6
+    ? [old, `${old}-L.zip`, `${id}-L.jpg`]
+    : [`l_covers_${millions}`, `l_covers_${millions}_${hundreds}.zip`,
+      `${String(id).padStart(10, "0")}-L.jpg`];
+  const response = await get(`https://archive.org/metadata/${item}`, signal, 86400);
+  const { server, dir } = response?.ok ? await response.json() : {};
+  if (!server) return null;
+  return `https://${server}/view_archive.php?archive=${dir}/${zip}&file=${file}`;
 }
 
-async function first(groups) {
-  for (const group of groups) {
-    const urls = [...new Set(group.filter(Boolean))];
-    const images = await Promise.all(urls.map(download));
-    const found = images.find(Boolean);
-    if (found) return found;
+const openLibraryUrls = (id) => (signal) => [openLibrary(id), archived(id, signal)];
+
+async function download(url, signal) {
+  const source = await url;
+  const response = source && await get(source, signal, 2592000);
+  const type = response?.headers.get("Content-Type") ?? "";
+  if (!response?.ok || !type.startsWith("image/")) return null;
+  const bytes = await response.arrayBuffer().catch(() => null);
+  return bytes?.byteLength >= MIN_BYTES ? bytes : null;
+}
+
+const delay = (duration) => new Promise((resolve) => setTimeout(resolve, duration));
+
+const firstValid = (downloads) => new Promise((resolve) => {
+  let pending = downloads.length;
+  if (!pending) resolve(null);
+  for (const image of downloads) {
+    image.then((bytes) => (bytes || !--pending) && resolve(bytes));
+  }
+});
+
+async function attempt(tier, previous, signal) {
+  await Promise.race([delay(HEAD_START), previous]);
+  if (signal.aborted) return null;
+  const urls = tier.flatMap((entry) =>
+    typeof entry === "function" ? entry(signal) : [entry]);
+  const unique = [...new Set(urls.filter(Boolean))];
+  return firstValid(unique.map((url) => download(url, signal)));
+}
+
+async function first(tiers) {
+  const controller = new AbortController();
+  const started = [];
+  for (const tier of tiers.filter((tier) => tier?.length)) {
+    const previous = started.at(-1) ?? null;
+    started.push(attempt(tier, previous, controller.signal));
+  }
+  for (const tier of started) {
+    const found = await tier;
+    if (!found) continue;
+    controller.abort();
+    return found;
   }
   return null;
 }
@@ -57,25 +106,22 @@ async function lookup(env, work, language) {
   const text = "\n" + (await response.text());
   const start = text.indexOf(`\n${work}\t`);
   if (start < 0) return null;
-  const [, cover, isbns] = text.slice(start + 1, text.indexOf("\n", start + 1)).split("\t");
+  const line = text.slice(start + 1, text.indexOf("\n", start + 1));
+  const [, cover, isbns] = line.split("\t");
   return { cover, isbns: isbns ? isbns.split(",") : [] };
 }
 
 async function editionCandidates(work, language) {
   if (work >= SYNTHETIC) return [];
   const url = `https://openlibrary.org/works/OL${work}W/editions.json?limit=200`;
-  const response = await fetch(url, {
-    headers: { "User-Agent": AGENT },
-    cf: { cacheTtl: 86400, cacheEverything: true },
-  }).catch(() => null);
-  if (!response?.ok) return [];
-  const entries = (await response.json()).entries ?? [];
+  const response = await get(url, AbortSignal.timeout(SOURCE_TIMEOUT), 86400);
+  const entries = response?.ok ? (await response.json()).entries ?? [] : [];
   const key = `/languages/${MARC[language]}`;
   const local = entries.filter((edition) =>
     edition.languages?.some((entry) => entry.key === key));
   const others = entries.filter((edition) => !local.includes(edition));
   const covers = (list) => list.flatMap((edition) => edition.covers ?? [])
-    .filter((id) => id > 0).slice(0, 4).map(openLibrary);
+    .filter((id) => id > 0).slice(0, 4).map(openLibraryUrls);
   const isbns = (list) => list.flatMap((edition) => edition.isbn_13 ?? [])
     .slice(0, 2).flatMap(isbnCovers);
   return [
@@ -88,10 +134,10 @@ async function editionCandidates(work, language) {
 
 async function bookCover(env, work, language) {
   const known = await lookup(env, work, language);
-  const primary = known?.cover && [sourceUrl(known.cover)];
-  const byIsbn = known?.isbns.flatMap(isbnCovers) ?? [];
-  const groups = [primary, byIsbn].filter((group) => group?.length);
-  return (await first(groups)) ?? first(await editionCandidates(work, language));
+  const editions = known?.cover ? null : editionCandidates(work, language);
+  const byIsbn = known?.isbns.flatMap(isbnCovers);
+  const found = await first([known?.cover && sourceUrls(known.cover), byIsbn]);
+  return found ?? first(await (editions ?? editionCandidates(work, language)));
 }
 
 const authorPhoto = (author) =>
@@ -124,14 +170,16 @@ async function avif(env, bytes, width) {
 
 async function render(env, context, target) {
   const bytes = await target.source();
-  const responses = await Promise.all(target.sizes.map(async ({ width, url }) => {
+  const store = async ({ width, url }) => {
     const response = bytes
       ? await avif(env, bytes, width)
       : new Response(null, { status: 404, headers: { "Cache-Control": MISSING } });
     context.waitUntil(caches.default.put(url, response.clone()));
-    return [width, response];
-  }));
-  return new Map(responses).get(target.width);
+    return response;
+  };
+  const others = target.sizes.filter(({ width }) => width !== target.width);
+  context.waitUntil(Promise.all(others.map(store)));
+  return store(target.sizes.find(({ width }) => width === target.width));
 }
 
 export default {
