@@ -9,6 +9,6 @@ Shelf är en privat bokapp som fungerar offline. Hela katalogen finns i telefone
 * Markeringar, anteckningar, betyg, recensioner och egna listor
 * Lässtatistik och en årssammanfattning att dela
 * Import från Goodreads och StoryGraph
-* Kataloger på engelska, tyska, franska, spanska, estniska, svenska, polska, tjeckiska, koreanska, finska, japanska, lettiska, portugisiska, ryska och italienska
+* Kataloger på engelska, tyska, franska, spanska, estniska, svenska, polska, tjeckiska, koreanska, finska, japanska, lettiska, portugisiska, ryska, italienska, kinesiska, hindi och telugu
 
 En knapp stänger av allt nätverk. Ditt bibliotek lämnar aldrig telefonen.
