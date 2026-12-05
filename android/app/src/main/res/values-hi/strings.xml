@@ -471,8 +471,6 @@
     <string name="earlier_read">पिछली बार पढ़ी</string>
     <string name="remove_read">पिछली बार पढ़ना हटाएं</string>
     <string name="remove_read_confirm">%s को पूरी की गई पढ़ाई हटाएं? यह अब आपके आंकड़ों में नहीं गिनी जाएगी।</string>
-    <string name="format">फ़ॉर्मेट</string>
-    <string name="add_format">फ़ॉर्मेट जोड़ें</string>
     <string name="format_paper">कागज़</string>
     <string name="format_ebook">ई-बुक</string>
     <string name="format_audiobook">ऑडियोबुक</string>

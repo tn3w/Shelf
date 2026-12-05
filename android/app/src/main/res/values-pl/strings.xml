@@ -502,8 +502,6 @@
     <string name="earlier_read">Wcześniejsze czytanie</string>
     <string name="remove_read">Usuń wcześniejsze czytanie</string>
     <string name="remove_read_confirm">Usunąć czytanie ukończone %s? Przestanie liczyć się w statystykach.</string>
-    <string name="format">Format</string>
-    <string name="add_format">Dodaj format</string>
     <string name="format_paper">Papier</string>
     <string name="format_ebook">E-book</string>
     <string name="format_audiobook">Książka audio</string>

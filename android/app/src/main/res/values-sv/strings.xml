@@ -472,8 +472,6 @@
     <string name="earlier_read">Tidigare läsning</string>
     <string name="remove_read">Ta bort tidigare läsning</string>
     <string name="remove_read_confirm">Ta bort läsningen du avslutade %s? Den räknas inte längre i din statistik.</string>
-    <string name="format">Format</string>
-    <string name="add_format">Lägg till format</string>
     <string name="format_paper">Papper</string>
     <string name="format_ebook">E-bok</string>
     <string name="format_audiobook">Ljudbok</string>

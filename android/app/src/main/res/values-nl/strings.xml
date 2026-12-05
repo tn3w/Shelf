@@ -472,8 +472,6 @@
     <string name="earlier_read">Eerder gelezen</string>
     <string name="remove_read">Eerdere leesbeurt verwijderen</string>
     <string name="remove_read_confirm">De leesbeurt die je op %s afrondde verwijderen? Die telt dan niet meer mee in je statistieken.</string>
-    <string name="format">Formaat</string>
-    <string name="add_format">Formaat toevoegen</string>
     <string name="format_paper">Papier</string>
     <string name="format_ebook">E-book</string>
     <string name="format_audiobook">Luisterboek</string>

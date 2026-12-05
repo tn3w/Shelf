@@ -456,8 +456,6 @@
     <string name="earlier_read">之前的阅读</string>
     <string name="remove_read">移除之前的阅读</string>
     <string name="remove_read_confirm">移除于 %s 读完的记录?它将不再计入统计。</string>
-    <string name="format">格式</string>
-    <string name="add_format">添加格式</string>
     <string name="format_paper">纸张</string>
     <string name="format_ebook">电子书</string>
     <string name="format_audiobook">有声书</string>

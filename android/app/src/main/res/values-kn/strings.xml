@@ -471,8 +471,6 @@
     <string name="earlier_read">ಹಿಂದಿನ ಓದು</string>
     <string name="remove_read">ಹಿಂದಿನ ಓದನ್ನು ತೆಗೆದುಹಾಕಿ</string>
     <string name="remove_read_confirm">%s ರಂದು ಮುಗಿಸಿದ ಓದನ್ನು ತೆಗೆದುಹಾಕುವುದೇ? ಅದು ಇನ್ನು ನಿಮ್ಮ ಅಂಕಿಅಂಶಗಳಲ್ಲಿ ಎಣಿಕೆಯಾಗುವುದಿಲ್ಲ.</string>
-    <string name="format">ಸ್ವರೂಪ</string>
-    <string name="add_format">ಸ್ವರೂಪ ಸೇರಿಸಿ</string>
     <string name="format_paper">ಕಾಗದ</string>
     <string name="format_ebook">ಇಬುಕ್</string>
     <string name="format_audiobook">ಆಡಿಯೋಬುಕ್</string>

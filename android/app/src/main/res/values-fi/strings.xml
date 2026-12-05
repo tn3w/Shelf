@@ -472,8 +472,6 @@
     <string name="earlier_read">Aiempi lukukerta</string>
     <string name="remove_read">Poista aiempi lukukerta</string>
     <string name="remove_read_confirm">Poistetaanko %s päättynyt lukukerta? Sitä ei enää lasketa tilastoihisi.</string>
-    <string name="format">Muoto</string>
-    <string name="add_format">Lisää muoto</string>
     <string name="format_paper">Paperi</string>
     <string name="format_ebook">E-kirja</string>
     <string name="format_audiobook">Äänikirja</string>

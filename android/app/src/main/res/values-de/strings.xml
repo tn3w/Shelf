@@ -472,8 +472,6 @@
     <string name="earlier_read">Früher gelesen</string>
     <string name="remove_read">Früheres Lesen entfernen</string>
     <string name="remove_read_confirm">Das am %s beendete Lesen entfernen? Es zählt dann nicht mehr in deinen Statistiken.</string>
-    <string name="format">Format</string>
-    <string name="add_format">Format hinzufügen</string>
     <string name="format_paper">Papier</string>
     <string name="format_ebook">E-Book</string>
     <string name="format_audiobook">Hörbuch</string>

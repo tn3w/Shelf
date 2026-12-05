@@ -34,6 +34,20 @@ private fun archive(vararg entries: Pair<String, String>): ByteArray {
 }
 
 class LibraryTest {
+    @Test
+    fun formatsToggleAndKeepLegacyFormat() {
+        val legacy = Saved(1, Shelf.Read, 0, format = BookFormat.Paper)
+        val both = legacy.toggledFormat(BookFormat.Ebook)
+
+        assertEquals(listOf(BookFormat.Paper), legacy.owned())
+        assertEquals(listOf(BookFormat.Paper, BookFormat.Ebook), both.owned())
+        assertEquals(
+            emptyList<BookFormat>(),
+            both.toggledFormat(BookFormat.Paper)
+                .toggledFormat(BookFormat.Ebook).owned(),
+        )
+    }
+
     private val serializer = JsonSerializer(LibraryState(), LibraryState.serializer())
 
     private fun decode(text: String) = runBlocking {

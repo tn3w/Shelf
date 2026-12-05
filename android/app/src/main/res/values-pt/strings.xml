@@ -487,8 +487,6 @@
     <string name="earlier_read">Leitura anterior</string>
     <string name="remove_read">Remover leitura anterior</string>
     <string name="remove_read_confirm">Remover a leitura que você terminou em %s? Ela deixará de contar nas suas estatísticas.</string>
-    <string name="format">Formato</string>
-    <string name="add_format">Adicionar formato</string>
     <string name="format_paper">Papel</string>
     <string name="format_ebook">E-book</string>
     <string name="format_audiobook">Audiolivro</string>

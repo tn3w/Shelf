@@ -471,8 +471,6 @@
     <string name="earlier_read">മുമ്പത്തെ വായന</string>
     <string name="remove_read">മുമ്പത്തെ വായന നീക്കുക</string>
     <string name="remove_read_confirm">%s-ന് പൂർത്തിയാക്കിയ വായന നീക്കണോ? അത് ഇനി നിങ്ങളുടെ സ്ഥിതിവിവരങ്ങളിൽ കണക്കാക്കില്ല.</string>
-    <string name="format">ഫോർമാറ്റ്</string>
-    <string name="add_format">ഫോർമാറ്റ് ചേർക്കുക</string>
     <string name="format_paper">കടലാസ്</string>
     <string name="format_ebook">ഇ-ബുക്ക്</string>
     <string name="format_audiobook">ഓഡിയോബുക്ക്</string>

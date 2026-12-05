@@ -471,8 +471,6 @@
     <string name="earlier_read">మునుపటి పఠనం</string>
     <string name="remove_read">మునుపటి పఠనాన్ని తీసివేయండి</string>
     <string name="remove_read_confirm">%s నాడు పూర్తి చేసిన పఠనాన్ని తీసివేయాలా? అది ఇక మీ గణాంకాలలో లెక్కించబడదు.</string>
-    <string name="format">ఫార్మాట్</string>
-    <string name="add_format">ఫార్మాట్ జోడించండి</string>
     <string name="format_paper">కాగితం</string>
     <string name="format_ebook">ఈబుక్</string>
     <string name="format_audiobook">ఆడియోబుక్</string>

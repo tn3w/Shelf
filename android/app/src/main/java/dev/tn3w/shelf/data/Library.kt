@@ -92,9 +92,17 @@ data class Saved(
     val notes: String = "",
     val lists: List<String> = emptyList(),
     val format: BookFormat? = null,
+    val formats: List<BookFormat> = emptyList(),
     val page: Int = 0,
     val pastReads: List<PastRead> = emptyList(),
     val language: String = "",
+)
+
+fun Saved.owned() = formats.ifEmpty { listOfNotNull(format) }
+
+fun Saved.toggledFormat(toggled: BookFormat) = copy(
+    format = null,
+    formats = owned().let { if (toggled in it) it - toggled else it + toggled },
 )
 
 @Serializable
@@ -203,6 +211,7 @@ internal fun placed(book: Book, shelf: Shelf, previous: Saved?, now: Long): Save
         notes = kept?.notes.orEmpty(),
         lists = kept?.lists.orEmpty(),
         format = kept?.format,
+        formats = kept?.formats.orEmpty(),
         page = kept?.page ?: 0,
         pastReads = kept?.pastReads.orEmpty(),
         language = kept?.language?.ifEmpty { null } ?: book.language,

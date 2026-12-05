@@ -472,8 +472,6 @@
     <string name="earlier_read">Varasem lugemine</string>
     <string name="remove_read">Eemalda varasem lugemine</string>
     <string name="remove_read_confirm">Eemaldada %s lõpetatud lugemine? See ei lähe enam statistikasse arvesse.</string>
-    <string name="format">Vorming</string>
-    <string name="add_format">Lisa vorming</string>
     <string name="format_paper">Paber</string>
     <string name="format_ebook">E-raamat</string>
     <string name="format_audiobook">Audioraamat</string>

@@ -487,8 +487,6 @@
     <string name="earlier_read">Iepriekšējā lasīšana</string>
     <string name="remove_read">Noņemt iepriekšējo lasīšanu</string>
     <string name="remove_read_confirm">Noņemt lasīšanu, kas pabeigta %s? Tā vairs netiks ieskaitīta statistikā.</string>
-    <string name="format">Formāts</string>
-    <string name="add_format">Pievienot formātu</string>
     <string name="format_paper">Papīrs</string>
     <string name="format_ebook">E-grāmata</string>
     <string name="format_audiobook">Audiogrāmata</string>

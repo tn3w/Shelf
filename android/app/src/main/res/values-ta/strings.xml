@@ -471,8 +471,6 @@
     <string name="earlier_read">முந்தைய வாசிப்பு</string>
     <string name="remove_read">முந்தைய வாசிப்பை அகற்று</string>
     <string name="remove_read_confirm">%s அன்று முடித்த வாசிப்பை அகற்றவா? அது இனி உங்கள் புள்ளிவிவரங்களில் கணக்கிடப்படாது.</string>
-    <string name="format">வடிவம்</string>
-    <string name="add_format">வடிவத்தைச் சேர்</string>
     <string name="format_paper">காகிதம்</string>
     <string name="format_ebook">மின்னூல்</string>
     <string name="format_audiobook">ஒலிநூல்</string>
