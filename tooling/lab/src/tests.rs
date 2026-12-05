@@ -384,3 +384,23 @@ fn single_wikidata_values_prefer_one_not_used_elsewhere() {
     let values: Vec<&str> = kept.iter().map(|raw| raw.value.as_str()).collect();
     assert_eq!(values, ["Boston", "Baltimore", "poet", "editor"]);
 }
+
+#[test]
+fn short_stories_poems_and_essays_are_not_missing_books() {
+    let db = Db::open(":memory:");
+    let rows = [
+        ("Q1", "P31", "Q49084"),
+        ("Q2", "P31", "Q7725634"),
+        ("Q2", "P7937", "Q35760"),
+        ("Q3", "P31", "Q7725634"),
+        ("Q3", "P7937", "Q8261"),
+    ];
+    for (item, property, value) in rows {
+        db.connection()
+            .execute("INSERT INTO wd VALUES (?1, ?2, ?3, '')", [item, property, value])
+            .unwrap();
+    }
+    use crate::research::short_form;
+    assert!(short_form(&db, "Q1") && short_form(&db, "Q2"));
+    assert!(!short_form(&db, "Q3"));
+}

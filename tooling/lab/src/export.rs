@@ -19,7 +19,16 @@ const SINGLE: [&str; 9] = [
     "series",
 ];
 
-const SITES: [(&str, &str); 28] = [
+const SITES: [(&str, &str); 37] = [
+    ("babelio.com", "Babelio"),
+    ("thestorygraph.com", "StoryGraph"),
+    ("livelib.ru", "LiveLib"),
+    ("senscritique.com", "SensCritique"),
+    ("bedetheque.com", "Bédéthèque"),
+    ("fancyclopedia.org", "Fancyclopedia"),
+    ("reactormag.com", "Reactor"),
+    ("fantasticfiction.com", "Fantastic Fiction"),
+    ("runeberg.org", "Project Runeberg"),
     ("goodreads.com", "Goodreads"),
     ("isfdb.org", "ISFDB"),
     ("fantlab.ru", "FantLab"),
@@ -50,7 +59,19 @@ const SITES: [(&str, &str); 28] = [
     ("deutscher-buchpreis.de", "Deutscher Buchpreis"),
 ];
 
-const WIKIDATA_LINKS: [(&str, &str); 13] = [
+const WIKIDATA_LINKS: [(&str, &str); 25] = [
+    ("P3631", "https://www.babelio.com/livres/wd/{id}"),
+    ("P3630", "https://www.babelio.com/auteur/wd/{id}"),
+    ("P14959", "https://app.thestorygraph.com/books/{id}"),
+    ("P12430", "https://app.thestorygraph.com/authors/{id}"),
+    ("P7836", "https://www.livelib.ru/author/{id}"),
+    ("P14412", "https://www.senscritique.com/contact/wd/{id}"),
+    ("P8619", "https://www.bedetheque.com/serie-{id}-BD-.html"),
+    ("P5491", "https://www.bedetheque.com/auteur-{id}-BD-.html"),
+    ("P9307", "https://fancyclopedia.org/{id}"),
+    ("P5714", "https://reactormag.com/author/{id}/"),
+    ("P5408", "https://www.fantasticfiction.com/{id}/"),
+    ("P3154", "https://runeberg.org/authors/{id}.html"),
     ("goodreads", "https://www.goodreads.com/work/best_book/{id}"),
     ("isfdb", "https://www.isfdb.org/cgi-bin/title.cgi?{id}"),
     ("fantlab", "https://fantlab.ru/work{id}"),
@@ -99,7 +120,12 @@ fn link_lines(target: &Target, urls: &[String]) -> Vec<Value> {
 }
 
 fn wikidata_urls(db: &Db, item: &str) -> Vec<String> {
-    let links = wikidata::links(db, item);
+    let mut links = wikidata::links(db, item);
+    let properties = WIKIDATA_LINKS.iter().filter(|(key, _)| key.starts_with('P'));
+    for (property, _) in properties {
+        let values = wikidata::values(db, item, property).into_iter();
+        links.extend(values.map(|(value, _)| (property.to_string(), value)));
+    }
     let encode = |id: &str| id.replace(' ', "_").replace(['"', '<', '>'], "");
     links
         .iter()
@@ -154,6 +180,27 @@ pub fn single_values(raws: Vec<Raw>) -> Vec<Raw> {
     chosen
 }
 
+fn description_lines(db: &Db, target: &Target, item: &str, lab: &[Value]) -> Vec<Value> {
+    let field = if target.kind == "author" { "bio" } else { "summary" };
+    let covered: HashSet<&str> = lab
+        .iter()
+        .filter(|fact| fact["field"] == field)
+        .filter_map(|fact| fact["language"].as_str())
+        .collect();
+    let url = format!("https://www.wikidata.org/wiki/{item}");
+    let wanted =
+        |language: &String| language != "mul" && !covered.contains(language.as_str());
+    wikidata::descriptions(db, item)
+        .into_iter()
+        .filter(|(language, _)| wanted(language))
+        .map(|(language, text)| {
+            let mut fact = line(target, field, &text, "", &url);
+            fact["language"] = json!(language);
+            fact
+        })
+        .collect()
+}
+
 fn item_of(db: &Db, target: &Target, item: Option<String>) -> Option<String> {
     item.or_else(|| match target.kind.as_str() {
         "work" => wikidata::work_by_ol(db, &format!("OL{}W", target.id)),
@@ -200,9 +247,12 @@ pub fn lines(db: &Db) -> Vec<Value> {
                 .filter_map(|url| url.as_str().map(readable)),
         );
         all.extend(link_lines(&target, &urls));
+        let texts =
+            item.as_deref().map(|item| description_lines(db, &target, item, &lab));
         let wikidata = item.map(|item| wikidata_lines(db, &target, &item, &lab));
         all.extend(lab);
         all.extend(wikidata.unwrap_or_default());
+        all.extend(texts.unwrap_or_default());
     }
     for (kind, id, listing) in db.awards() {
         let target = Target { kind, id, label: String::new() };

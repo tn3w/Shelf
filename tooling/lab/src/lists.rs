@@ -45,7 +45,6 @@ pub const LISTS: &[List] = &[
     sfadb("Theodore Sturgeon Award", "Theodore_Sturgeon_Memorial_Award_All_Nominees"),
     sfadb("Prometheus Award", "Prometheus_Awards_All_Nominees"),
     sfadb("Sidewise Award", "Sidewise_Awards_All_Nominees"),
-    sfadb("Ursula K. Le Guin Prize", "Ursula_K_Le_Guin_Prize_All_Nominees"),
     sfadb("British Fantasy Award", "British_Fantasy_Awards_All_Nominees"),
     sfadb("Ditmar Award", "Ditmar_Awards_All_Nominees"),
     sfadb("Aurealis Award", "Aurealis_Awards_All_Nominees"),
@@ -66,6 +65,11 @@ pub const LISTS: &[List] = &[
         "https://thecwa.co.uk/past-winners/?past_winners_awards%5B0%5D=gold",
     ),
     List { name: "CWA Gold Dagger", url: CWA, first: 2, last: 16 },
+    List { name: "CWA Ian Fleming Steel Dagger", url: CWA, first: 1, last: 8 },
+    List { name: "CWA Gold Dagger for Non-Fiction", url: CWA, first: 1, last: 8 },
+    List { name: "CWA International Dagger", url: CWA, first: 1, last: 8 },
+    List { name: "CWA Historical Dagger", url: CWA, first: 1, last: 8 },
+    List { name: "CWA John Creasey New Blood Dagger", url: CWA, first: 1, last: 8 },
     List {
         name: "Deutscher Buchpreis",
         url: "https://www.deutscher-buchpreis.de/archiv/jahr/{n}/",
@@ -88,7 +92,20 @@ pub const LISTS: &[List] = &[
     page("BBC Big Read", "https://www.bbc.co.uk/arts/bigread/top100_2.shtml"),
 ];
 
+const DAGGERS: [(&str, &str); 6] = [
+    ("CWA Gold Dagger", "gold"),
+    ("CWA Ian Fleming Steel Dagger", "ian-fleming-steel"),
+    ("CWA Gold Dagger for Non-Fiction", "gold-non-fiction"),
+    ("CWA International Dagger", "international"),
+    ("CWA Historical Dagger", "historical"),
+    ("CWA John Creasey New Blood Dagger", "john-creasey"),
+];
+
 fn address(list: &List) -> String {
+    let dagger = DAGGERS.iter().find(|(name, _)| *name == list.name);
+    if let Some((_, slug)) = dagger.filter(|_| list.url == CWA) {
+        return format!("{CWA}{slug}");
+    }
     match list.url {
         url if url.ends_with("_All_Nominees") => format!("{SFADB}{url}"),
         url if url.contains("-books-") && !url.starts_with("http") => {
@@ -129,14 +146,13 @@ pub fn parse(name: &str, body: &str) -> Vec<Entry> {
         | "Theodore Sturgeon Award"
         | "Prometheus Award"
         | "Sidewise Award"
-        | "Ursula K. Le Guin Prize"
         | "British Fantasy Award"
         | "Ditmar Award"
         | "Aurealis Award" => nominees(root),
         "National Book Award" => national_book(root),
         "National Book Critics Circle Award" => critics_circle(root),
         "Carnegie Medal" | "Carnegie Medal for Illustration" => carnegie(root),
-        "CWA Gold Dagger" => dagger(root),
+        name if name.starts_with("CWA ") => dagger(root),
         "Deutscher Buchpreis" => buchpreis(root),
         "Goodreads Choice Award" => goodreads(root),
         "BBC Big Read" => big_read(root),

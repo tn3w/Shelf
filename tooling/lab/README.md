@@ -16,10 +16,14 @@ What it does:
   marked confirmed.
 - Maps free-text labels to catalogue tags and writes short descriptions in missing
   languages with a small language model (the `claude` CLI, `LAB_CLAUDE`).
-- Loads a weekly Wikidata extract from QLever into `wd` tables; the export adds those
-  values directly instead of storing them as crawled facts.
+- Loads a weekly Wikidata extract from QLever into `wd` tables (claims, labels and short
+  descriptions); the export adds those values directly instead of storing them as
+  crawled facts, and short descriptions fill descriptions and bios in other languages.
+- Sources include Goodreads, ISFDB, FantLab, Hardcover, Babelio, StoryGraph, LiveLib,
+  SensCritique, Bédéthèque, Fancyclopedia, Reactor, Fantastic Fiction and Project
+  Runeberg, reached through the Wikidata ids of a work or author.
 - Reads award lists weekly (SFADB, Hugo, Booker, Nobel, National Book, NBCC, Carnegie,
-  CWA, Deutscher Buchpreis, Goodreads Choice, BBC Big Read) and matches entries to
+  CWA Daggers, Deutscher Buchpreis, Goodreads Choice, BBC Big Read) and matches entries to
   catalogue works by normalized title and author.
 - Writes `LAB_EXPORT` (JSON lines) that the server reads and merges into its pages.
 
@@ -33,3 +37,7 @@ never crawled.
 
 Settings: `LAB_DB`, `LAB_EXPORT`, `LAB_PARALLEL` (2), `LAB_PAUSE` (2 s), `LAB_CLAUDE`,
 `LAB_BROWSER`, `LAB_PROFILE`. Tests need no network, browser or model.
+
+Missing works of an author are listed only when Wikidata has both an English Wikipedia
+article and a Goodreads id for them, they are not short stories, poems or essays (by
+class or form of work), and no catalogue title matches them, typos included.

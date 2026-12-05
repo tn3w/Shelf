@@ -21,13 +21,14 @@ const BOOK_PROPERTIES: &[&str] = &[
     "P50", "P648", "P8383", "P1274", "P1085", "P7439", "P13888", "P9818", "P1476",
     "P407", "P577", "P136", "P921", "P674", "P840", "P155", "P156", "P110", "P31",
     "P14395", "P6839", "P10386", "P2191", "P5571", "P7823", "P11149", "P4087", "P10319",
-    "P7937",
+    "P7937", "P3631", "P14959", "P8619",
 ];
 
 const AUTHOR_PROPERTIES: &[&str] = &[
     "P569", "P570", "P19", "P20", "P27", "P106", "P69", "P737", "P135", "P1412", "P742",
     "P2963", "P1233", "P5357", "P648", "P8504", "P10387", "P2191", "P11870", "P2607",
-    "P5570", "P11357", "P5341", "P5343",
+    "P5570", "P11357", "P5341", "P5343", "P3630", "P12430", "P7836", "P14412", "P5491",
+    "P9307", "P5714", "P5408", "P3154",
 ];
 
 const LANGUAGES: &str =
@@ -122,7 +123,9 @@ pub fn schema(db: &Db) {
              CREATE INDEX IF NOT EXISTS wd_property_value ON wd (property, value);
              CREATE TABLE IF NOT EXISTS wd_label (item TEXT, language TEXT, label TEXT);
              CREATE UNIQUE INDEX IF NOT EXISTS wd_label_item ON wd_label (item,
-              language);",
+              language);
+             CREATE TABLE IF NOT EXISTS wd_description (item TEXT, language TEXT,
+              text TEXT, UNIQUE (item, language));",
         )
         .expect("wikidata schema");
 }
@@ -190,6 +193,14 @@ fn bodies() -> Vec<String> {
         qualified(&authors, "author", "P166", "P585", true),
     ]);
     bodies
+}
+
+fn descriptions_query(set: &str, subject: &str) -> String {
+    format!(
+        "{PREFIXES}\nSELECT ?item ?language ?text WHERE {{ {set}
+           ?{subject} schema:description ?text BIND(LANG(?text) AS ?language)
+           FILTER(?language IN ({LANGUAGES})) BIND(?{subject} AS ?item) }}"
+    )
 }
 
 fn claims_query(body: &str) -> String {
@@ -271,11 +282,15 @@ fn rows(text: &str) -> Vec<Vec<String>> {
 }
 
 fn insert_labels(db: &Db, rows: &[Vec<String>]) -> Result<(), String> {
+    insert_texts(db, "wd_label_new", rows)
+}
+
+fn insert_texts(db: &Db, table: &str, rows: &[Vec<String>]) -> Result<(), String> {
     let mut connection = db.connection();
     let transaction = connection.transaction().map_err(|error| error.to_string())?;
     {
         let mut statement = transaction
-            .prepare("INSERT OR IGNORE INTO wd_label_new VALUES (?1, ?2, ?3)")
+            .prepare(&format!("INSERT OR IGNORE INTO {table} VALUES (?1, ?2, ?3)"))
             .map_err(|error| error.to_string())?;
         for row in rows.iter().filter(|row| row.len() == 3) {
             let parameters = rusqlite::params_from_iter(row.iter());
@@ -292,6 +307,9 @@ pub async fn load(db: &Db) -> Result<usize, String> {
             "DROP TABLE IF EXISTS wd_new; DROP TABLE IF EXISTS wd_label_new;
              CREATE TABLE wd_new (item TEXT, property TEXT, value TEXT, detail TEXT);
              CREATE TABLE wd_label_new (item TEXT, language TEXT, label TEXT,
+               UNIQUE (item, language));
+             DROP TABLE IF EXISTS wd_description_new;
+             CREATE TABLE wd_description_new (item TEXT, language TEXT, text TEXT,
                UNIQUE (item, language));",
         )
         .map_err(|error| error.to_string())?;
@@ -315,9 +333,17 @@ pub async fn load(db: &Db) -> Result<usize, String> {
         total += labels.len();
     }
 
+    for (set, subject) in [(BOOKS.to_string(), "book"), (authors(), "author")] {
+        let rows = run(&client, &descriptions_query(&set, subject)).await?;
+        insert_texts(db, "wd_description_new", &rows)?;
+        total += rows.len();
+    }
+
     db.connection()
         .execute_batch(
             "BEGIN;
+             DROP TABLE IF EXISTS wd_description;
+             ALTER TABLE wd_description_new RENAME TO wd_description;
              DROP TABLE IF EXISTS wd; DROP TABLE IF EXISTS wd_label;
              ALTER TABLE wd_new RENAME TO wd; ALTER TABLE wd_label_new RENAME TO wd_label;
              CREATE INDEX wd_item ON wd (item);
@@ -405,6 +431,19 @@ pub fn values(db: &Db, item: &str, property: &str) -> Vec<(String, String)> {
 
     statement
         .query_map([item, property], |row| Ok((row.get(0)?, row.get(1)?)))
+        .map(|rows| rows.flatten().collect())
+        .unwrap_or_default()
+}
+
+pub fn descriptions(db: &Db, item: &str) -> Vec<(String, String)> {
+    let connection = db.connection();
+    let Ok(mut statement) =
+        connection.prepare("SELECT language, text FROM wd_description WHERE item = ?1")
+    else {
+        return Vec::new();
+    };
+    statement
+        .query_map([item], |row| Ok((row.get(0)?, row.get(1)?)))
         .map(|rows| rows.flatten().collect())
         .unwrap_or_default()
 }

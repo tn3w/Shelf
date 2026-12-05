@@ -9,7 +9,7 @@ use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 
 pub const SHELF: &str = "https://shlf.bid";
-pub const VERSION: i64 = 6;
+pub const VERSION: i64 = 7;
 pub const LANGUAGES: [&str; 8] = ["en", "de", "fr", "es", "it", "nl", "pt", "pl"];
 const POPULAR_READERS: i64 = 300;
 const LEAD_CHARS: usize = 1500;
@@ -196,11 +196,16 @@ fn run_parser(name: &str, body: &str) -> Vec<Raw> {
         "commonsense" => parse::commonsense(body),
         "gradesaver" => parse::gradesaver_characters(body),
         "litcharts" => parse::litcharts_themes(body),
-        other => [crate::extra::parse, crate::more::parse, crate::further::parse]
-            .iter()
-            .map(|parse| parse(other, body))
-            .find(|found| !found.is_empty())
-            .unwrap_or_default(),
+        other => [
+            crate::extra::parse,
+            crate::more::parse,
+            crate::further::parse,
+            crate::leads::parse,
+        ]
+        .iter()
+        .map(|parse| parse(other, body))
+        .find(|found| !found.is_empty())
+        .unwrap_or_default(),
     }
 }
 
@@ -214,7 +219,10 @@ fn sources() -> Vec<(&'static str, Option<&'static str>, &'static str, &'static 
     let further = crate::further::SOURCES
         .iter()
         .map(|source| (source.name, source.property, source.url, source.kind));
-    extra.chain(more).chain(further).collect()
+    let leads = crate::leads::SOURCES
+        .iter()
+        .map(|source| (source.name, source.property, source.url, source.kind));
+    extra.chain(more).chain(further).chain(leads).collect()
 }
 
 pub struct Visit {
@@ -948,7 +956,7 @@ async fn searchable_in_catalogue(web: &Web, title: &str, author: &str) -> bool {
 
 const SHORT_FORMS: [&str; 5] = ["Q49084", "Q5185279", "Q35760", "Q1371849", "Q482"];
 
-fn short_form(db: &Db, item: &str) -> bool {
+pub fn short_form(db: &Db, item: &str) -> bool {
     let classes = ["P31", "P7937"].into_iter().flat_map(|property| {
         wikidata::values(db, item, property).into_iter().map(|(class, _)| class)
     });
