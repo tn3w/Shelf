@@ -122,7 +122,32 @@ struct WorkDetail {
     contributors: Vec<Contributor>,
     identifiers: Vec<String>,
     editions: Vec<EditionDetail>,
-    extended: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    first_published: Option<i32>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    original_language: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    settings: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    characters: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    awards: Vec<Award>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    links: Vec<LinkRef>,
+}
+
+#[derive(Serialize)]
+struct Award {
+    name: String,
+    result: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    year: Option<i32>,
+}
+
+#[derive(Serialize)]
+struct LinkRef {
+    label: String,
+    url: String,
 }
 
 #[derive(Serialize)]
@@ -386,8 +411,49 @@ fn series_ref(library: &Library, member: Member) -> Option<SeriesRef> {
     })
 }
 
-fn extended(facts: &[Fact]) -> Option<Value> {
-    serde_json::to_value(lab::grouped(facts)?).ok()
+fn awards(facts: &[Fact]) -> Vec<Award> {
+    let found = lab::all(facts, "award");
+    found
+        .map(|fact| Award {
+            name: fact.value.clone(),
+            result: fact.detail.clone(),
+            year: fact.year,
+        })
+        .collect()
+}
+
+fn link_refs(facts: &[Fact]) -> Vec<LinkRef> {
+    let found = lab::links(facts).into_iter();
+    found.map(|(label, url)| LinkRef { label, url }).collect()
+}
+
+fn add_texts(texts: &mut Vec<Text>, facts: &[Fact], field: &str, by_detail: bool) {
+    for fact in lab::all(facts, field) {
+        let language = if by_detail { &fact.detail } else { &fact.language };
+        if !language.is_empty() && !texts.iter().any(|text| text.language == *language) {
+            texts.push(Text { language: language.clone(), text: fact.value.clone() });
+        }
+    }
+}
+
+fn add_tags(tags: &mut Vec<TagRef>, facts: &[Fact]) {
+    let chips =
+        ["tag", "theme", "tone"].into_iter().flat_map(|field| lab::all(facts, field));
+    for fact in chips {
+        let slug = lab::slugged(&fact.value);
+        if !tags.iter().any(|tag| lab::slugged(&tag.slug) == slug) {
+            tags.push(TagRef { label: lab::humanize(&slug), slug });
+        }
+    }
+}
+
+fn add_names(names: &mut Vec<String>, facts: &[Fact], field: &str) {
+    for fact in lab::all(facts, field) {
+        let lower = fact.value.to_lowercase();
+        if !names.iter().any(|known| known.to_lowercase().starts_with(&lower)) {
+            names.push(fact.value.clone());
+        }
+    }
 }
 
 fn work_detail(
@@ -405,10 +471,34 @@ fn work_detail(
         let language = library.code(other).to_string();
         Some(MemberRef { url: work_url(id, &language), language, title })
     });
-    let tags = library
-        .tags(member, &book)
-        .into_iter()
-        .map(|(slug, label)| TagRef { slug, label });
+    let tags = library.tags(member, &book).into_iter();
+    let mut tags: Vec<TagRef> =
+        tags.map(|(slug, label)| TagRef { slug, label }).collect();
+    add_tags(&mut tags, facts);
+    let mut descriptions = texts(&extras.descriptions);
+    add_texts(&mut descriptions, facts, "summary", false);
+    let mut titles = texts(&extras.titles);
+    add_texts(&mut titles, facts, "title_translation", true);
+    let mut translators = extras.translators.clone();
+    add_names(&mut translators, facts, "translator");
+    let mut contributors: Vec<Contributor> = extras
+        .contributors
+        .iter()
+        .map(|(role, name)| Contributor { role: role.clone(), name: name.clone() })
+        .collect();
+    for fact in lab::all(facts, "illustrator") {
+        if !contributors.iter().any(|known| known.name == fact.value) {
+            let role = "illustrator".to_string();
+            contributors.push(Contributor { role, name: fact.value.clone() });
+        }
+    }
+    let original_title = match extras.original_title.is_empty() {
+        true => lab::first(facts, "original_title").map(|fact| fact.value.clone()),
+        false => Some(extras.original_title.clone()),
+    };
+    let first_published = lab::first(facts, "first_published")
+        .and_then(|fact| fact.year)
+        .filter(|&year| year != book.year as i32);
     let editions = extras.editions.iter().map(|edition| EditionDetail {
         year: u32::from(edition.year),
         publisher: edition.publisher.clone(),
@@ -426,22 +516,30 @@ fn work_detail(
         summary: summary(library, member, &book),
         languages: languages.collect(),
         translated: description.as_ref().is_some_and(|found| found.translated),
-        description: description.map(|found| Text { language: code, text: found.text }),
-        tags: tags.collect(),
+        description: description
+            .map(|found| Text { language: code.clone(), text: found.text })
+            .or_else(|| {
+                let text = lab::text_in(facts, "summary", &code)?;
+                Some(Text { language: code, text })
+            }),
+        tags,
         series: series_ref(library, member),
         stats,
-        descriptions: texts(&extras.descriptions),
-        titles: texts(&extras.titles),
+        descriptions,
+        titles,
         editions: editions.collect(),
-        original_title: extras.original_title,
-        translators: extras.translators,
-        contributors: extras
-            .contributors
-            .into_iter()
-            .map(|(role, name)| Contributor { role, name })
-            .collect(),
+        original_title: original_title.unwrap_or_default(),
+        translators,
+        contributors,
         identifiers: extras.identifiers,
-        extended: extended(facts),
+        first_published,
+        original_language: lab::first(facts, "original_language")
+            .map(|fact| fact.value.clone())
+            .unwrap_or_default(),
+        settings: lab::values(facts, "setting_place"),
+        characters: lab::values(facts, "main_character"),
+        awards: awards(facts),
+        links: link_refs(facts),
     })
 }
 
@@ -692,20 +790,53 @@ fn author_body(
         author.works.iter().map(|member| library.unified_of(member.work)).collect();
     let person = author.person;
     let photo = photo_path(author.number, PHOTO);
-    Ok(json!({
+    let facts = facts.author(author.number);
+    let pseudonyms = lab::values(facts, "pseudonym");
+    let names = lab::aliases(&author.name, &person.names, &pseudonyms);
+    let code = code.unwrap_or("en");
+    let bio = match person.bio.is_empty() {
+        true => lab::text_in(facts, "bio", code).unwrap_or_default(),
+        false => person.bio,
+    };
+    let mut bios = Vec::new();
+    add_texts(&mut bios, facts, "bio", false);
+    let first = |field: &str| lab::first(facts, field).map(|fact| fact.value.clone());
+    let mut body = json!({
         "id": author.number,
         "name": author.name,
         "born": (author.born > 0).then_some(author.born),
         "died": (person.died > 0).then_some(person.died),
-        "names": person.names,
-        "bio": person.bio,
+        "names": names,
+        "bio": bio,
         "identifiers": person.identifiers,
         "url": format!("{SITE}/a/{}", author.number),
         "photos": images(photo.clone(), Shape::Author, PHOTO),
         "photo": photo,
         "works": works,
-        "extended": extended(facts.author(author.number)),
-    }))
+    });
+    let more = json!({
+        "birth_date": first("born"),
+        "birthplace": first("birthplace"),
+        "death_date": first("died"),
+        "deathplace": first("deathplace"),
+        "nationality": lab::values(facts, "nationality"),
+        "occupations": lab::occupations(&lab::values(facts, "occupation")),
+        "education": lab::values(facts, "education"),
+        "influences": lab::values(facts, "influence"),
+        "movements": lab::values(facts, "movement"),
+        "awards": awards(facts),
+        "bios": bios,
+        "links": link_refs(facts),
+    });
+    let filled = |value: &Value| match value {
+        Value::Null => false,
+        Value::Array(items) => !items.is_empty(),
+        _ => true,
+    };
+    if let (Value::Object(body), Value::Object(more)) = (&mut body, more) {
+        body.extend(more.into_iter().filter(|(_, value)| filled(value)));
+    }
+    Ok(body)
 }
 
 pub async fn author(

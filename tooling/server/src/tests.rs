@@ -1134,6 +1134,20 @@ fn lab_fixture() -> Vec<String> {
         lab_line(
             "work",
             12,
+            "translator",
+            "Hans Schmid",
+            serde_json::json!({"detail": "de"}),
+        ),
+        lab_line(
+            "work",
+            12,
+            "link",
+            "https://www.goodreads.com/work/best_book/1",
+            serde_json::json!({"detail": "Goodreads"}),
+        ),
+        lab_line(
+            "work",
+            12,
             "title_translation",
             "Der Wüstenplanet",
             serde_json::json!({"detail": "de", "year": 1967}),
@@ -1141,6 +1155,24 @@ fn lab_fixture() -> Vec<String> {
         lab_line("author", 100, "born", "1965-07-31", serde_json::json!({"year": 1965})),
         lab_line("author", 100, "birthplace", "Yate", none.clone()),
         lab_line("author", 100, "pseudonym", "Robert Galbraith", none.clone()),
+        lab_line("author", 100, "occupation", "Novelist", none.clone()),
+        lab_line("author", 100, "occupation", "Literary Critic/ Historian", none.clone()),
+        lab_line("author", 100, "occupation", "Story-writer", none.clone()),
+        lab_line("author", 100, "influence", "Frank Herbert", none.clone()),
+        lab_line(
+            "author",
+            100,
+            "bio",
+            "Britische Autorin.",
+            serde_json::json!({"language": "de"}),
+        ),
+        lab_line(
+            "author",
+            100,
+            "link",
+            "https://www.isfdb.org/cgi-bin/ea.cgi?1",
+            serde_json::json!({"detail": "ISFDB"}),
+        ),
         lab_line(
             "author",
             100,
@@ -1171,11 +1203,11 @@ fn lab_lines_are_parsed_and_junk_is_skipped() {
     let lab = crate::lab::load(&path).unwrap();
     assert_eq!(lab.work(10).len(), 1);
     let dune = lab.work(12);
-    assert_eq!(dune.len(), 11);
+    assert_eq!(dune.len(), 13);
     let award = dune.iter().find(|fact| fact.field == "award").unwrap();
     assert_eq!(award.sources, ["https://www.hugo.example/1966"]);
     assert_eq!((award.detail.as_str(), award.year), ("won", Some(1966)));
-    assert_eq!(lab.author(100).len(), 4);
+    assert_eq!(lab.author(100).len(), 10);
     assert!(crate::lab::load(&path.with_extension("missing")).is_none());
     let many: Vec<String> = (0..50)
         .map(|n| lab_line("work", 12, "tag", &format!("t{n}"), Default::default()))
@@ -1185,33 +1217,106 @@ fn lab_lines_are_parsed_and_junk_is_skipped() {
 }
 
 #[tokio::test]
-async fn lab_facts_render_on_pages_escaped() {
+async fn lab_facts_merge_into_page_sections_escaped() {
     let (app, _) = app_with_lab(&lab_fixture());
     let dune = page(&app, "/b/12").await;
-    assert!(
-        dune.contains("<h2>About this book</h2>") && dune.contains("Spice and sand.")
-    );
+    assert!(!dune.contains("About this book") && dune.contains("Spice and sand."));
     assert!(dune.contains("<span>Coming Of Age</span>"));
     assert!(dune.contains("<dd>&#60;script&#62;alert(1)&#60;/script&#62;"));
     assert!(!dune.contains("<script>alert"));
     assert!(!dune.contains("javascript:"));
-    assert!(dune.contains("<dt>Awards<dd>Hugo Award (won, 1966)"));
-    assert!(dune.contains("<dt>Series<dd>Dune Chronicles #1"));
-    assert!(dune.contains("Der Wüstenplanet (German, 1967)"));
-    assert!(dune.contains("<dt>Comparable books<dd>Foundation<"));
-    assert!(dune.contains("<dt>Audience<dd>Adult<"));
+    let key = dune.split("<dl class=key>").nth(1).unwrap().split("</dl>").next().unwrap();
+    assert!(key.contains("<dt>Awards<dd>Hugo Award (won, 1966)"));
+    assert!(key.contains("<dt>Series<dd>Dune Chronicles #1"));
+    assert!(key.contains("<dt>Setting<dd>Arrakis"));
+    assert!(key.contains("<dt>Comparable books<dd>"));
+    assert!(key.contains("<dt>Audience<dd>Adult<"));
+    let details = dune.split("Other languages and details").nth(1).unwrap();
+    assert!(details.contains("Der Wüstenplanet (German, 1967)"));
+    assert!(details.contains("<dt>Translated by<dd>Hans Schmid (German)"));
+    assert!(dune.contains("rel=\"nofollow noopener\">Goodreads</a>"));
+    assert!(!dune.contains("Credited to") && !dune.contains("Sources:"));
     let stone = page(&app, "/b/10").await;
     let chamber =
         "<a href=\"/b/11/en\">Harry Potter and the Chamber of Secrets (sequel)</a>";
     assert!(stone.contains(&format!("<dt>Related books<dd>{chamber}")));
-    assert!(dune.contains("rel=\"nofollow noopener\">hugo.example</a>"));
     assert!(dune.contains("content=\"Dune by Frank Herbert. Spice and sand."));
+    assert!(dune.contains("<meta name=twitter:title content=\"Dune\">"));
+    assert_eq!(dune.matches("<h1>").count(), 1);
+    assert!(!page(&app, "/b/13").await.contains("<dl class=key>"));
+}
+
+#[tokio::test]
+async fn author_header_merges_lab_facts_and_cleans_names() {
+    let (app, _) = app_with_lab(&lab_fixture());
     let rowling = page(&app, "/a/100").await;
-    assert!(rowling.contains("<dt>Born<dd>1965-07-31") && rowling.contains("Yate"));
+    let head =
+        rowling.split("<dl class=key>").nth(1).unwrap().split("</dl>").next().unwrap();
+    assert!(head.contains("<dt>Born<dd>31 July 1965, Yate"));
+    assert!(head.contains(
+        "<dt>Occupations<dd>novelist · literary critic · historian · short story writer"
+    ));
+    assert!(head.contains("<dt>Influences<dd><a href=\"/a/101\">Frank Herbert</a>"));
+    assert!(rowling.contains("Also: Joanne Rowling · Robert Galbraith (pseudonym)"));
+    assert!(rowling.contains("<summary>Other languages</summary>"));
+    assert!(rowling.contains("Britische Autorin."));
+    assert!(rowling.contains("rel=\"nofollow noopener\">ISFDB</a>"));
     assert!(rowling.contains("<h2>Books not in the catalogue</h2>"));
-    assert!(rowling.contains("<li>The Ickabog (2020)</li>"));
+    assert!(rowling.contains("<li>The Ickabog</li>"));
+    assert!(rowling.contains("<meta property=og:description content=\"British author"));
     assert!(page(&app, "/a/101").await.contains("American science fiction author."));
-    assert!(!page(&app, "/b/13").await.contains("About this book"));
+}
+
+#[test]
+fn aliases_and_occupations_are_deduplicated() {
+    let names = ["Poe, Edgar Allan", "Poe Edgar Allan", "Edgar Allan Poe/Alihassanifard"]
+        .map(String::from);
+    let found =
+        crate::lab::aliases("Edgar Allan Poe", &names, &["Edgar A. Perry".into()]);
+    assert_eq!(found, ["Edgar A. Perry (pseudonym)"]);
+    let jobs = ["Literary Critic/ Historian", "literary critic", "Story-writer"]
+        .map(String::from);
+    let jobs = crate::lab::occupations(
+        &[jobs.to_vec(), vec!["short story writer".into()]].concat(),
+    );
+    assert_eq!(jobs, ["literary critic", "historian", "short story writer"]);
+}
+
+#[tokio::test]
+async fn every_generated_series_link_resolves() {
+    let (app, _) = app_with_lab(&lab_fixture());
+    let mut links = Vec::new();
+    for uri in ["/b/10/en", "/b/10/de", "/b/10/sv", "/b/11/en", "/a/100", "/a/100/de"] {
+        let html = page(&app, uri).await;
+        let found = html.split("href=/series/").skip(1);
+        links.extend(
+            found.map(|rest| format!("/series/{}", rest.split('>').next().unwrap())),
+        );
+    }
+    let sitemap = page(&app, "/books/sitemap/sv-0.xml").await;
+    let found = sitemap.split("https://shlf.bid/series/").skip(1);
+    links
+        .extend(found.map(|rest| format!("/series/{}", rest.split('<').next().unwrap())));
+    assert!(!links.is_empty());
+    for link in links {
+        assert_eq!(send(&app, get(&link)).await.status(), StatusCode::OK, "{link}");
+    }
+}
+
+#[tokio::test]
+async fn series_pages_carry_book_series_data() {
+    let app = app();
+    let harry = page(&app, "/series/10/en").await;
+    let data = linked_data_of(&harry);
+    assert_eq!(data["@type"], "BookSeries");
+    assert_eq!(data["hasPart"][0]["position"], 1);
+    assert_eq!(data["author"][0]["url"], "https://shlf.bid/a/100");
+    assert!(harry.contains("#1 · "));
+    assert!(
+        harry
+            .contains("<meta property=og:title content=\"Harry Potter books in order\">")
+    );
+    assert!(harry.contains("by <a href=/a/100>"));
 }
 
 fn linked_data_of(html: &str) -> serde_json::Value {
@@ -1242,20 +1347,39 @@ async fn lab_facts_extend_linked_data() {
 }
 
 #[tokio::test]
-async fn lab_facts_join_the_api_only_when_present() {
+async fn lab_facts_merge_into_api_fields() {
     let (app, _) = app_with_lab(&lab_fixture());
     let dune = json(&app, "/api/v1/works/12").await;
-    let award = &dune["extended"]["award"][0];
+    assert!(dune.get("extended").is_none());
+    let award = &dune["awards"][0];
     assert_eq!(
-        (award["detail"].as_str(), award["year"].as_i64()),
+        (award["result"].as_str(), award["year"].as_i64()),
         (Some("won"), Some(1966))
     );
-    assert_eq!(award["confirmed"], true);
-    assert!(dune["extended"]["theme"][0].get("language").is_none());
-    assert!(json(&app, "/api/v1/works/13").await.get("extended").is_none());
+    assert!(
+        dune["tags"].as_array().unwrap().iter().any(|tag| tag["slug"] == "coming-of-age")
+    );
+    assert_eq!(dune["settings"][0], "Arrakis");
+    assert_eq!(dune["original_language"], "en");
+    assert!(dune["translators"].as_array().unwrap().contains(&"Hans Schmid".into()));
+    assert!(dune["titles"].as_array().unwrap().iter().any(|t| t["language"] == "de"));
+    assert_eq!(dune["links"][0]["label"], "Goodreads");
+    assert_eq!(dune["description"]["text"], "Spice and sand.");
+    let plain = json(&app, "/api/v1/works/13").await;
+    assert!(plain.get("awards").is_none() && plain.get("links").is_none());
     let rowling = json(&app, "/api/v1/authors/100").await;
-    assert_eq!(rowling["extended"]["missing_work"][0]["year"], 2020);
-    assert!(json(&app, "/api/v1/authors/102").await.get("extended").is_none());
+    assert!(rowling.get("extended").is_none());
+    assert_eq!(rowling["birth_date"], "1965-07-31");
+    assert_eq!(rowling["birthplace"], "Yate");
+    assert!(
+        rowling["names"]
+            .as_array()
+            .unwrap()
+            .contains(&"Robert Galbraith (pseudonym)".into())
+    );
+    assert_eq!(rowling["occupations"][1], "literary critic");
+    assert_eq!(rowling["bios"][0]["language"], "de");
+    assert!(json(&app, "/api/v1/authors/102").await.get("birth_date").is_none());
 }
 
 #[tokio::test]

@@ -1,7 +1,9 @@
 use crate::http::{CACHE_DAILY, NO_STORE, with_cache};
 use crate::images::cover_url;
-use crate::lab::{self, AUTHOR_FIELDS, Fact, View, WORK_FIELDS};
-use crate::library::{Choice, Library, Member, isbn_key, language_name, native_name};
+use crate::lab::{self, Fact, View, WORK_FIELDS};
+use crate::library::{
+    Choice, Library, Member, Series, isbn_key, language_name, native_name,
+};
 use crate::{App, blocking, number};
 use askama::Template;
 use axum::extract::{Path, Query, State};
@@ -38,6 +40,15 @@ const FORMATS: [(u8, &str); 5] =
 
 type Shared = State<Arc<App>>;
 
+const SECONDARY: [&str; 6] = [
+    "original_title",
+    "title_translation",
+    "translator",
+    "illustrator",
+    "word_count",
+    "summary",
+];
+
 pub struct Row {
     pub link: String,
     pub title: String,
@@ -56,7 +67,7 @@ pub struct Shelf {
 }
 
 struct Link {
-    label: &'static str,
+    label: String,
     url: String,
 }
 
@@ -172,7 +183,9 @@ struct AuthorPage {
     rows: Vec<Row>,
     previous: Option<String>,
     next: Option<String>,
-    lab: View,
+    details: Vec<lab::Detail>,
+    missing: Vec<String>,
+    others: Vec<Other>,
 }
 
 #[derive(Template)]
@@ -184,6 +197,21 @@ struct ListPage {
     name: String,
     note: String,
     start: usize,
+    rows: Vec<Row>,
+    previous: Option<String>,
+    next: Option<String>,
+}
+
+#[derive(Template)]
+#[template(path = "series.html")]
+struct SeriesPage {
+    total: usize,
+    alternates: Vec<(String, String)>,
+    link: String,
+    name: String,
+    note: String,
+    authors: Vec<(String, String)>,
+    data: String,
     rows: Vec<Row>,
     previous: Option<String>,
     next: Option<String>,
@@ -285,14 +313,17 @@ fn book_lab_data(facts: &[Fact], page: &BookPage) -> Value {
         .collect();
     let series = lab::first(facts, "series").filter(|_| page.series.is_none());
     let pages = lab::first(facts, "page_count").and_then(|f| f.value.parse::<u32>().ok());
-    let mut keywords = page.tags.clone();
-    keywords.extend(themes);
+    let keywords = page.tags.join(", ");
+    let links: Vec<&str> = page.links.iter().map(|link| link.url.as_str()).collect();
     json!({
+        "genre": page.tags,
+        "sameAs": links,
+        "translator": names_of(facts, "translator", "Person"),
         "award": awards,
         "character": names_of(facts, "main_character", "Person"),
         "contentLocation": names_of(facts, "setting_place", "Place"),
         "about": about,
-        "keywords": keywords.join(", "),
+        "keywords": keywords,
         "audience": lab::first(facts, "audience").map(|fact| audience(&fact.value)),
         "numberOfPages": pages,
         "translationOfWork": original,
@@ -451,10 +482,13 @@ fn author_series(
     suffix: &str,
 ) -> Vec<(String, String, usize)> {
     let mut found: Vec<(String, String, usize)> = Vec::new();
+    let code = suffix.strip_prefix('/');
     for &member in works.iter().take(AUTHOR_SERIES_WORKS) {
         let Some(series) = library.series(member) else { continue };
-        let link = format!("/series/{}{suffix}", series.first);
-        if !found.iter().any(|(known, _, _)| *known == link) {
+        let link = series_link(library, &series, code);
+        let same = |known: &String| *known == link && !link.is_empty();
+        let named = |name: &String| *name == series.name;
+        if !found.iter().any(|(known, name, _)| same(known) || named(name)) {
             found.push((link, series.name, series.members.len()));
         }
     }
@@ -486,10 +520,32 @@ fn external_links(identifiers: &[String]) -> Vec<Link> {
         let safe = !value.is_empty()
             && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
         if safe && !links.iter().any(|known| known.label == label) {
+            links.push(Link { label: label.to_string(), url });
+        }
+    }
+    links
+}
+
+fn all_links(identifiers: &[String], facts: &[Fact]) -> Vec<Link> {
+    let mut links = external_links(identifiers);
+    for (label, url) in lab::links(facts) {
+        if !label.is_empty() && !links.iter().any(|known| known.label == label) {
             links.push(Link { label, url });
         }
     }
     links
+}
+
+fn series_link(library: &Library, series: &Series, code: Option<&str>) -> String {
+    let suffix = code.map(|code| format!("/{code}")).unwrap_or_default();
+    let resolves = |id: u32| match library.choose(id, code) {
+        Choice::Member(member) => library.series(member).is_some(),
+        _ => false,
+    };
+    let ids = series.members.iter().map(|member| library.unified_of(member.work));
+    ids.into_iter()
+        .find(|&id| resolves(id))
+        .map_or_else(String::new, |id| format!("/series/{id}{suffix}"))
 }
 
 fn format_names(format: u8) -> String {
@@ -718,7 +774,13 @@ async fn book_page(app: Arc<App>, raw: String, code: Option<String>) -> Response
     respond(page.await)
 }
 
-fn others(library: &Library, id: u32, member: Member, extras: &Extras) -> Vec<Other> {
+fn others(
+    library: &Library,
+    id: u32,
+    member: Member,
+    extras: &Extras,
+    facts: &[Fact],
+) -> Vec<Other> {
     let members = library.members(id);
     let other_members = members.iter().filter(|&&other| other != member);
     let mut others: Vec<Other> = other_members
@@ -747,15 +809,60 @@ fn others(library: &Library, id: u32, member: Member, extras: &Extras) -> Vec<Ot
         title: String::new(),
         text: text.clone(),
     }));
+    fill_others(&mut others, library.code(member), facts);
     others
 }
 
-fn facts(book: &Book, extras: &Extras) -> Vec<(&'static str, String)> {
+fn fill_others(others: &mut Vec<Other>, code: &str, facts: &[Fact]) {
+    for fact in lab::all(facts, "summary").filter(|fact| fact.language != code) {
+        match others.iter_mut().find(|other| other.code == fact.language) {
+            Some(other) if other.text.is_empty() => other.text = fact.value.clone(),
+            Some(_) => {}
+            None => others.push(Other {
+                code: fact.language.clone(),
+                language: language_name(&fact.language),
+                link: String::new(),
+                title: String::new(),
+                text: fact.value.clone(),
+            }),
+        }
+    }
+    for fact in lab::all(facts, "title_translation") {
+        let found = others.iter_mut().find(|other| other.code == fact.detail);
+        if let Some(other) = found.filter(|other| other.title.is_empty()) {
+            other.title = fact.value.clone();
+        }
+    }
+}
+
+fn merged(mut names: Vec<String>, facts: &[Fact], field: &str) -> Vec<String> {
+    for fact in lab::all(facts, field) {
+        let lower = fact.value.to_lowercase();
+        if !names.iter().any(|known| known.to_lowercase().starts_with(&lower)) {
+            names.push(lab::describe(fact));
+        }
+    }
+    names
+}
+
+fn facts(
+    book: &Book,
+    extras: &Extras,
+    lab_facts: &[Fact],
+) -> Vec<(&'static str, String)> {
     let titles = extras.titles.iter().filter(|(_, title)| *title != book.title);
-    let titles: Vec<String> = titles
+    let mut titles: Vec<String> = titles
         .map(|(code, title)| format!("{title} ({})", language_name(code)))
         .collect();
-    let original = Some(&extras.original_title).filter(|title| **title != book.title);
+    let known = |code: &str| extras.titles.iter().any(|(known, _)| known == code);
+    let translated = lab::all(lab_facts, "title_translation");
+    let translated =
+        translated.filter(|fact| !known(&fact.detail) && fact.value != book.title);
+    titles.extend(translated.map(lab::describe));
+    let lab_original = lab::first(lab_facts, "original_title").map(|fact| &fact.value);
+    let original = Some(&extras.original_title).filter(|title| !title.is_empty());
+    let original = original.or(lab_original).filter(|title| **title != book.title);
+    let words = lab::first(lab_facts, "word_count").map(|fact| fact.value.clone());
     let mut translators = extras.translators.clone();
     let credited = |wanted: &str| {
         let named = extras.contributors.iter().filter(|(role, _)| role == wanted);
@@ -766,20 +873,29 @@ fn facts(book: &Book, extras: &Extras) -> Vec<(&'static str, String)> {
             translators.push(name);
         }
     }
+    let translators = merged(translators, lab_facts, "translator");
+    let illustrators = merged(credited("illustrator"), lab_facts, "illustrator");
     let facts = [
         ("Original title", original.cloned().unwrap_or_default()),
         ("Translated by", translators.join(", ")),
-        ("Illustrated by", credited("illustrator").join(", ")),
+        ("Illustrated by", illustrators.join(", ")),
         ("Edited by", credited("editor").join(", ")),
         ("Narrated by", credited("narrator").join(", ")),
         ("Also titled", titles.join(" · ")),
+        ("Words", words.unwrap_or_default()),
     ];
     facts.into_iter().filter(|(_, value)| !value.is_empty()).collect()
 }
 
 /// The member's tags, then those only other catalogues of the unified work give, all
 /// labelled in the member's language.
-fn tags(library: &Library, id: u32, member: Member, book: &Book) -> Vec<String> {
+fn tags(
+    library: &Library,
+    id: u32,
+    member: Member,
+    book: &Book,
+    chips: &[String],
+) -> Vec<String> {
     let mut found = library.tags(member, book);
     for other in library.members(id).into_iter().filter(|&other| other != member) {
         let Some(theirs) = library.book(other) else { continue };
@@ -789,7 +905,14 @@ fn tags(library: &Library, id: u32, member: Member, book: &Book) -> Vec<String> 
             found.extend(label.map(|label| (slug, label)));
         }
     }
-    found.into_iter().map(|(_, label)| label).collect()
+    let mut labels: Vec<String> = found.into_iter().map(|(_, label)| label).collect();
+    for chip in chips {
+        let same = |label: &String| lab::slugged(label) == lab::slugged(chip);
+        if !labels.iter().any(same) {
+            labels.push(chip.clone());
+        }
+    }
+    labels
 }
 
 fn catalogue_link(library: &Library, title: &str, author: u32) -> String {
@@ -805,16 +928,19 @@ fn catalogue_link(library: &Library, title: &str, author: u32) -> String {
 fn book_lab(
     library: &Library,
     facts: &[Fact],
-    code: &str,
     known: &[&str],
+    year: u16,
     author: Option<u32>,
 ) -> View {
+    let same_year = |fact: &&Fact| {
+        fact.field == "first_published" && fact.year == Some(i32::from(year))
+    };
     let shown: Vec<&Fact> = facts
         .iter()
-        .filter(|fact| !known.contains(&fact.field))
-        .filter(|fact| fact.field != "summary" || fact.language == code)
+        .filter(|fact| !known.contains(&fact.field) && !SECONDARY.contains(&fact.field))
+        .filter(|fact| !same_year(fact))
         .collect();
-    lab::view("About this book", &shown, &WORK_FIELDS, |fact| {
+    lab::view(&shown, &WORK_FIELDS, |fact| {
         let linkable = ["related_work", "comparable_work"].contains(&fact.field);
         match author.filter(|_| linkable) {
             Some(author) => catalogue_link(library, &fact.value, author),
@@ -859,7 +985,7 @@ fn book_view(
     let series = series.map(|series| {
         shown.extend(series.members.iter().map(|member| library.unified_of(member.work)));
         Shelf {
-            link: format!("/series/{}/{code}", series.first),
+            link: series_link(library, &series, Some(code)),
             total: series.members.len(),
             rows: rows(library, &series.members[..series.members.len().min(SHELF_BOOKS)]),
             name: series.name,
@@ -890,7 +1016,7 @@ fn book_view(
         isbn: edition.isbn.clone(),
     });
     let year = (book.year > 0).then(|| book.year.to_string());
-    let links = external_links(&extras.identifiers);
+    let links = all_links(&extras.identifiers, lab_facts);
     let free = links.iter().find(|link| link.label == "Project Gutenberg");
     let free = free.map(|link| link.url.clone()).unwrap_or_default();
     let author_name = book.authors.first().map(|a| a.name.clone()).unwrap_or_default();
@@ -909,7 +1035,13 @@ fn book_view(
         headline,
         summary: String::new(),
         free,
-        lab: book_lab(library, lab_facts, code, &known, author.as_ref().map(|a| a.0)),
+        lab: book_lab(
+            library,
+            lab_facts,
+            &known,
+            book.year as u16,
+            author.as_ref().map(|a| a.0),
+        ),
         link: book_link(library, member),
         data: String::new(),
         crumbs: String::new(),
@@ -924,19 +1056,20 @@ fn book_view(
         overview: overview.into_iter().flatten().collect::<Vec<_>>().join(" · "),
         stats: stats(library, member),
         links,
-        tags: tags(library, id, member, &book),
-        facts: facts(&book, &extras),
-        others: others(library, id, member, &extras),
+        tags: Vec::new(),
+        facts: facts(&book, &extras, lab_facts),
+        others: others(library, id, member, &extras, lab_facts),
         author_rows: rows(library, &author_works),
         rows: rows(library, &similar),
         editions: editions.collect(),
-        title: book.title,
-        subtitle: book.subtitle,
+        title: book.title.clone(),
+        subtitle: book.subtitle.clone(),
         description,
         translated,
         series,
         author,
     };
+    page.tags = tags(library, id, member, &book, &page.lab.chips);
     page.data = book_data(library, member, &page, year, lab_facts);
     page.crumbs = breadcrumbs(&page);
     let lead = match page.free.is_empty() {
@@ -1027,11 +1160,11 @@ async fn author_page(
             true => lab_bio.clone().unwrap_or_default(),
             false => author.person.bio.clone(),
         };
-        let lab_shown: Vec<&Fact> = facts
-            .iter()
-            .filter(|fact| fact.field != "bio" || author.person.bio.is_empty())
-            .filter(|fact| fact.field != "bio" || fact.language == page_code)
-            .collect();
+        let pseudonyms = lab::values(facts, "pseudonym");
+        let names = lab::aliases(&author.name, &author.person.names, &pseudonyms);
+        let names = names.join(" · ");
+        let links = all_links(&identifiers, facts);
+        let same_as: Vec<&str> = links.iter().map(|link| link.url.as_str()).collect();
         let mut data = json!({
             "@type": "Person",
             "name": author.name,
@@ -1039,6 +1172,7 @@ async fn author_page(
             "alternateName": author.person.names,
             "description": bio,
             "image": photo_path(number, PHOTO).map(|path| format!("https://shlf.bid{path}")),
+            "sameAs": same_as,
         });
         extend(&mut data, person_lab_data(facts));
         let data = linked_data(data);
@@ -1049,13 +1183,13 @@ async fn author_page(
             data,
             name: author.name,
             dates,
-            names: author.person.names.join(" · "),
+            names,
             bio,
-            lab: lab::view("About the author", &lab_shown, &AUTHOR_FIELDS, |_| {
-                String::new()
-            }),
+            details: author_details(library, facts),
+            missing: lab::values(facts, "missing_work"),
+            others: author_others(library, number, facts, page_code),
             photo: photo_path(number, PHOTO).unwrap_or_default(),
-            links: external_links(&identifiers),
+            links,
             rows: rows(library, &shown),
             total,
             previous,
@@ -1068,6 +1202,104 @@ async fn author_page(
 fn code_of(library: &Library, language: Option<usize>) -> &str {
     let first = library.catalogues.first().map_or("en", |c| c.language.as_str());
     language.map_or(first, |language| library.catalogues[language].language.as_str())
+}
+
+fn pretty_date(value: &str) -> String {
+    const MONTHS: [&str; 12] = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    let parts: Vec<&str> = value.split('-').collect();
+    let [year, month, day] = parts.as_slice() else { return value.to_string() };
+    let month: usize = month.parse().unwrap_or(0);
+    let day: u32 = day.parse().unwrap_or(0);
+    match MONTHS.get(month.wrapping_sub(1)) {
+        Some(name) if day > 0 => format!("{day} {name} {year}"),
+        _ => value.to_string(),
+    }
+}
+
+fn author_link(library: &Library, name: &str) -> String {
+    let hits = library.search(name, 5);
+    let authors = hits.iter().flat_map(|hit| &hit.books).flat_map(|book| &book.authors);
+    let found = authors.into_iter().find(|author| author.name.eq_ignore_ascii_case(name));
+    found
+        .map(|author| format!("/a/{}", library.author_of(author.number)))
+        .unwrap_or_default()
+}
+
+fn plain(label: &'static str, texts: Vec<String>) -> Option<lab::Detail> {
+    let items = texts.into_iter().filter(|text| !text.is_empty());
+    let items: Vec<lab::Item> =
+        items.map(|text| lab::Item { text, link: String::new() }).collect();
+    (!items.is_empty()).then_some(lab::Detail { label, items })
+}
+
+fn life(facts: &[Fact], date: &str, place: &str) -> Vec<String> {
+    let date = lab::first(facts, date).map(|fact| pretty_date(&fact.value));
+    let place = lab::first(facts, place).map(|fact| fact.value.clone());
+    let joined: Vec<String> = [date, place].into_iter().flatten().collect();
+    vec![joined.join(", ")]
+}
+
+fn author_details(library: &Library, facts: &[Fact]) -> Vec<lab::Detail> {
+    let described = |field: &str| lab::all(facts, field).map(lab::describe).collect();
+    let influences = lab::all(facts, "influence").map(|fact| lab::Item {
+        text: fact.value.clone(),
+        link: author_link(library, &fact.value),
+    });
+    let influences = influences.collect::<Vec<_>>();
+    let influences = (!influences.is_empty())
+        .then_some(lab::Detail { label: "Influences", items: influences });
+    [
+        plain("Born", life(facts, "born", "birthplace")),
+        plain("Died", life(facts, "died", "deathplace")),
+        plain("Nationality", described("nationality")),
+        plain("Writes in", described("writing_language")),
+        plain("Movement", described("movement")),
+        plain("Occupations", lab::occupations(&lab::values(facts, "occupation"))),
+        plain("Education", described("education")),
+        influences,
+        plain("Awards", described("award")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+fn author_others(
+    library: &Library,
+    number: u32,
+    facts: &[Fact],
+    code: &str,
+) -> Vec<Other> {
+    let languages = library.author_languages(number);
+    let pages: Vec<&str> = languages
+        .iter()
+        .map(|&language| library.catalogues[language].language.as_str())
+        .collect();
+    let bios = lab::all(facts, "bio").filter(|fact| fact.language != code);
+    bios.map(|fact| Other {
+        code: fact.language.clone(),
+        language: language_name(&fact.language),
+        link: match pages.contains(&fact.language.as_str()) {
+            true => format!("/a/{number}/{}", fact.language),
+            false => String::new(),
+        },
+        title: String::new(),
+        text: fact.value.clone(),
+    })
+    .collect()
 }
 
 fn person_lab_data(facts: &[Fact]) -> Value {
@@ -1085,7 +1317,12 @@ fn person_lab_data(facts: &[Fact]) -> Value {
         "deathPlace": place("deathplace"),
         "nationality": names_of(facts, "nationality", "Country"),
         "award": lab::all(facts, "award").map(lab::describe).collect::<Vec<_>>(),
-        "jobTitle": lab::values(facts, "occupation"),
+        "jobTitle": lab::occupations(&lab::values(facts, "occupation")),
+        "hasOccupation": lab::occupations(&lab::values(facts, "occupation"))
+            .iter()
+            .map(|name| json!({"@type": "Occupation", "name": name}))
+            .collect::<Vec<_>>(),
+        "alumniOf": names_of(facts, "education", "EducationalOrganization"),
     })
 }
 
@@ -1131,19 +1368,77 @@ async fn series_page(
             .into_iter()
             .filter(|&other| library.series(other).is_some());
         let codes: Vec<&str> = codes.map(|other| library.code(other)).collect();
-        render(ListPage {
+        let positions = series.positions.iter().skip(page * LIST_PER_PAGE);
+        let mut shown_rows = rows(library, &shown);
+        for (row, position) in shown_rows.iter_mut().zip(positions) {
+            row.detail = format!("#{position} · {}", row.detail);
+        }
+        let authors = series_authors(library, &series.members);
+        let link = paged(format!("/series/{id}{suffix}"), page);
+        let by = authors.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>();
+        let by = match by.is_empty() {
+            true => String::new(),
+            false => format!(" by {}", by.join(", ")),
+        };
+        let first =
+            shown_rows.first().map(|row| format!(", starting with {}", row.title));
+        let note = format!(
+            "{total} books in reading order{by}{}",
+            first.filter(|_| page == 0).unwrap_or_default()
+        );
+        let offset = series.positions.get(page * LIST_PER_PAGE..).unwrap_or_default();
+        let data = series_data(&series.name, &link, &authors, &shown_rows, offset);
+        render(SeriesPage {
+            total,
             alternates: alternates(&format!("/series/{id}"), codes.into_iter()),
-            link: paged(format!("/series/{id}{suffix}"), page),
-            kind: format!("Books in Reading Order ({total})"),
-            note: format!("{total} books in reading order"),
-            start: 0,
+            link,
+            note,
+            authors,
+            data,
             name: series.name,
-            rows: rows(library, &shown),
+            rows: shown_rows,
             previous,
             next,
         })
     });
     respond(found.await)
+}
+
+fn series_authors(library: &Library, members: &[Member]) -> Vec<(String, String)> {
+    let mut found: Vec<(String, String)> = Vec::new();
+    let books = members.iter().filter_map(|&member| library.book(member));
+    for book in books {
+        let Some(author) = book.authors.first() else { continue };
+        let link = format!("/a/{}", library.author_of(author.number));
+        if !found.iter().any(|(known, _)| *known == link) {
+            found.push((link, author.name.clone()));
+        }
+    }
+    found.truncate(3);
+    found
+}
+
+fn series_data(
+    name: &str,
+    link: &str,
+    authors: &[(String, String)],
+    rows: &[Row],
+    positions: &[u32],
+) -> String {
+    let parts = rows.iter().zip(positions).map(|(row, position)| {
+        json!({"@type": "Book", "name": row.title, "position": position,
+            "url": format!("https://shlf.bid{}", row.link)})
+    });
+    let authors = authors.iter().map(|(link, name)| {
+        json!({"@type": "Person", "name": name, "url": format!("https://shlf.bid{link}")})
+    });
+    linked_data(json!({
+        "@type": "BookSeries",
+        "name": name,
+        "url": format!("https://shlf.bid{link}"),
+        "author": authors.collect::<Vec<_>>(),
+        "hasPart": parts.collect::<Vec<_>>(),
+    }))
 }
 
 const SITEMAP_BOOKS: usize = 15_000;
@@ -1213,7 +1508,8 @@ pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {
                 .filter(|&id| id > 0)
                 .map(|id| (format!("/a/{id}/{code}"), photo_path(id, PHOTO)));
             let series = library.series(member);
-            let series = series.map(|s| (format!("/series/{}/{code}", s.first), None));
+            let series = series.map(|s| series_link(library, &s, Some(&code)));
+            let series = series.filter(|link| !link.is_empty()).map(|link| (link, None));
             let found = [link, author, series].into_iter().flatten();
             links.extend(found.filter(|(link, _)| seen.insert(link.clone())));
         }

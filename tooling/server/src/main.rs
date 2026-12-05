@@ -289,6 +289,10 @@ async fn shutdown() {
 async fn main() {
     let data = PathBuf::from(variable("SHELF_DATA", "data".to_string()));
     let app = Arc::new(App::new(None, Images::new(data.join("images"))));
+    #[cfg(feature = "campaign")]
+    if std::env::var_os("LAB_DB").is_some() {
+        tokio::spawn(shelf_campaign::campaign());
+    }
     if let Some(path) = lab::path(&data) {
         tokio::spawn(lab::keep_current(app.clone(), path));
     }

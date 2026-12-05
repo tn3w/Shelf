@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ name }}: Books in Reading Order ({{ total }}) – Shelf{% endblock %}
+{% block description %}{{ name }}: {{ note }}.{% endblock %}
+{% block head %}<link rel=canonical href="https://shlf.bid{{ link }}">{% include "alternates.html" %}<meta property=og:type content=website><meta property=og:title content="{{ name }} books in order"><meta property=og:url content="https://shlf.bid{{ link }}"><meta property=og:description content="{{ name }}: {{ note }}."><meta property=og:site_name content=Shelf><meta name=twitter:card content=summary>
+<script type=application/ld+json>{{ data|safe }}</script>{% endblock %}
+{% block body %}<main><h1>{{ name }}</h1><p class=muted>{{ note }}</p>{% if !authors.is_empty() %}<p>by {% for (link, author) in authors %}{% if !loop.first %}, {% endif %}<a href={{ link }}>{{ author }}</a>{% endfor %}</p>{% endif %}<h2>Books in reading order</h2><ul>{% include "rows.html" %}</ul>{% include "pager.html" %}</main>{% endblock %}

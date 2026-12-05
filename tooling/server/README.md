@@ -9,7 +9,7 @@ Swagger UI at `/docs`, spec at `/openapi.json` (`openapi.json`).
 | `src/main.rs` | State, router, image routes, refresh loop, listener |
 | `src/library.rs` | Loaded release: unified works, author index, similar books |
 | `src/release.rs` | Mirrors the newest `catalogue-*` release into `SHELF_DATA` |
-| `src/lab.rs` | Lab export: extended work and author facts |
+| `src/lab.rs` | Research export: work and author facts merged into pages and API |
 | `src/pages.rs`, `templates/` | HTML pages (askama) |
 | `src/v1.rs` | JSON API |
 | `src/http.rs` | Canonical URLs, cache and security headers, ETag, assets |
@@ -26,14 +26,17 @@ SHA-256 checked) → atomic swap → `SHELF_DATA/catalogue`. Broken download kee
 release. Before the first load everything but `/health` answers 503. The sidecars are
 optional: without them works stand alone and pages drop extras.
 
-Lab export: `SHELF_LAB` (JSON lines, one fact per line: `kind`, `id`, `field`, `value`,
+Research export: `SHELF_LAB` (JSON lines, one fact per line: `kind`, `id`, `field`, `value`,
 `detail`, `year`, `language`, `confirmed`, `sources`), read at start and again when its
 modification time changes (checked every minute). Junk lines, unknown fields and non-http(s)
 sources are skipped; at most 10 facts per field and 200 per work or author. Missing file:
-no extended data. Book and author pages show the facts (summary or bio only where the
-catalogue has none, series and original title only as gaps) with their sources, JSON-LD
-gains award, character, places, audience, translations and person details, and
-`/api/v1/works/{id}`, `/api/v1/authors/{id}` add `extended` (facts grouped by field). The
+pages and API show the catalogue only. Facts merge into the existing sections, never as a
+block of their own: tags join the tag list, key details (series, first publication,
+original language, setting, characters, awards) show under the description, translators,
+illustrators and other-language titles join "Other languages and details", descriptions
+and bios fill missing languages, author facts go into the header with pseudonyms in the
+alias line, and `link` facts join the external links. JSON-LD and `/api/v1/works/{id}`,
+`/api/v1/authors/{id}` carry the same merged fields. The
 export's hash is part of every ETag.
 
 Ids: works are unified ids (`works.bin`); `/b/{work}` shows one member,
@@ -99,7 +102,7 @@ Junk URLs (leading zeros, unknown query keys) 301 to one spelling. CSP
 | --- | --- | --- |
 | `SHELF_DATA` | `data` | Release mirror and AVIF cache |
 | `SHELF_LISTEN` | unset | TCP `host:port`; unset → systemd socket fd 3 |
-| `SHELF_LAB` | `SHELF_DATA/lab/extended.jsonl` | Lab export; empty → off |
+| `SHELF_LAB` | `SHELF_DATA/lab/extended.jsonl` | Research export; empty → off |
 
 ```bash
 cargo test

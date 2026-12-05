@@ -267,7 +267,7 @@
           "Works"
         ],
         "summary": "Get a work",
-        "description": "One work with every language it has, description, tags, series with previous/next volume, reader stats, other-language titles and descriptions, contributors, identifiers and editions. Old ids answer 301. `extended` adds facts from the Shelf lab export when the work has any.",
+        "description": "One work with every language it has, description, tags, series with previous/next volume, reader stats, other-language titles and descriptions, contributors, identifiers and editions. Old ids answer 301. Facts from Shelf's own research fill gaps: tags, other-language titles and descriptions, translators and illustrators, `original_title`, and `first_published`, `original_language`, `settings`, `characters`, `awards` and `links` when known.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -359,37 +359,11 @@
                       "isbn": "9780747532699",
                       "format": 1
                     }
-                  ],
-                  "extended": {
-                    "theme": [
-                      {
-                        "value": "friendship",
-                        "confirmed": true,
-                        "sources": [
-                          "https://en.wikipedia.org/wiki/Harry_Potter_and_the_Philosopher%27s_Stone"
-                        ]
-                      }
-                    ],
-                    "award": [
-                      {
-                        "value": "Nestlé Smarties Book Prize",
-                        "detail": "won",
-                        "year": 1997,
-                        "confirmed": true,
-                        "sources": [
-                          "https://en.wikipedia.org/wiki/Harry_Potter_and_the_Philosopher%27s_Stone"
-                        ]
-                      }
-                    ]
-                  }
+                  ]
                 },
                 "schema": {
                   "type": "object",
-                  "properties": {
-                    "extended": {
-                      "$ref": "#/components/schemas/Extended"
-                    }
-                  }
+                  "properties": {}
                 }
               }
             }
@@ -666,7 +640,7 @@
           "Authors"
         ],
         "summary": "Get an author",
-        "description": "Name (in `language` where that catalogue has it), dates, other names, bio, authority ids, photo and all work ids, most read first. Alias numbers join one author. `extended` adds facts from the Shelf lab export when the author has any.",
+        "description": "Name (in `language` where that catalogue has it), dates, other names, bio, authority ids, photo and all work ids, most read first. Alias numbers join one author. Facts from Shelf's own research fill gaps: pseudonyms join `names` marked `(pseudonym)`, a bio in the requested language, `bios` in other languages, and `birth_date`, `birthplace`, `death_date`, `deathplace`, `nationality`, `occupations`, `education`, `influences`, `movements`, `awards` and `links` when known.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -700,26 +674,11 @@
                   "works": [
                     10,
                     11
-                  ],
-                  "extended": {
-                    "birthplace": [
-                      {
-                        "value": "Yate",
-                        "confirmed": true,
-                        "sources": [
-                          "https://en.wikipedia.org/wiki/J._K._Rowling"
-                        ]
-                      }
-                    ]
-                  }
+                  ]
                 },
                 "schema": {
                   "type": "object",
-                  "properties": {
-                    "extended": {
-                      "$ref": "#/components/schemas/Extended"
-                    }
-                  }
+                  "properties": {}
                 }
               }
             }
@@ -1564,16 +1523,6 @@
               "type": "string",
               "format": "uri"
             }
-          }
-        }
-      },
-      "Extended": {
-        "type": "object",
-        "description": "Facts from the Shelf lab export, grouped by field (works: `summary`, `series`, `first_published`, `original_title`, `original_language`, `form`, `audience`, `page_count`, `word_count`, `narration`, `pace`, `tag`, `theme`, `tone`, `content_note`, `main_character`, `setting_place`, `setting_period`, `award`, `adaptation`, `related_work`, `comparable_work`, `title_translation`, `translator`, `illustrator`, `author`; authors: `bio`, `born`, `died`, `birthplace`, `deathplace`, `nationality`, `occupation`, `education`, `influence`, `movement`, `writing_language`, `pseudonym`, `legal_name`, `award`, `missing_work`). Left out without facts.",
-        "additionalProperties": {
-          "type": "array",
-          "items": {
-            "$ref": "#/components/schemas/Fact"
           }
         }
       }

@@ -1,7 +1,7 @@
 use crate::library::language_name;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -11,7 +11,7 @@ const MAX_PER_FIELD: usize = 10;
 const MAX_SOURCES: usize = 5;
 const MAX_TEXT: usize = 5000;
 const MAX_SHORT: usize = 200;
-const MAX_SHOWN_SOURCES: usize = 12;
+const MAX_OCCUPATIONS: usize = 6;
 const CHECK: Duration = Duration::from_secs(60);
 
 pub const WORK_FIELDS: [(&str, &str); 26] = [
@@ -35,15 +35,15 @@ pub const WORK_FIELDS: [(&str, &str); 26] = [
     ("title_translation", "Translated titles"),
     ("translator", "Translators"),
     ("illustrator", "Illustrated by"),
-    ("author", "Credited to"),
     ("related_work", "Related books"),
     ("comparable_work", "Comparable books"),
     ("tag", ""),
     ("theme", ""),
     ("tone", ""),
+    ("link", ""),
 ];
 
-pub const AUTHOR_FIELDS: [(&str, &str); 15] = [
+pub const AUTHOR_FIELDS: [(&str, &str); 16] = [
     ("bio", ""),
     ("born", "Born"),
     ("birthplace", "Birthplace"),
@@ -59,6 +59,7 @@ pub const AUTHOR_FIELDS: [(&str, &str); 15] = [
     ("legal_name", "Legal name"),
     ("award", "Awards"),
     ("missing_work", ""),
+    ("link", ""),
 ];
 
 const CHIP_FIELDS: [&str; 3] = ["tag", "theme", "tone"];
@@ -113,18 +114,11 @@ pub struct Detail {
     pub items: Vec<Item>,
 }
 
-pub struct Source {
-    pub host: String,
-    pub url: String,
-}
-
 #[derive(Default)]
 pub struct View {
-    pub heading: &'static str,
     pub details: Vec<Detail>,
     pub chips: Vec<String>,
     pub missing: Vec<String>,
-    pub sources: Vec<Source>,
 }
 
 pub fn host(url: &str) -> Option<&str> {
@@ -210,14 +204,6 @@ impl Lab {
     }
 }
 
-pub fn grouped(facts: &[Fact]) -> Option<BTreeMap<&'static str, Vec<&Fact>>> {
-    let mut groups: BTreeMap<&'static str, Vec<&Fact>> = BTreeMap::new();
-    for fact in facts {
-        groups.entry(fact.field).or_default().push(fact);
-    }
-    (!groups.is_empty()).then_some(groups)
-}
-
 pub fn first<'a>(facts: &'a [Fact], field: &str) -> Option<&'a Fact> {
     facts.iter().find(|fact| fact.field == field)
 }
@@ -239,6 +225,13 @@ pub fn language(code: &str) -> String {
         "Other" => code.to_string(),
         name => name.to_string(),
     }
+}
+
+pub fn slugged(text: &str) -> String {
+    let lower = text.to_lowercase();
+    let words =
+        lower.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty());
+    words.collect::<Vec<_>>().join("-")
 }
 
 pub fn humanize(slug: &str) -> String {
@@ -276,12 +269,11 @@ pub fn describe(fact: &Fact) -> String {
 }
 
 pub fn view(
-    heading: &'static str,
     facts: &[&Fact],
     fields: &[(&'static str, &'static str)],
     link: impl Fn(&Fact) -> String,
 ) -> View {
-    let mut view = View { heading, ..View::default() };
+    let mut view = View::default();
     for &(field, label) in fields {
         let matching = facts.iter().filter(|fact| fact.field == field);
         let items: Vec<Item> = matching
@@ -300,14 +292,62 @@ pub fn view(
             _ => {}
         }
     }
-    for url in facts.iter().flat_map(|fact| &fact.sources) {
-        let known = view.sources.iter().any(|source| source.url == *url);
-        let Some(host) = host(url).filter(|_| !known) else { continue };
-        if view.sources.len() < MAX_SHOWN_SOURCES {
-            view.sources.push(Source { host: host.to_string(), url: url.clone() });
+    view
+}
+
+pub fn links(facts: &[Fact]) -> Vec<(String, String)> {
+    let found = all(facts, "link").filter(|fact| host(&fact.value).is_some());
+    found.map(|fact| (fact.detail.clone(), fact.value.clone())).collect()
+}
+
+fn occupation(text: &str) -> String {
+    let words = text.to_lowercase().replace(['-', '_'], " ");
+    let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+    match words.as_str() {
+        "story writer" | "short story writer" | "short storywriter" => {
+            "short story writer".into()
+        }
+        _ => words,
+    }
+}
+
+pub fn occupations(values: &[String]) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for value in values.iter().flat_map(|value| value.split(['/', ',', ';'])) {
+        let name = occupation(value);
+        if !name.is_empty() && !found.contains(&name) {
+            found.push(name);
         }
     }
-    view
+    found.truncate(MAX_OCCUPATIONS);
+    found
+}
+
+fn name_key(name: &str) -> String {
+    let lower = name.to_lowercase();
+    let mut words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    words.sort_unstable();
+    words.join(" ")
+}
+
+pub fn aliases(name: &str, names: &[String], pseudonyms: &[String]) -> Vec<String> {
+    let mut seen = vec![name_key(name)];
+    let mut found = Vec::new();
+    let marked = pseudonyms.iter().map(|alias| (alias, " (pseudonym)"));
+    for (alias, mark) in names.iter().map(|alias| (alias, "")).chain(marked) {
+        let junk =
+            alias.contains(['/', '\\', '@']) || alias.chars().any(|c| c.is_ascii_digit());
+        let key = name_key(alias);
+        if junk || key.is_empty() || seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        found.push(format!("{alias}{mark}"));
+    }
+    found
 }
 
 pub fn path(data: &Path) -> Option<PathBuf> {
