@@ -6,7 +6,7 @@ use std::io::BufRead;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-const MAX_FACTS: usize = 200;
+const MAX_FACTS: usize = 500;
 const MAX_PER_FIELD: usize = 10;
 const MAX_SOURCES: usize = 5;
 const MAX_TEXT: usize = 5000;
@@ -339,8 +339,10 @@ pub fn aliases(name: &str, names: &[String], pseudonyms: &[String]) -> Vec<Strin
     let mut found = Vec::new();
     let marked = pseudonyms.iter().map(|alias| (alias, " (pseudonym)"));
     for (alias, mark) in names.iter().map(|alias| (alias, "")).chain(marked) {
-        let junk =
-            alias.contains(['/', '\\', '@']) || alias.chars().any(|c| c.is_ascii_digit());
+        let squeezed = alias.contains(',') && !alias.contains(", ");
+        let junk = squeezed
+            || alias.contains(['/', '\\', '@'])
+            || alias.chars().any(|c| c.is_ascii_digit());
         let key = name_key(alias);
         if junk || key.is_empty() || seen.contains(&key) {
             continue;

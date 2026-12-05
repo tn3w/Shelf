@@ -29,7 +29,7 @@ optional: without them works stand alone and pages drop extras.
 Research export: `SHELF_LAB` (JSON lines, one fact per line: `kind`, `id`, `field`, `value`,
 `detail`, `year`, `language`, `confirmed`, `sources`), read at start and again when its
 modification time changes (checked every minute). Junk lines, unknown fields and non-http(s)
-sources are skipped; at most 10 facts per field and 200 per work or author. Missing file:
+sources are skipped; at most 10 facts per field and 500 per work or author. Missing file:
 pages and API show the catalogue only. Facts merge into the existing sections, never as a
 block of their own: tags join the tag list, key details (series, first publication,
 original language, setting, characters, awards) show under the description, translators,

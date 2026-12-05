@@ -1325,8 +1325,13 @@ async fn author_header_merges_lab_facts_and_cleans_names() {
 
 #[test]
 fn aliases_and_occupations_are_deduplicated() {
-    let names = ["Poe, Edgar Allan", "Poe Edgar Allan", "Edgar Allan Poe/Alihassanifard"]
-        .map(String::from);
+    let names = [
+        "Poe, Edgar Allan",
+        "Poe Edgar Allan",
+        "Edgar Allan Poe/Alihassanifard",
+        "Poe,Edgar Allan ポー,エドガー・アラン",
+    ]
+    .map(String::from);
     let found =
         crate::lab::aliases("Edgar Allan Poe", &names, &["Edgar A. Perry".into()]);
     assert_eq!(found, ["Edgar A. Perry (pseudonym)"]);
