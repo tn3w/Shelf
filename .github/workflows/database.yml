@@ -352,8 +352,9 @@ jobs:
               python3 tooling/ncl.py /mnt/dumps/ncl.jsonl
               library="loc_zh=$(congress) --library ncl=/mnt/dumps/ncl.jsonl" ;;
             nl)
-              stream nbt.trig.gz "https://data.bibliotheken.nl/KB/Production/\
-download.trig.gz?graph=http%3A%2F%2Fdata.bibliotheken.nl%2Fnbt"
+              graph=http%3A%2F%2Fdata.bibliotheken.nl%2Fnbt
+              stream nbt.trig.gz \
+                "https://data.bibliotheken.nl/KB/Production/download.trig.gz?graph=$graph"
               library="nbt=/mnt/dumps/nbt.trig.gz" ;;
           esac
           echo "LIBRARY=${library:+--library $library}" >> "$GITHUB_ENV"
