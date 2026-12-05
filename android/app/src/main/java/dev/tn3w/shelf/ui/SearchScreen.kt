@@ -35,45 +35,84 @@ import kotlinx.coroutines.*
 
 private const val RESULT_LIMIT = 50
 private const val LIBRARY_LIMIT = 3
+private const val KEYWORD_LIMIT = 90
 
 data class Results(
     val completions: List<String>,
     val authors: List<Author>,
     val books: List<Book>,
     val facets: List<Tag>,
-    val wish: List<Tag>,
+    val suggested: Wish,
+    val missingPack: Pair<String, String>? = null,
 )
 
-private fun Loaded.results(query: String, filter: SearchFilter, job: Job): Results {
+private fun Loaded.results(
+    query: String,
+    filter: SearchFilter,
+    keywords: Keywords,
+    job: Job,
+): Results {
+    if (query.isBlank()) return keywordResults(filter, keywords)
     val lookup = searcher.lookup(query, job)
-    val unfiltered = searcher.search(lookup, RESULT_LIMIT, job)
+    val unfiltered = searcher.search(lookup, RESULT_LIMIT, job).filter(keywords::matches)
     val books = if (filter.narrows) {
-        searcher.search(lookup, RESULT_LIMIT, job, filter)
+        searcher.search(lookup, RESULT_LIMIT, job, filter).filter(keywords::matches)
     } else {
         unfiltered.sorted(filter.sort)
     }
     val isbn = catalogue.bookOfIsbn(query)
-    val tags = facets(unfiltered.map { it.tags }) + listOfNotNull(filter.tag)
-    val refining = filter != SearchFilter()
+    val refining = filter != SearchFilter() || !keywords.isEmpty
+    val wish = wishOf(query, catalogue.tags)
+    val chosen = keywords.included + keywords.excluded
     return Results(
         if (refining) emptyList() else searcher.complete(lookup, unfiltered),
         if (refining) emptyList() else searcher.authors(lookup, job = job),
         listOfNotNull(isbn) + books.filter { it.work != isbn?.work },
-        tags.distinct().mapNotNull { catalogue.tags.getOrNull(it) },
-        if (refining) emptyList() else wishOf(query, catalogue.tags).tags,
+        facetTags(unfiltered, filter),
+        Wish(
+            wish.tags.filter { it.id !in chosen },
+            wish.excluded.filter { it.id !in chosen },
+        ),
     )
 }
+
+private fun Loaded.keywordResults(filter: SearchFilter, keywords: Keywords): Results {
+    val wished = recommender.wished(keywords.wish(catalogue.tags), KEYWORD_LIMIT)
+    val none = Wish(emptyList(), emptyList())
+    val books = wished.filtered(filter)
+    return Results(emptyList(), emptyList(), books, facetTags(wished, filter), none)
+}
+
+private fun Loaded.facetTags(books: List<Book>, filter: SearchFilter) =
+    (facets(books.map { it.tags }) + listOfNotNull(filter.tag))
+        .distinct()
+        .mapNotNull { catalogue.tags.getOrNull(it) }
 
 class SearchViewModel(app: ShelfApp) : ShelfViewModel(app) {
     val recent = library.recentSearches.asState()
     var results by mutableStateOf<Results?>(null)
     var searched: Any? = null
 
+    fun search(
+        loaded: Loaded,
+        query: String,
+        filter: SearchFilter,
+        keywords: Keywords,
+        job: Job,
+    ): Results {
+        val found = loaded.results(query, filter, keywords, job)
+        if (query.isNotBlank()) return found
+        val tags = keywords.wish(loaded.catalogue.tags).tags
+        return found.copy(missingPack = app.missingPack(loaded.catalogue.language, tags))
+    }
+
     fun remember(query: String) {
         if (query.isNotBlank()) detached { library.remember(query) }
     }
 
     fun clearSearches() = detached { library.clearSearches() }
+
+    fun download(language: String, pack: String) = app.download(language, pack)
 }
 
 @Composable
@@ -81,6 +120,7 @@ fun SearchScreen(navigator: Navigator) {
     val viewModel = shelfViewModel(create = ::SearchViewModel)
     val loaded by viewModel.loaded.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    var keywords by rememberSaveable { mutableStateOf(Keywords()) }
     var tag by rememberSaveable { mutableStateOf<Int?>(null) }
     var era by rememberSaveable { mutableStateOf<Int?>(null) }
     var sort by rememberSaveable { mutableStateOf(ResultSort.Relevance) }
@@ -93,16 +133,16 @@ fun SearchScreen(navigator: Navigator) {
     var addingOwn by rememberSaveable { mutableStateOf(false) }
     val selection = rememberSelection()
 
-    LaunchedEffect(query, loaded, filter) {
+    LaunchedEffect(query, loaded, filter, keywords) {
         val current = loaded ?: return@LaunchedEffect
-        val key = Triple(query, filter, current)
+        val key = listOf(query, filter, keywords, current)
         if (viewModel.searched == key) return@LaunchedEffect
-        viewModel.results = if (query.isBlank()) {
+        viewModel.results = if (query.isBlank() && keywords.isEmpty) {
             null
         } else {
             delay(150)
             withContext(Dispatchers.Default) {
-                current.results(query, filter, coroutineContext.job)
+                viewModel.search(current, query, filter, keywords, coroutineContext.job)
             }
         }
         viewModel.searched = key
@@ -117,13 +157,23 @@ fun SearchScreen(navigator: Navigator) {
         onlyReadable = false
     }
 
+    fun pick(chosen: Keywords) {
+        saveQuery()
+        keywords = chosen
+        query = ""
+    }
+
     val owned = saved.orEmpty()
         .filtered(query, readable = readableOnly)
         .take(LIBRARY_LIMIT)
-        .takeIf { query.isNotBlank() }
+        .takeIf { query.isNotBlank() && keywords.isEmpty }
         .orEmpty()
 
     val onScan = scan(navigator)
+    val openBook = { opened: Book, origin: String ->
+        saveQuery()
+        navigator.book(opened, origin)
+    }
 
     Column(Modifier.padding(top = statusBarHeight()).imePadding()) {
         SelectableTitle(stringResource(R.string.search), selection, navigator)
@@ -134,7 +184,10 @@ fun SearchScreen(navigator: Navigator) {
             onSubmit = { saveQuery() },
             onScan = onScan,
         )
+        val tags = loaded?.catalogue?.tags.orEmpty()
+        KeywordRow(keywords, tags, { keywords = it })
         val current = viewModel.results
+        current?.let { SuggestedKeywords(it.suggested, keywords, ::pick) }
         if (current != null) {
             ResultFilters(
                 facets = current.facets,
@@ -146,14 +199,27 @@ fun SearchScreen(navigator: Navigator) {
                 onReadable = { onlyReadable = it },
             )
         }
+        if (query.isBlank() && !keywords.isEmpty) {
+            val books = current?.books
+                ?.filter { readableOnly == null || it.work in readableOnly }
+            val downloads by viewModel.downloads.collectAsStateWithLifecycle()
+            val offline = loadedSettings()?.isOffline(LocalContext.current) ?: true
+            return@Column BookGrid(books, "keywords", openBook, selection, footer = {
+                if (books?.isEmpty() == true && current?.missingPack == null) {
+                    val filtered = filter.narrows || onlyReadable
+                    fullWidth { NoResults(filtered, ::clearFilters) }
+                }
+                val missing = current?.missingPack.takeUnless { offline }
+                missingPackFooter(missing, downloads, viewModel::download)
+            })
+        }
         LazyColumn(contentPadding = PaddingValues(bottom = bottomSpace())) {
             if (current == null) {
                 onScan?.let { scanRow(it) }
                 recentSearches(recent.orEmpty(), { query = it }, viewModel::clearSearches)
                 return@LazyColumn
             }
-            val nothing = current.authors.isEmpty() && current.books.isEmpty() &&
-                current.wish.isEmpty()
+            val nothing = current.authors.isEmpty() && current.books.isEmpty()
             val ownedWorks = owned.map { it.work }.toSet()
             val found = current.books.filter { book ->
                 book.work !in ownedWorks &&
@@ -161,19 +227,6 @@ fun SearchScreen(navigator: Navigator) {
             }
             if (found.isEmpty() && owned.isEmpty() && (nothing || onlyReadable)) {
                 item { NoResults(filter.narrows || onlyReadable, ::clearFilters) }
-            }
-            if (current.wish.isNotEmpty()) {
-                item(key = "wish") {
-                    val tags = current.wish.joinToString(" · ") { it.label }
-                    IconSuggestionRow(
-                        Icons.Rounded.AutoAwesome,
-                        stringResource(R.string.wish_suggestion, tags),
-                        Modifier.animateItem(),
-                    ) {
-                        saveQuery()
-                        navigator.wish(query.trim())
-                    }
-                }
             }
             val typed = query.trim().lowercase()
             val completions = current.completions.filter { it != typed }
@@ -192,10 +245,6 @@ fun SearchScreen(navigator: Navigator) {
                     },
                 ) { AuthorAvatar(author, 36.dp) }
             }
-            val openBook = { opened: Book, origin: String ->
-                saveQuery()
-                navigator.book(opened, origin)
-            }
             val ownedBooks = owned.map { it.toBook() }
             books(R.string.in_library, ownedBooks, "owned", selection, openBook)
             val catalogue = R.string.catalogue.takeIf { owned.isNotEmpty() }
@@ -210,6 +259,50 @@ fun SearchScreen(navigator: Navigator) {
         }
     }
     if (addingOwn) OwnBookSheet(query, navigator) { addingOwn = false }
+}
+
+@Composable
+private fun KeywordRow(
+    keywords: Keywords,
+    tags: List<Tag>,
+    onChange: (Keywords) -> Unit,
+) {
+    if (keywords.isEmpty) return
+    FilterRow {
+        (keywords.included + keywords.excluded).forEach { id ->
+            val label = tags.getOrNull(id)?.label ?: return@forEach
+            val excluded = id in keywords.excluded
+            Tag(
+                label,
+                selected = true,
+                icon = Icons.Rounded.Block.takeIf { excluded },
+                trailing = Icons.Rounded.Close,
+                onLongClick = { onChange(keywords.flip(id)) },
+            ) { onChange(keywords.remove(id)) }
+        }
+    }
+}
+
+@Composable
+private fun SuggestedKeywords(
+    suggested: Wish,
+    keywords: Keywords,
+    onPick: (Keywords) -> Unit,
+) {
+    if (suggested.tags.isEmpty() && suggested.excluded.isEmpty()) return
+    FilterRow {
+        Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp), Look.colors.faint)
+        suggested.tags.forEach { tag ->
+            Tag(tag.label, onLongClick = { onPick(keywords.exclude(tag.id)) }) {
+                onPick(keywords.include(tag.id))
+            }
+        }
+        suggested.excluded.forEach { tag ->
+            Tag(tag.label, icon = Icons.Rounded.Block) {
+                onPick(keywords.exclude(tag.id))
+            }
+        }
+    }
 }
 
 private fun LazyListScope.books(

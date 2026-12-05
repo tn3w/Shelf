@@ -90,7 +90,6 @@ private const val REPEAT_BOOST = 0.5
 private const val SPARSE_TAGS = 2
 private const val ENRICH_WEIGHT = 0.4
 private const val ENRICH_WORKS = 6
-private const val WISH_MINIMUM = 12
 private const val DISLIKED_STARS = 2
 private const val DISLIKE_WEIGHT = 0.4
 private const val DISLIKED_AUTHOR = 0.6
@@ -186,8 +185,6 @@ sealed interface RecommendSeed {
 class Recommendation(val book: Book, val score: Double, val signals: Map<String, Double>)
 
 data class AuthorGroup(val series: String?, val books: List<Book>)
-
-data class Wished(val used: List<Tag>, val books: List<Book>)
 
 enum class RowKind {
     Series,
@@ -1179,19 +1176,11 @@ class Recommender(
             .toIntArray()
     }
 
-    fun wished(wish: Wish, limit: Int = 90): Wished {
-        if (wish.tags.isEmpty()) return Wished(emptyList(), emptyList())
-        val (readers, wanted) = wish.tags.partition { it.slug in AUDIENCE_TAGS }
-        var kept = wanted.sortedBy { catalogue.tagCount(it.id) }
-        fun works() = withoutTags(sharedWorks(readers + kept), wish.excluded)
-        var works = works()
-        while (works.size < WISH_MINIMUM && kept.size > 1) {
-            kept = kept.dropLast(1)
-            works = works()
-        }
+    fun wished(wish: Wish, limit: Int = 90): List<Book> {
+        if (wish.tags.isEmpty()) return emptyList()
+        val works = withoutTags(sharedWorks(wish.tags), wish.excluded)
         val picker = Picker()
-        val books = catalogue.topWorks(works, limit * 6).mapNotNull(picker::accept)
-        return Wished(readers + kept, books.take(limit))
+        return catalogue.topWorks(works, limit * 6).mapNotNull(picker::accept).take(limit)
     }
 
     private fun distinct(

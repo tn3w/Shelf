@@ -85,12 +85,11 @@ class WishTest {
 
         val wished = Recommender(catalogue).wished(Wish(tags, emptyList()))
 
-        assertEquals(listOf(30), wished.books.map { it.work })
-        assertEquals(tags.map { it.slug }.toSet(), wished.used.map { it.slug }.toSet())
+        assertEquals(listOf(30), wished.map { it.work })
     }
 
     @Test
-    fun broadestTagIsLetGoWhenTooFewBooksMatch() {
+    fun everyKeywordStaysAppliedWhenFewBooksMatch() {
         val fantasy = (1..20).map {
             Fixture(it, "Saga $it", "Writer $it", listOf("fantasy", "fiction"))
         }
@@ -99,8 +98,7 @@ class WishTest {
 
         val wished = Recommender(catalogue).wished(Wish(tags, emptyList()))
 
-        assertEquals(listOf("space"), wished.used.map { it.slug })
-        assertEquals(listOf(40), wished.books.map { it.work })
+        assertTrue(wished.isEmpty())
     }
 
     @Test
@@ -115,7 +113,7 @@ class WishTest {
 
         val wished = Recommender(catalogue).wished(Wish(tag("dragons"), tag("magic")))
 
-        assertTrue(wished.books.isNotEmpty())
-        assertTrue(wished.books.none { it.work == 30 })
+        assertTrue(wished.isNotEmpty())
+        assertTrue(wished.none { it.work == 30 })
     }
 }

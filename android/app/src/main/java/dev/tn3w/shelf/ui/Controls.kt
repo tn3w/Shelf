@@ -183,9 +183,20 @@ fun Tag(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     icon: ImageVector? = null,
+    trailing: ImageVector? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val colors = Look.colors
+    val clicks = if (onLongClick == null) {
+        Modifier.selectable(selected, role = Role.Button, onClick = onClick)
+    } else {
+        Modifier.combinedClickable(
+            role = Role.Button,
+            onLongClick = onLongClick,
+            onClick = onClick,
+        )
+    }
     val fill = if (selected) colors.ink else Color.Transparent
     val content = if (selected) colors.paper else colors.soft
     Row(
@@ -193,13 +204,14 @@ fun Tag(
             .clip(CircleShape)
             .background(fill)
             .border(1.dp, if (selected) fill else colors.line, CircleShape)
-            .selectable(selected, role = Role.Button, onClick = onClick)
+            .then(clicks)
             .padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon?.let { Icon(it, null, Modifier.size(16.dp), content) }
         Text(text, color = content, style = Look.type.label, maxLines = 1)
+        trailing?.let { Icon(it, null, Modifier.size(16.dp), content) }
     }
 }
 

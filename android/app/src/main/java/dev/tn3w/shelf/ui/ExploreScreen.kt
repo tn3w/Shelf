@@ -39,7 +39,6 @@ import kotlinx.coroutines.flow.*
 import kotlin.math.abs
 
 private const val SIMILAR_LIMIT = 40
-private const val WISH_LIMIT = 90
 private const val FAN_POOL = 24
 private const val HERO_FAN = 5
 private const val CARD_FAN = 3
@@ -130,10 +129,7 @@ class ExploreViewModel(app: ShelfApp) : ShelfViewModel(app) {
     val missing = catalogueState { catalogue.workCount == 0 }
 }
 
-private fun ShelfApp.missingPack(
-    language: String,
-    tags: List<Tag>,
-): Pair<String, String>? {
+fun ShelfApp.missingPack(language: String, tags: List<Tag>): Pair<String, String>? {
     val available = packs.packs(language)
         .filter { it.state == PackState.Available }
         .map { it.pack }
@@ -175,29 +171,6 @@ class TagViewModel(app: ShelfApp, id: Int) : ShelfViewModel(app) {
     fun filterBy(chosen: Int?) = _era.update { chosen }
 
     fun narrowTo(chosen: Int?) = _part.update { chosen }
-
-    fun download(language: String, pack: String) = app.download(language, pack)
-}
-
-class WishViewModel(app: ShelfApp, query: String) : ShelfViewModel(app) {
-    private val _skipped = MutableStateFlow(emptySet<Int>())
-    val skipped = _skipped.asStateFlow()
-    val wish = catalogueState { wishOf(query, catalogue.tags) }
-    val wished = combine(loaded.filterNotNull(), skipped) { current, off ->
-        val wish = wishOf(query, current.catalogue.tags)
-        val kept = Wish(
-            wish.tags.filter { it.id !in off },
-            wish.excluded.filter { it.id !in off },
-        )
-        current.recommender.wished(kept, WISH_LIMIT)
-    }.asState()
-
-    val missingPack = catalogueState {
-        app.missingPack(catalogue.language, wishOf(query, catalogue.tags).tags)
-    }
-
-    fun toggle(tag: Tag) =
-        _skipped.update { if (tag.id in it) it - tag.id else it + tag.id }
 
     fun download(language: String, pack: String) = app.download(language, pack)
 }
@@ -380,54 +353,6 @@ private fun GenreRow(genres: List<Pair<Genre, CoverTone?>>, onOpen: (Int) -> Uni
     }
 }
 
-@Composable
-fun WishScreen(query: String, navigator: Navigator) {
-    val viewModel = shelfViewModel { WishViewModel(it, query) }
-    val wish by viewModel.wish.collectAsStateWithLifecycle()
-    val skipped by viewModel.skipped.collectAsStateWithLifecycle()
-    val wished by viewModel.wished.collectAsStateWithLifecycle()
-    val missingPack by viewModel.missingPack.collectAsStateWithLifecycle()
-    val downloads by viewModel.downloads.collectAsStateWithLifecycle()
-    val offline = loadedSettings()?.isOffline(LocalContext.current) ?: true
-    val noResults = stringResource(R.string.no_results)
-    Column(Modifier.padding(top = statusBarHeight())) {
-        BackBar(navigator::back)
-        Text(
-            query,
-            Modifier.padding(horizontal = ScreenPadding).padding(bottom = 14.dp),
-            style = Look.type.title,
-        )
-        wish?.let { WishChips(it, wished?.used.orEmpty(), skipped, viewModel::toggle) }
-        BookGrid(wished?.books, "wish", navigator::book, footer = {
-            if (wished?.books?.isEmpty() == true && missingPack == null) {
-                fullWidth { EmptyState(Icons.Rounded.SearchOff, noResults) }
-            }
-            val missing = missingPack.takeUnless { offline }
-            missingPackFooter(missing, downloads, viewModel::download)
-        })
-    }
-}
-
-@Composable
-private fun WishChips(
-    wish: Wish,
-    used: List<Tag>,
-    skipped: Set<Int>,
-    onToggle: (Tag) -> Unit,
-) {
-    if (wish.tags.isEmpty()) return
-    FilterRow {
-        wish.tags.forEach { tag ->
-            Tag(tag.label, selected = used.any { it.id == tag.id }) { onToggle(tag) }
-        }
-        wish.excluded.forEach { tag ->
-            val active = tag.id !in skipped
-            val block = Icons.Rounded.Block
-            Tag(tag.label, selected = active, icon = block) { onToggle(tag) }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TagChips(tags: List<Tag>, navigator: Navigator) {
@@ -480,7 +405,7 @@ fun TagScreen(id: Int, navigator: Navigator) {
     }
 }
 
-private fun LazyGridScope.missingPackFooter(
+fun LazyGridScope.missingPackFooter(
     missing: Pair<String, String>?,
     downloads: Map<String, Download>,
     onDownload: (String, String) -> Unit,

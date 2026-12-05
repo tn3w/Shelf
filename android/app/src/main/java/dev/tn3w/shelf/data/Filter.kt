@@ -2,6 +2,7 @@ package dev.tn3w.shelf.data
 
 import androidx.annotation.StringRes
 import dev.tn3w.shelf.R
+import java.io.Serializable
 
 private const val FACET_LIMIT = 5
 
@@ -35,6 +36,33 @@ data class SearchFilter(
     val narrows
         get() = tag != null || era != null
 }
+
+data class Keywords(
+    val included: List<Int> = emptyList(),
+    val excluded: List<Int> = emptyList(),
+) : Serializable {
+    val isEmpty
+        get() = included.isEmpty() && excluded.isEmpty()
+
+    fun include(tag: Int) = Keywords(included - tag + tag, excluded - tag)
+
+    fun exclude(tag: Int) = Keywords(included - tag, excluded - tag + tag)
+
+    fun remove(tag: Int) = Keywords(included - tag, excluded - tag)
+
+    fun flip(tag: Int) = if (tag in excluded) include(tag) else exclude(tag)
+
+    fun matches(book: Book) =
+        included.all { it in book.tags } && excluded.none { it in book.tags }
+
+    fun wish(tags: List<Tag>) =
+        Wish(included.mapNotNull(tags::getOrNull), excluded.mapNotNull(tags::getOrNull))
+}
+
+fun List<Book>.filtered(filter: SearchFilter) = filter { book ->
+    (filter.tag == null || filter.tag in book.tags) &&
+        (filter.era == null || book.year in filter.era)
+}.sorted(filter.sort)
 
 fun sortableTitle(title: String) = withoutArticle(tokenize(title).joinToString(" "))
 
