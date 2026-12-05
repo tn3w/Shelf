@@ -57,7 +57,7 @@ fn usage() -> ! {
          [--base-url <url>] [--languages en,de,...] [--dump <dir>] \
          [--wikidata <dir>] [--gutenberg <rdf file>] \
          [--library dnb|erb|libris|bnp|nkp|nlk|fennica|bnf|bnb|bne|cinii|lnb_lv|bn_pt\
-         |lnb_ru|loc_ru|loc_it|loc_pt|loc_hi|loc_zh|ncl\
+         |lnb_ru|loc_ru|loc_it|loc_pt|loc_hi|loc_zh|ncl|nbt\
 =<file>[,<file>]]"
     );
     std::process::exit(2)

@@ -213,6 +213,8 @@ of Informatics (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0
 <a href="https://www.loc.gov/cds/products/MDSConnect-books_all.html">Library of Congress</a>
 (public domain) ·
 <a href="https://data.gov.tw/dataset/6730">NCL</a> Taiwan
-(<a href="https://data.gov.tw/license">Open Government Data License 1.0</a>).
+(<a href="https://data.gov.tw/license">Open Government Data License 1.0</a>) ·
+<a href="https://data.bibliotheken.nl/id/dataset/nbt">KB</a> Netherlands
+(<a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a>).
 Voice models list their own open licence and source in the app.
 </sub>

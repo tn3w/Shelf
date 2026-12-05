@@ -94,16 +94,18 @@ const STATEMENT_CUES: [(&str, &[&str]); 4] = [
             r"(?:svensk )?översättning(?: från {L})?:?",
             r"översatt(?: från {L})? av",
             r"suomentanut|suomentaneet|suomennos:?",
+            r"(?:vert\.|vertaald|vertaling)(?: uit het {L})?(?: door|:)",
         ],
     ),
     (
         "illustrator",
         &[
-            r"ill\.(?: von|:)?",
+            r"ill\.(?: von| door| van|:)?",
             r"illustr(?:iert|ationen|ated|ations|erad|ationer)(?: von| by| av|:)?",
             r"mit (?:farbigen |vielen |zahlreichen )?(?:bildern|zeichnungen) von",
             r"zeichnungen von|bilder von",
             r"bilder(?: av|:)|(?:pictures|drawings) by|kuvittanut|kuvitus:?",
+            r"(?:illustraties|tekeningen)(?: door| van|:)",
         ],
     ),
     (
@@ -111,11 +113,12 @@ const STATEMENT_CUES: [(&str, &[&str]); 4] = [
         &[
             r"herausgegeben von|hrsg\. von|edited by",
             r"redigerad av|toimittanut|toimittaneet",
+            r"samengesteld door|onder redactie van|bewerkt door",
         ],
     ),
     (
         "narrator",
-        &[r"gelesen von|(?:read|narrated) by|uppläsare:?|lukija:?"],
+        &[r"gelesen von|(?:read|narrated) by|uppläsare:?|lukija:?|voorgelezen door"],
     ),
 ];
 const SUFFIX_CUES: [(&str, &str); 6] = [
@@ -126,7 +129,7 @@ const SUFFIX_CUES: [(&str, &str); 6] = [
     ("editor", "엮음"),
     ("editor", "편"),
 ];
-const NAME_JOINS: [&str; 6] = [" und ", " u. ", " and ", " och ", " ja ", " & "];
+const NAME_JOINS: [&str; 7] = [" und ", " u. ", " and ", " och ", " ja ", " en ", " & "];
 const MAX_NAME_WORDS: usize = 4;
 
 static CUES: LazyLock<Vec<(&str, Regex)>> = LazyLock::new(|| {

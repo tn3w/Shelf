@@ -28,7 +28,7 @@ const ARTICLES: [&str; 21] = [
     "l", "un", "une", "el", "los", "las", "lo",
 ];
 const APOSTROPHES: [char; 5] = ['\'', '’', '‘', '`', 'ʼ'];
-const NAME_CUTS: [&str; 5] = [" und ", " & ", ", ", "/", " ("];
+const NAME_CUTS: [&str; 6] = [" und ", " en ", " & ", ", ", "/", " ("];
 const ROLES: [&str; 8] = [
     "autor",
     "autorin",
@@ -55,7 +55,7 @@ const GENRE_TITLES: [&str; 4] = ["krimi", "western", "erzahlung", "thriller"];
 const VOLUME_WORDS: [&str; 6] = ["Band", "Bd.", "Folge", "Teil", "Heft", "Nr."];
 const TITLE_SEPARATORS: [&str; 6] = [". ", " - ", " – ", ": ", " oder ", "\u{1f}"];
 const HONORIFICS: [&str; 4] = ["sir", "dame", "dr", "prof"];
-const NAME_PREFIXES: [&str; 5] = ["von ", "by ", "par ", "Autorin ", "Autor "];
+const NAME_PREFIXES: [&str; 6] = ["von ", "by ", "par ", "door ", "Autorin ", "Autor "];
 pub const HARDCOVER: u8 = 1;
 pub const PAPERBACK: u8 = 2;
 pub const EBOOK: u8 = 4;
@@ -286,6 +286,7 @@ pub enum Source {
     LocHi,
     LocZh,
     Ncl,
+    Nbt,
 }
 
 pub const DNB_COVER: u8 = 1;
@@ -293,7 +294,7 @@ const DIGAR_COVER: u8 = 2;
 const ISBN_COVER: u8 = 3;
 const BOOKBITES_COVER: u8 = 4;
 
-const NAMES: [(&str, Source); 20] = [
+const NAMES: [(&str, Source); 21] = [
     ("dnb", Source::Dnb),
     ("erb", Source::Erb),
     ("libris", Source::Libris),
@@ -314,9 +315,10 @@ const NAMES: [(&str, Source); 20] = [
     ("loc_hi", Source::LocHi),
     ("loc_zh", Source::LocZh),
     ("ncl", Source::Ncl),
+    ("nbt", Source::Nbt),
 ];
 
-pub const ID_RANGES: [(Source, u32, u32); 20] = [
+pub const ID_RANGES: [(Source, u32, u32); 21] = [
     (Source::Dnb, 0, MAX_DNB_ID),
     (Source::Libris, 200_000_000, LOCAL_IDS),
     (Source::Bnp, 300_000_000, LOCAL_IDS),
@@ -337,6 +339,7 @@ pub const ID_RANGES: [(Source, u32, u32); 20] = [
     (Source::LocHi, 1_147_000_000, 480_000),
     (Source::LocZh, EXTENDED_IDS, 100_000_000),
     (Source::Ncl, EXTENDED_IDS + 100_000_000, 100_000_000),
+    (Source::Nbt, EXTENDED_IDS + 200_000_000, LOCAL_IDS),
 ];
 
 impl Source {
@@ -378,6 +381,7 @@ impl Source {
             Source::LocIt => "it",
             Source::LocHi => "hi",
             Source::LocZh | Source::Ncl => "zh",
+            Source::Nbt => "nl",
         };
         crate::language_index(code)
     }
@@ -392,7 +396,8 @@ impl Source {
             Source::LocRu | Source::LocIt | Source::LocPt | Source::LocHi => b"\x1d",
             Source::LocZh => b"\x1d",
             Source::Nlk => linked::NLK_SEPARATOR,
-            Source::Libris | Source::Bnb | Source::Cinii | Source::Ncl => b"\n",
+            Source::Libris | Source::Bnb | Source::Nbt => b"\n",
+            Source::Cinii | Source::Ncl => b"\n",
         }
     }
 
@@ -419,7 +424,7 @@ impl Source {
             Source::Nlk => linked::nlk_record(text()?),
             Source::Cinii => linked::cinii_record(text()?),
             Source::Ncl => linked::ncl_record(text()?),
-            Source::Libris | Source::Bnb => None,
+            Source::Libris | Source::Bnb | Source::Nbt => None,
         }
     }
 
@@ -1633,6 +1638,7 @@ fn load_source(source: Source, location: &str) -> Vec<Record> {
     let records = match source {
         Source::Libris => linked::libris_records(location),
         Source::Bnb => linked::bnb_records(location),
+        Source::Nbt => linked::nbt_records(location),
         Source::Bne => marc::bne_records(location),
         _ => {
             let mut records = Vec::new();
@@ -3782,6 +3788,34 @@ mod tests {
         assert_eq!(group_count(namesakes), 2);
         let same = vec![poems(1, "viaf:1"), poems(2, "viaf:1")];
         assert_eq!(group_count(same), 1);
+    }
+
+    #[test]
+    fn dutch_national_bibliography_links_by_isbn_and_original_title() {
+        let records = crate::linked::tests::nbt_fixture_records;
+        let novel = records()[1].isbns[0];
+        let mut by_isbn = Library::from_records(records());
+        by_isbn.match_editions(&Isbns::from_rows(vec![(42, 0, novel)]));
+        assert_eq!(by_isbn.claim(42, &["A farewell to arms"], None).len(), 1);
+        let mut by_title = Library::from_records(records());
+        by_title.match_editions(&Isbns::default());
+        let hemingway = Writer {
+            id: 7,
+            name: "Ernest Hemingway",
+            birth: 1899,
+        };
+        let claimed = by_title.claim(43, &["A farewell to arms"], Some(hemingway));
+        assert_eq!(claimed.len(), 1);
+        let other = Writer {
+            id: 8,
+            name: "Ernest Bramah",
+            birth: 1868,
+        };
+        assert!(
+            by_title
+                .claim(43, &["A farewell to arms"], Some(other))
+                .is_empty()
+        );
     }
 
     #[test]

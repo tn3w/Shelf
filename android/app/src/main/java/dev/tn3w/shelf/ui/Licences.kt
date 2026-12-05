@@ -118,6 +118,13 @@ private val SOURCES = listOf(
         "https://data.gov.tw/dataset/6730",
         setOf("zh"),
     ),
+    CatalogueSource(
+        "KB, National Library of the Netherlands (NBT)",
+        R.string.provides_editions,
+        "ODC-By 1.0",
+        "https://data.bibliotheken.nl/id/dataset/nbt",
+        setOf("nl"),
+    ),
 )
 
 private fun nationalLibrary(name: String, url: String, vararg languages: String) =

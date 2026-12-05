@@ -171,7 +171,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te, hi, zh]
+        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te, hi, zh, nl]
     env:
       LANGUAGE: ${{ matrix.language }}
       RELEASE: ${{ needs.prepare.outputs.release }}
@@ -351,6 +351,10 @@ jobs:
             zh)
               python3 tooling/ncl.py /mnt/dumps/ncl.jsonl
               library="loc_zh=$(congress) --library ncl=/mnt/dumps/ncl.jsonl" ;;
+            nl)
+              stream nbt.trig.gz "https://data.bibliotheken.nl/KB/Production/\
+download.trig.gz?graph=http%3A%2F%2Fdata.bibliotheken.nl%2Fnbt"
+              library="nbt=/mnt/dumps/nbt.trig.gz" ;;
           esac
           echo "LIBRARY=${library:+--library $library}" >> "$GITHUB_ENV"
           wait
@@ -436,7 +440,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te, hi, zh]
+        language: [en, de, fr, es, et, sv, pl, cs, ko, fi, ja, lv, pt, ru, it, te, hi, zh, nl]
     env:
       LANGUAGE: ${{ matrix.language }}
     steps:

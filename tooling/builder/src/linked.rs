@@ -6,7 +6,7 @@ use crate::people;
 use crate::release;
 use crate::tags::{self, Classes};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader};
 
 pub const NLK_SEPARATOR: &[u8] = b"\n  }, {";
@@ -87,6 +87,41 @@ const BNB_SUBJECTS: [(&str, &str); 11] = [
     ("humorousstories", "fiction / humorous"),
     ("adventurestories", "fiction / action & adventure"),
     ("graphicnovels", "comics & graphic novels"),
+];
+const NBT_RECORD: &str = "http://data.bibliotheken.nl/id/nbt/p";
+const NBT_NODE: &str = "https://data.bibliotheken.nl/.well-known/genid/";
+const NBT_GENRES: [(&str, &str, bool); 31] = [
+    ("075629410", "fiction", false),
+    ("075610744", "fiction", true),
+    ("075629402", "fiction", false),
+    ("07562947X", "poetry", false),
+    ("075619415", "picture books", true),
+    ("075623285", "comics & graphic novels", false),
+    ("075624354", "drama", false),
+    ("075629496", "poetry", false),
+    ("075622629", "fairy tales", false),
+    ("075671875", "poetry", true),
+    ("177201606", "drama", false),
+    ("075611899", "poetry", true),
+    ("075629429", "poetry", false),
+    ("075635550", "humor", false),
+    ("075629399", "fiction", false),
+    ("075629461", "poetry", false),
+    ("075610825", "drama", true),
+    ("075616416", "fiction", false),
+    ("075621037", "fairy tales", false),
+    ("075665077", "fairy tales", false),
+    ("075605805", "fairy tales", false),
+    ("177201460", "drama", false),
+    ("075600765", "fiction", false),
+    ("075616076", "fairy tales", false),
+    ("075629372", "fiction", false),
+    ("075629437", "poetry", false),
+    ("353296341", "fiction", false),
+    ("177201576", "drama", false),
+    ("075629380", "fiction", false),
+    ("177201371", "drama", false),
+    ("177254076", "drama", false),
 ];
 pub const NCID_RANGES: [(&str, u32, u32); 8] = [
     ("BA", 0, 10_000_000),
@@ -840,6 +875,188 @@ pub fn bnb_records(location: &str) -> Vec<Record> {
         .collect()
 }
 
+#[derive(Default)]
+struct NbtDraft {
+    ppn: String,
+    title: String,
+    statement: String,
+    isbns: Vec<u32>,
+    dutch: bool,
+    book: bool,
+    series_record: bool,
+    series: String,
+    volume: u16,
+    year: u16,
+    author: String,
+    publication: String,
+    original: String,
+    genres: Vec<(&'static str, bool)>,
+}
+
+impl NbtDraft {
+    fn absorb(&mut self, predicate: &str, object: &str) {
+        let node = || uri(object).trim_start_matches(NBT_NODE).to_string();
+        match tail(predicate) {
+            "name" => self.title = literal(object),
+            "label" => {
+                let label = literal(object);
+                self.statement = label
+                    .split_once(" / ")
+                    .map_or(String::new(), |(_, by)| by.into());
+            }
+            "isbn" => self.isbns.extend(catalog::isbn_key(&literal(object))),
+            "inLanguage" => self.dutch |= literal(object) == "nl",
+            "type" => {
+                self.book |= object.ends_with("/Book>");
+                self.series_record |= object.ends_with("/BookSeries>");
+            }
+            "issued" => self.year = dumps::year_of(&literal(object)),
+            "isPartOf" => self.series = uri(object).trim_start_matches(NBT_RECORD).into(),
+            "issueNumber" => self.volume = first_number(&literal(object)).unwrap_or(0),
+            "author" if self.author.is_empty() => self.author = node(),
+            "publication" if self.publication.is_empty() => self.publication = node(),
+            "translationOfWork" if self.original.is_empty() => self.original = node(),
+            "genre" => {
+                let ppn = tail(uri(object)).trim_start_matches('p');
+                let genre = NBT_GENRES.iter().find(|(known, ..)| *known == ppn);
+                self.genres
+                    .extend(genre.map(|&(_, subject, kid)| (subject, kid)));
+            }
+            _ => {}
+        }
+    }
+
+    fn is_usable(&self) -> bool {
+        self.book && self.dutch && !self.isbns.is_empty() && !self.title.is_empty()
+    }
+
+    fn record(self, nodes: &HashMap<String, String>, series: &HashMap<String, String>) -> Record {
+        let node = |id: &str| nodes.get(id).map_or("", String::as_str);
+        let subjects = self.genres.iter().map(|&(subject, _)| subject).collect();
+        let traits = Traits {
+            kid: self.genres.iter().any(|&(_, kid)| kid),
+            teen: false,
+            fiction: self.genres.iter().any(|&(subject, _)| subject == "fiction"),
+        };
+        let (subjects, classes) = finished(subjects, &traits);
+        let name = match node(&self.author) {
+            "" => author_name(&self.statement),
+            name => normalized_name(name),
+        };
+        let contributors = people::statement_credits(&self.statement);
+        let volume = Some(self.volume).filter(|volume| (1..=MAX_VOLUME).contains(volume));
+        let check = self.ppn.len().saturating_sub(1);
+        let source = Source::Nbt;
+        Record {
+            source,
+            id: source.local_id(&self.ppn[..check]),
+            identifier: format!("ppn:{}", self.ppn),
+            language: source.language(),
+            isbns: self.isbns,
+            title: clean(main_title(&self.title)),
+            original: clean(main_title(node(&self.original))),
+            series: series
+                .get(&self.series)
+                .map_or(String::new(), |name| clean(name)),
+            volume: volume.unwrap_or(0),
+            author: source.author_id(&name),
+            name,
+            year: self.year,
+            publisher: nbt_publisher(node(&self.publication)),
+            translators: people::translators(&contributors),
+            contributors,
+            classes,
+            subjects,
+            joins_only: self.genres.is_empty(),
+            ..Record::default()
+        }
+    }
+}
+
+fn main_title(title: &str) -> &str {
+    let title = title.split(". - ").next().unwrap_or_default();
+    title.split(" : ").next().unwrap_or_default()
+}
+
+fn nbt_publisher(label: &str) -> String {
+    let first = label.split(" ; ").next().unwrap_or_default();
+    let Some((_, rest)) = first.split_once(" : ") else {
+        return String::new();
+    };
+    let dated = rest.rsplit_once(['.', ',']).filter(|(_, year)| {
+        let year = year.trim_start();
+        year.starts_with(|character: char| character.is_ascii_digit() || character == '[')
+    });
+    clean(dated.map_or(rest, |(name, _)| name))
+}
+
+#[derive(Default)]
+struct NbtScan {
+    drafts: Vec<NbtDraft>,
+    series: HashMap<String, String>,
+    wanted: HashSet<String>,
+    nodes: HashMap<String, String>,
+    draft: NbtDraft,
+}
+
+impl NbtScan {
+    fn line(&mut self, subject: &str, predicate: &str, object: &str) {
+        if let Some(ppn) = subject.strip_prefix(NBT_RECORD) {
+            if ppn != self.draft.ppn {
+                self.flush(ppn);
+            }
+            self.draft.absorb(predicate, object);
+            return;
+        }
+        let Some(node) = subject.strip_prefix(NBT_NODE) else {
+            return;
+        };
+        let named = matches!(tail(predicate), "name" | "label");
+        if named && self.wanted.contains(node) && !self.nodes.contains_key(node) {
+            self.nodes.insert(node.to_string(), literal(object));
+        }
+    }
+
+    fn flush(&mut self, next: &str) {
+        let fresh = NbtDraft {
+            ppn: next.to_string(),
+            ..NbtDraft::default()
+        };
+        let done = std::mem::replace(&mut self.draft, fresh);
+        if done.series_record && !done.title.is_empty() {
+            self.series.insert(done.ppn.clone(), done.title.clone());
+        }
+        if done.is_usable() {
+            let nodes = [&done.author, &done.publication, &done.original];
+            self.wanted
+                .extend(nodes.into_iter().filter(|id| !id.is_empty()).cloned());
+            self.drafts.push(done);
+        }
+    }
+}
+
+pub fn nbt_records(location: &str) -> Vec<Record> {
+    let mut reader = BufReader::new(dumps::open_location(location, b"\n"));
+    let mut scan = NbtScan::default();
+    let mut line = Vec::new();
+    while reader
+        .read_until(b'\n', &mut line)
+        .is_ok_and(|read| read > 0)
+    {
+        let parsed = std::str::from_utf8(&line).ok().and_then(triple);
+        if let Some((subject, predicate, object)) = parsed {
+            scan.line(subject, predicate, object);
+        }
+        line.clear();
+    }
+    scan.flush("");
+    let (nodes, series) = (&scan.nodes, &scan.series);
+    scan.drafts
+        .into_iter()
+        .map(|draft| draft.record(nodes, series))
+        .collect()
+}
+
 fn ncid_number(ncid: &str) -> Option<u32> {
     let (prefix, digits) = (ncid.get(..2)?, ncid.get(2..9)?);
     let number: u32 = digits.parse().ok()?;
@@ -1023,7 +1240,7 @@ pub fn ncl_record(line: &str) -> Option<Record> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     fn triples(resource: &str, lines: &[(&str, &str)]) -> String {
@@ -1224,5 +1441,99 @@ mod tests {
         );
         let unknown = CINII_NOVEL.replace("ncid/BD2121585X", "ncid/ZZ2121585X");
         assert!(cinii_record(&unknown).is_none());
+    }
+
+    pub fn nbt_fixture() -> String {
+        let book = |ppn: &str, lines: &[(&str, &str)]| -> String {
+            let subject = format!("<{NBT_RECORD}{ppn}>");
+            let line = |(predicate, object): &(&str, &str)| {
+                format!("{subject} <{predicate}> {object} .\n")
+            };
+            lines.iter().map(line).collect()
+        };
+        let schema = |name: &str| format!("http://schema.org/{name}");
+        let node = |id: &str| format!("<{NBT_NODE}{id}>");
+        let label = "http://www.w3.org/2000/01/rdf-schema#label";
+        let kind = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
+        let novel = book(
+            "03597530X",
+            &[
+                ("http://purl.org/dc/terms#issued", "\"1946\""),
+                (
+                    &schema("genre"),
+                    "<http://data.bibliotheken.nl/id/thes/p075629410>",
+                ),
+                (&schema("inLanguage"), "\"nl\""),
+                (&schema("isbn"), "\"90-414-1234-6\""),
+                (&schema("isPartOf"), &format!("<{NBT_RECORD}821576313>")),
+                (
+                    &schema("issueNumber"),
+                    "\"3\"^^<http://www.w3.org/2001/XMLSchema#integer>",
+                ),
+                (&schema("name"), "\"De laatste etappe : roman\""),
+                (&schema("publication"), &node("pub")),
+                (&schema("translationOfWork"), &node("original")),
+                (kind, "<http://schema.org/Book>"),
+                (
+                    label,
+                    "\"De laatste etappe / Ernest Hemingway ; vert. door Nico Rost\"",
+                ),
+            ],
+        );
+        let manual = book(
+            "035975113",
+            &[
+                (&schema("inLanguage"), "\"nl\""),
+                (&schema("isbn"), "\"907031133X\""),
+                (&schema("name"), "\"Handleiding voor de gebruiker\""),
+                (kind, "<http://schema.org/Book>"),
+            ],
+        );
+        let series = book(
+            "821576313",
+            &[
+                (&schema("name"), "\"Grote ABC\""),
+                (kind, "<http://schema.org/BookSeries>"),
+            ],
+        );
+        let nodes = format!(
+            "{} <{label}> \"A farewell to arms\" .\n\
+             {} <{label}> \"Antwerpen : De Magneet. 1946\" .\n",
+            node("original"),
+            node("pub"),
+        );
+        format!("<http://data.bibliotheken.nl/nbt> {{\n{manual}{novel}{series}{nodes}}}\n")
+    }
+
+    pub fn nbt_fixture_records() -> Vec<Record> {
+        let path = std::env::temp_dir().join(format!("nbt-{}.trig", std::process::id()));
+        std::fs::write(&path, nbt_fixture()).expect("fixture");
+        let records = nbt_records(path.to_str().expect("utf-8 path"));
+        std::fs::remove_file(&path).ok();
+        records
+    }
+
+    #[test]
+    fn nbt_novel_read_with_series_original_and_translator() {
+        let records = nbt_fixture_records();
+        assert_eq!(records.len(), 2);
+        let manual = &records[0];
+        assert!(manual.joins_only);
+        let novel = &records[1];
+        assert!(!novel.joins_only);
+        assert_eq!(novel.identifier, "ppn:03597530X");
+        assert_eq!(novel.title, "De laatste etappe");
+        assert_eq!(novel.name, "Ernest Hemingway");
+        assert_eq!(novel.translators, ["Nico Rost"]);
+        assert_eq!(novel.original, "A farewell to arms");
+        assert_eq!((novel.series.as_str(), novel.volume), ("Grote ABC", 3));
+        assert_eq!(novel.publisher, "De Magneet");
+        assert_eq!(novel.year, 1946);
+        assert_eq!(novel.subjects, ["fiction"]);
+        assert_eq!(novel.language, crate::language_index("nl"));
+        assert_eq!(
+            novel.isbns,
+            [catalog::isbn_key("9789041412348").expect("isbn")]
+        );
     }
 }

@@ -209,7 +209,7 @@ const MAX_STOP_WORD_BYTES: usize = 16;
 
 pub const SOURCE_LANGUAGES: [&str; 21] = [
     "en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv", "pt", "ru", "it", "te",
-    "hi", "zh", "lt", "nl", "da",
+    "hi", "zh", "nl", "lt", "da",
 ];
 
 const STOP_WORDS: [&str; SOURCE_LANGUAGES.len()] = [
@@ -246,9 +246,9 @@ const STOP_WORDS: [&str; SOURCE_LANGUAGES.len()] = [
     "",
     "",
     "",
-    "yra kaip jis jie buvo bus apie prie nuo iki savo labai kuris kuri",
     "het een van dat zijn niet wordt naar voor ook maar deze wij zij hun werd waren \
      heeft hebben geen door met bij uit over zich ik",
+    "yra kaip jis jie buvo bus apie prie nuo iki savo labai kuris kuri",
     "og af ikke til på ved når hendes havde bliver mod ikkje frå eit jeg hvad hvor",
 ];
 
@@ -385,7 +385,7 @@ const PRINT_ON_DEMAND: &[&str] = &[
 
 pub const TARGET_CODES: [&str; LANGUAGE_COUNT] = [
     "eng", "ger", "fre", "spa", "est", "swe", "pol", "cze", "kor", "fin", "jpn", "lav", "por",
-    "rus", "ita", "tel", "hin", "chi",
+    "rus", "ita", "tel", "hin", "chi", "dut",
 ];
 
 const LANGUAGE_CODES: [&str; 29] = [
@@ -417,7 +417,7 @@ const UDC_LANGUAGES: [(&str, &str); 20] = [
     ("821.113.5", "nor"),
 ];
 
-const ISBN_GROUPS: [(&str, usize); 46] = [
+const ISBN_GROUPS: [(&str, usize); 48] = [
     ("9780", 0),
     ("9781", 0),
     ("9798", 0),
@@ -464,6 +464,8 @@ const ISBN_GROUPS: [(&str, usize); 46] = [
     ("978626", 17),
     ("978962", 17),
     ("978988", 17),
+    ("97890", 18),
+    ("97894", 18),
 ];
 
 const ISBN_BASE: u64 = 978_000_000_000;

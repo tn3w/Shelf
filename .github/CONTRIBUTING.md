@@ -197,6 +197,7 @@ Packs include ISBNs of editions in their language; older apps ignore them.
 <tr><td><a href="https://dati.lnb.lv/en/dataset/retrospective_bibliography">LNB</a> retrospective bibliography (1525–, yearly)</td><td>Latvian and Russian editions, ISBNs, genres, original language</td><td>CC0</td></tr>
 <tr><td><a href="https://opendata.bnportugal.gov.pt/eng_index.htm">BNP</a> catalogue (UNIMARC MarcXchange)</td><td>Portuguese editions, series, ISBNs, UDC forms, audience</td><td>CC0</td></tr>
 <tr><td><a href="https://www.loc.gov/cds/products/MDSConnect-books_all.html">Library of Congress</a> Books All 2016</td><td>Portuguese, Russian and Italian editions, ISBNs, series, genres</td><td>public domain</td></tr>
+<tr><td><a href="https://data.bibliotheken.nl/id/dataset/nbt">KB NBT</a> Nederlandse Bibliografie Totaal</td><td>Dutch editions, series, volumes, ISBNs, genres, original titles, publishers, translators</td><td>ODC-By 1.0, KB</td></tr>
 <tr><td><a href="https://www.wikidata.org">Wikidata</a> via <a href="https://qlever.dev">QLever</a></td><td>work Q ids, labels, original language, main subjects and genres (themes), series names per language and volume numbers, OL ids, author GND/VIAF/ISNI (sidecars, author guard)</td><td>CC0</td></tr>
 <tr><td><a href="https://www.gutenberg.org/ebooks/offline_catalogs.html">Project Gutenberg</a> RDF</td><td><code>pg:</code> ids, summaries (sidecars)</td><td>public domain</td></tr>
 </table>
@@ -207,7 +208,13 @@ lv (`lnb_lv`) and ru (`lnb_ru`, same files, 008 `rus`), BNP → pt, Library of C
 pt, ru, it, hi, zh (`loc_pt`/`loc_ru`/`loc_it`/`loc_hi`/`loc_zh`, same 43 files filtered by
 008/35; `loc_zh` reads vernacular 880 fields and counts LC classes PL2250–3299 and PZ as
 literature), NCL Taiwan new-title notices → zh (`tooling/ncl.py`, monthly CSVs since 2024
-as JSONL; literature subjects or novel, comic and children's shelves). Russian,
+as JSONL; literature subjects or novel, comic and children's shelves), KB NBT → nl (`nbt`,
+TriG dump; schema.org books in `nl` with ISBN). NBT genres are forms, not subgenres:
+31 literary Brinkman genre ids (`NBT_GENRES`: novels, poems, plays, youth stories,
+picture books, comics, fairy tales, humour) add works, other Dutch records only join.
+Persons and genre labels live outside the NBT graph: authors come from inline person
+nodes, else the statement of responsibility (`vert. door` → translator); original titles
+from `translationOfWork`, series from `isPartOf` book series records. Russian,
 Italian and Brazilian books have no open national dump (RSL, NLR, SBN, FBN). CiNii has no genre: Japanese records (kana in title or publisher) with ISBN
 join; only titles or series naming a literary form (小説, 文庫, 童話, 詩集, …) add works.
 Join Open Library works by ISBN, else title or original title + author; per language, so
@@ -233,8 +240,9 @@ install the languages that use them.
 | LoC hi | 1,147 M | 0.48 M | LCCN hash |
 | LoC zh (extended) | 2³¹ | 100 M | LCCN hash |
 | NCL Taiwan (extended) | 2³¹ + 100 M | 100 M | ISBN hash |
+| KB NBT (extended) | 2³¹ + 200 M | 100 M | PPN without check character |
 
-Free: none below 2³¹ − 10⁹ (1,147 M); extended ranges have 300 M left below 10⁹. Hashed ids that collide are probed to the next free id in the
+Free: none below 2³¹ − 10⁹ (1,147 M); extended ranges have 200 M left below 10⁹. Hashed ids that collide are probed to the next free id in the
 range (sorted by record id, so stable).
 
 Join guards (`libraries.rs`, named constants):
@@ -409,7 +417,7 @@ target/release/builder <dumps> <out> [--previous <dir>] [--base-url <url>] \
   [--library cinii=<cinii.jsonl[.gz]>] [--library lnb_lv=<bk_*.xml>,...] \
   [--library lnb_ru=<bk_*.xml>,...] [--library bn_pt=<catalogo.marcxchange.zip>] \
   [--library loc_ru|loc_it|loc_pt|loc_hi|loc_zh=<BooksAll.2016.partNN.utf8.gz>,...] \
-  [--library ncl=<tooling/ncl.py JSONL>] \
+  [--library ncl=<tooling/ncl.py JSONL>] [--library nbt=<nbt.trig.gz>] \
   [--wikidata <dir of tooling/wikidata.sh TSVs>] [--gutenberg <rdf-files as .rdf.gz>]
 target/release/builder links|extras|people <out.bin> <kind-xx.bin>...
 target/release/builder unify <works.bin> <release dir> [previous works.bin]
