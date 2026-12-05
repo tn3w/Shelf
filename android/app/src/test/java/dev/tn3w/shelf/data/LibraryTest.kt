@@ -701,4 +701,27 @@ class LibraryTest {
         assertEquals(emptyList<Saved>(), removed.synced(peer).entries)
         assertEquals(removed, removed.withPlaced(Book(7, "Never saved"), null, now = 30))
     }
+
+    @Test
+    fun linkingMovesLocalBooksOntoCatalogueMatches() {
+        val linked = Book(42, "Fox Runner", cover = 7)
+        val find: BookFinder = { title, _ -> linked.takeIf { title == linked.title } }
+        val imported = Saved(-5, Shelf.Reading, 1, "Fox Runner", "A", cover = 3)
+        val stranger = Saved(-6, Shelf.Want, 1, "Unknown", "B")
+        val entries = listOf(imported.copy(lists = listOf("Fav"), notes = "n"), stranger)
+        val matches = catalogueMatches(entries, find)
+        assertEquals(mapOf(-5 to linked), matches)
+
+        val state = LibraryState(entries).linked(matches, now = 9)
+        val moved = state.entries.first { it.work == 42 }
+        val shelves = state.entries.associate { it.work to it.shelf }
+        assertEquals(mapOf(42 to Shelf.Reading, -6 to Shelf.Want), shelves)
+        assertEquals(7 to listOf("Fav"), moved.cover to moved.lists)
+        assertEquals("n", moved.notes)
+        assertEquals(emptyMap<Int, Book>(), catalogueMatches(state.entries, find))
+
+        val reading = ReadingState(mapOf(-5 to Progress("-5.epub", page = 4)))
+        val progress = reading.redirect { matches[it]?.work }.progress
+        assertEquals(mapOf(42 to Progress("42.epub", page = 4)), progress)
+    }
 }

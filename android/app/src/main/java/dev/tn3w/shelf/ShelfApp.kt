@@ -150,6 +150,7 @@ class ShelfApp :
             ensureActive()
             _loaded.value = next
             library.redirect(next.catalogue::alias)
+            library.linkToCatalogue(next.searcher::find)
         }
     }
 

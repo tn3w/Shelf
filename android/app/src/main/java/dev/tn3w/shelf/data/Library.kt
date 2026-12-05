@@ -1128,6 +1128,16 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
         readingStore.change { it.redirect(alias) }
     }
 
+    suspend fun linkToCatalogue(find: BookFinder) {
+        val files = progress.first().keys
+        val matches = catalogueMatches(saved.first().filter { it.work in files }, find)
+        if (matches.isEmpty()) return
+        val alias = { work: Int -> matches[work]?.work }
+        withContext(Dispatchers.IO) { moveBookFiles(booksDir, alias) }
+        libraryStore.change { it.linked(matches, System.currentTimeMillis()) }
+        readingStore.change { it.redirect(alias) }
+    }
+
     suspend fun dismiss(work: Int) =
         libraryStore.change { it.copy(dismissed = it.dismissed + work) }
 
@@ -1469,6 +1479,19 @@ internal fun ReadingState.redirect(alias: (Int) -> Int?) = copy(
     listening = listening.mapTo(HashSet()) { it.moved(alias) },
     edited = edited.mapKeys { it.key.moved(alias) },
 )
+
+internal fun catalogueMatches(entries: List<Saved>, find: BookFinder) = entries
+    .filter { it.work < 0 }
+    .mapNotNull { entry ->
+        find(entry.title, entry.author)?.takeIf { !it.isLocal }?.let { entry.work to it }
+    }
+    .toMap()
+
+internal fun LibraryState.linked(matches: Map<Int, Book>, now: Long) = matches.values
+    .fold(redirect { matches[it]?.work }) { state, book ->
+        val shelf = state.entries.first { it.work == book.work }.shelf
+        state.withPlaced(book, shelf, now)
+    }
 
 private fun <T> Map<Int, List<T>>.moved(alias: (Int) -> Int?) = entries
     .groupBy({ it.key.moved(alias) }, { it.value })
