@@ -370,3 +370,17 @@ fn skips_typos_and_companions_as_missing_works() {
     assert!(covered(&titles, "Percy Jackson: The Ultimate Guide"));
     assert!(!covered(&titles, "The Red Pyramid"));
 }
+
+#[test]
+fn single_wikidata_values_prefer_one_not_used_elsewhere() {
+    let raws = vec![
+        Raw::new("birthplace", "Boston", "", None),
+        Raw::new("deathplace", "Boston", "", None),
+        Raw::new("deathplace", "Baltimore", "", None),
+        Raw::new("occupation", "poet", "", None),
+        Raw::new("occupation", "editor", "", None),
+    ];
+    let kept = crate::export::single_values(raws);
+    let values: Vec<&str> = kept.iter().map(|raw| raw.value.as_str()).collect();
+    assert_eq!(values, ["Boston", "Baltimore", "poet", "editor"]);
+}

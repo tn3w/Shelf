@@ -1,4 +1,5 @@
 use crate::db::{Db, Target};
+use crate::parse::Raw;
 use crate::research::normalize;
 use crate::wikidata;
 use serde_json::{Value, json};
@@ -119,7 +120,7 @@ fn wikidata_lines(db: &Db, target: &Target, item: &str, lab: &[Value]) -> Vec<Va
             (field_of(fact), normalize(fact["value"].as_str().unwrap_or_default()))
         })
         .collect();
-    wikidata::facts(db, item, &target.kind)
+    single_values(wikidata::facts(db, item, &target.kind))
         .into_iter()
         .filter(|raw| {
             !(SINGLE.contains(&raw.field.as_str()) && fields.contains(&raw.field))
@@ -132,6 +133,25 @@ fn wikidata_lines(db: &Db, target: &Target, item: &str, lab: &[Value]) -> Vec<Va
             fact
         })
         .collect()
+}
+
+pub fn single_values(raws: Vec<Raw>) -> Vec<Raw> {
+    let mut chosen: Vec<Raw> = Vec::new();
+    for raw in raws {
+        let single = SINGLE.contains(&raw.field.as_str());
+        let taken = chosen.iter().position(|known| known.field == raw.field);
+        let reused = |raw: &Raw| {
+            chosen
+                .iter()
+                .any(|known| known.field != raw.field && known.value == raw.value)
+        };
+        match taken.filter(|_| single) {
+            Some(index) if reused(&chosen[index]) && !reused(&raw) => chosen[index] = raw,
+            Some(_) => {}
+            None => chosen.push(raw),
+        }
+    }
+    chosen
 }
 
 fn item_of(db: &Db, target: &Target, item: Option<String>) -> Option<String> {
