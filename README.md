@@ -129,7 +129,7 @@ and voice search.
 ## In your language
 
 English · Deutsch · Français · Español · Eesti · Svenska · Polski · Čeština · 한국어 ·
-Suomi · 日本語 · Latviešu · Português · Русский · Italiano · 中文 · Nederlands (app) ·
+Suomi · 日本語 · Latviešu · Português · Русский · Italiano · 中文 · Nederlands ·
 తెలుగు (app) · हिन्दी (app) · தமிழ் (app) · ಕನ್ನಡ (app) · മലയാളം (app)
 
 <a href="https://hosted.weblate.org/engage/shelf/"><img src="https://hosted.weblate.org/widget/shelf/multi-auto.svg" alt="Translation status"></a>
