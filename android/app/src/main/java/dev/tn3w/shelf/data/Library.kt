@@ -749,7 +749,9 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
         val known = entries.firstOrNull { it.work == hashed }
         val metadata = readMetadata(written)
         val (title, author) = importedName(known, metadata, fileName, fallbackAuthor)
-        val book = find(title, author) ?: bookOf(hashed, title, author, known?.cover ?: 0)
+        val cover = known?.cover?.takeIf { it != 0 }
+        val book = find(title, author)
+            ?: bookOf(hashed, title, author, cover ?: embeddedCover(hashed, written))
         val name = "${book.work}.$extension"
         if (book.work != hashed && !written.renameTo(bookFile(name))) {
             written.delete()
@@ -906,6 +908,35 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
         extensionOf(fileName) in READABLE_EXTENSIONS
 
     fun coverFile(book: Book) = bookFile("${book.work}-cover-${book.cover}")
+
+    private fun embeddedCover(work: Int, book: File): Int {
+        val cover = Random.nextInt(1, Int.MAX_VALUE)
+        val target = bookFile("$work-cover-$cover")
+        if (writeCover(book, target)) return cover
+        target.delete()
+        return 0
+    }
+
+    suspend fun addEmbeddedCovers() = withContext(Dispatchers.IO) {
+        val files = progress.first()
+        val covers = saved.first()
+            .filter { it.work < 0 && it.cover == 0 }
+            .mapNotNull { entry ->
+                val file = files[entry.work]?.let { bookFile(it.file) }
+                if (file == null || !file.exists()) return@mapNotNull null
+                embeddedCover(entry.work, file).takeIf {
+                    it != 0
+                }?.let { entry.work to it }
+            }
+            .toMap()
+        if (covers.isEmpty()) return@withContext
+        libraryStore.change { state ->
+            val entries = state.entries.map {
+                it.copy(cover = covers[it.work] ?: it.cover)
+            }
+            state.copy(entries = entries)
+        }
+    }
 
     suspend fun saveCover(work: Int, uri: Uri): Int? = withContext(Dispatchers.IO) {
         val cover = Random.nextInt(1, Int.MAX_VALUE)

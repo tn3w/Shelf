@@ -67,6 +67,9 @@ private val SWITCHED_OFF = setOf("0", "false", "none")
 private val DOCX_HEADING = Regex("heading\\s*(\\d)")
 private val WINDOWS_1252 = Charset.forName("windows-1252")
 private val COMIC_FORMATS = setOf("cbz", "cbr", "cb7", "cbt")
+private val PAGED_FORMATS = setOf("pdf", "7z", "tar")
+private val COVER_IMAGES = setOf("jpg", "jpeg", "png", "gif", "webp")
+private const val COVER_WIDTH = 600
 private val PLAIN_TEXT = setOf("txt", "text", "md", "markdown")
 private val HTML = setOf("html", "htm", "xhtml")
 private val SIGNATURES = mapOf(
@@ -413,13 +416,54 @@ fun epubCover(file: File): ByteArray? = runCatching {
     ZipBook(file).use { book ->
         val opfPath = book.opfPath ?: return null
         val opf = book.xml(opfPath) ?: return null
-        val coverId = opf.selectFirst("meta[name=cover]")?.attr("content")
-        val item = opf.select("manifest > item").firstOrNull {
-            "cover-image" in it.attr("properties").split(" ") || it.id() == coverId
-        } ?: return null
-        book.bytes(resolvePath(opfPath, item.attr("href")))
+        epubCoverPath(opf, opfPath, book::xml)?.let(book::bytes)
     }
 }.getOrNull()
+
+internal fun epubCoverPath(
+    opf: Element,
+    opfPath: String,
+    page: (String) -> Element?,
+): String? {
+    val coverId = opf.selectFirst("meta[name=cover]")?.attr("content")
+    val item = opf.select("manifest > item").firstOrNull {
+        "cover-image" in it.attr("properties").split(" ") || it.id() == coverId
+    }
+    if (item != null) return resolvePath(opfPath, item.attr("href"))
+    val reference = opf.selectFirst("guide > reference[type=cover]") ?: return null
+    val path = resolvePath(opfPath, reference.attr("href").substringBefore('#'))
+    if (isImage(path)) return path
+    val image = page(path)?.selectFirst("img[src], image") ?: return null
+    val source = image.attr("src").ifEmpty { image.attr("xlink:href") }
+    return resolvePath(path, source).takeIf(::isImage)
+}
+
+private fun isImage(path: String) = File(path).extension.lowercase() in COVER_IMAGES
+
+fun writeCover(book: File, target: File): Boolean = runCatching {
+    epubCover(book)?.let {
+        target.writeBytes(it)
+        return true
+    }
+    val format = formatOf(book)
+    val comic = format == "zip" && book.extension.lowercase() in COMIC_FORMATS
+    if (!comic && format !in PAGED_FORMATS) return false
+    (openDocument(book) as PagedDocument).use { document ->
+        if (document.pageCount == 0) return false
+        when (val page = document.page(0, COVER_WIDTH, COVER_WIDTH * 3 / 2)) {
+            is Bitmap -> target.outputStream().use {
+                page.compress(Bitmap.CompressFormat.JPEG, 90, it)
+            }
+
+            is ByteArray -> target.writeBytes(page)
+
+            is File -> page.copyTo(target, overwrite = true)
+
+            else -> return false
+        }
+    }
+    true
+}.getOrDefault(false)
 
 private fun zipMetadata(book: ZipBook): Metadata? {
     book.find("fb2")?.let { return book.stream(it)?.let(::fictionBookMetadata) }

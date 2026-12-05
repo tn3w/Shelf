@@ -73,6 +73,7 @@ class ShelfApp :
             library.settings.collect { networkAllowed = !it.isOffline(this@ShelfApp) }
         }
         scope.launch { refreshWidgetsOnChange(this@ShelfApp) }
+        scope.launch { library.addEmbeddedCovers() }
         scope.launch {
             val settings = library.settings.first()
             packs.source = settings.catalogueSource
