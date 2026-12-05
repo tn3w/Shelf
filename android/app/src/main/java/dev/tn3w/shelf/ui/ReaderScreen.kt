@@ -123,7 +123,6 @@ private class ReaderViewModel(app: ShelfApp, val work: Int, listen: Boolean) :
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     var chrome by mutableStateOf(false)
     var showChapters by mutableStateOf(false)
-    var showText by mutableStateOf(false)
     var showSearch by mutableStateOf(false)
     var showListen by mutableStateOf(listen)
     private var resumeAudio = listen
@@ -1346,7 +1345,7 @@ private fun Pages(
     val scope = rememberCoroutineScope()
     var chrome by viewModel::chrome
     var showChapters by viewModel::showChapters
-    var showText by viewModel::showText
+    var showText by rememberSaveable { mutableStateOf(false) }
     var furthest by rememberSaveable { mutableIntStateOf(pager.currentPage) }
     var previous by rememberSaveable { mutableIntStateOf(pager.currentPage) }
     val chapter = chapterAt(chapters, pager.currentPage)
