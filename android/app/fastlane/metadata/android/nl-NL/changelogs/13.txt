@@ -1,0 +1,6 @@
+• Bibliotheek: sorteren, filteren en lijstweergave; zoekfilters per facet
+• Reeksscherm vanaf de boekpagina
+• "Alles verwijderen" per taal, plus "Alle talen verwijderen"
+• EPUB's met speciale tekens in links openen; lezer past zich aan bij formaatwijziging
+• Sneller zoeken en laden van catalogus en bibliotheek
+• F-Droid-build is nu reproduceerbaar

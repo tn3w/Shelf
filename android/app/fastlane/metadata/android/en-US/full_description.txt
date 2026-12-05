@@ -9,6 +9,6 @@ Shelf is a private, offline book app. The whole catalogue lives on your phone, b
 * Highlights, notes, ratings, reviews and custom lists
 * Reading stats and a year-in-books recap to share
 * Import from Goodreads and StoryGraph
-* Catalogues in English, German, French, Spanish, Estonian, Swedish, Polish, Czech, Korean, Finnish, Japanese, Latvian, Portuguese, Russian and Italian
+* Catalogues in English, German, French, Spanish, Estonian, Swedish, Polish, Czech, Korean, Finnish, Japanese, Latvian, Portuguese, Russian, Italian, Chinese, Hindi and Telugu
 
 One switch turns off all network. Your library never leaves your phone.

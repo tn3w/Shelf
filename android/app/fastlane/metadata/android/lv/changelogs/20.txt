@@ -1,0 +1,6 @@
+• Ķīniešu, hindi un telugu katalogi; lietotne ķīniešu, telugu, hindi, tamilu, kannadu un malajalu valodā
+• Ritināšanas lasīšanas režīms, lapas no labās uz kreiso un automātiska pārnešana
+• Audiogrāmatu grāmatzīmes ar piezīmēm; lasīšana un klausīšanās paliek saskaņā
+• Meklēšanas filtri ar atslēgvārdiem un valodas filtrs bibliotēkā
+• Bagātākas sēriju un autoru lapas ar birkām un kopīgošanu
+• Vāki no importētiem failiem un vairāki formāti vienai grāmatai

@@ -24,9 +24,14 @@ private fun pack(folder: File, language: String, kind: String) = folder.listFile
     .orEmpty()
     .first { it.name.startsWith("$language-$kind-") && it.extension == "bin" }
 
+private fun segments(folder: File, language: String) = folder.listFiles()
+    .orEmpty()
+    .filter { it.name.startsWith("$language-") && "-ranks-" !in it.name }
+    .map { Segment(mapped(it)) }
+
 private fun catalogue(folder: File, language: String) = Catalogue(
     language,
-    listOf(Segment(mapped(pack(folder, language, "core")))),
+    segments(folder, language),
     Ranks(mapped(pack(folder, language, "ranks"))),
 )
 

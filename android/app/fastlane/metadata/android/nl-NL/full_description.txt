@@ -1,0 +1,14 @@
+Shelf is een privé offline boekenapp. De hele catalogus staat op je telefoon, gebouwd uit Open Library, de British Library en nationale bibliotheken. Geen account, geen advertenties, geen tracking.
+
+* Zoeken dat tikfouten vergeeft, op titel, auteur, reeks en ISBN
+* Scan een boekomslag of barcode om het te vinden
+* Planken Wil ik lezen, Aan het lezen en Gelezen, dagdoel en reeksen
+* Ontdek genres, reeksen en auteurs, met aanbevelingen gemaakt op je telefoon
+* Lees EPUB, Kindle, PDF, strips, Word-bestanden en meer
+* Luister audioboeken, of laat elk boek voorlezen met stemmen op je telefoon
+* Markeringen, notities, beoordelingen, recensies en eigen lijsten
+* Leesstatistieken en een jaaroverzicht om te delen
+* Importeer uit Goodreads en StoryGraph
+* Catalogi in het Engels, Duits, Frans, Spaans, Ests, Zweeds, Pools, Tsjechisch, Koreaans, Fins, Japans, Lets, Portugees, Russisch, Italiaans, Chinees, Hindi en Telugu
+
+Eén schakelaar zet alle netwerk uit. Je bibliotheek verlaat nooit je telefoon.

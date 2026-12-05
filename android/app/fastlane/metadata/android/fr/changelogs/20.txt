@@ -1,0 +1,6 @@
+• Catalogues chinois, hindi et télougou ; appli en chinois, télougou, hindi, tamoul, kannada et malayalam
+• Mode lecture en défilement, pages de droite à gauche et césure automatique
+• Signets de livres audio avec notes ; lecture et écoute restent synchronisées
+• Filtres de recherche par mots-clés et filtre de langue dans la bibliothèque
+• Pages de séries et d’auteurs enrichies, avec tags et partage
+• Couvertures des fichiers importés et plusieurs formats par livre

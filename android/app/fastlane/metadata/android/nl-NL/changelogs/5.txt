@@ -1,0 +1,1 @@
+Uitgeschakelde omslagen en auteursfoto's sturen geen enkel verzoek meer. Alle pakketten downloaden haalt elk bestand één keer op, en de kerngrootte omvat nu het rangbestand.

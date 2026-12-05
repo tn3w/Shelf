@@ -1,0 +1,6 @@
+• Catálogos en chino, hindi y telugu; app en chino, telugu, hindi, tamil, canarés y malayalam
+• Modo de lectura con desplazamiento, páginas de derecha a izquierda y guiones automáticos
+• Marcadores de audiolibros con notas; lectura y escucha van sincronizadas
+• Filtros de búsqueda con palabras clave y filtro de idioma en la biblioteca
+• Páginas de series y autores más completas, con etiquetas y compartir
+• Portadas de archivos importados y varios formatos por libro

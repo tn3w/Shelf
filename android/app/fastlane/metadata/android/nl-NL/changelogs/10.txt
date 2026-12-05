@@ -1,0 +1,5 @@
+• Goodreads- en StoryGraph-CSV-import met matchrapport, plus CSV-export
+• Lezer: tekstgrootte, regelafstand, marges, lettertype, papier- en nachtpagina's, uitvullen, scherm aan houden, volume- en paginatoetsen
+• Puur zwart thema, achtergrondkleuren, minder beweging
+• Boektaal Automatisch, eigen dagdoel
+• Instellingen hergroepeerd in duidelijke pagina's

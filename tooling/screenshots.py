@@ -10,6 +10,7 @@ import re
 import shutil
 import string
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.parse
@@ -33,8 +34,10 @@ DARK = ANDROID / "design/screenshots/dark"
 CACHE = Path(tempfile.gettempdir()) / "shelf-screenshots"
 SERIAL = os.environ.get("SHELF_SERIAL", "emulator-5554")
 AVD = os.environ.get("SHELF_AVD", "shelf-screenshots")
+WORKER = "SHELF_WORKER" in os.environ
 EMULATOR = Path(os.environ.get("ANDROID_HOME", Path.home() / "Android/Sdk")) / "emulator"
-CAMERA = CACHE / "camera.mp4"
+CAMERA = CACHE / f"camera-{SERIAL}.mp4"
+APK = ANDROID / "app/build/outputs/apk/github/debug/app-github-debug.apk"
 SCREENS = ("1_home", "2_listen", "3_reader", "4_book", "5_wrapped", "6_library",
            "7_explore", "8_scan")
 BOTTOM_HEAVY = {"2_listen", "5_wrapped"}
@@ -247,7 +250,78 @@ LOCALES = {
         ("Lascia Goodreads", "Importa gli scaffali da CSV"),
         ("Scopri la prossima lettura", "Consigli creati sul telefono"),
         ("Scansiona ogni copertina", "Riconosciuta sul telefono")]),
+    "nl": dict(folder="nl-NL", catalogue="en", reader=(658280, 11024), titles={
+        17091839: "De Marsman", 16509148: "Het lied van Achilles",
+        2163649: "Het transgalactisch liftershandboek", 5819456: "De boekendief",
+        468431: "De grote Gatsby", 19096402: "De stille patiënt"}, copy=[
+        ("Je boeken, offline", "Geen account · Geen advertenties"),
+        ("Luister audioboeken", "Eigen bestanden, met hoofdstukken"),
+        ("Lees je eigen bestanden", FORMATS),
+        ("Vind elk boek", "Snel offline zoeken"),
+        ("Herbeleef je leesjaar", "Statistieken, reeksen en jaaroverzicht"),
+        ("Stap over van Goodreads", "Planken importeren via CSV"),
+        ("Ontdek je volgende boek", "Tips gemaakt op je telefoon"),
+        ("Scan elke omslag", "Herkend op je telefoon")]),
+    "hi": dict(chapter=0, folder="hi-IN",
+               reader=(332076, wikisource("hi", "गोदान")), copy=[
+        ("आपकी किताबें, ऑफ़लाइन", "कोई खाता नहीं, कोई विज्ञापन नहीं"),
+        ("ऑडियोबुक सुनें", "अपनी फ़ाइलें, अध्यायों के साथ"),
+        ("अपनी फ़ाइलें पढ़ें", FORMATS),
+        ("कोई भी किताब खोजें", "तेज़ ऑफ़लाइन खोज"),
+        ("आपका पढ़ाई का साल", "आँकड़े, सिलसिले और सालाना सारांश"),
+        ("गुडरीड्स से आएँ", "सीएसवी से शेल्फ़ इम्पोर्ट करें"),
+        ("अगली किताब खोजें", "आपके फ़ोन पर बने सुझाव"),
+        ("कोई भी कवर स्कैन करें", "आपके फ़ोन पर पहचाना गया")]),
+    "kn": dict(folder="kn-IN", catalogue="en", reader=(308575, 7164), copy=[
+        ("ನಿಮ್ಮ ಪುಸ್ತಕಗಳು, ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿ", "ಖಾತೆ ಇಲ್ಲ, ಜಾಹೀರಾತು ಇಲ್ಲ"),
+        ("ಆಡಿಯೋಬುಕ್ ಕೇಳಿ", "ನಿಮ್ಮ ಫೈಲ್‌ಗಳು, ಅಧ್ಯಾಯಗಳೊಂದಿಗೆ"),
+        ("ನಿಮ್ಮ ಫೈಲ್‌ಗಳನ್ನು ಓದಿ", FORMATS),
+        ("ಯಾವುದೇ ಪುಸ್ತಕ ಹುಡುಕಿ", "ವೇಗದ ಆಫ್‌ಲೈನ್ ಹುಡುಕಾಟ"),
+        ("ನಿಮ್ಮ ಓದಿನ ವರ್ಷ", "ಅಂಕಿಅಂಶ, ಸರಣಿಗಳು, ವಾರ್ಷಿಕ ಸಾರಾಂಶ"),
+        ("ಗುಡ್‌ರೀಡ್ಸ್ ನಿಂದ ಬನ್ನಿ", "ಸಿಎಸ್‌ವಿ ಮೂಲಕ ಶೆಲ್ಫ್ ಆಮದು"),
+        ("ಮುಂದಿನ ಪುಸ್ತಕ ಕಂಡುಕೊಳ್ಳಿ", "ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲೇ ಸಲಹೆಗಳು"),
+        ("ಯಾವುದೇ ಮುಖಪುಟ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ", "ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲೇ ಗುರುತಿಸಲಾಗುತ್ತದೆ")]),
+    "ml": dict(folder="ml-IN", catalogue="en", titles={337453: "ഇന്ദുലേഖ"},
+               reader=(337453, wikisource("ml", "ഇന്ദുലേഖ")), copy=[
+        ("നിങ്ങളുടെ പുസ്തകങ്ങൾ, ഓഫ്‌ലൈനായി", "അക്കൗണ്ടില്ല, പരസ്യമില്ല"),
+        ("ഓഡിയോബുക്കുകൾ കേൾക്കൂ", "നിങ്ങളുടെ ഫയലുകൾ, അധ്യായങ്ങളോടെ"),
+        ("നിങ്ങളുടെ ഫയലുകൾ വായിക്കൂ", FORMATS),
+        ("ഏത് പുസ്തകവും കണ്ടെത്തൂ", "വേഗത്തിലുള്ള ഓഫ്‌ലൈൻ തിരയൽ"),
+        ("നിങ്ങളുടെ വായനാവർഷം", "സ്ഥിതിവിവരം, തുടർച്ചകൾ, വാർഷിക സംഗ്രഹം"),
+        ("ഗുഡ്‌റീഡ്സ്-ൽ നിന്ന് മാറൂ", "സിഎസ്‌വി വഴി ഷെൽഫുകൾ ഇമ്പോർട്ട്"),
+        ("അടുത്ത വായന കണ്ടെത്തൂ", "നിങ്ങളുടെ ഫോണിൽ തയ്യാറാക്കിയ നിർദേശങ്ങൾ"),
+        ("ഏത് കവറും സ്കാൻ ചെയ്യൂ", "നിങ്ങളുടെ ഫോണിൽ തിരിച്ചറിയുന്നു")]),
+    "ta": dict(folder="ta-IN", catalogue="en", titles={1040665: "சிலப்பதிகாரம்"},
+               reader=(1040665, wikisource("ta", "சிலப்பதிகாரம்")), copy=[
+        ("உங்கள் புத்தகங்கள், ஆஃப்லைனில்", "கணக்கு இல்லை, விளம்பரம் இல்லை"),
+        ("ஒலிப்புத்தகங்களைக் கேளுங்கள்", "உங்கள் கோப்புகள், அத்தியாயங்களுடன்"),
+        ("உங்கள் கோப்புகளைப் படியுங்கள்", FORMATS),
+        ("எந்தப் புத்தகத்தையும் தேடுங்கள்", "வேகமான ஆஃப்லைன் தேடல்"),
+        ("உங்கள் வாசிப்பு ஆண்டு", "புள்ளிவிவரம், தொடர்கள், ஆண்டுச் சுருக்கம்"),
+        ("குட்ரீட்ஸ்-இலிருந்து மாறுங்கள்", "சிஎஸ்வி மூலம் அலமாரிகளை இறக்குமதி"),
+        ("அடுத்த புத்தகத்தைக் கண்டறியுங்கள்", "உங்கள் போனில் உருவான பரிந்துரைகள்"),
+        ("எந்த அட்டையையும் ஸ்கேன் செய்யுங்கள்", "உங்கள் போனில் அடையாளம்")]),
+    "te": dict(folder="te-IN", reader=(1061327, wikisource("te", "కన్యాశుల్కము")), copy=[
+        ("మీ పుస్తకాలు, ఆఫ్‌లైన్‌లో", "ఖాతా లేదు, ప్రకటనలు లేవు"),
+        ("ఆడియోబుక్‌లు వినండి", "మీ ఫైళ్లు, అధ్యాయాలతో"),
+        ("మీ ఫైళ్లు చదవండి", FORMATS),
+        ("ఏ పుస్తకమైనా కనుగొనండి", "వేగవంతమైన ఆఫ్‌లైన్ శోధన"),
+        ("మీ పఠన సంవత్సరం", "గణాంకాలు, వరుసలు, వార్షిక సారాంశం"),
+        ("గుడ్‌రీడ్స్ నుండి మారండి", "సీఎస్‌వీ ద్వారా షెల్ఫ్‌లు దిగుమతి"),
+        ("తదుపరి పుస్తకం కనుగొనండి", "మీ ఫోన్‌లోనే సూచనలు"),
+        ("ఏ కవర్‌నైనా స్కాన్ చేయండి", "మీ ఫోన్‌లోనే గుర్తింపు")]),
+    "zh": dict(folder="zh-CN",
+               reader=(659071892, wikisource("zh", "彷徨")), copy=[
+        ("你的书, 离线可用", "无需账号 · 没有广告"),
+        ("收听有声书", "你自己的文件,按章节播放"),
+        ("阅读你的文件", FORMATS),
+        ("找到 任何一本书", "快速离线搜索"),
+        ("回顾你的 阅读年", "统计、连续记录和年度回顾"),
+        ("从 Goodreads 迁移", "通过 CSV 导入书架"),
+        ("发现 下一本好书", "在手机上生成的推荐"),
+        ("扫描任意封面", "在手机上识别")]),
 }
+NATIVE_SCRIPT = {"ja", "ko", "zh", "hi", "te"}
 
 
 def log(message):
@@ -278,7 +352,7 @@ def catalogue_packs(languages):
                           .read_text())
     wanted = {catalogue_of(language) for language in languages}
     for segment in manifest["segments"]:
-        if segment["language"] in wanted and segment["pack"] in ("core", "ranks"):
+        if segment["language"] in wanted:
             download(segment["url"], folder / f"{segment['id']}.bin")
     return folder
 
@@ -311,6 +385,8 @@ def catalogue_books(languages, packs):
                                epub=str(epub(LOCALES[language]["reader"][1])))
                 for language in languages}
     request, answer = CACHE / "books-request.json", CACHE / "books.json"
+    if WORKER:
+        return json.loads(answer.read_text())
     request.write_text(json.dumps(requests))
     arguments = f"{packs} {request} {answer}"
     subprocess.run(["./gradlew", "-q", "screenshotBooks", f"--args={arguments}"],
@@ -328,7 +404,7 @@ def chapter_title(title):
 
 
 def is_native(title, language):
-    return language not in ("ja", "ko") or any(char >= "\u3000" for char in title)
+    return language not in NATIVE_SCRIPT or any(char >= "\u0900" for char in title)
 
 
 def shelves(language, found):
@@ -350,9 +426,15 @@ def shelves(language, found):
     popular = [tuple(book) for book in found["popular"]
                if book[0] not in SKIPPED and is_native(book[1], language)]
     books |= {book[0]: book for book in popular}
-    reading, want = take(pools["reading"], 2), take(pools["want"], 4)
+    fallback = [book[0] for book in popular]
+
+    def fill(works, count):
+        chosen = take(works, count)
+        return chosen + take(fallback, count - len(chosen))
+
+    reading, want = fill(pools["reading"], 2), fill(pools["want"], 4)
     finished = take(pools["finished"], 4)
-    finished += take([book[0] for book in popular], HISTORY - len(finished))
+    finished += take(fallback, HISTORY - len(finished))
     return dict(reader=reader, reading=reading, want=want, finished=finished,
                 scan=books.get(locale.get("scan")) or want[0])
 
@@ -443,7 +525,7 @@ def push(source, target):
 
 
 def write_json(name, value):
-    path = CACHE / name
+    path = CACHE / f"{SERIAL}-{name}"
     path.write_text(json.dumps(value, ensure_ascii=False))
     return path
 
@@ -494,11 +576,18 @@ def nodes():
 def wait(condition, timeout=30):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        found = condition(nodes())
+        current = nodes()
+        found = condition(current)
         if found:
             return found
+        dismiss_not_responding(current)
         time.sleep(0.3)
     raise TimeoutError(condition.__doc__)
+
+
+def dismiss_not_responding(current):
+    if any("isn't responding" in node[0] for node in current):
+        shell("input", "tap", *center(find("Wait")(current)[0]))
 
 
 def find(label, exact=True):
@@ -600,7 +689,8 @@ def capture(language, books, folder):
         log(f"{language}: {name}")
 
     launch()
-    open_until(reader[1], label(language, "remove_audiobook"))
+    wait(find(reader[1]), timeout=120)
+    open_until(reader[1], label(language, "sleep_timer"))
     save("2_listen", settled())
     back()
     save("3_reader", full_page())
@@ -615,12 +705,10 @@ def capture(language, books, folder):
     save("4_book", settled())
 
     tap(tabs[2])
-    tap(fragment(language, "because_you_read"), exact=False)
-    time.sleep(1)
+    time.sleep(2)
     save("7_explore", settled())
 
     tap(tabs[0])
-    tap(label(language, "stats"))
     tap(fragment(language, "wrapped_banner"), exact=False)
     time.sleep(2)
     save("5_wrapped", settled(calm=2))
@@ -730,7 +818,7 @@ def scene(cover):
     path = CACHE / "scenes" / f"{cover}.mp4"
     if path.exists():
         return path
-    frames = CACHE / "frames"
+    frames = CACHE / "frames" / str(cover)
     shutil.rmtree(frames, ignore_errors=True)
     frames.mkdir(parents=True)
     table, book = wood().convert("RGBA"), volume(cover)
@@ -747,7 +835,9 @@ def scene(cover):
 
 def start_emulator():
     if adb("get-state", timeout=10).strip() != b"device":
-        command = [EMULATOR / "emulator", "-avd", AVD, "-no-snapshot", "-no-audio",
+        port = SERIAL.removeprefix("emulator-")
+        command = [EMULATOR / "emulator", "-avd", AVD, "-port", port, "-read-only",
+                   "-no-snapshot", "-no-audio", "-no-window",
                    "-camera-back", f"videofile:{CAMERA}"]
         subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
@@ -757,9 +847,12 @@ def start_emulator():
         time.sleep(5)
     adb("root")
     adb("wait-for-device")
+    adb("uninstall", PACKAGE)
+    adb("install", APK, timeout=300)
     for scale in ("window_animation_scale", "transition_animation_scale",
                   "animator_duration_scale"):
         shell("settings", "put", "global", scale, "0")
+    shell("settings", "put", "global", "hide_error_dialogs", "1")
     demo_mode()
 
 
@@ -783,6 +876,25 @@ def capture_all(plan, found, packs):
     finally:
         shell("am", "force-stop", PACKAGE)
         shell(*DEMO, "exit")
+        if WORKER:
+            adb("emu", "kill")
+
+
+def capture_parallel(plan, found, workers):
+    for language, _ in plan:
+        scene(shelves(language, found[language])["scan"][3])
+    processes = []
+    for index in range(workers):
+        languages = [language for language, _ in plan[index::workers]]
+        if not languages:
+            continue
+        serial = f"emulator-{5560 + 2 * index}"
+        environment = os.environ | dict(SHELF_SERIAL=serial, SHELF_WORKER="1")
+        command = [sys.executable, __file__, "--capture-only", "--locales", *languages]
+        processes.append(subprocess.Popen(command, env=environment))
+    failed = [process.args for process in processes if process.wait()]
+    if failed:
+        raise SystemExit(f"workers failed: {failed}")
 
 
 def output_folder(language, theme):
@@ -837,13 +949,24 @@ def main():
     parser.add_argument("--dark", action="store_true", help="only the dark English set")
     parser.add_argument("--compose-only", action="store_true",
                         help="reuse cached captures without the emulator")
+    parser.add_argument("--capture-only", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--workers", type=int, default=1,
+                        help="capture on this many emulators at once")
     arguments = parser.parse_args()
     plan = variants(arguments.locales, arguments.dark)
     if not arguments.compose_only:
         languages = [language for language, _ in plan]
         packs = catalogue_packs(languages)
-        capture_all(plan, catalogue_books(languages, packs), packs)
-    compose_all(plan)
+        found = catalogue_books(languages, packs)
+        if not arguments.capture_only:
+            subprocess.run(["./gradlew", "-q", "assembleGithubDebug"], cwd=ANDROID,
+                           check=True)
+        if arguments.workers > 1:
+            capture_parallel(plan, found, arguments.workers)
+        else:
+            capture_all(plan, found, packs)
+    if not arguments.capture_only:
+        compose_all(plan)
 
 
 if __name__ == "__main__":

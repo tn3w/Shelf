@@ -1,0 +1,1 @@
+Open elk boekbestand: importeer het in Bibliotheek, gebruik Openen met of deel het met Shelf. Stel je eigen catalogusbron in (GitHub-repository, Gitea/Forgejo-releases of een manifest-URL) en omslagserver, of importeer catalogusbestanden zonder download. Rustigere eerste start en een duidelijke hint als er geen catalogus is.

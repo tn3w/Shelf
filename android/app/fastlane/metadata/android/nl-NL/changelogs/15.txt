@@ -1,0 +1,4 @@
+• App-taal ook te kiezen in de Android-instellingen
+• Populair verschijnt direct als Voor jou niet beschikbaar is
+• Fixes: scannercrash, vastgelopen MOBI-bestanden, verloren imports, update- en herstelproblemen
+• CBR-strips openen alleen als ze als ZIP zijn verpakt (RAR is niet vrij)

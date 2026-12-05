@@ -1,0 +1,6 @@
+• Kataloger på kinesiska, hindi och telugu; appen på kinesiska, telugu, hindi, tamil, kannada och malayalam
+• Rullande läsläge, sidor från höger till vänster och automatisk avstavning
+• Bokmärken i ljudböcker med anteckningar; läsning och lyssning hålls i takt
+• Sökfilter med nyckelord och språkfilter i biblioteket
+• Rikare serie- och författarsidor med taggar och delning
+• Omslag från importerade filer och flera format per bok

@@ -1,0 +1,6 @@
+• Katalogy v čínštině, hindštině a telugštině; aplikace v čínštině, telugštině, hindštině, tamilštině, kannadštině a malajálamštině
+• Čtení posouváním, stránky zprava doleva a automatické dělení slov
+• Záložky v audioknihách s poznámkami; čtení a poslech zůstávají v souladu
+• Filtry hledání s klíčovými slovy a filtr jazyka v knihovně
+• Bohatší stránky sérií a autorů se štítky a sdílením
+• Obálky z importovaných souborů a více formátů jedné knihy

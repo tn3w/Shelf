@@ -1,0 +1,1 @@
+Navigatiefix: terugkeren naar een tabblad markeert nu het juiste tabblad, en er opnieuw op tikken gaat terug naar het hoofdscherm.

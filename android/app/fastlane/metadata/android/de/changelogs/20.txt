@@ -1,0 +1,6 @@
+• Kataloge auf Chinesisch, Hindi und Telugu; App auf Chinesisch, Telugu, Hindi, Tamil, Kannada und Malayalam
+• Scroll-Lesemodus, Seiten von rechts nach links und automatische Silbentrennung
+• Hörbuch-Lesezeichen mit Notizen; Lese- und Hörposition bleiben synchron
+• Suchfilter mit Stichwort-Chips und Sprachfilter in der Bibliothek
+• Reichere Reihen- und Autorenseiten mit Tags und Teilen
+• Cover aus importierten Dateien und mehrere Formate pro Buch

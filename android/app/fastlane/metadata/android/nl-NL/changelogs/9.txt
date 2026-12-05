@@ -1,0 +1,1 @@
+Fix voor het terug-gebaar: de boekpagina vervaagt nu netjes in plaats van dat de tekst boven Home blijft staan.

@@ -1,0 +1,6 @@
+• Cataloghi in cinese, hindi e telugu; app in cinese, telugu, hindi, tamil, kannada e malayalam
+• Lettura a scorrimento, pagine da destra a sinistra e sillabazione automatica
+• Segnalibri negli audiolibri con note; lettura e ascolto restano allineati
+• Filtri di ricerca con parole chiave e filtro lingua nella libreria
+• Pagine di serie e autori più ricche, con tag e condivisione
+• Copertine dai file importati e più formati per libro

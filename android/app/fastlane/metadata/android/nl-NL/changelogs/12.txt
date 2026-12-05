@@ -1,0 +1,6 @@
+• Scan een boekomslag of ISBN-barcode om het te vinden, volledig op je toestel
+• CSV-import koppelt boeken eerst op ISBN
+• Veiligere gegevens: niet stil gewist bij leesfouten, gecontroleerde back-upimport
+• Leesdoel telt alleen echte bladzijden; gewoonte wordt na middernacht bijgewerkt
+• FB2- en TXT-bestanden in andere tekensets openen correct
+• Niet-uitgelezen boeken uit StoryGraph worden als gelezen geïmporteerd

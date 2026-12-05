@@ -1,0 +1,6 @@
+• Catálogos em chinês, hindi e télugo; app em chinês, télugo, hindi, tâmil, canarês e malaiala
+• Modo de leitura em deslocamento, páginas da direita para a esquerda e hifenização automática
+• Marcadores de audiolivros com notas; leitura e audição ficam sincronizadas
+• Filtros de pesquisa com palavras-chave e filtro de idioma na biblioteca
+• Páginas de séries e autores mais completas, com etiquetas e partilha
+• Capas de ficheiros importados e vários formatos por livro

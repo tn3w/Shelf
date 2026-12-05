@@ -1,0 +1,6 @@
+• Katalogi chiński, hindi i telugu; aplikacja po chińsku, w telugu, hindi, tamilskim, kannada i malajalam
+• Tryb czytania z przewijaniem, strony od prawej do lewej i automatyczne dzielenie wyrazów
+• Zakładki w audiobookach z notatkami; czytanie i słuchanie pozostają zgodne
+• Filtry wyszukiwania ze słowami kluczowymi i filtr języka w bibliotece
+• Bogatsze strony serii i autorów z tagami i udostępnianiem
+• Okładki z importowanych plików i kilka formatów jednej książki

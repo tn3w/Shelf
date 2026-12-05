@@ -34,27 +34,38 @@ def font(size, weight):
     return face
 
 
+SCRIPTS = [
+    ("\u3040", "\u30ff", "Noto Sans CJK JP"),
+    ("\uac00", "\ud7af", "Noto Sans CJK KR"),
+    ("\u1100", "\u11ff", "Noto Sans CJK KR"),
+    ("\u4e00", "\u9fff", "Noto Sans CJK SC"),
+    ("\u0900", "\u097f", "Noto Sans Devanagari"),
+    ("\u0b80", "\u0bff", "Noto Sans Tamil"),
+    ("\u0c00", "\u0c7f", "Noto Sans Telugu"),
+    ("\u0c80", "\u0cff", "Noto Sans Kannada"),
+    ("\u0d00", "\u0d7f", "Noto Sans Malayalam"),
+]
+
+
 @cache
-def cjk_font(size, region):
-    query = ["fc-match", "-f", "%{file}\n%{index}", f"Noto Sans CJK {region}:bold"]
+def noto_font(family, size):
+    query = ["fc-match", "-f", "%{file}\n%{index}", f"{family}:bold"]
     match = subprocess.run(query, capture_output=True, text=True, check=True).stdout
     path, index = match.split("\n")
-    return ImageFont.truetype(path, size, index=int(index))
+    engine = ImageFont.Layout.RAQM
+    return ImageFont.truetype(path, size, index=int(index), layout_engine=engine)
 
 
-def cjk_region(text):
-    if any("\u3040" <= char <= "\u30ff" for char in text):
-        return "JP"
-    if any("\uac00" <= char <= "\ud7af" or "\u1100" <= char <= "\u11ff" for char in text):
-        return "KR"
-    if any("\u4e00" <= char <= "\u9fff" for char in text):
-        return "JP"
+def script_family(text):
+    for first, last, family in SCRIPTS:
+        if any(first <= char <= last for char in text):
+            return family
     return None
 
 
 def face_for(text, size, weight):
-    region = cjk_region(text)
-    return cjk_font(size, region) if region else font(size, weight)
+    family = script_family(text)
+    return noto_font(family, size) if family else font(size, weight)
 
 
 def widest(lines, face):

@@ -1,0 +1,4 @@
+• Voeg je eigen boeken toe: titel, auteur, plank en optionele omslag
+• Lezer: PDF-crash en lege pagina's opgelost, snellere strips en EPUB-afbeeldingen, juiste CBZ-paginavolgorde
+• Hetzelfde bestand twee keer importeren blijft één boek; geïmporteerde bestanden verhuizen mee naar een nieuw toestel
+• Geïmporteerde kopieën van catalogusboeken kunnen worden verwijderd

@@ -1,0 +1,6 @@
+• Chinese, Hindi and Telugu catalogues; app in Chinese, Telugu, Hindi, Tamil, Kannada and Malayalam
+• Scroll reading mode, right-to-left page order and automatic hyphenation
+• Audiobook bookmarks with notes; reading and listening positions stay in step
+• Search filters with keyword chips and a language filter in your library
+• Richer series and author pages with tags and sharing
+• Covers from imported files and several formats per book

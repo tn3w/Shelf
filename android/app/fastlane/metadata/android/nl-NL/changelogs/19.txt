@@ -1,0 +1,6 @@
+• Omslag van elk boek wijzigen: editie-omslagen, webzoekopdracht of eigen afbeelding
+• Lijsten als kaarten in je bibliotheek, een filter Klaar om te lezen en elk boek verwijderen
+• Audiobookshelf-servers, Android Auto en stilte overslaan in audioboeken
+• Synchroniseren tussen toestellen en importeren uit een gevolgde map
+• Startschermwidgets, plank Niet uitgelezen, herlezen en papieren boeken in statistieken
+• Woordenboek, zoom voor PDF en manga, OpenDyslexic, voetnoten en resterende tijd
