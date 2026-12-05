@@ -53,8 +53,7 @@ data class Narration(
     val active get() = count > 0
     val busy get() = active || loading
 
-    fun lacksVoice(naturalInstalled: Boolean) =
-        active && (missingVoice || (!natural && naturalInstalled))
+    fun lacksVoice(naturalInstalled: Boolean) = active && !natural && naturalInstalled
     val heard get() = work.takeIf { playing }
 }
 

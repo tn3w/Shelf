@@ -76,15 +76,13 @@ class Narrator(app: ShelfApp) :
 
     fun open(work: Int, title: String, loaded: Source) {
         val now = current.value
-        val bookLanguage = languageOf(loaded.passages) ?: Locale.getDefault().language
-        val naturalInstalled = app.models.installed("tts", bookLanguage) != null
-        if (now.work == work && now.busy && !now.lacksVoice(naturalInstalled)) return
+        if (now.work == work && now.busy && !lacksVoice()) return
         stop()
         app.stopOthers(this)
         source = loaded
         passages = loaded.passages
         chapters = chapterStarts(passages, loaded.chapters)
-        language = bookLanguage
+        language = languageOf(passages) ?: Locale.getDefault().language
         val start = now.index.takeIf { now.work == work && now.active }
             ?: passages.indexOfFirst { isAtOrAfter(it, loaded.progress) }.coerceAtLeast(0)
         current.value = Narration(work = work, title = title, loading = true)
@@ -159,7 +157,7 @@ class Narrator(app: ShelfApp) :
             )
         }
         watchCast()
-        if (pending) play()
+        if (pending) resume()
     }
 
     private fun startVoicing(work: Int) {
@@ -231,7 +229,18 @@ class Narrator(app: ShelfApp) :
         speech.speak(generation, index, segments(index), flush, volume)
     }
 
+    private fun lacksVoice() =
+        current.value.lacksVoice(app.models.installed("tts", language) != null)
+
     override fun play() {
+        val loaded = source
+        if (loaded != null && lacksVoice()) {
+            current.value.run { open(work, title, loaded) }
+        }
+        resume()
+    }
+
+    private fun resume() {
         if (output == null) {
             pending = true
             return

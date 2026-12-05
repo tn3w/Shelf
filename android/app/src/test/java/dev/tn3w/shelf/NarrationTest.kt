@@ -14,8 +14,8 @@ class NarrationTest {
     }
 
     @Test
-    fun installedSystemVoiceReplacesMissingVoice() {
-        assertTrue(system.copy(missingVoice = true).lacksVoice(naturalInstalled = false))
+    fun missingVoiceWithoutNaturalVoiceIsKept() {
+        assertFalse(system.copy(missingVoice = true).lacksVoice(naturalInstalled = false))
     }
 
     @Test
