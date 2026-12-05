@@ -42,12 +42,8 @@ data class Audiobook(
     fun keepingBookmarks(previous: Audiobook?) =
         copy(bookmarks = previous?.bookmarks.orEmpty().filter { it.second <= seconds })
 
-    fun unbookmarked(second: Int) = copy(
-        bookmarks = bookmarks.filter {
-            it.second !=
-                second
-        },
-    )
+    fun unbookmarked(second: Int) =
+        copy(bookmarks = bookmarks.filter { it.second != second })
 
     fun chapterTitleAt(second: Int) =
         chapters.getOrNull(chapterAt(second))?.second.orEmpty()

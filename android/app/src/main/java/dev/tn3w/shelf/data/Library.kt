@@ -343,6 +343,7 @@ data class Backup(
     val edited: Map<Int, Long> = emptyMap(),
     val removed: Map<Int, Long> = emptyMap(),
     val covers: Map<Int, ChosenCover> = emptyMap(),
+    val linked: Map<Int, Int> = emptyMap(),
 )
 
 data class Habit(
@@ -452,6 +453,8 @@ data class LibraryState(
     val watched: Set<String> = emptySet(),
     val removed: Map<Int, Long> = emptyMap(),
     val covers: Map<Int, ChosenCover> = emptyMap(),
+    val linked: Map<Int, Int> = emptyMap(),
+    val checkedCovers: Set<String> = emptySet(),
 )
 
 @Serializable
@@ -919,22 +922,27 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
 
     suspend fun addEmbeddedCovers() = withContext(Dispatchers.IO) {
         val files = progress.first()
-        val covers = saved.first()
+        val candidates = saved.first()
             .filter { it.work < 0 && it.cover == 0 }
             .mapNotNull { entry ->
                 val file = files[entry.work]?.let { bookFile(it.file) }
-                if (file == null || !file.exists()) return@mapNotNull null
-                embeddedCover(entry.work, file).takeIf {
-                    it != 0
-                }?.let { entry.work to it }
+                file?.takeIf(File::exists)?.let { entry.work to coverCheckKey(it) }
+            }
+        val checked = state.first().checkedCovers
+        val keys = candidates.map { it.second }.toSet()
+        if (keys == checked) return@withContext
+        val covers = candidates
+            .filter { it.second !in checked }
+            .mapNotNull { (work, key) ->
+                val file = bookFile(key.substringBefore(':'))
+                embeddedCover(work, file).takeIf { it != 0 }?.let { work to it }
             }
             .toMap()
-        if (covers.isEmpty()) return@withContext
         libraryStore.change { state ->
             val entries = state.entries.map {
                 it.copy(cover = covers[it.work] ?: it.cover)
             }
-            state.copy(entries = entries)
+            state.copy(entries = entries, checkedCovers = keys)
         }
     }
 
@@ -1124,13 +1132,16 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
             saved.first().map { it.work } + progress.first().keys + dismissed.first()
         if (works.none { alias(it) != null }) return
         withContext(Dispatchers.IO) { moveBookFiles(booksDir, alias) }
-        libraryStore.change { it.redirect(alias) }
+        libraryStore.change { it.redirect(alias = alias) }
         readingStore.change { it.redirect(alias) }
     }
 
     suspend fun linkToCatalogue(find: BookFinder) {
-        val files = progress.first().keys
-        val matches = catalogueMatches(saved.first().filter { it.work in files }, find)
+        val files = progress.first()
+        val found = catalogueMatches(saved.first().filter { it.work in files }, find)
+        val matches = linkableMatches(found, files) { imported, existing ->
+            sameContent(bookFile(imported), bookFile(existing))
+        }
         if (matches.isEmpty()) return
         val alias = { work: Int -> matches[work]?.work }
         withContext(Dispatchers.IO) { moveBookFiles(booksDir, alias) }
@@ -1179,6 +1190,7 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
         if (peers.isEmpty()) return@withContext
         libraryStore.change { peers.fold(it, LibraryState::synced) }
         readingStore.change { peers.fold(it, ReadingState::synced) }
+        redirect(state.first().linked::get)
         fetchSharedCovers(folder.toUri())
     }
 
@@ -1358,9 +1370,36 @@ internal fun movedFile(name: String, alias: (Int) -> Int?): String {
 
 internal fun moveBookFiles(directory: File, alias: (Int) -> Int?) =
     directory.listFiles().orEmpty().forEach { file ->
-        val name = movedFile(file.name, alias)
-        if (name != file.name) file.renameTo(directory.resolve(name))
+        val target = directory.resolve(movedFile(file.name, alias))
+        if (target == file) return@forEach
+        if (!target.exists()) file.renameTo(target)
+        if (file.exists() && sameContent(file, target)) file.delete()
     }
+
+internal fun sameContent(first: File, second: File): Boolean {
+    if (!first.exists() || first.length() != second.length()) return false
+    return first.inputStream().buffered().use { left ->
+        second.inputStream().buffered().use { right ->
+            generateSequence { left.read() }.takeWhile { it >= 0 }.all {
+                it ==
+                    right.read()
+            }
+        }
+    }
+}
+
+internal fun linkableMatches(
+    matches: Map<Int, Book>,
+    files: Map<Int, Progress>,
+    same: (String, String) -> Boolean,
+) = matches.filter { (work, book) ->
+    val existing = files[book.work] ?: return@filter true
+    val imported = files[work] ?: return@filter true
+    same(imported.file, existing.file)
+}
+
+internal fun coverCheckKey(file: File) =
+    "${file.name}:${file.length()}:${file.lastModified()}"
 
 internal fun backupOf(library: LibraryState, reading: ReadingState) = Backup(
     library.entries,
@@ -1373,6 +1412,7 @@ internal fun backupOf(library: LibraryState, reading: ReadingState) = Backup(
     reading.edited,
     library.removed,
     library.covers,
+    library.linked,
 )
 
 internal fun LibraryState.merge(imported: Backup) = copy(
@@ -1433,14 +1473,21 @@ private fun restoredSettings(imported: Settings, current: Settings) = imported.c
 )
 
 internal fun LibraryState.synced(peer: Backup): LibraryState {
+    val linked = linked + peer.linked
     val removed = maxPerKey(removed, peer.removed)
-    val kept = newestPerWork(entries + peer.entries)
+    val moved = { work: Int -> work.moved(linked::get) }
+    val kept = newestPerWork(
+        (entries + peer.entries).map {
+            it.copy(work = moved(it.work))
+        },
+    )
         .filter { it.updated > (removed[it.work] ?: 0) }
     return copy(
         entries = kept,
-        dismissed = dismissed + peer.dismissed,
+        dismissed = dismissed + peer.dismissed.map(moved),
         removed = removed,
         covers = newestCovers(covers, peer.covers),
+        linked = linked,
     )
 }
 
@@ -1460,14 +1507,23 @@ internal fun ReadingState.synced(peer: Backup): ReadingState {
 
 private fun Int.moved(alias: (Int) -> Int?) = alias(this) ?: this
 
-internal fun LibraryState.redirect(alias: (Int) -> Int?) = copy(
-    entries = newestPerWork(entries.map { it.copy(work = it.work.moved(alias)) }),
-    dismissed = dismissed.mapTo(HashSet()) { it.moved(alias) },
-    removed = removed.mapKeys { it.key.moved(alias) },
-    covers = covers.entries.associate { (work, chosen) ->
-        work.moved(alias) to chosen.copy(image = movedFile(chosen.image, alias))
-    },
-)
+internal fun LibraryState.redirect(
+    now: Long = System.currentTimeMillis(),
+    alias: (Int) -> Int?,
+): LibraryState {
+    val moved = entries.mapNotNull { entry ->
+        alias(entry.work)?.let { entry.work to it }
+    }
+    return copy(
+        entries = newestPerWork(entries.map { it.copy(work = it.work.moved(alias)) }),
+        dismissed = dismissed.mapTo(HashSet()) { it.moved(alias) },
+        removed = removed.mapKeys { it.key.moved(alias) } + moved.map { it.first to now },
+        covers = covers.entries.associate { (work, chosen) ->
+            work.moved(alias) to chosen.copy(image = movedFile(chosen.image, alias))
+        },
+        linked = linked + moved,
+    )
+}
 
 internal fun ReadingState.redirect(alias: (Int) -> Int?) = copy(
     progress = progress.entries.associate { (work, progress) ->
@@ -1488,9 +1544,9 @@ internal fun catalogueMatches(entries: List<Saved>, find: BookFinder) = entries
     .toMap()
 
 internal fun LibraryState.linked(matches: Map<Int, Book>, now: Long) = matches.values
-    .fold(redirect { matches[it]?.work }) { state, book ->
-        val shelf = state.entries.first { it.work == book.work }.shelf
-        state.withPlaced(book, shelf, now)
+    .fold(redirect(now) { matches[it]?.work }) { state, book ->
+        val shelf = state.entries.firstOrNull { it.work == book.work }?.shelf
+        if (shelf == null) state else state.withPlaced(book, shelf, now)
     }
 
 private fun <T> Map<Int, List<T>>.moved(alias: (Int) -> Int?) = entries

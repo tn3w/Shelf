@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -723,5 +724,75 @@ class LibraryTest {
         val reading = ReadingState(mapOf(-5 to Progress("-5.epub", page = 4)))
         val progress = reading.redirect { matches[it]?.work }.progress
         assertEquals(mapOf(42 to Progress("42.epub", page = 4)), progress)
+    }
+
+    @Test
+    fun linkingSkipsEntriesRemovedSinceMatching() {
+        val matches = mapOf(-5 to Book(42, "Fox Runner"))
+        val stranger = Saved(-6, Shelf.Want, 1, "Unknown", "B")
+        val state = LibraryState(listOf(stranger)).linked(matches, now = 9)
+        assertEquals(listOf(stranger), state.entries)
+    }
+
+    @Test
+    fun syncAfterLinkingDropsTheImportedDuplicateOnBothDevices() {
+        val book = Book(42, "Fox Runner")
+        val imported = Saved(-5, Shelf.Reading, 5, "Fox Runner", "A")
+        val linked = LibraryState(listOf(imported)).linked(mapOf(-5 to book), now = 9)
+        assertEquals(mapOf(-5 to 42), linked.linked)
+        assertEquals(9L, linked.removed[-5])
+
+        val peer = LibraryState(listOf(imported.copy(updated = 6)))
+        val here = linked.synced(backupOf(peer, ReadingState()))
+        assertEquals(listOf(42), here.entries.map { it.work })
+
+        val there = peer.synced(backupOf(linked, ReadingState()))
+        assertEquals(
+            listOf(42 to Shelf.Reading),
+            there.entries.map {
+                it.work to it.shelf
+            },
+        )
+        assertEquals(mapOf(-5 to 42), there.linked)
+    }
+
+    @Test
+    fun movingKeepsAnExistingFileAndDropsOnlyIdenticalImports() {
+        val directory = Files.createTempDirectory("books").toFile()
+        directory.resolve("42.epub").writeText("catalogue")
+        directory.resolve("-5.epub").writeText("other")
+        directory.resolve("43.epub").writeText("same")
+        directory.resolve("-6.epub").writeText("same")
+        moveBookFiles(directory, mapOf(-5 to 42, -6 to 43)::get)
+
+        val names = directory.list().orEmpty().toSet()
+        assertEquals(setOf("42.epub", "-5.epub", "43.epub"), names)
+        assertEquals("catalogue", directory.resolve("42.epub").readText())
+        directory.deleteRecursively()
+    }
+
+    @Test
+    fun linkingSkipsMatchesWhoseCatalogueBookHasAnotherFile() {
+        val matches = mapOf(-5 to Book(42, "A"), -6 to Book(43, "B"), -7 to Book(44, "C"))
+        val files = mapOf(
+            -5 to Progress("-5.epub"),
+            42 to Progress("42.epub"),
+            -6 to Progress("-6.pdf"),
+            43 to Progress("43.pdf"),
+            -7 to Progress("-7.epub"),
+        )
+        val kept = linkableMatches(matches, files) { first, _ -> first == "-6.pdf" }
+        assertEquals(setOf(-6, -7), kept.keys)
+    }
+
+    @Test
+    fun coverCheckKeyChangesWhenTheFileIsReplaced() {
+        val file = Files.createTempFile("book", ".epub").toFile()
+        file.writeText("first")
+        val before = coverCheckKey(file)
+        assertEquals(before, coverCheckKey(file))
+        file.writeText("second, longer")
+        assertNotEquals(before, coverCheckKey(file))
+        file.delete()
     }
 }

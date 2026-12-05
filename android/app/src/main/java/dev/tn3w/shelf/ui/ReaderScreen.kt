@@ -754,6 +754,7 @@ private fun TextReader(
         val current = pagination.pages
         if (current.isEmpty()) return@BoxWithConstraints OpenFailed(state.navigator)
         if (!pagination.complete) {
+            if (position.listened) return@BoxWithConstraints Loading()
             val page = current[current.indexAt(position.section, position.offset)]
             OpeningPage(document, page, highlights, style, framed)
             return@BoxWithConstraints
@@ -774,11 +775,7 @@ private fun TextReader(
         val origin = Offset(horizontal.toFloat(), if (scroll) 0f else topPixels.toFloat())
         val pager = rememberPagerState(initial) { current.size }
         LaunchedEffect(initial) {
-            if (pager.currentPage !=
-                initial
-            ) {
-                pager.scrollToPage(initial)
-            }
+            if (pager.currentPage != initial) pager.scrollToPage(initial)
         }
         val scope = rememberCoroutineScope()
         val annotator = remember(current, origin) { Annotator(current, chapters, origin) }
