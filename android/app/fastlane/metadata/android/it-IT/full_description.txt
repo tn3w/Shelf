@@ -9,6 +9,6 @@ Shelf è un’app privata per i libri che funziona offline. L’intero catalogo 
 * Evidenziazioni, note, valutazioni, recensioni ed elenchi personali
 * Statistiche di lettura e un riepilogo annuale da condividere
 * Importa da Goodreads e StoryGraph
-* Cataloghi in inglese, tedesco, francese, spagnolo, estone, svedese, polacco, ceco, coreano, finlandese, giapponese, lettone, portoghese, russo e italiano
+* Cataloghi in inglese, tedesco, francese, spagnolo, estone, svedese, polacco, ceco, coreano, finlandese, giapponese, lettone, portoghese, russo, italiano, cinese, hindi e telugu
 
 Un solo interruttore spegne tutta la rete. La tua libreria non lascia mai il tuo telefono.
