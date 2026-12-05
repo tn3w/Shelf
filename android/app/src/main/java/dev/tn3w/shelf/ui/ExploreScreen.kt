@@ -1,5 +1,6 @@
 package dev.tn3w.shelf.ui
 
+import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,9 +9,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,6 +22,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.*
@@ -524,7 +529,9 @@ fun SeriesScreen(work: Int, navigator: Navigator) {
     val description by viewModel.description.collectAsStateWithLifecycle()
     CoverTheme(coverTone(series?.second?.firstOrNull())) {
         Column(Modifier.glow().padding(top = statusBarHeight())) {
-            BackBar(navigator::back)
+            BackBar(navigator::back) {
+                series?.let { PageMenu(it.first, seriesWebsite(work)) }
+            }
             BookGrid(
                 series?.second,
                 "series-$work",
@@ -583,7 +590,7 @@ fun AuthorScreen(author: Author, navigator: Navigator) {
         books?.let(::yearSpan)?.ifEmpty { null },
     )
     Column(Modifier.padding(top = statusBarHeight())) {
-        BackBar(navigator::back)
+        BackBar(navigator::back) { PageMenu(author.name, authorWebsite(author)) }
         GroupedBookGrid(
             groups,
             "author-${author.number}",
@@ -606,6 +613,36 @@ fun AuthorScreen(author: Author, navigator: Navigator) {
                 moreRow(R.string.readers_also_like, similar, route, navigator)
             },
         )
+    }
+}
+
+fun seriesWebsite(work: Int) = "$COVER_PROXY/series/$work"
+
+fun authorWebsite(author: Author) =
+    "$COVER_PROXY/a/${author.number}".takeIf { author.number < SYNTHETIC }
+
+@Composable
+private fun PageMenu(title: String, website: String?) {
+    if (website == null) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val label = stringResource(R.string.more_options)
+    IconAction(Icons.Rounded.MoreVert, label, tint = Look.colors.soft) { open = true }
+    if (!open) return
+    Sheet({ open = false }, title, padded = false) {
+        OptionRow(stringResource(R.string.share), icon = Icons.Rounded.Share) {
+            open = false
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, "$title $website")
+            context.startActivity(Intent.createChooser(send, null))
+        }
+        val icon = Icons.AutoMirrored.Rounded.OpenInNew
+        OptionRow(stringResource(R.string.open_website), icon = icon) {
+            open = false
+            uriHandler.openUri(website)
+        }
     }
 }
 
