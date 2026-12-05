@@ -107,8 +107,8 @@ fn select<'a>(element: ElementRef<'a>, css: &str) -> Vec<ElementRef<'a>> {
 }
 
 fn text_of(root: ElementRef, css: &str) -> Option<String> {
-    let found =
-        select(root, css).into_iter().map(|element| element.text().collect::<String>());
+    let joined = |element: ElementRef| element.text().collect::<Vec<_>>().join(" ");
+    let found = select(root, css).into_iter().map(joined);
     found.map(|text| clean(&text)).find(|text| text.len() > 40)
 }
 
@@ -202,7 +202,10 @@ fn person(object: &Value) -> Vec<Raw> {
     let mut facts = shared(object);
     for (key, field) in [("birthDate", "born"), ("deathDate", "died")] {
         let Some(date) = object[key].as_str() else { continue };
-        let day = date.split('T').next().unwrap_or(date);
+        let (day, time) = date.split_once('T').unwrap_or((date, ""));
+        if !time.is_empty() && !time.starts_with("00:00") {
+            continue;
+        }
         facts.push(Raw::new(field, day, "", year_in(day)));
     }
     for (key, field) in [("birthPlace", "birthplace"), ("deathPlace", "deathplace")] {
@@ -239,20 +242,20 @@ fn storygraph_book(root: ElementRef) -> Vec<Raw> {
         };
         facts.push(Raw::new("label", &tag.text().collect::<String>(), kind, None));
     }
-    if let Some(blurb) = text_of(root, ".blurb-pane .trix-content") {
-        facts.push(describe(blurb));
-    }
     facts.retain(|fact| !fact.value.is_empty());
     facts
 }
 
 fn runeberg_author(root: ElementRef) -> Vec<Raw> {
     let text = clean(&root.text().collect::<String>());
-    let Some((_, rest)) = text.split_once(") , ") else { return Vec::new() };
+    let Some((_, rest)) = text.split_once("),").or(text.split_once(") ,")) else {
+        return Vec::new();
+    };
     let occupations = rest.split(" Project Runeberg").next().unwrap_or_default();
     let parts: Vec<&str> = occupations.trim_end_matches('.').split(", ").collect();
     let jobs = &parts[..parts.len().saturating_sub(1)];
-    jobs.iter().map(|job| Raw::new("occupation", job, "", None)).collect()
+    let jobs = jobs.iter().map(|job| job.trim()).filter(|job| !job.is_empty());
+    jobs.map(|job| Raw::new("occupation", job, "", None)).collect()
 }
 
 #[cfg(test)]
@@ -269,14 +272,14 @@ mod tests {
             <span>234 pages</span><span> • paperback • first pub 1977</span></p>
             <div class="book-page-tag-section"><span class="text-teal-700">feminism</span>
             <span class="text-pink-500">reflective</span></div>
-            <div class="blurb-pane"><div class="trix-content">A satire in which the roles
-            of women and men are reversed in the land of Egalia.</div></div>"#;
+            <div class="blurb-pane"><div class="trix-content">A generated summary that
+            must not be kept as a description of the book.</div></div>"#;
         let facts = parse("StoryGraph", body);
         assert!(has(&facts, "page_count", "234"));
         assert!(has(&facts, "first_published", "1977"));
         assert!(facts.iter().any(|f| f.value == "reflective" && f.detail == "mood"));
         assert!(facts.iter().any(|f| f.value == "feminism" && f.detail == "genre"));
-        assert!(facts.iter().any(|f| f.field == "description" && f.language == "en"));
+        assert!(!facts.iter().any(|fact| fact.field == "description"));
     }
 
     #[test]
@@ -285,7 +288,7 @@ mod tests {
             "description":"Actrice italienne née le 24 novembre 1973 à Rome (Italie).",
             "birthDate":"1973-11-23T23:00:00.000Z"}</script>"#;
         let facts = parse("SensCritique", body);
-        assert!(has(&facts, "born", "1973-11-23"));
+        assert!(!facts.iter().any(|fact| fact.field == "born"));
         let bio = facts.iter().find(|fact| fact.field == "description").unwrap();
         assert_eq!(bio.language, "fr");
     }
@@ -316,8 +319,8 @@ mod tests {
 
     #[test]
     fn runeberg_reads_occupations() {
-        let body = "<p>Poe, Edgar Allan (1809–1849) , writer, poet, USA. \
-            Project Runeberg has published the following works</p>";
+        let body = "<b>Poe, Edgar Allan (1809&ndash;1849)</b>,\nwriter, poet, USA.\n\
+            <p>Project Runeberg has published the following works</p>";
         let facts = parse("Runeberg", body);
         assert!(has(&facts, "occupation", "writer") && has(&facts, "occupation", "poet"));
         assert!(!has(&facts, "occupation", "USA"));

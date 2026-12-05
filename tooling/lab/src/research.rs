@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
 pub const SHELF: &str = "https://shlf.bid";
-pub const VERSION: i64 = 7;
+pub const VERSION: i64 = 8;
 pub const LANGUAGES: [&str; 8] = ["en", "de", "fr", "es", "it", "nl", "pt", "pl"];
 const POPULAR_READERS: i64 = 300;
 
