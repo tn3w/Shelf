@@ -22,14 +22,19 @@ import dev.tn3w.shelf.ShelfApp
 import dev.tn3w.shelf.cover.renderCover
 import dev.tn3w.shelf.data.*
 import dev.tn3w.shelf.ui.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val CORNER_SHARE = 0.04f
 private const val SHADOW_SHARE = 0.1f
 private const val REFRESH_DELAY = 2_000L
+private const val COVER_TIMEOUT = 5_000L
 
 class WidgetBook(
     val work: Int,
@@ -43,7 +48,7 @@ class WidgetBook(
 
 class WidgetState(val books: List<WidgetBook>, val habit: Habit?)
 
-suspend fun loadWidgetState(context: Context, limit: Int, width: Int): WidgetState {
+suspend fun loadWidgetState(context: Context, limit: Int, width: Int) = coroutineScope {
     val app = context.applicationContext as ShelfApp
     val library = app.library
     val settings = library.settings.first()
@@ -51,9 +56,13 @@ suspend fun loadWidgetState(context: Context, limit: Int, width: Int): WidgetSta
     val books = library.saved.first()
         .filter { it.shelf == Shelf.Reading }
         .take(limit)
-        .map { widgetBook(app, it, progress[it.work]?.fraction ?: 0f, settings, width) }
+        .map { saved ->
+            val fraction = progress[saved.work]?.fraction ?: 0f
+            async { widgetBook(app, saved, fraction, settings, width) }
+        }
+        .awaitAll()
     val habit = library.habit.first().takeIf { settings.dailyGoal > 0 }
-    return WidgetState(books, habit)
+    WidgetState(books, habit)
 }
 
 suspend fun refreshWidgetsOnChange(app: ShelfApp) {
@@ -94,7 +103,8 @@ suspend fun coverOf(app: ShelfApp, book: Book, settings: Settings, width: Int): 
             .size(width, width * 3 / 2)
             .allowHardware(false)
             .build()
-        (loader.execute(request) as? SuccessResult)?.image?.toBitmap()
+        val result = withTimeoutOrNull(COVER_TIMEOUT) { loader.execute(request) }
+        (result as? SuccessResult)?.image?.toBitmap()
     } ?: renderCover(drawn, width)
 }
 
