@@ -9,6 +9,6 @@ Shelf on yksityinen offline-kirjasovellus. Koko luettelo on puhelimessasi, koott
 * Korostukset, muistiinpanot, arviot, arvostelut ja omat listat
 * Lukutilastot ja jaettava vuosikatsaus
 * Tuonti Goodreadsista ja StoryGraphista
-* Luettelot englanniksi, saksaksi, ranskaksi, espanjaksi, viroksi, ruotsiksi, puolaksi, tšekiksi, koreaksi, suomeksi, japaniksi, latviaksi, portugaliksi, venäjäksi ja italiaksi
+* Luettelot englanniksi, saksaksi, ranskaksi, espanjaksi, viroksi, ruotsiksi, puolaksi, tšekiksi, koreaksi, suomeksi, japaniksi, latviaksi, portugaliksi, venäjäksi, italiaksi, kiinaksi, hindiksi ja teluguksi
 
 Yksi kytkin katkaisee kaiken verkon. Kirjastosi ei koskaan poistu puhelimesta.

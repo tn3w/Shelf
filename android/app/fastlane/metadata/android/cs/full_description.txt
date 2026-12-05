@@ -9,6 +9,6 @@ Shelf je soukromá offline aplikace na knihy. Celý katalog je ve vašem telefon
 * Zvýraznění, poznámky, hodnocení, recenze a vlastní seznamy
 * Statistiky čtení a shrnutí roku ke sdílení
 * Import z Goodreads a StoryGraph
-* Katalogy v angličtině, němčině, francouzštině, španělštině, estonštině, švédštině, polštině, češtině, korejštině, finštině, japonštině, lotyštině, portugalštině, ruštině a italštině
+* Katalogy v angličtině, němčině, francouzštině, španělštině, estonštině, švédštině, polštině, češtině, korejštině, finštině, japonštině, lotyštině, portugalštině, ruštině, italštině, čínštině, hindštině a telugštině
 
 Jeden přepínač vypne veškerou síť. Vaše knihovna nikdy neopustí telefon.

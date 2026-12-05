@@ -9,6 +9,6 @@ Shelf ist eine private Offline-Bücher-App. Der ganze Katalog liegt auf deinem H
 * Markierungen, Notizen, Bewertungen, Rezensionen und eigene Listen
 * Lesestatistik und ein Jahresrückblick zum Teilen
 * Import aus Goodreads und StoryGraph
-* Kataloge auf Englisch, Deutsch, Französisch, Spanisch, Estnisch, Schwedisch, Polnisch, Tschechisch, Koreanisch, Finnisch, Japanisch, Lettisch, Portugiesisch, Russisch und Italienisch
+* Kataloge auf Englisch, Deutsch, Französisch, Spanisch, Estnisch, Schwedisch, Polnisch, Tschechisch, Koreanisch, Finnisch, Japanisch, Lettisch, Portugiesisch, Russisch, Italienisch, Chinesisch, Hindi und Telugu
 
 Ein Schalter trennt alle Netzwerkzugriffe. Deine Bibliothek verlässt nie dein Handy.
