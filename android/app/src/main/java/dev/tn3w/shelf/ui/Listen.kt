@@ -94,6 +94,15 @@ fun ListenSheet(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     book?.let { BookCover(it, 148.dp, lift = 18.dp, image = ownCover) }
                     IconAction(
+                        Icons.Rounded.Close,
+                        stringResource(R.string.stop),
+                        Modifier.align(Alignment.TopStart),
+                        tint = Look.colors.soft,
+                    ) {
+                        playback.stop()
+                        onDismiss()
+                    }
+                    IconAction(
                         Icons.Rounded.MoreVert,
                         stringResource(R.string.more_options),
                         Modifier.align(Alignment.TopEnd),
