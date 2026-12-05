@@ -9,6 +9,6 @@ Shelf to prywatna aplikacja do książek offline. Cały katalog jest w twoim tel
 * Zakreślenia, notatki, oceny, recenzje i własne listy
 * Statystyki czytania i podsumowanie roku do udostępnienia
 * Import z Goodreads i StoryGraph
-* Katalogi po angielsku, niemiecku, francusku, hiszpańsku, estońsku, szwedzku, polsku, czesku, koreańsku, fińsku, japońsku, łotewsku, portugalsku, rosyjsku i włosku
+* Katalogi po angielsku, niemiecku, francusku, hiszpańsku, estońsku, szwedzku, polsku, czesku, koreańsku, fińsku, japońsku, łotewsku, portugalsku, rosyjsku, włosku, chińsku, w hindi i telugu
 
 Jeden przełącznik odcina całą sieć. Twoja biblioteka nigdy nie opuszcza telefonu.
