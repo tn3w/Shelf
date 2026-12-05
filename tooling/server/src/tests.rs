@@ -90,6 +90,9 @@ fn extras(work: u32, publisher: &str) -> Extras {
             isbn: STONE_ISBN.to_string(),
             format: 1,
             identifier: String::new(),
+            cover: 300,
+            language: "en".to_string(),
+            price: "GBP 10.99".to_string(),
         }],
         contributors: vec![("illustrator".to_string(), "Mary GrandPré".to_string())],
     }
@@ -724,6 +727,9 @@ async fn json_api_answers_every_route() {
     assert_eq!(stone["series"]["position"], 1);
     assert_eq!(stone["languages"][1]["language"], "de");
     assert_eq!(stone["editions"][0]["publisher"], "Bloomsbury");
+    assert_eq!(stone["editions"][0]["cover"], 300);
+    assert_eq!(stone["editions"][0]["language"], "en");
+    assert_eq!(stone["editions"][0]["price"], "GBP 10.99");
     assert_eq!(stone["description"]["text"], "A boy learns he is a wizard.");
     assert_eq!(stone["cover"], "/b/10/en/320.avif");
     assert!(stone["tags"].as_array().unwrap().iter().any(|tag| tag["slug"] == "fantasy"));

@@ -812,25 +812,47 @@ impl Titles {
 pub struct Isbns {
     keys: Vec<(u32, u8)>,
     codes: Vec<u32>,
-    imprints: Vec<(u32, u16, u32)>,
+    imprints: Vec<Imprint>,
     publishers: Vec<String>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Imprint {
+    isbn: u32,
+    year: u16,
+    publisher: u32,
+    format: u8,
+    language: u8,
+    cover: u32,
+    edition: u32,
+}
+
+pub struct Printing<'a> {
+    pub year: u16,
+    pub publisher: &'a str,
+    pub format: u8,
+    pub language: Option<usize>,
+    pub cover: u32,
+    pub edition: u32,
 }
 
 #[derive(Default)]
 struct Imprints {
-    rows: Vec<(u32, u16, u32)>,
+    rows: Vec<Imprint>,
     publishers: Vec<String>,
     known: HashMap<String, u32>,
 }
 
 impl Imprints {
-    fn add(&mut self, isbns: &[u32], year: u16, publisher: &str) {
+    fn add(&mut self, edition: &Edition) {
         if self.publishers.is_empty() {
             self.publishers.push(String::new());
             self.known.insert(String::new(), 0);
         }
-        let name = catalog::publisher_name(publisher);
-        if year == 0 && name.is_empty() {
+        let name = catalog::publisher_name(&edition.imprint);
+        let year = edition.facts.first_year;
+        let described = edition.format > 0 || edition.first_cover > 0;
+        if year == 0 && name.is_empty() && !described {
             return;
         }
         let next = self.publishers.len() as u32;
@@ -838,14 +860,34 @@ impl Imprints {
         if index == next {
             self.publishers.push(name);
         }
-        self.rows
-            .extend(isbns.iter().map(|&isbn| (isbn, year, index)));
+        let imprint = Imprint {
+            year,
+            publisher: index,
+            format: edition.format,
+            language: edition.language,
+            cover: edition.first_cover,
+            edition: edition.key,
+            ..Imprint::default()
+        };
+        let rows = edition
+            .isbns
+            .iter()
+            .map(|&isbn| Imprint { isbn, ..imprint });
+        self.rows.extend(rows);
     }
 
     fn into_isbns(mut self, isbns: Isbns) -> Isbns {
-        self.rows
-            .sort_unstable_by_key(|&(isbn, year, name)| (isbn, name == 0, year == 0));
-        self.rows.dedup_by_key(|row| row.0);
+        let rank = |row: &Imprint| {
+            let missing = [
+                row.publisher == 0,
+                row.year == 0,
+                row.format == 0,
+                row.cover == 0,
+            ];
+            (row.isbn, missing.iter().filter(|&&gap| gap).count())
+        };
+        self.rows.sort_unstable_by_key(rank);
+        self.rows.dedup_by_key(|row| row.isbn);
         self.rows.shrink_to_fit();
         Isbns {
             imprints: self.rows,
@@ -856,13 +898,21 @@ impl Imprints {
 }
 
 impl Isbns {
-    pub fn imprint(&self, isbn: u32) -> Option<(u16, &str)> {
+    pub fn imprint(&self, isbn: u32) -> Option<Printing<'_>> {
         let found = self
             .imprints
-            .binary_search_by_key(&isbn, |row| row.0)
+            .binary_search_by_key(&isbn, |row| row.isbn)
             .ok()?;
-        let (_, year, publisher) = self.imprints[found];
-        Some((year, &self.publishers[publisher as usize]))
+        let row = self.imprints[found];
+        let language = usize::from(row.language);
+        Some(Printing {
+            year: row.year,
+            publisher: &self.publishers[row.publisher as usize],
+            format: row.format,
+            language: (language < LANGUAGE_COUNT).then_some(language),
+            cover: row.cover,
+            edition: row.edition,
+        })
     }
 
     pub fn from_rows(mut rows: Vec<(u32, u8, u32)>) -> Isbns {
@@ -905,6 +955,7 @@ impl Isbns {
     }
 }
 
+#[derive(Default)]
 struct Edition {
     work: u32,
     facts: Facts,
@@ -916,6 +967,10 @@ struct Edition {
     series: Option<(String, u16)>,
     publisher: u32,
     imprint: String,
+    format: u8,
+    language: u8,
+    first_cover: u32,
+    key: u32,
     covers: Vec<u32>,
     isbns: Vec<u32>,
     contributors: Vec<(&'static str, String)>,
@@ -1068,6 +1123,11 @@ fn edition_flags(edition: &Value) -> u8 {
         .fold(0, |all, (_, flag)| all | flag)
 }
 
+fn first_language(counts: &[u16; LANGUAGE_COUNT]) -> u8 {
+    let found = counts.iter().position(|&count| count > 0);
+    found.map_or(u8::MAX, |language| language as u8)
+}
+
 fn edition_from(edition: &Value, shapes: &Shapes, readers: &HashMap<u32, u16>) -> Option<Edition> {
     let work = ol_id(keys(edition, "works").next()?.as_bytes())?;
     let mut facts = Facts {
@@ -1109,6 +1169,10 @@ fn edition_from(edition: &Value, shapes: &Shapes, readers: &HashMap<u32, u16>) -
             .next()
             .unwrap_or_default()
             .to_string(),
+        format: libraries::format_of(text(edition, "physical_format")),
+        language: first_language(&facts.language_editions),
+        first_cover: first_cover(edition),
+        key: ol_id(text(edition, "key").as_bytes()).unwrap_or(0),
         readers: ol_id(text(edition, "key").as_bytes())
             .and_then(|id| readers.get(&id).copied())
             .unwrap_or(0),
@@ -1146,7 +1210,7 @@ pub fn editions(source: &str, built: &Built) -> (Vec<Facts>, Titles, Shapes, Isb
             let languages = edition.facts.language_editions.iter().enumerate();
             let wanted = |(language, count): &(usize, &u16)| **count > 0 && built[*language];
             if languages.clone().any(|entry| wanted(&entry)) {
-                imprints.add(&edition.isbns, edition.facts.first_year, &edition.imprint);
+                imprints.add(&edition);
             }
             for (language, _) in languages.filter(wanted) {
                 let language = language as u8;
@@ -1447,17 +1511,58 @@ pub fn works(source: &str, context: &Context) -> Works {
 mod tests {
     use super::*;
 
+    fn printed(isbns: &[u32], year: u16, publisher: &str) -> Edition {
+        Edition {
+            isbns: isbns.to_vec(),
+            facts: Facts {
+                first_year: year,
+                ..Facts::default()
+            },
+            imprint: publisher.to_string(),
+            ..Edition::default()
+        }
+    }
+
     #[test]
     fn imprints_prefer_named_publishers_and_survive_extension() {
         let mut imprints = Imprints::default();
-        imprints.add(&[7], 2001, "");
-        imprints.add(&[7, 8], 1999, "Carlsen,");
-        imprints.add(&[9], 0, "[s.n.]");
+        imprints.add(&printed(&[7], 2001, ""));
+        imprints.add(&printed(&[7, 8], 1999, "Carlsen,"));
+        imprints.add(&printed(&[9], 0, "[s.n.]"));
         let mut isbns = imprints.into_isbns(Isbns::from_rows(vec![(1, 0, 7)]));
         isbns.extend(vec![(2, 0, 8)]);
-        assert_eq!(isbns.imprint(7), Some((1999, "Carlsen")));
-        assert_eq!(isbns.imprint(8), Some((1999, "Carlsen")));
-        assert_eq!(isbns.imprint(9), None);
+        let found = |isbn| {
+            isbns
+                .imprint(isbn)
+                .map(|found| (found.year, found.publisher))
+        };
+        assert_eq!(found(7), Some((1999, "Carlsen")));
+        assert_eq!(found(8), Some((1999, "Carlsen")));
+        assert_eq!(found(9), None);
         assert_eq!(isbns.of(2, 0), &[8]);
+    }
+
+    #[test]
+    fn imprints_keep_format_cover_language_and_edition() {
+        let mut imprints = Imprints::default();
+        imprints.add(&printed(&[7], 2001, "Carlsen"));
+        imprints.add(&Edition {
+            format: libraries::HARDCOVER,
+            first_cover: 42,
+            language: 1,
+            key: 99,
+            ..printed(&[7], 2001, "Carlsen")
+        });
+        imprints.add(&Edition {
+            format: libraries::EBOOK,
+            language: u8::MAX,
+            ..printed(&[8], 0, "")
+        });
+        let isbns = imprints.into_isbns(Isbns::default());
+        let found = isbns.imprint(7).unwrap();
+        assert_eq!((found.format, found.cover), (libraries::HARDCOVER, 42));
+        assert_eq!((found.language, found.edition), (Some(1), 99));
+        let bare = isbns.imprint(8).unwrap();
+        assert_eq!((bare.format, bare.language), (libraries::EBOOK, None));
     }
 }

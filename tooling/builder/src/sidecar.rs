@@ -17,7 +17,7 @@ use std::path::Path;
 pub const LINKS: &[u8; 4] = b"SHLK";
 pub const EXTRAS: &[u8; 4] = b"SHEX";
 pub const PEOPLE: &[u8; 4] = b"SHPE";
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const EDITION_CAP: usize = 300;
 const NAME_BYTES: usize = 16;
 const RECORDS_PER_BLOCK: usize = 64;
@@ -47,6 +47,9 @@ pub struct Edition {
     pub isbn: String,
     pub format: u8,
     pub identifier: String,
+    pub cover: u32,
+    pub language: String,
+    pub price: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -68,6 +71,15 @@ pub struct Person {
     pub bio: String,
     pub names: Vec<String>,
     pub identifiers: Vec<String>,
+}
+
+pub fn without_reprints(editions: &mut Vec<Edition>) {
+    let reprinted = |edition: &Edition| crate::catalog::is_reprinter(&edition.publisher);
+    let better = |edition: &Edition| !edition.publisher.is_empty() && !reprinted(edition);
+    if !editions.iter().any(better) {
+        return;
+    }
+    editions.retain(|edition| !reprinted(edition));
 }
 
 fn put_texts(buffer: &mut Vec<u8>, texts: &[String]) {
@@ -152,6 +164,9 @@ impl Extras {
             put_text(&mut buffer, &edition.isbn);
             buffer.push(edition.format);
             put_text(&mut buffer, &edition.identifier);
+            put_varint(&mut buffer, edition.cover);
+            put_text(&mut buffer, &edition.language);
+            put_text(&mut buffer, &edition.price);
         }
         put_pairs(&mut buffer, &self.contributors);
         buffer
@@ -169,18 +184,31 @@ impl Extras {
             contributors: Vec::new(),
         };
         for _ in 0..reader.varint()? {
-            extras.editions.push(Edition {
-                year: u16::try_from(reader.varint()?).ok()?,
-                publisher: reader.text()?,
-                isbn: reader.text()?,
-                format: reader.byte()?,
-                identifier: reader.text()?,
-            });
+            extras.editions.push(Edition::decode(reader)?);
         }
         if reader.has_more() {
             extras.contributors = reader.pairs()?;
         }
         Some(extras)
+    }
+}
+
+impl Edition {
+    fn decode(reader: &mut Cursor) -> Option<Edition> {
+        let mut edition = Edition {
+            year: u16::try_from(reader.varint()?).ok()?,
+            publisher: reader.text()?,
+            isbn: reader.text()?,
+            format: reader.byte()?,
+            identifier: reader.text()?,
+            ..Edition::default()
+        };
+        if reader.version >= 2 {
+            edition.cover = reader.varint()?;
+            edition.language = reader.text()?;
+            edition.price = reader.text()?;
+        }
+        Some(edition)
     }
 }
 
@@ -208,6 +236,7 @@ impl Person {
 struct Cursor<'a> {
     bytes: &'a [u8],
     at: usize,
+    version: u32,
 }
 
 impl Cursor<'_> {
@@ -316,10 +345,6 @@ pub fn people_file(month: &str, language: &str, people: &[Person]) -> Vec<u8> {
     file(PEOPLE, month, language, records)
 }
 
-pub fn merge(magic: &[u8; 4], inputs: &[impl AsRef<Path>]) -> Result<Vec<u8>, String> {
-    merge_files(magic, VERSION, inputs)
-}
-
 fn u32_at(bytes: &[u8], offset: usize) -> Option<u32> {
     let slice = bytes.get(offset..offset + 4)?;
     Some(u32::from_le_bytes(slice.try_into().ok()?))
@@ -351,7 +376,11 @@ impl<'a> BlockIndex<'a> {
         flate2::read::DeflateDecoder::new(self.data.get(range)?)
             .read_to_end(&mut raw)
             .ok()?;
-        let mut cursor = Cursor { bytes: &raw, at: 0 };
+        let mut cursor = Cursor {
+            bytes: &raw,
+            at: 0,
+            version: VERSION,
+        };
         let mut work = self.firsts[index];
         let mut records = Vec::new();
         while cursor.has_more() {
@@ -365,6 +394,7 @@ impl<'a> BlockIndex<'a> {
 
 pub struct Sidecar {
     pub month: String,
+    pub version: u32,
     pub languages: Vec<(String, Range<usize>)>,
     file: Data,
 }
@@ -372,10 +402,12 @@ pub struct Sidecar {
 impl Sidecar {
     pub fn parse(magic: &[u8; 4], file: impl Into<Data>) -> Option<Sidecar> {
         let file = file.into();
-        let mut found = section_ranges(magic, VERSION, &file)?.into_iter();
+        let version = version_of(magic, &file)?;
+        let mut found = section_ranges(magic, &file)?.into_iter();
         let (_, meta) = found.next()?;
         Some(Sidecar {
             month: month_of(&file[meta])?,
+            version,
             languages: found.collect(),
             file,
         })
@@ -413,6 +445,7 @@ impl Sidecar {
                 &mut Cursor {
                     bytes: &bytes,
                     at: 0,
+                    version: self.version,
                 },
             )
         };
@@ -464,14 +497,13 @@ pub fn index_file(
     assemble_file(magic, version, sections)
 }
 
-fn section_ranges(
-    magic: &[u8; 4],
-    version: u32,
-    file: &[u8],
-) -> Option<Vec<(String, Range<usize>)>> {
-    if file.get(..4)? != magic || u32_at(file, 4)? != version {
-        return None;
-    }
+fn version_of(magic: &[u8; 4], file: &[u8]) -> Option<u32> {
+    let version = u32_at(file, 4)?;
+    (file.get(..4)? == magic && (1..=VERSION).contains(&version)).then_some(version)
+}
+
+fn section_ranges(magic: &[u8; 4], file: &[u8]) -> Option<Vec<(String, Range<usize>)>> {
+    version_of(magic, file)?;
     (0..u32_at(file, 8)? as usize)
         .map(|index| {
             let entry = 12 + index * (NAME_BYTES + 8);
@@ -489,8 +521,8 @@ fn section_ranges(
 }
 
 /// Sections of an index file, `meta` first.
-pub fn sections_of(magic: &[u8; 4], version: u32, file: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
-    let ranges = section_ranges(magic, version, file)?.into_iter();
+pub fn sections_of(magic: &[u8; 4], file: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
+    let ranges = section_ranges(magic, file)?.into_iter();
     Some(
         ranges
             .map(|(name, range)| (name, file[range].to_vec()))
@@ -505,18 +537,19 @@ pub fn month_of(meta: &[u8]) -> Option<String> {
         .map(str::to_string)
 }
 
-pub fn merge_files(
-    magic: &[u8; 4],
-    version: u32,
-    inputs: &[impl AsRef<Path>],
-) -> Result<Vec<u8>, String> {
+pub fn merge(magic: &[u8; 4], inputs: &[impl AsRef<Path>]) -> Result<Vec<u8>, String> {
     let mut month: Option<String> = None;
+    let mut version: Option<u32> = None;
     let mut languages: Vec<(String, Vec<u8>)> = Vec::new();
     for input in inputs {
         let path = input.as_ref();
         let file = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let found = sections_of(magic, version, &file)
+        let found = sections_of(magic, &file)
             .ok_or_else(|| format!("{}: not an index file", path.display()))?;
+        let current = version_of(magic, &file).unwrap_or(VERSION);
+        if *version.get_or_insert(current) != current {
+            return Err(format!("{}: format {current} differs", path.display()));
+        }
         for (name, bytes) in found {
             if name == "meta" {
                 let current = month_of(&bytes).ok_or("missing month")?;
@@ -534,7 +567,12 @@ pub fn merge_files(
     }
     let month = month.ok_or("no index file given")?;
     languages.sort_by(|left, right| left.0.cmp(&right.0));
-    Ok(index_file(magic, version, &month, languages))
+    Ok(index_file(
+        magic,
+        version.unwrap_or(VERSION),
+        &month,
+        languages,
+    ))
 }
 
 #[cfg(test)]
@@ -574,9 +612,31 @@ mod tests {
                 isbn: "9783730601273".to_string(),
                 format: 2,
                 identifier: "dnb:1051183219".to_string(),
+                cover: 8_412_337,
+                language: "de".to_string(),
+                price: "EUR 5.95".to_string(),
             }],
             contributors: vec![("illustrator".to_string(), "Mary GrandPré".to_string())],
         }
+    }
+
+    #[test]
+    fn reprints_drop_only_beside_better_editions() {
+        let edition = |publisher: &str| Edition {
+            publisher: publisher.to_string(),
+            ..Edition::default()
+        };
+        let mut mixed = vec![
+            edition("Creative Media Partners, LLC"),
+            edition("Penguin"),
+            edition(""),
+            edition("Independently Published"),
+        ];
+        without_reprints(&mut mixed);
+        assert_eq!(mixed, vec![edition("Penguin"), edition("")]);
+        let mut only = vec![edition("Franklin Classics"), edition("")];
+        without_reprints(&mut only);
+        assert_eq!(only.len(), 2);
     }
 
     #[test]
@@ -619,9 +679,45 @@ mod tests {
             &mut Cursor {
                 bytes: &record,
                 at: 0,
+                version: VERSION,
             },
         );
         assert_eq!(decoded, Some(old));
+    }
+
+    #[test]
+    fn first_format_editions_still_read() {
+        let mut old = extras(4);
+        let edition = &mut old.editions[0];
+        edition.cover = 0;
+        edition.language.clear();
+        edition.price.clear();
+        old.contributors.clear();
+        let mut record = old.encode();
+        record.truncate(record.len() - 4);
+        let decoded = Extras::decode(
+            4,
+            &mut Cursor {
+                bytes: &record,
+                at: 0,
+                version: 1,
+            },
+        );
+        assert_eq!(decoded, Some(old));
+    }
+
+    #[test]
+    fn merge_keeps_the_format_of_its_inputs() {
+        let name = format!("sidecar-old-{}", std::process::id());
+        let directory = std::env::temp_dir().join(name);
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("extras-de.bin");
+        let section = section(Vec::new());
+        let old = index_file(EXTRAS, 1, "2026-11-05", vec![("de".to_string(), section)]);
+        std::fs::write(&path, old).unwrap();
+        let merged = merge(EXTRAS, &[&path]).unwrap();
+        assert_eq!(Sidecar::parse(EXTRAS, merged).unwrap().version, 1);
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]

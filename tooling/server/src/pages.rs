@@ -35,8 +35,14 @@ const THUMBNAIL: u32 = 160;
 const COVER: u32 = 320;
 const PHOTO: u32 = 192;
 const SMALL_PHOTO: u32 = 96;
-const FORMATS: [(u8, &str); 5] =
-    [(1, "Hardcover"), (2, "Paperback"), (4, "Ebook"), (8, "Audiobook"), (16, "Comic")];
+const FORMATS: [(u8, &str); 6] = [
+    (1, "Hardcover"),
+    (2, "Paperback"),
+    (4, "Ebook"),
+    (8, "Audiobook"),
+    (16, "Comic"),
+    (32, "Mass market"),
+];
 
 type Shared = State<Arc<App>>;
 
@@ -83,6 +89,8 @@ struct EditionRow {
     year: u16,
     publisher: String,
     format: String,
+    language: &'static str,
+    price: String,
     isbn: String,
 }
 
@@ -561,6 +569,10 @@ fn format_names(format: u8) -> String {
     names.collect::<Vec<_>>().join(", ")
 }
 
+fn edition_language(code: &str) -> &'static str {
+    if code.is_empty() { "" } else { language_name(code) }
+}
+
 fn rating(library: &Library, member: Member) -> String {
     let rated = library.popularity(member).filter(|found| found.ratings >= MIN_RATINGS);
     rated.map(|found| format!("★ {:.1}", found.rating)).unwrap_or_default()
@@ -1032,6 +1044,8 @@ fn book_view(
         year: edition.year,
         publisher: edition.publisher.clone(),
         format: format_names(edition.format),
+        language: edition_language(&edition.language),
+        price: edition.price.clone(),
         isbn: edition.isbn.clone(),
     });
     let year = (book.year > 0).then(|| book.year.to_string());

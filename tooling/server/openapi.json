@@ -267,7 +267,7 @@
           "Works"
         ],
         "summary": "Get a work",
-        "description": "One work with every language it has, description, tags, series with previous/next volume, reader stats, other-language titles and descriptions, contributors, identifiers and editions. Old ids answer 301. Facts from Shelf's own research fill gaps: tags, other-language titles and descriptions, translators and illustrators, `original_title`, and `first_published`, `original_language`, `settings`, `characters`, `awards` and `links` when known.",
+        "description": "One work with every language it has, description, tags, series with previous/next volume, reader stats, other-language titles and descriptions, contributors, identifiers and editions. Old ids answer 301. Facts from Shelf's own research fill gaps: tags, other-language titles and descriptions, translators and illustrators, `original_title`, and `first_published`, `original_language`, `settings`, `characters`, `awards` and `links` when known. Editions carry `format` bits (1 hardcover, 2 paperback, 4 ebook, 8 audiobook, 16 comic, 32 mass market, 0 unknown) and, when known, the Open Library `cover` id, `language` and `price`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -357,7 +357,10 @@
                       "year": 1997,
                       "publisher": "Bloomsbury",
                       "isbn": "9780747532699",
-                      "format": 1
+                      "format": 1,
+                      "cover": 300,
+                      "language": "en",
+                      "price": "GBP 10.99"
                     }
                   ]
                 },

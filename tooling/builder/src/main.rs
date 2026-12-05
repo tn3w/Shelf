@@ -725,14 +725,29 @@ fn descriptions(job: &Job, placed: &Placed, details: Option<&Details>) -> Vec<(S
 
 fn imprinted(isbns: &Isbns, edition: &mut Edition) {
     let found = catalog::isbn_key(&edition.isbn).and_then(|key| isbns.imprint(key));
-    let Some((year, publisher)) = found else {
+    let Some(printing) = found else {
         return;
     };
     if edition.publisher.is_empty() {
-        edition.publisher = publisher.to_string();
+        edition.publisher = printing.publisher.to_string();
     }
     if edition.year == 0 {
-        edition.year = year;
+        edition.year = printing.year;
+    }
+    if edition.format == 0 {
+        edition.format = printing.format;
+    }
+    if edition.cover == 0 {
+        edition.cover = printing.cover;
+    }
+    if edition.language.is_empty() {
+        edition.language = printing
+            .language
+            .map(libraries::language_code)
+            .unwrap_or_default();
+    }
+    if edition.identifier.is_empty() && printing.edition > 0 {
+        edition.identifier = format!("ol:OL{}M", printing.edition);
     }
 }
 
@@ -766,10 +781,11 @@ fn extras_of(job: &Job, placed: &Placed) -> Extras {
             });
         }
     }
-    editions.truncate(EDITION_CAP);
     editions
         .iter_mut()
         .for_each(|edition| imprinted(job.isbns, edition));
+    sidecar::without_reprints(&mut editions);
+    editions.truncate(EDITION_CAP);
     let contributors = contributors(job, work.id, details);
     Extras {
         work: work.id,

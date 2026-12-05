@@ -95,6 +95,12 @@ struct EditionDetail {
     publisher: String,
     isbn: String,
     format: u8,
+    #[serde(skip_serializing_if = "is_zero")]
+    cover: u32,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    language: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    price: String,
 }
 
 #[derive(Serialize)]
@@ -504,6 +510,9 @@ fn work_detail(
         publisher: edition.publisher.clone(),
         isbn: edition.isbn.clone(),
         format: edition.format,
+        cover: edition.cover,
+        language: edition.language.clone(),
+        price: edition.price.clone(),
     });
     let stats =
         library.popularity(member).filter(|found| found.readers > 0).map(|found| Stats {

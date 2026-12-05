@@ -1,9 +1,7 @@
 use crate::catalog;
 use crate::dumps;
-use crate::libraries::{
-    EBOOK, HARDCOVER, MAX_VOLUME, PAPERBACK, Record, Source, author_name, capitalized, clean,
-    first_number, normalized_name,
-};
+use crate::libraries::{EBOOK, HARDCOVER, MAX_VOLUME, Record, Source, author_name};
+use crate::libraries::{capitalized, clean, first_number, format_of, normalized_name};
 use crate::people;
 use crate::release;
 use crate::tags::{self, Classes};
@@ -420,7 +418,7 @@ pub fn libris_record(line: &[u8], names: &HashMap<String, String>) -> Option<Rec
     let format = match () {
         _ if digital => EBOOK,
         _ if qualifiers.contains("inb") => HARDCOVER,
-        _ => PAPERBACK,
+        _ => format_of(&qualifiers),
     };
     let originals = items(&work["translationOf"])
         .into_iter()
@@ -581,7 +579,6 @@ pub fn nlk_record(chunk: &str) -> Option<Record> {
         publisher: text(&value["publisher"]).to_string(),
         translators: people::translators(&contributors),
         contributors,
-        format: PAPERBACK,
         classes,
         subjects,
         themes,
@@ -698,7 +695,6 @@ impl BnbDraft {
             publisher: labels.agents.get(&self.agent).cloned().unwrap_or_default(),
             translators: people::translators(&contributors),
             contributors,
-            format: PAPERBACK,
             classes,
             subjects,
             themes,
@@ -915,7 +911,6 @@ pub fn cinii_record(line: &str) -> Option<Record> {
         translators,
         publisher,
         year: dumps::year_of(text(&value["dc:date"])),
-        format: PAPERBACK,
         classes,
         subjects,
         compilation: title.contains(" ; "),
@@ -1018,7 +1013,7 @@ pub fn ncl_record(line: &str) -> Option<Record> {
         format: if field("type").contains("電子書") {
             EBOOK
         } else {
-            PAPERBACK
+            0
         },
         classes,
         subjects,

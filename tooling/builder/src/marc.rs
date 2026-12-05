@@ -1,9 +1,9 @@
 use crate::catalog;
 use crate::dumps;
 use crate::libraries::{
-    COMIC, EBOOK, ERB_IDS, HARDCOVER, MAX_VOLUME, PAPERBACK, Record, SYNTHETIC, Source, clean,
-    first_number, hash, is_genre, is_numbered_genre, match_key, name_key, normalized_name,
-    without_series,
+    self, COMIC, EBOOK, ERB_IDS, HARDCOVER, MAX_VOLUME, Record, SYNTHETIC, Source, clean,
+    first_number, format_of, hash, is_genre, is_numbered_genre, match_key, name_key,
+    normalized_name, without_series,
 };
 use crate::people;
 use crate::release;
@@ -776,7 +776,7 @@ fn marc_format(marc: &Marc, terms: &[String], comics: bool) -> u8 {
         _ if comics => COMIC,
         _ if digital => EBOOK,
         _ if BOUND.iter().any(|kind| qualifiers.contains(kind)) => HARDCOVER,
-        _ => PAPERBACK,
+        _ => format_of(&qualifiers),
     }
 }
 
@@ -1067,6 +1067,7 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
         description: clean(marc.first("520", 'a')),
         year: dumps::year_of(&year),
         format: marc_format(marc, &terms, reader.comics),
+        price: libraries::price_of(marc.first("020", 'c')),
         classes: classes(&reader),
         subjects: finished(subjects, &reader),
         themes: themes(marc, &MARC21_HEADINGS),
@@ -1164,7 +1165,7 @@ pub fn unimarc_record(marc: &Marc, profile: &Unimarc) -> Option<Record> {
         {
             HARDCOVER
         }
-        _ => PAPERBACK,
+        _ => format_of(binding),
     };
     let control = marc.control("001");
     let digits: String = control
@@ -1194,6 +1195,7 @@ pub fn unimarc_record(marc: &Marc, profile: &Unimarc) -> Option<Record> {
         description: clean(marc.first("330", 'a')),
         year: dumps::year_of(&year),
         format,
+        price: libraries::price_of(marc.first("010", 'd')),
         classes: classes(&reader),
         subjects: finished(subjects, &reader),
         themes: themes(marc, &UNIMARC_HEADINGS),

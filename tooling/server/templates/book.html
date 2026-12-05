@@ -13,6 +13,6 @@
 {% if let Some(shelf) = series %}<h2>{% if shelf.link.is_empty() %}{{ shelf.name }}{% else %}<a href={{ shelf.link }}>{{ shelf.name }}</a>{% endif %} <small>{{ shelf.total }} books</small></h2>{% let rows = &shelf.rows %}{% include "shelf.html" %}{% endif %}
 {% if let Some((author_id, author_name)) = author %}{% if !author_rows.is_empty() %}<h2>More by <a href=/a/{{ author_id }}/{{ code }}>{{ author_name }}</a></h2>{% let rows = &author_rows %}{% include "shelf.html" %}{% endif %}{% endif %}
 {% if !rows.is_empty() %}<h2>You might also like</h2>{% include "shelf.html" %}{% endif %}
-{% if !editions.is_empty() %}<h2>Editions ({{ editions.len() }})</h2><div class=scroll><table><tr><th>Year<th>Publisher<th>Format<th>ISBN</tr>
-{% for edition in editions %}<tr><td>{% if edition.year > 0 %}{{ edition.year }}{% endif %}<td>{{ edition.publisher }}<td>{{ edition.format }}<td class=muted>{{ edition.isbn }}</tr>{% endfor %}
+{% if !editions.is_empty() %}<h2>Editions ({{ editions.len() }})</h2><div class=scroll><table><tr><th>Year<th>Publisher<th>Format<th>Language<th>Price<th>ISBN</tr>
+{% for edition in editions %}<tr><td>{% if edition.year > 0 %}{{ edition.year }}{% endif %}<td>{{ edition.publisher }}<td>{{ edition.format }}<td>{{ edition.language }}<td>{{ edition.price }}<td class=muted>{{ edition.isbn }}</tr>{% endfor %}
 </table></div>{% endif %}</main>{% endblock %}

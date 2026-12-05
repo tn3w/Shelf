@@ -59,8 +59,135 @@ const NAME_PREFIXES: [&str; 5] = ["von ", "by ", "par ", "Autorin ", "Autor "];
 pub const HARDCOVER: u8 = 1;
 pub const PAPERBACK: u8 = 2;
 pub const EBOOK: u8 = 4;
-const AUDIO: u8 = 8;
+pub const AUDIO: u8 = 8;
 pub const COMIC: u8 = 16;
+pub const MASS_MARKET: u8 = 32;
+const FORMAT_WORDS: [(u8, &[&str]); 6] = [
+    (
+        AUDIO,
+        &[
+            "audio",
+            "audiobook",
+            "sound",
+            "cassette",
+            "mp3",
+            "hörbuch",
+            "hörspiel",
+            "livre audio",
+        ],
+    ),
+    (
+        EBOOK,
+        &[
+            "electronic",
+            "ebook",
+            "e-book",
+            "e book",
+            "elektronische",
+            "électronique",
+            "electrónico",
+            "digital",
+            "pdf",
+            "epub",
+            "kindle",
+            "online",
+            "e-kirja",
+            "e-raamat",
+            "verkkoaineisto",
+        ],
+    ),
+    (
+        COMIC,
+        &[
+            "comic",
+            "comics",
+            "manga",
+            "graphic novel",
+            "bande dessinée",
+        ],
+    ),
+    (
+        MASS_MARKET,
+        &[
+            "mass market",
+            "mass-market",
+            "pocket",
+            "pocket book",
+            "bunko",
+            "poche",
+        ],
+    ),
+    (
+        HARDCOVER,
+        &[
+            "hardcover",
+            "hardback",
+            "hard cover",
+            "hbk",
+            "hb",
+            "library binding",
+            "board book",
+            "cloth",
+            "leather",
+            "leather-bound",
+            "turtleback",
+            "gebunden",
+            "gebundene",
+            "geb",
+            "pp",
+            "pappband",
+            "lw",
+            "leinen",
+            "gewebe",
+            "hlw",
+            "festeinband",
+            "tapa dura",
+            "relié",
+            "cartonné",
+            "rilegato",
+            "inbunden",
+            "inb",
+            "twarda",
+            "köites",
+            "váz",
+            "sidottu",
+            "kovakantinen",
+            "rel",
+            "enc",
+            "cart",
+        ],
+    ),
+    (
+        PAPERBACK,
+        &[
+            "paperback",
+            "paperbound",
+            "softcover",
+            "soft cover",
+            "softback",
+            "pbk",
+            "pb",
+            "kart",
+            "kartoniert",
+            "kartonierte",
+            "geh",
+            "geheftet",
+            "brosch",
+            "broschiert",
+            "broschur",
+            "broché",
+            "brossura",
+            "tapa blanda",
+            "rústica",
+            "rustica",
+            "miękka",
+            "taschenbuch",
+            "häftad",
+            "hft",
+            "trade paper",
+        ],
+    ),
+];
 const ERB_AUTHOR_IDS: u64 = 140_000_000;
 const LOCAL_IDS: u32 = 100_000_000;
 const MAX_DNB_ID: u32 = 200_000_000;
@@ -350,6 +477,7 @@ pub struct Record {
     pub description: String,
     pub year: u16,
     pub format: u8,
+    pub price: String,
     pub classes: Classes,
     pub subjects: Vec<&'static str>,
     pub themes: Vec<u16>,
@@ -475,6 +603,45 @@ fn attribute<'a>(body: &'a str, name: &str) -> Option<&'a str> {
 
 fn last_segment(uri: &str) -> &str {
     uri.trim_end_matches('/').rsplit('/').next().unwrap_or(uri)
+}
+
+pub fn format_of(text: &str) -> u8 {
+    let lowered = text.to_lowercase();
+    let words = lowered.split(|letter: char| !letter.is_alphanumeric() && letter != '-');
+    let spaced = format!(
+        " {} ",
+        words
+            .filter(|word| !word.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+    let stated = |words: &&[&str]| {
+        words
+            .iter()
+            .any(|word| spaced.contains(&format!(" {word} ")))
+    };
+    let found = FORMAT_WORDS.iter().find(|(_, words)| stated(words));
+    found.map_or(0, |(format, _)| *format)
+}
+
+pub fn price_of(text: &str) -> String {
+    let price = text.split(" : ").nth(1).unwrap_or(text);
+    let price = price.split([',', '(']).next().unwrap_or_default().trim();
+    let price = price
+        .trim_start_matches("ca. ")
+        .trim_end_matches([';', '.', ' ']);
+    match price.chars().any(|letter| letter.is_ascii_digit()) {
+        true => price.to_string(),
+        false => String::new(),
+    }
+}
+
+pub fn language_code(language: usize) -> String {
+    crate::LANGUAGES
+        .get(language)
+        .copied()
+        .unwrap_or_default()
+        .to_string()
 }
 
 fn record_id(identifier: &str) -> Option<u32> {
@@ -1072,13 +1239,11 @@ impl<'a> Fields<'a> {
     }
 
     fn format(&self) -> u8 {
-        let bound = ["Festeinband", "Pappband", "Gebunden"];
         match () {
             _ if self.contents.contains(&"1013") => AUDIO,
             _ if self.contents.contains(&"1014") => COMIC,
             _ if self.carrier == "1018" => EBOOK,
-            _ if bound.iter().any(|kind| self.binding.starts_with(kind)) => HARDCOVER,
-            _ => PAPERBACK,
+            _ => format_of(self.binding.split(" : ").next().unwrap_or_default()),
         }
     }
 
@@ -1213,6 +1378,7 @@ impl<'a> Fields<'a> {
             year: dumps::year_of(self.issued),
             publisher: self.publisher.to_string(),
             format,
+            price: price_of(self.binding),
             classes,
             subjects: self.subjects(&reader),
             themes: self.themes(),
@@ -1609,6 +1775,9 @@ impl Details {
                     isbn: catalog::isbn13(isbn),
                     format: record.format,
                     identifier: record.identifier.clone(),
+                    language: language_code(record.language),
+                    price: record.price.clone(),
+                    ..Edition::default()
                 };
                 (record.language, edition)
             })
@@ -1913,7 +2082,7 @@ impl Library {
     }
 
     fn cover(&self, group: usize) -> Option<LibraryCover> {
-        let printed = |record: &&Record| record.format & (HARDCOVER | PAPERBACK) != 0;
+        let printed = |record: &&Record| record.format & (EBOOK | AUDIO | COMIC) == 0;
         let newest = |record: &&Record| (record.year, Reverse(record.id));
         let covered: Vec<&Record> = self
             .members(group)
@@ -1937,7 +2106,14 @@ impl Library {
     fn score(&self, group: usize) -> f32 {
         let formats = self
             .members(group)
-            .fold(0, |all, record| all | record.format);
+            .map(|record| {
+                if record.format == 0 {
+                    PAPERBACK
+                } else {
+                    record.format
+                }
+            })
+            .fold(0, |all, format| all | format);
         let editions = self.groups[group].len() as f32;
         let translations = self
             .members(group)
@@ -2236,6 +2412,50 @@ impl Library {
 mod tests {
     use super::*;
     use crate::marc::Persons;
+
+    #[test]
+    fn formats_map_from_messy_physical_formats() {
+        let cases = [
+            ("Paperback", PAPERBACK),
+            ("Mass Market Paperback", MASS_MARKET),
+            ("paperback bunko", MASS_MARKET),
+            ("Hardcover", HARDCOVER),
+            ("School & Library Binding", HARDCOVER),
+            ("tankobon hardcover", HARDCOVER),
+            ("Gebundene Ausgabe", HARDCOVER),
+            ("tapa blanda", PAPERBACK),
+            ("Broché", PAPERBACK),
+            ("[electronic resource] :", EBOOK),
+            ("Kindle Edition", EBOOK),
+            ("Audio CD", AUDIO),
+            ("preloaded digital audio player", AUDIO),
+            ("Comic", COMIC),
+            ("Pp.", HARDCOVER),
+            ("Lw.", HARDCOVER),
+            ("kart.", PAPERBACK),
+            ("pbk. : alk. paper", PAPERBACK),
+            ("cloth : alk. paper", HARDCOVER),
+            ("encuadernación rústica", PAPERBACK),
+            ("Unknown Binding", 0),
+            ("microform", 0),
+            ("CD-ROM", 0),
+            ("spiralgeh.", 0),
+            ("", 0),
+        ];
+        for (text, format) in cases {
+            assert_eq!(format_of(text), format, "{text}");
+        }
+    }
+
+    #[test]
+    fn prices_keep_the_first_stated_amount() {
+        let price = price_of("kart. : EUR 9.99 (DE), EUR 10.30 (AT), ca. sfr 17.90");
+        assert_eq!(price, "EUR 9.99");
+        assert_eq!(price_of("Pp. : ca. EUR 22.60 (AT)"), "EUR 22.60");
+        assert_eq!(price_of("£7.99"), "£7.99");
+        assert_eq!(price_of("kart. (Pr. nicht mitget.)"), "");
+        assert_eq!(price_of(""), "");
+    }
 
     #[test]
     fn best_native_description_kept_per_language() {
