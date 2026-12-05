@@ -199,6 +199,14 @@ class WishViewModel(app: ShelfApp, query: String) : ShelfViewModel(app) {
 
 class SeriesViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
     val series = catalogueState { book(work)?.let(recommender::series) }
+    val tags = catalogueState {
+        val books = book(work)?.let(recommender::series)?.second.orEmpty()
+        commonTags(books, catalogue.tags).map { it.id to it.label }
+    }
+    val description = catalogueState {
+        val first = book(work)?.let(recommender::series)?.second?.firstOrNull()
+        first?.let { catalogueOf(it.work)?.description(it.work) }
+    }
     val after = catalogueState {
         seedBook(work)?.let { recommender.recommended(RecommendSeed.Saga(it)) }
     }
@@ -207,6 +215,10 @@ class SeriesViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
 class AuthorViewModel(app: ShelfApp, author: Author) : ShelfViewModel(app) {
     val groups = catalogueState { recommender.authorShelf(author) }
     val born = catalogueState { catalogue.authorBorn(author) }
+    val tags = catalogueState {
+        val books = recommender.authorShelf(author).flatMap { it.books }
+        commonTags(books, catalogue.tags).map { it.id to it.label }
+    }
     val similar = catalogueState { recommender.recommended(RecommendSeed.Writer(author)) }
 }
 
@@ -508,6 +520,8 @@ fun SeriesScreen(work: Int, navigator: Navigator) {
     val viewModel = shelfViewModel { SeriesViewModel(it, work) }
     val series by viewModel.series.collectAsStateWithLifecycle()
     val after by viewModel.after.collectAsStateWithLifecycle()
+    val tags by viewModel.tags.collectAsStateWithLifecycle()
+    val description by viewModel.description.collectAsStateWithLifecycle()
     CoverTheme(coverTone(series?.second?.firstOrNull())) {
         Column(Modifier.glow().padding(top = statusBarHeight())) {
             BackBar(navigator::back)
@@ -519,9 +533,19 @@ fun SeriesScreen(work: Int, navigator: Navigator) {
                     val (name, books) = series ?: return@BookGrid
                     val count = books.size
                     fullWidth {
-                        val summary = R.plurals.books_in_series
-                        PageHeader(name, pluralStringResource(summary, count, count))
+                        val summary = listOf(
+                            pluralStringResource(R.plurals.books_in_series, count, count),
+                            yearSpan(books),
+                        ).filter { it.isNotEmpty() }.joinToString(" · ")
+                        PageHeader(name, summary)
                     }
+                    if (!tags.isNullOrEmpty()) {
+                        fullWidth {
+                            TagFlow(tags.orEmpty(), navigator)
+                        }
+                    }
+                    val about = description?.takeIf { it.text.isNotBlank() }
+                    if (about != null) fullWidth { DescriptionText(about) }
                 },
                 footer = {
                     val route = SimilarRoute(SimilarKind.Saga, listOf(work))
@@ -551,10 +575,12 @@ fun AuthorScreen(author: Author, navigator: Navigator) {
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val born by viewModel.born.collectAsStateWithLifecycle()
     val similar by viewModel.similar.collectAsStateWithLifecycle()
-    val count = groups?.sumOf { it.books.size }
+    val tags by viewModel.tags.collectAsStateWithLifecycle()
+    val books = groups?.flatMap { it.books }
     val details = listOfNotNull(
         born?.takeIf { it > 0 }?.let { stringResource(R.string.born, it) },
-        count?.let { pluralStringResource(R.plurals.books, it, it) },
+        books?.size?.let { pluralStringResource(R.plurals.books, it, it) },
+        books?.let(::yearSpan)?.ifEmpty { null },
     )
     Column(Modifier.padding(top = statusBarHeight())) {
         BackBar(navigator::back)
@@ -566,6 +592,11 @@ fun AuthorScreen(author: Author, navigator: Navigator) {
                 fullWidth {
                     PageHeader(author.name, details.joinToString(" · ")) {
                         AuthorAvatar(author, 104.dp, Modifier.padding(bottom = 10.dp))
+                    }
+                }
+                if (!tags.isNullOrEmpty()) {
+                    fullWidth {
+                        TagFlow(tags.orEmpty(), navigator)
                     }
                 }
             },

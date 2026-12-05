@@ -487,7 +487,7 @@ private fun facts(book: Book, language: String): String {
 }
 
 @Composable
-private fun DescriptionText(description: Description) {
+fun DescriptionText(description: Description) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = ScreenPadding)) {
         Text(
@@ -506,7 +506,7 @@ private fun DescriptionText(description: Description) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TagFlow(tags: List<Pair<Int, String>>, navigator: Navigator) {
+fun TagFlow(tags: List<Pair<Int, String>>, navigator: Navigator) {
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = ScreenPadding).padding(top = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

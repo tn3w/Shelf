@@ -142,6 +142,19 @@ fun shownTags(tags: List<Tag>): List<Tag> {
     return others.take(BOOK_TAG_LIMIT - kept.size) + kept
 }
 
+fun commonTags(books: List<Book>, tags: List<Tag>): List<Tag> {
+    val counts = books.flatMap { it.tags.distinct() }.groupingBy { it }.eachCount()
+    val ranked = counts.entries.sortedByDescending { it.value }
+    return shownTags(ranked.mapNotNull { tags.getOrNull(it.key) })
+}
+
+fun yearSpan(books: List<Book>): String {
+    val years = books.map { it.year }.filter { it > 0 }
+    val first = years.minOrNull() ?: return ""
+    val last = years.max()
+    return if (first == last) "$first" else "$first–$last"
+}
+
 data class Series(val name: String, val members: List<Int>)
 
 data class Location(val segment: Segment, val local: Int)

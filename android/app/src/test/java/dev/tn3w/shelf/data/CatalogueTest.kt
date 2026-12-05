@@ -391,6 +391,20 @@ class PackForTest {
         )
         assertEquals((0 until 6).toList(), shownTags(genres).map { it.id })
     }
+
+    @Test
+    fun groupPagesShowTagsSharedByMostBooksAndTheirYears() {
+        val tags = (0 until 3).map { Tag(it, "g$it", "G$it", "genre") }
+        val books = listOf(
+            Book(1, "A", year = 2001, tags = listOf(2, 1)),
+            Book(2, "B", year = 1997, tags = listOf(1, 1)),
+            Book(3, "C", tags = listOf(0, 1, 2)),
+        )
+        assertEquals(listOf(1, 2, 0), commonTags(books, tags).map { it.id })
+        assertEquals("1997–2001", yearSpan(books))
+        assertEquals("1997", yearSpan(books.drop(1)))
+        assertEquals("", yearSpan(books.drop(2)))
+    }
 }
 
 class PublicDomainTest {
