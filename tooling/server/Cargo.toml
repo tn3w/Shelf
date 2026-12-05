@@ -19,6 +19,7 @@ ravif = "0.13.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2", "json"] }
 rgb = "0.8.53"
 serde = { version = "1", features = ["derive"] }
+shelf_campaign = { package = "lab", path = "../lab", optional = true }
 serde_json = "1.0.154"
 sha2 = "0.11.1"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "fs", "net", "sync", "time"] }
@@ -37,7 +38,7 @@ codegen-units = 1
 panic = "abort"
 
 [features]
-campaign = []
+campaign = ["dep:shelf_campaign"]
 
 [dev-dependencies]
 http-body-util = "0.1.5"
