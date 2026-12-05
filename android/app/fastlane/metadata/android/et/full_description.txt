@@ -9,6 +9,6 @@ Shelf on privaatne võrguühenduseta raamatuäpp. Kogu kataloog on sinu telefoni
 * Esiletõstud, märkmed, hinded, arvustused ja oma loendid
 * Lugemisstatistika ja jagatav aasta kokkuvõte
 * Import Goodreadsist ja StoryGraphist
-* Kataloogid inglise, saksa, prantsuse, hispaania, eesti, rootsi, poola, tšehhi, korea, soome, jaapani, läti, portugali, vene ja itaalia keeles
+* Kataloogid inglise, saksa, prantsuse, hispaania, eesti, rootsi, poola, tšehhi, korea, soome, jaapani, läti, portugali, vene, itaalia, hiina, hindi ja telugu keeles
 
 Üks lüliti katkestab kogu võrgu. Sinu raamatukogu ei lahku kunagi telefonist.
