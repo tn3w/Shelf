@@ -694,6 +694,22 @@ async fn pages_carry_search_engine_metadata() {
 }
 
 #[tokio::test]
+async fn lost_books_page_renders_and_home_links_to_it() {
+    let app = app();
+    let lost = page(&app, "/lost-books").await;
+    assert!(lost.contains("<h1>How books get lost</h1>") && lost.contains("\"Article\""));
+    assert!(lost.contains("href=https://shlf.bid/lost-books"));
+    assert!(lost.contains(assets::BERLIN_BOOK_BURNING));
+    let image = send(&app, get(assets::BERLIN_BOOK_BURNING)).await;
+    assert_eq!(image.headers()[header::CONTENT_TYPE], "image/webp");
+    assert!(page(&app, "/books").await.contains("<a href=/lost-books>"));
+    let index = page(&app, "/books/sitemap.xml").await;
+    assert!(index.contains("<loc>https://shlf.bid/books/sitemap/pages.xml</loc>"));
+    let pages = page(&app, "/books/sitemap/pages.xml").await;
+    assert!(pages.contains("<loc>https://shlf.bid/lost-books</loc>"));
+}
+
+#[tokio::test]
 async fn json_api_answers_every_route() {
     let app = app();
     let found = json(&app, "/api/v1/search?q=harry&limit=1").await;

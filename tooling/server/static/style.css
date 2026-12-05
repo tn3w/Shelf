@@ -377,3 +377,38 @@ footer {
 footer a {
   color: var(--muted);
 }
+
+.banner {
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  background: var(--tint);
+  border-radius: 2rem;
+}
+
+.lost figure {
+  margin: 1.5rem 0;
+}
+
+.lost img {
+  width: 100%;
+  height: auto;
+  max-height: 32rem;
+  object-fit: contain;
+}
+
+.lost figcaption,
+.lost cite {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.lost blockquote {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border-left: 3px solid var(--line);
+}
+
+.lost li {
+  margin-bottom: 0.3rem;
+  font-size: 0.9rem;
+}

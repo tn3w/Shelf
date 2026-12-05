@@ -120,6 +120,12 @@ struct ApiPage {
 }
 
 #[derive(Template)]
+#[template(path = "lost.html")]
+struct LostPage {
+    data: String,
+}
+
+#[derive(Template)]
 #[template(path = "message.html")]
 struct Message {
     text: &'static str,
@@ -641,6 +647,18 @@ pub async fn api(State(app): Shared) -> Response {
         with_cache(render(page), CACHE_DAILY)
     });
     respond(page.await)
+}
+
+pub async fn lost_books() -> Response {
+    let data = linked_data(json!({
+        "@type": "Article",
+        "headline": "How books get lost",
+        "url": "https://shlf.bid/lost-books",
+        "image": format!("https://shlf.bid{}", crate::assets::BERLIN_BOOK_BURNING),
+        "inLanguage": "en",
+        "publisher": {"@type": "Organization", "name": "Shelf", "url": "https://shlf.bid/"},
+    }));
+    render(LostPage { data })
 }
 
 /// Every query word starts a word of `name`: "j rowl" names J. K. Rowling.
@@ -1536,7 +1554,8 @@ pub async fn sitemaps(State(app): Shared) -> Response {
             (0..chunks)
                 .map(move |chunk| (format!("/books/sitemap/{code}-{chunk}.xml"), None))
         });
-        sitemap_xml("sitemap", links)
+        let pages = std::iter::once(("/books/sitemap/pages.xml".to_string(), None));
+        sitemap_xml("sitemap", pages.chain(links))
     });
     respond(page.await)
 }
@@ -1549,6 +1568,9 @@ fn sitemap_chunk(file: &str) -> Option<(String, usize)> {
 /// `/books/sitemap/{language}-{chunk}.xml`: a slice of a language's books with their
 /// covers, first authors and series; the first slice also lists the language page.
 pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {
+    if file == "pages.xml" {
+        return sitemap_xml("url", [("/lost-books".to_string(), None)].into_iter());
+    }
     let Some((code, chunk)) = sitemap_chunk(&file) else { return not_found() };
     let page = blocking(&app, move |library| {
         let Some(language) = library.language(&code) else { return not_found() };

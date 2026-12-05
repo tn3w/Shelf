@@ -94,9 +94,11 @@ fn main() {
     let mut scripts = String::new();
     let mut assets = Vec::new();
     for path in entries {
-        let source = std::fs::read_to_string(&path).expect("read asset");
+        let bytes = std::fs::read(&path).expect("read asset");
+        let source = String::from_utf8_lossy(&bytes);
         let stem = path.file_stem().and_then(|value| value.to_str()).expect("file stem");
         match path.extension().and_then(|value| value.to_str()) {
+            Some("webp") => assets.push(built(stem, "webp", "image/webp", bytes.clone())),
             Some("css") => {
                 assets.push(built(stem, "css", "text/css", minify_css(&source)))
             }

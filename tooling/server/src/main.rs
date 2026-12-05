@@ -191,6 +191,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/books/sitemap.xml", get(pages::sitemaps))
         .route("/books/sitemap/{file}", get(pages::sitemap))
         .route("/api", get(pages::api))
+        .route("/lost-books", get(pages::lost_books))
         .route("/s", get(pages::search))
         .route("/b/{work}", get(pages::book))
         .route("/b/{work}/{language}", get(pages::book_in))
