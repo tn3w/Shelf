@@ -1,8 +1,8 @@
 use crate::db::{Db, Fact};
 use crate::parse::Raw;
 use crate::research::{
-    Context, award_stem, known, merge, missing_languages, normalize, plain, plan,
-    resolve, single_values, slug, title_key, unknown_labels,
+    Context, award_stem, known, lead, map_label, merge, missing_languages, normalize,
+    plain, plan, resolve, single_values, slug, title_key, unknown_labels,
 };
 use crate::web::{fetchable, matching_links, robots};
 use serde_json::{Value, json};
@@ -403,4 +403,29 @@ fn short_stories_poems_and_essays_are_not_missing_books() {
     use crate::research::short_form;
     assert!(short_form(&db, "Q1") && short_form(&db, "Q2"));
     assert!(!short_form(&db, "Q3"));
+}
+
+#[test]
+fn maps_labels_to_the_vocabulary_without_a_model() {
+    let tags = vec!["science-fiction".to_string(), "fantasy".to_string()];
+    let mapped = |kind: &str, label: &str| map_label(kind, label, &tags);
+    assert_eq!(
+        mapped("genre", "Science Fiction"),
+        ("tag".into(), "science-fiction".into())
+    );
+    assert_eq!(mapped("mood", "Suspenseful"), ("tone".into(), "tense".into()));
+    assert_eq!(mapped("content", "Suicide"), ("content_note".into(), "self-harm".into()));
+    assert_eq!(mapped("theme", "Grief"), ("theme".into(), "loss-and-grief".into()));
+    assert_eq!(mapped("theme", "Families"), ("theme".into(), "family".into()));
+    assert_eq!(mapped("genre", "Space Opera"), ("none".into(), String::new()));
+}
+
+#[test]
+fn keeps_whole_lead_sentences_of_a_wikipedia_extract() {
+    let first =
+        "Dune is a 1965 science fiction novel by the American author Frank Herbert. ";
+    let extract = format!("{first}{}", "It is long. ".repeat(60));
+    let text = lead(&extract).unwrap();
+    assert!(text.starts_with(first.trim()) && text.ends_with('.') && text.len() <= 600);
+    assert_eq!(lead("Too short."), None);
 }

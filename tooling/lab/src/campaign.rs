@@ -1,5 +1,5 @@
 use crate::db::{Db, Listing, Target};
-use crate::research::{self, Claude, LANGUAGES, SHELF, match_key, normalize};
+use crate::research::{self, LANGUAGES, SHELF, match_key, normalize};
 use crate::web::Web;
 use crate::{export, lists, more, wikidata};
 use serde_json::Value;
@@ -17,7 +17,6 @@ const FIRST_BOOKER: i64 = 1969;
 pub struct Lab {
     pub db: Arc<Db>,
     pub web: Web,
-    pub claude: Claude,
     pub tags: Vec<String>,
     seeding: Mutex<()>,
 }
@@ -45,8 +44,7 @@ pub async fn lab() -> Lab {
     let db = Arc::new(Db::open(&setting("LAB_DB", "lab.db")));
     let web = Web::new();
     let tags = catalogue_tags(&web).await;
-    let claude = Claude { program: setting("LAB_CLAUDE", "claude") };
-    Lab { db, web, claude, tags, seeding: Mutex::new(()) }
+    Lab { db, web, tags, seeding: Mutex::new(()) }
 }
 
 fn enqueue_page(lab: &Lab, works: &[Value], start: i64) -> usize {
@@ -104,8 +102,7 @@ async fn work(lab: Arc<Lab>) {
             tokio::time::sleep(Duration::from_secs(600)).await;
             continue;
         };
-        let result =
-            research::research(&lab.db, &lab.web, &lab.claude, &lab.tags, &target).await;
+        let result = research::research(&lab.db, &lab.web, &lab.tags, &target).await;
         let Err(error) = result else {
             tokio::time::sleep(pause).await;
             continue;
@@ -284,7 +281,7 @@ pub async fn campaign() {
 pub async fn run(lab: &Lab, target: Target) {
     let priority = lab.db.priority(&target.kind, &target.id);
     lab.db.enqueue(&target.kind, &target.id, &target.label, priority);
-    match research::research(&lab.db, &lab.web, &lab.claude, &lab.tags, &target).await {
+    match research::research(&lab.db, &lab.web, &lab.tags, &target).await {
         Ok(facts) => println!("{}", serde_json::to_string_pretty(&facts).expect("json")),
         Err(error) => eprintln!("{error}"),
     }
