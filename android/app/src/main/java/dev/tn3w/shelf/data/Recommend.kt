@@ -1050,7 +1050,8 @@ class Recommender(
             }
         }
         rows += authorRows(profile, taken, size)
-        return rows
+        val shown = rows.flatMap { row -> row.books.map { it.work } }
+        return rows + starterRows(size, hidden + profile.library + shown)
     }
 
     private fun opensSeries(work: Int): Boolean {

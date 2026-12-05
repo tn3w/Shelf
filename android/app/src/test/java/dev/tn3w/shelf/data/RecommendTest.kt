@@ -29,9 +29,19 @@ class RecommendTest {
     fun rowsSkipLibraryHiddenAndRepeats() {
         val rows = rows(hidden = setOf(21))
         val works = rows.flatMap { row -> row.books.map { it.work } }
+        val personal = rows.takeWhile { it.kind != RowKind.Popular }
+            .flatMap { row -> row.books.map { it.work } }
         assertTrue(rows.any { it.kind == RowKind.Because })
         assertTrue(works.none { it in LIBRARY + 21 })
-        assertEquals(works.distinct(), works)
+        assertEquals(personal.distinct(), personal)
+    }
+
+    @Test
+    fun readersKeepPopularAndStarterRowsWithoutTheirBooks() {
+        val rows = recommender.rows(listOf(Saved(20, Shelf.Read, 0)), seed = 7)
+        val popular = rows.first { it.kind == RowKind.Popular }.books.map { it.work }
+        assertTrue(popular.size > 1 && 20 !in popular)
+        assertTrue(rows.any { it.kind == RowKind.Starters })
     }
 
     @Test
