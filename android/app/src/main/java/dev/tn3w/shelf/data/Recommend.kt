@@ -954,18 +954,23 @@ class Recommender(
         size: Int,
     ): HomeRow? {
         val books = profile.library
-            .mapNotNull { work -> nextVolume(work, profile) }
+            .flatMap { work -> unreadVolumes(work, profile).withIndex() }
+            .sortedBy { it.index }
+            .map { it.value }
             .distinct()
             .let(catalogue::books)
             .filter { taken.add(titleKey(it)) }
             .take(size)
-        return if (books.size < MIN_SERIES_ROW) null else HomeRow(RowKind.Series, books)
+        return if (books.isEmpty()) null else HomeRow(RowKind.Series, books)
     }
 
-    private fun nextVolume(work: Int, profile: Profile): Int? {
-        val members = catalogue.series(work)?.members ?: return null
-        if (work !in members) return null
-        return firstAvailable(members, profile.library, profile.hidden)
+    private fun unreadVolumes(work: Int, profile: Profile): List<Int> {
+        val members = catalogue.series(work)?.members ?: return emptyList()
+        if (work !in members) return emptyList()
+        return members.filter {
+            it !in profile.library && it !in profile.hidden &&
+                catalogue.locate(it) != null
+        }
     }
 
     private fun picker(

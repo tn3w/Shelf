@@ -64,8 +64,15 @@ class RecommendTest {
     fun seriesRowOffersNextUnreadVolume() {
         fun series(hidden: Set<Int>) =
             rows(hidden).works().first { it.first == RowKind.Series }.second
-        assertEquals(listOf(2, 12), series(emptySet()))
+        assertEquals(listOf(2, 12, 3), series(emptySet()))
         assertEquals(listOf(3, 12), series(setOf(2)))
+    }
+
+    @Test
+    fun seriesRowShowsFollowingVolumesForSingleBook() {
+        val rows = recommender.rows(listOf(Saved(1, Shelf.Reading, 0)), seed = 7)
+        val series = rows.works().first { it.first == RowKind.Series }.second
+        assertEquals(listOf(2, 3), series)
     }
 
     @Test
