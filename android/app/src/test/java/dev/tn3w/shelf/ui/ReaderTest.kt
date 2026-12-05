@@ -158,6 +158,16 @@ class ReaderTest {
     }
 
     @Test
+    fun brightnessFollowsFingerBackToStart() {
+        val moves = listOf(-300f, -400f, 200f, 500f)
+        val totals = moves.runningReduce(Float::plus)
+        val levels = totals.map { swipedBrightness(0.5f, it, height = 1000) }
+        listOf(0.8f, 1f, 1f, 0.5f).zip(levels).forEach { (expected, level) ->
+            assertEquals(expected, level, 0.001f)
+        }
+    }
+
+    @Test
     fun keepsBrightnessInRange() {
         assertEquals(1f, swipedBrightness(0.9f, dragged = -500f, height = 1000))
         assertTrue(swipedBrightness(0.1f, dragged = 500f, height = 1000) > 0f)

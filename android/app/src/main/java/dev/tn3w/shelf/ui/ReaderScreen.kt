@@ -477,6 +477,8 @@ private fun BrightnessSwipe(
     val save by rememberUpdatedState(onSave)
     var brightness by remember(saved) { mutableStateOf(saved) }
     var dragging by remember { mutableStateOf(false) }
+    var start by remember { mutableFloatStateOf(0f) }
+    var travelled by remember { mutableFloatStateOf(0f) }
     SideEffect { window?.setBrightness(brightness.takeIf { enabled }) }
     DisposableEffect(window) { onDispose { window?.setBrightness(null) } }
 
@@ -487,14 +489,17 @@ private fun BrightnessSwipe(
     val swiping = Modifier.pointerInput(Unit) {
         detectVerticalDragGestures(
             onDragStart = {
-                brightness = brightness ?: context.systemBrightness()
+                start = brightness ?: context.systemBrightness()
+                travelled = 0f
+                brightness = start
                 dragging = true
             },
             onDragEnd = ::finish,
             onDragCancel = ::finish,
         ) { change, dragged ->
             change.consume()
-            brightness = brightness?.let { swipedBrightness(it, dragged, size.height) }
+            travelled += dragged
+            brightness = swipedBrightness(start, travelled, size.height)
         }
     }
     Box(if (enabled && swipe) swiping else Modifier) {
