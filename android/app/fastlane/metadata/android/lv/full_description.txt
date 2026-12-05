@@ -9,6 +9,6 @@ Shelf ir privāta bezsaistes grāmatu lietotne. Viss katalogs atrodas jūsu tāl
 * Izcēlumi, piezīmes, vērtējumi, atsauksmes un savi saraksti
 * Lasīšanas statistika un kopīgojams gada kopsavilkums
 * Importējiet no Goodreads un StoryGraph
-* Katalogi angļu, vācu, franču, spāņu, igauņu, zviedru, poļu, čehu, korejiešu, somu, japāņu, latviešu, portugāļu, krievu un itāļu valodā
+* Katalogi angļu, vācu, franču, spāņu, igauņu, zviedru, poļu, čehu, korejiešu, somu, japāņu, latviešu, portugāļu, krievu, itāļu, ķīniešu, hindi un telugu valodā
 
 Viens slēdzis izslēdz visu tīklu. Jūsu bibliotēka nekad nepamet tālruni.
