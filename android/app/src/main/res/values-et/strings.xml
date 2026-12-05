@@ -238,6 +238,8 @@
     <string name="volume_keys_hint">E-lugerite lehekeeramisnupud töötavad alati.</string>
     <string name="scroll_pages">Kerimine</string>
     <string name="scroll_pages_hint">Keri raamatut üles ja alla lehekeeramise asemel.</string>
+    <string name="rtl_pages">Lehed paremalt vasakule</string>
+    <string name="rtl_pages_hint">Pööra lehti paremalt vasakule nagu mangas või araabia- ja heebreakeelsetes raamatutes.</string>
     <string name="brightness_swipe">Heledus pühkimisega</string>
     <string name="brightness_swipe_hint">Pühi lehel üles või alla. Väljas: süsteemi heledus.</string>
     <string name="pages_suffix">lk</string>

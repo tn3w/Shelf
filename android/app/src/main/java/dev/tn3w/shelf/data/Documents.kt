@@ -140,6 +140,7 @@ class TextDocument(
     val sections: List<List<Block>>,
     val chapters: List<Chapter>,
     private val resources: Resources = Resources { null },
+    val rightToLeft: Boolean = false,
 ) : Document {
     fun image(path: String) = runCatching { resources.bytes(path) }.getOrNull()
 
@@ -501,6 +502,7 @@ internal fun decodeText(bytes: ByteArray): String = try {
 internal fun assemble(
     parts: List<Pair<String?, List<Block>>>,
     resources: Resources = Resources { null },
+    rightToLeft: Boolean = false,
 ): TextDocument {
     val sections = mutableListOf<List<Block>>()
     val chapters = mutableListOf<Chapter>()
@@ -508,7 +510,7 @@ internal fun assemble(
         title?.takeIf { it.isNotBlank() }?.let { chapters += Chapter(it, sections.size) }
         sections += split(blocks)
     }
-    return TextDocument(sections, chapters, resources)
+    return TextDocument(sections, chapters, resources, rightToLeft)
 }
 
 private fun split(blocks: List<Block>): List<List<Block>> {
@@ -793,8 +795,11 @@ private fun readEpub(epub: ZipBook, opfPath: String): TextDocument {
             },
         )
     }
-    return assemble(parts, epub)
+    return assemble(parts, epub, progressesRightToLeft(opf))
 }
+
+internal fun progressesRightToLeft(opf: Element) =
+    opf.selectFirst("spine")?.attr("page-progression-direction") == "rtl"
 
 private fun letters(text: String) = text.filter(Char::isLetterOrDigit).lowercase()
 

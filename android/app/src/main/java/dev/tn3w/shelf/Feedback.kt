@@ -47,6 +47,7 @@ private val REPORTED_SETTINGS = setOf(
     "keepScreenOn",
     "volumeKeys",
     "scrollPages",
+    "rightToLeft",
     "speechRate",
     "characterVoices",
     "skipSilence",

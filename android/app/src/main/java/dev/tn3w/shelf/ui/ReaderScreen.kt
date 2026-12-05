@@ -448,7 +448,7 @@ fun ReaderScreen(work: Int, listen: Boolean, navigator: Navigator) {
 private fun OpenedReader(state: ReaderState, opened: Opened.Ready, settings: Settings) {
     when (val document = opened.document) {
         is TextDocument -> TextReader(state, document, opened.progress, settings)
-        is PagedDocument -> PagedReader(state, document, opened.progress)
+        is PagedDocument -> PagedReader(state, document, opened.progress, settings)
     }
 }
 
@@ -805,6 +805,10 @@ private fun TextReader(
                 chapters,
                 marks,
                 onSearch = { viewModel.showSearch = true },
+                rightToLeft = pagesRightToLeft(
+                    settings.rightToLeft,
+                    document.rightToLeft,
+                ),
                 spoken = spokenPage,
                 scrollPage = ScrollPage(
                     pageHeight,
@@ -1143,7 +1147,12 @@ private fun PageImage(document: TextDocument, path: String) {
 }
 
 @Composable
-private fun PagedReader(state: ReaderState, document: PagedDocument, progress: Progress) {
+private fun PagedReader(
+    state: ReaderState,
+    document: PagedDocument,
+    progress: Progress,
+    settings: Settings,
+) {
     val count = document.pageCount
     val pager =
         rememberPagerState(progress.page.coerceIn(0, maxOf(0, count - 1))) { count }
@@ -1162,7 +1171,10 @@ private fun PagedReader(state: ReaderState, document: PagedDocument, progress: P
     }
     val zoom = remember { mutableStateOf(Zoom()) }
     var rightToLeft by rememberSaveable {
-        mutableStateOf(progress.rightToLeft ?: document.rightToLeft)
+        mutableStateOf(
+            progress.rightToLeft
+                ?: pagesRightToLeft(settings.rightToLeft, document.rightToLeft),
+        )
     }
     fun progressAt(page: Int) =
         progress.copy(page = page, pages = count, rightToLeft = rightToLeft)
@@ -1257,6 +1269,8 @@ private fun chromeEnter(reduced: Boolean, offset: (Int) -> Int) =
 
 private fun chromeExit(reduced: Boolean, offset: (Int) -> Int) =
     if (reduced) ExitTransition.None else fadeOut() + slideOutVertically { offset(it) }
+
+internal fun pagesRightToLeft(setting: Boolean, book: Boolean) = setting || book
 
 internal enum class TapAction { Previous, Next, Menu }
 

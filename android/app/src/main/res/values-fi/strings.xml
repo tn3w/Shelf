@@ -238,6 +238,8 @@
     <string name="volume_keys_hint">Lukulaitteiden sivunkääntönäppäimet toimivat aina.</string>
     <string name="scroll_pages">Vieritä sivuja</string>
     <string name="scroll_pages_hint">Vieritä kirjaa ylös ja alas sivujen kääntämisen sijaan.</string>
+    <string name="rtl_pages">Sivut oikealta vasemmalle</string>
+    <string name="rtl_pages_hint">Käännä sivuja oikealta vasemmalle kuten mangassa tai arabian- ja hepreankielisissä kirjoissa.</string>
     <string name="brightness_swipe">Kirkkaus pyyhkäisemällä</string>
     <string name="brightness_swipe_hint">Pyyhkäise sivulla ylös tai alas. Pois: järjestelmän kirkkaus.</string>
     <string name="pages_suffix">sivua</string>

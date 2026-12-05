@@ -11,6 +11,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import dev.tn3w.shelf.data.Settings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -97,6 +98,13 @@ class ReaderTest {
         assertEquals(TapAction.Menu, tapAction(300f, 1000, menuShown = false))
         assertEquals(TapAction.Menu, tapAction(700f, 1000, menuShown = false))
         assertEquals(TapAction.Next, tapAction(950f, 1000, menuShown = false))
+    }
+
+    @Test
+    fun rightToLeftSettingOrBookDirectionMirrorsPages() {
+        assertFalse(pagesRightToLeft(setting = false, book = false))
+        assertTrue(pagesRightToLeft(setting = true, book = false))
+        assertTrue(pagesRightToLeft(setting = false, book = true))
     }
 
     @Test

@@ -235,6 +235,22 @@ class DocumentTest {
     }
 
     @Test
+    fun epubSpineProgressionSetsRightToLeft() {
+        fun opens(direction: String) = epubOf(
+            folder.newFile("${direction.hashCode()}.epub"),
+            """
+                <manifest><item id="one" href="one.xhtml"/></manifest>
+                <spine $direction><itemref idref="one"/></spine>
+            """,
+            mapOf("one.xhtml" to "<html><body><p>Text</p></body></html>".toByteArray()),
+        ).let { (openDocument(it) as TextDocument).rightToLeft }
+
+        assertTrue(opens("page-progression-direction=\"rtl\""))
+        assertFalse(opens("page-progression-direction=\"ltr\""))
+        assertFalse(opens(""))
+    }
+
+    @Test
     fun comicPagesSortNaturally() {
         val names = listOf("page10.jpg", "Page2.jpg", "page1.jpg", "b/page1.jpg")
         assertEquals(

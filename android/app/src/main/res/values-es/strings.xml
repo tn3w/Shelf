@@ -247,6 +247,8 @@
     <string name="volume_keys_hint">Las teclas de página de los lectores e-ink siempre funcionan.</string>
     <string name="scroll_pages">Desplazar páginas</string>
     <string name="scroll_pages_hint">Desplaza el libro hacia arriba y abajo en lugar de pasar páginas.</string>
+    <string name="rtl_pages">Páginas de derecha a izquierda</string>
+    <string name="rtl_pages_hint">Pasa las páginas de derecha a izquierda, como en manga o libros en árabe o hebreo.</string>
     <string name="brightness_swipe">Deslizar para brillo</string>
     <string name="brightness_swipe_hint">Desliza arriba o abajo en la página. Desactivado: brillo del sistema.</string>
     <string name="pages_suffix">páginas</string>

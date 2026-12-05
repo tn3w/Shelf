@@ -261,6 +261,8 @@
     <string name="volume_keys_hint">E-lasītāju lappušu pogas darbojas vienmēr.</string>
     <string name="scroll_pages">Ritināt lappuses</string>
     <string name="scroll_pages_hint">Ritiniet grāmatu uz augšu un leju, nevis pāršķiriet lappuses.</string>
+    <string name="rtl_pages">Lapas no labās uz kreiso</string>
+    <string name="rtl_pages_hint">Šķirt lapas no labās uz kreiso kā mangā vai arābu un ivrita grāmatās.</string>
     <string name="brightness_swipe">Vilkt, lai mainītu spilgtumu</string>
     <string name="brightness_swipe_hint">Velciet lappusē uz augšu vai uz leju. Izslēgts: sistēmas spilgtums.</string>
     <string name="pages_suffix">lappuses</string>

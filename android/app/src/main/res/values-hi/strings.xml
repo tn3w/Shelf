@@ -250,6 +250,8 @@
     <string name="volume_keys_hint">ई-रीडर पर पेज बटन हमेशा काम करते हैं।</string>
     <string name="scroll_pages">पेज स्क्रॉल करें</string>
     <string name="scroll_pages_hint">पेज पलटने के बजाय किताब को ऊपर-नीचे स्क्रॉल करें।</string>
+    <string name="rtl_pages">दाएँ से बाएँ पृष्ठ क्रम</string>
+    <string name="rtl_pages_hint">मांगा या अरबी और हिब्रू किताबों की तरह पन्ने दाएँ से बाएँ पलटें।</string>
     <string name="brightness_swipe">चमक के लिए स्वाइप करें</string>
     <string name="brightness_swipe_hint">पेज पर ऊपर या नीचे स्वाइप करें। बंद: सिस्टम की चमक।</string>
     <string name="pages_suffix">पेज</string>

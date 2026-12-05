@@ -470,6 +470,9 @@ private fun ReadingSettings() {
             R.string.scroll_pages, R.string.scroll_pages_hint, settings.scrollPages,
         ) { on -> update { it.copy(scrollPages = on) } }
         SwitchRow(
+            R.string.rtl_pages, R.string.rtl_pages_hint, settings.rightToLeft,
+        ) { on -> update { it.copy(rightToLeft = on) } }
+        SwitchRow(
             R.string.brightness_swipe, R.string.brightness_swipe_hint,
             settings.brightnessSwipe,
         ) { on -> update { it.copy(brightnessSwipe = on, readerBrightness = null) } }
