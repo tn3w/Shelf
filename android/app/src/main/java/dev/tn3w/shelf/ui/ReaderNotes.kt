@@ -101,22 +101,27 @@ fun Modifier.wordSelection(
     onSelect: (TextRange, settled: Boolean) -> Unit,
 ) = pointerInput(Unit) {
     var anchor = TextRange.Zero
-    var selected = TextRange.Zero
+    var selected: TextRange? = null
     fun wordAt(position: Offset) =
         layout()?.let { it.getWordBoundary(it.getOffsetForPosition(position)) }
+    fun finish() {
+        selected?.let { onSelect(it, true) }
+        selected = null
+    }
     detectDragGesturesAfterLongPress(
         onDragStart = { position ->
             anchor = wordAt(position) ?: TextRange.Zero
             selected = anchor
-            onSelect(selected, false)
+            onSelect(anchor, false)
         },
-        onDragEnd = { onSelect(selected, true) },
-        onDragCancel = { onSelect(selected, true) },
+        onDragEnd = ::finish,
+        onDragCancel = ::finish,
     ) { change, _ ->
         change.consume()
         val word = wordAt(change.position) ?: return@detectDragGesturesAfterLongPress
-        selected = TextRange(minOf(anchor.min, word.min), maxOf(anchor.max, word.max))
-        onSelect(selected, false)
+        val range = TextRange(minOf(anchor.min, word.min), maxOf(anchor.max, word.max))
+        selected = range
+        onSelect(range, false)
     }
 }
 

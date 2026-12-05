@@ -1389,9 +1389,8 @@ private fun Pages(
 
     LaunchedEffect(pager.settledPage) {
         val settled = pager.settledPage
-        val progress = save(settled)
         handPagesRead(previous, settled, furthest, spokenPage)?.let { read ->
-            viewModel.save(progress, read)
+            viewModel.save(save(settled), read)
         }
         viewModel.settle(forward = settled - previous == 1)
         furthest = maxOf(furthest, settled)
