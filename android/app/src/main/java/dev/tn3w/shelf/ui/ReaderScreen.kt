@@ -772,87 +772,92 @@ private fun TextReader(
         }
         val marks = remember(bookmarks, current) { textMarks(bookmarks, current) }
         val origin = Offset(horizontal.toFloat(), if (scroll) 0f else topPixels.toFloat())
-        key(current) {
-            val pager = rememberPagerState(initial) { current.size }
-            val scope = rememberCoroutineScope()
-            val annotator = remember(origin) { Annotator(current, chapters, origin) }
-            val export = rememberNotesExport(state)
-            LaunchedEffect(pager.currentPage) { annotator.selection = null }
-            val narration by viewModel.narrator.state.collectAsStateWithLifecycle()
-            val spokenPage = if (narration.playing && narration.work == viewModel.work) {
-                current.indexAt(narration.section, narration.offset)
-            } else {
-                null
+        val pager = rememberPagerState(initial) { current.size }
+        LaunchedEffect(initial) {
+            if (pager.currentPage !=
+                initial
+            ) {
+                pager.scrollToPage(initial)
             }
-            LaunchedEffect(spokenPage) {
-                spokenPage?.let {
-                    if (it != pager.currentPage) pager.animateScrollToPage(it)
-                }
-            }
-            BackHandler(annotator.selection != null) { annotator.selection = null }
-            fun pageProgress(index: Int): Progress {
-                val page = current[index]
-                val start =
-                    Progress(progress.file, page.section, page.start, index, current.size)
-                val next = current.getOrNull(index + 1)
-                    ?.let { Progress(progress.file, it.section, it.start) }
-                return keptPosition(viewModel.stored.value, start, next)
-            }
-            Pages(
-                pager,
-                state,
-                chapters,
-                marks,
-                onSearch = { viewModel.showSearch = true },
-                rightToLeft = pagesRightToLeft(
-                    settings.rightToLeft,
-                    document.rightToLeft,
-                ),
-                spoken = spokenPage,
-                scrollPage = ScrollPage(
-                    pageHeight,
-                    PaddingValues(top = top, bottom = margin),
-                ),
-                save = { index -> pageProgress(index).also { position = it } },
-                notes = { onSelect -> NotesTab(state, current, export, onSelect) },
-                onTap = { index, offset ->
-                    annotator.tap(
-                        index,
-                        offset,
-                        highlights,
-                        onNote = { viewModel.footnote = it },
-                    ) { viewModel.editing = Editing(it.created) }
-                },
-                onListen = {
-                    position = pageProgress(pager.currentPage)
-                    viewModel.listen(state.title) { sourceOf(document, position) }
-                },
-            ) { index ->
-                val page = current[index]
-                if (page.image == null) {
-                    AnnotatedPage(state, index, page, annotator, style, padding)
-                } else {
-                    PageImage(document, page.image)
-                }
-            }
-            SelectionActions(state, annotator)
-            if (viewModel.showSearch) {
-                SearchPanel(
-                    viewModel,
-                    hits,
-                    chapters,
-                    pageOf = { current.indexAt(it.section, it.offset) },
-                ) { target ->
-                    viewModel.showSearch = false
-                    viewModel.chrome = false
-                    scope.launch { pager.scrollToPage(target) }
-                }
-            }
-            HighlightEditor(state)
-            DefinitionSheet(state)
-            FootnoteSheet(viewModel)
-            UndoRemove(viewModel, Modifier.align(Alignment.BottomCenter))
         }
+        val scope = rememberCoroutineScope()
+        val annotator = remember(current, origin) { Annotator(current, chapters, origin) }
+        val export = rememberNotesExport(state)
+        LaunchedEffect(pager.currentPage) { annotator.selection = null }
+        val narration by viewModel.narrator.state.collectAsStateWithLifecycle()
+        val spokenPage = if (narration.playing && narration.work == viewModel.work) {
+            current.indexAt(narration.section, narration.offset)
+        } else {
+            null
+        }
+        LaunchedEffect(spokenPage) {
+            spokenPage?.let {
+                if (it != pager.currentPage) pager.animateScrollToPage(it)
+            }
+        }
+        BackHandler(annotator.selection != null) { annotator.selection = null }
+        fun pageProgress(index: Int): Progress {
+            val page = current[index]
+            val start =
+                Progress(progress.file, page.section, page.start, index, current.size)
+            val next = current.getOrNull(index + 1)
+                ?.let { Progress(progress.file, it.section, it.start) }
+            return keptPosition(viewModel.stored.value, start, next)
+        }
+        Pages(
+            pager,
+            state,
+            chapters,
+            marks,
+            onSearch = { viewModel.showSearch = true },
+            rightToLeft = pagesRightToLeft(
+                settings.rightToLeft,
+                document.rightToLeft,
+            ),
+            spoken = spokenPage,
+            scrollPage = ScrollPage(
+                pageHeight,
+                PaddingValues(top = top, bottom = margin),
+            ),
+            save = { index -> pageProgress(index).also { position = it } },
+            notes = { onSelect -> NotesTab(state, current, export, onSelect) },
+            onTap = { index, offset ->
+                annotator.tap(
+                    index,
+                    offset,
+                    highlights,
+                    onNote = { viewModel.footnote = it },
+                ) { viewModel.editing = Editing(it.created) }
+            },
+            onListen = {
+                position = pageProgress(pager.currentPage)
+                viewModel.listen(state.title) { sourceOf(document, position) }
+            },
+        ) { index ->
+            val page = current[index]
+            if (page.image == null) {
+                AnnotatedPage(state, index, page, annotator, style, padding)
+            } else {
+                PageImage(document, page.image)
+            }
+        }
+        SelectionActions(state, annotator)
+        if (viewModel.showSearch) {
+            SearchPanel(
+                viewModel,
+                hits,
+                chapters,
+                pageOf = { current.indexAt(it.section, it.offset) },
+            ) { target ->
+                viewModel.showSearch = false
+                viewModel.chrome = false
+                scope.launch { pager.scrollToPage(target) }
+            }
+        }
+        HighlightEditor(state)
+        DefinitionSheet(state)
+        FootnoteSheet(viewModel)
+        UndoRemove(viewModel, Modifier.align(Alignment.BottomCenter))
     }
 }
 
