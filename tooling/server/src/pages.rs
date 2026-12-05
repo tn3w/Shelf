@@ -1224,7 +1224,7 @@ fn code_of(library: &Library, language: Option<usize>) -> &str {
     language.map_or(first, |language| library.catalogues[language].language.as_str())
 }
 
-fn pretty_date(value: &str) -> String {
+pub fn pretty_date(value: &str) -> String {
     const MONTHS: [&str; 12] = [
         "January",
         "February",
@@ -1239,6 +1239,10 @@ fn pretty_date(value: &str) -> String {
         "November",
         "December",
     ];
+    if let Some(rest) = value.strip_prefix('-') {
+        let year = rest.split('-').next().unwrap_or(rest).trim_start_matches('0');
+        return format!("{year} BC");
+    }
     let parts: Vec<&str> = value.split('-').collect();
     let [year, month, day] = parts.as_slice() else { return value.to_string() };
     let month: usize = month.parse().unwrap_or(0);

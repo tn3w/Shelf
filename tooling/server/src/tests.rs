@@ -1324,6 +1324,12 @@ async fn author_header_merges_lab_facts_and_cleans_names() {
 }
 
 #[test]
+fn ancient_dates_read_as_bc() {
+    assert_eq!(crate::pages::pretty_date("-0900-01-01"), "900 BC");
+    assert_eq!(crate::pages::pretty_date("1809-01-19"), "19 January 1809");
+}
+
+#[test]
 fn aliases_and_occupations_are_deduplicated() {
     let names = [
         "Poe, Edgar Allan",

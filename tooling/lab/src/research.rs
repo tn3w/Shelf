@@ -946,6 +946,15 @@ async fn searchable_in_catalogue(web: &Web, title: &str, author: &str) -> bool {
     })
 }
 
+const SHORT_FORMS: [&str; 5] = ["Q49084", "Q5185279", "Q35760", "Q1371849", "Q482"];
+
+fn short_form(db: &Db, item: &str) -> bool {
+    let classes = ["P31", "P7937"].into_iter().flat_map(|property| {
+        wikidata::values(db, item, property).into_iter().map(|(class, _)| class)
+    });
+    classes.into_iter().any(|class| SHORT_FORMS.contains(&class.as_str()))
+}
+
 fn notable(db: &Db, item: &str) -> bool {
     ["enwiki", "P8383"]
         .iter()
@@ -1008,6 +1017,7 @@ async fn missing_works(db: &Db, web: &Web, context: &Context) -> Vec<Fact> {
         })
         .filter(|(work, _, _)| standalone_english_work(db, work))
         .filter(|(work, _, _)| notable(db, work))
+        .filter(|(work, _, _)| !short_form(db, work))
         .filter(|(_, title, _)| !covered(&titles, title))
         .filter(|(_, title, _)| seen.insert(match_key(title)))
         .collect();
