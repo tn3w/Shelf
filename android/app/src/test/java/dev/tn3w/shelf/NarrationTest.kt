@@ -1,0 +1,27 @@
+package dev.tn3w.shelf
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NarrationTest {
+    private val system = Narration(work = 1, count = 3)
+
+    @Test
+    fun installedNaturalVoiceReplacesSystemVoice() {
+        assertTrue(system.lacksVoice(naturalInstalled = true))
+        assertFalse(system.lacksVoice(naturalInstalled = false))
+    }
+
+    @Test
+    fun installedSystemVoiceReplacesMissingVoice() {
+        assertTrue(system.copy(missingVoice = true).lacksVoice(naturalInstalled = false))
+    }
+
+    @Test
+    fun naturalOrLoadingNarrationIsKept() {
+        assertFalse(system.copy(natural = true).lacksVoice(naturalInstalled = true))
+        val loading = Narration(work = 1, loading = true)
+        assertFalse(loading.lacksVoice(naturalInstalled = true))
+    }
+}
