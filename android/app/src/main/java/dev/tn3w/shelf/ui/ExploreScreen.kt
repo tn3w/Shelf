@@ -217,6 +217,13 @@ class SimilarViewModel(app: ShelfApp, route: SimilarRoute) : ShelfViewModel(app)
     }
 }
 
+class TopViewModel(app: ShelfApp, starters: Boolean) : ShelfViewModel(app) {
+    val books = catalogueState {
+        val limit = SIMILAR_LIMIT
+        if (starters) recommender.starters(limit) else recommender.popular(limit)
+    }
+}
+
 @Composable
 fun ExploreScreen(navigator: Navigator) {
     val viewModel = shelfViewModel(create = ::ExploreViewModel)
@@ -580,5 +587,16 @@ fun SimilarScreen(route: SimilarRoute, navigator: Navigator) {
     Column(Modifier.padding(top = statusBarHeight())) {
         BackBar(navigator::back, title)
         BookGrid(similar?.second, "like-${route.ids.joinToString("-")}", navigator::book)
+    }
+}
+
+@Composable
+fun TopScreen(starters: Boolean, navigator: Navigator) {
+    val books by shelfViewModel { TopViewModel(it, starters) }.books
+        .collectAsStateWithLifecycle()
+    val title = if (starters) R.string.start_a_series else R.string.popular
+    Column(Modifier.padding(top = statusBarHeight())) {
+        BackBar(navigator::back, stringResource(title))
+        BookGrid(books, "top-$starters", navigator::book)
     }
 }

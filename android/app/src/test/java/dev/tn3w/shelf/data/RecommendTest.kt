@@ -54,6 +54,13 @@ class RecommendTest {
     }
 
     @Test
+    fun showAllStartersListsOnlySeriesOpeners() {
+        val starters = recommender.starters(40).map { it.work }
+        assertTrue(starters.containsAll(listOf(1, 11)))
+        assertTrue(starters.none { it in listOf(2, 3, 12) })
+    }
+
+    @Test
     fun seriesRowOffersNextUnreadVolume() {
         fun series(hidden: Set<Int>) =
             rows(hidden).works().first { it.first == RowKind.Series }.second

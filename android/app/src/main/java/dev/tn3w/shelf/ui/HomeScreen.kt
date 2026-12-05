@@ -238,6 +238,10 @@ private fun rowMore(row: HomeRow, navigator: Navigator): (() -> Unit)? = when {
 
     row.tag != null -> ({ navigator.tag(row.tag.id) })
 
+    row.kind == RowKind.Popular -> ({ navigator.top(starters = false) })
+
+    row.kind == RowKind.Starters -> ({ navigator.top(starters = true) })
+
     else -> null
 }
 

@@ -84,6 +84,8 @@ import androidx.compose.ui.graphics.Color as Tint
 
 @Serializable data class ListRoute(val name: String)
 
+@Serializable data class TopRoute(val starters: Boolean)
+
 @Keep
 enum class SimilarKind { Books, Writer, Saga }
 
@@ -146,6 +148,8 @@ class Navigator(
     fun list(name: String) = controller.navigate(ListRoute(name))
 
     fun similar(route: SimilarRoute) = controller.navigate(route)
+
+    fun top(starters: Boolean) = controller.navigate(TopRoute(starters))
 
     fun reader(work: Int, listen: Boolean = false) =
         controller.navigate(ReaderRoute(work, listen)) {
@@ -637,6 +641,7 @@ private fun Routes(controller: NavHostController, navigator: Navigator) {
         screen<WishRoute> { WishScreen(it.toRoute<WishRoute>().query, navigator) }
         screen<SeriesRoute> { SeriesScreen(it.toRoute<SeriesRoute>().work, navigator) }
         screen<ListRoute> { ListScreen(it.toRoute<ListRoute>().name, navigator) }
+        screen<TopRoute> { TopScreen(it.toRoute<TopRoute>().starters, navigator) }
         screen<SimilarRoute> { SimilarScreen(it.toRoute<SimilarRoute>(), navigator) }
         screen<ReaderRoute> {
             val route = it.toRoute<ReaderRoute>()

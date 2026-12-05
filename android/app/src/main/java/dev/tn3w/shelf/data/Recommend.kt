@@ -1053,12 +1053,16 @@ class Recommender(
         return members.size > 1 && members.first() == work
     }
 
-    private fun starterRows(size: Int, hidden: Set<Int>): List<HomeRow> {
+    fun starters(limit: Int, hidden: Set<Int> = emptySet()): List<Book> {
         val picker = Picker(hidden = hidden)
-        val starters = catalogue.popularWorks(size * STARTER_POOL)
+        return catalogue.popularWorks(limit * STARTER_POOL)
             .filter(::opensSeries)
             .mapNotNull(picker::accept)
-            .take(size)
+            .take(limit)
+    }
+
+    private fun starterRows(size: Int, hidden: Set<Int>): List<HomeRow> {
+        val starters = starters(size, hidden)
         val genres = catalogue.tags
             .filter { it.category == "genre" && catalogue.tagCount(it.id) > 0 }
             .sortedByDescending { catalogue.tagCount(it.id) }
