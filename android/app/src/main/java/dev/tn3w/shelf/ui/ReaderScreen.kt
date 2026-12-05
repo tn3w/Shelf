@@ -123,6 +123,7 @@ private class ReaderViewModel(app: ShelfApp, val work: Int, listen: Boolean) :
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     var chrome by mutableStateOf(false)
     var showChapters by mutableStateOf(false)
+    var showText by mutableStateOf(false)
     var showSearch by mutableStateOf(false)
     var showListen by mutableStateOf(listen)
     private var resumeAudio = listen
@@ -1326,7 +1327,7 @@ private fun Pages(
     val scope = rememberCoroutineScope()
     var chrome by viewModel::chrome
     var showChapters by viewModel::showChapters
-    var showText by rememberSaveable { mutableStateOf(false) }
+    var showText by viewModel::showText
     var furthest by rememberSaveable { mutableIntStateOf(pager.currentPage) }
     var previous by rememberSaveable { mutableIntStateOf(pager.currentPage) }
     val chapter = chapterAt(chapters, pager.currentPage)
@@ -1369,8 +1370,9 @@ private fun Pages(
 
     LaunchedEffect(pager.settledPage) {
         val settled = pager.settledPage
+        val progress = save(settled)
         handPagesRead(previous, settled, furthest, spokenPage)?.let { read ->
-            viewModel.save(save(settled), read)
+            viewModel.save(progress, read)
         }
         viewModel.settle(forward = settled - previous == 1)
         furthest = maxOf(furthest, settled)
