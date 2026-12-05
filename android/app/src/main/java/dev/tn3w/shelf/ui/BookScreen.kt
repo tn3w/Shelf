@@ -58,7 +58,7 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
             .map { it.id to it.label }
         val born = book.authors.firstOrNull()?.let(source::authorBorn) ?: 0
         val free = mayBePublicDomain(book.year, born)
-        val website = "$COVER_PROXY/b/$work/${source.language}"
+        val website = bookWebsite(work, source.language)
         Details(book, source.description(work), tags, free, website)
     }
     val related = catalogueState {
@@ -167,6 +167,7 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
     val freeFirst = canGetFree && details?.mayBeFree == true
     val getFree = { findFree = true }
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
 
     CoverTheme(coverTone(book)) {
         LazyColumn(Modifier.fillMaxSize().glow(), contentPadding = screenInsets()) {
@@ -245,12 +246,14 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
         }
         if (book == null) return@CoverTheme
         if (menu) {
+            val website = details?.website
             val removable = book.isLocal || entry != null || position != null
             BookMenu(
                 book, hidden.takeIf { entry == null }, removable, viewModel,
                 onImport = import.takeIf { !hasFile && freeFirst },
                 onGetFree = getFree.takeIf { canGetFree && !freeFirst },
-                onWebsite = details?.website?.let { url -> { uriHandler.openUri(url) } },
+                onShare = website?.let { { context.shareLink(book.title, it) } },
+                onWebsite = website?.let { { uriHandler.openUri(it) } },
                 onDismiss = { menu = false },
                 onRemove = { confirmDelete = true },
             )
@@ -276,6 +279,7 @@ private fun BookMenu(
     viewModel: BookViewModel,
     onImport: (() -> Unit)?,
     onGetFree: (() -> Unit)?,
+    onShare: (() -> Unit)?,
     onWebsite: (() -> Unit)?,
     onDismiss: () -> Unit,
     onRemove: () -> Unit,
@@ -291,6 +295,7 @@ private fun BookMenu(
     Column {
         Option(R.string.start, Icons.Rounded.FileOpen, onImport)
         Option(R.string.get_free_ebook, Icons.AutoMirrored.Rounded.MenuBook, onGetFree)
+        Option(R.string.share, Icons.Rounded.Share, onShare)
         Option(R.string.open_website, Icons.AutoMirrored.Rounded.OpenInNew, onWebsite)
         if (hidden != null) {
             val icon = if (hidden) Icons.Rounded.Visibility else Icons.Rounded.Block

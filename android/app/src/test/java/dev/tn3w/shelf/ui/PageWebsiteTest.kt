@@ -8,9 +8,10 @@ import org.junit.Test
 
 class PageWebsiteTest {
     @Test
-    fun linksCatalogueAuthorAndSeries() {
+    fun linksCatalogueAuthorSeriesAndBook() {
         assertEquals("https://shlf.bid/a/42", authorWebsite(Author(42, "Ada")))
         assertEquals("https://shlf.bid/series/7", seriesWebsite(7))
+        assertEquals("https://shlf.bid/b/3/de", bookWebsite(3, "de"))
     }
 
     @Test

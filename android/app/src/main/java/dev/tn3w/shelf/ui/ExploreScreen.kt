@@ -1,5 +1,6 @@
 package dev.tn3w.shelf.ui
 
+import android.content.Context
 import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -543,6 +544,15 @@ fun AuthorScreen(author: Author, navigator: Navigator) {
 
 fun seriesWebsite(work: Int) = "$COVER_PROXY/series/$work"
 
+fun bookWebsite(work: Int, language: String) = "$COVER_PROXY/b/$work/$language"
+
+fun Context.shareLink(title: String, website: String) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, "$title $website")
+    startActivity(Intent.createChooser(send, null))
+}
+
 fun authorWebsite(author: Author) =
     "$COVER_PROXY/a/${author.number}".takeIf { author.number < SYNTHETIC }
 
@@ -558,10 +568,7 @@ private fun PageMenu(title: String, website: String?) {
     Sheet({ open = false }, title, padded = false) {
         OptionRow(stringResource(R.string.share), icon = Icons.Rounded.Share) {
             open = false
-            val send = Intent(Intent.ACTION_SEND)
-                .setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, "$title $website")
-            context.startActivity(Intent.createChooser(send, null))
+            context.shareLink(title, website)
         }
         val icon = Icons.AutoMirrored.Rounded.OpenInNew
         OptionRow(stringResource(R.string.open_website), icon = icon) {
