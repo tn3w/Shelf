@@ -394,6 +394,9 @@ fn short_stories_poems_and_essays_are_not_missing_books() {
         ("Q2", "P7937", "Q35760"),
         ("Q3", "P31", "Q7725634"),
         ("Q3", "P7937", "Q8261"),
+        ("Q4", "P31", "Q7725634"),
+        ("Q4", "P136", "Q35760"),
+        ("Q5", "P50", "Q9"),
     ];
     for (item, property, value) in rows {
         db.connection()
@@ -402,6 +405,7 @@ fn short_stories_poems_and_essays_are_not_missing_books() {
     }
     use crate::research::short_form;
     assert!(short_form(&db, "Q1") && short_form(&db, "Q2"));
+    assert!(short_form(&db, "Q4") && short_form(&db, "Q5"));
     assert!(!short_form(&db, "Q3"));
 }
 

@@ -910,11 +910,15 @@ async fn searchable_in_catalogue(web: &Web, title: &str, author: &str) -> bool {
 
 const SHORT_FORMS: [&str; 5] = ["Q49084", "Q5185279", "Q35760", "Q1371849", "Q482"];
 
+const BOOK_FORMS: [&str; 5] = ["Q7725634", "Q8261", "Q571", "Q47461344", "Q149537"];
+
 pub fn short_form(db: &Db, item: &str) -> bool {
-    let classes = ["P31", "P7937"].into_iter().flat_map(|property| {
+    let classes = ["P31", "P7937", "P136"].into_iter().flat_map(|property| {
         wikidata::values(db, item, property).into_iter().map(|(class, _)| class)
     });
-    classes.into_iter().any(|class| SHORT_FORMS.contains(&class.as_str()))
+    let classes: Vec<String> = classes.collect();
+    let book = classes.iter().any(|class| BOOK_FORMS.contains(&class.as_str()));
+    !book || classes.iter().any(|class| SHORT_FORMS.contains(&class.as_str()))
 }
 
 fn notable(db: &Db, item: &str) -> bool {
