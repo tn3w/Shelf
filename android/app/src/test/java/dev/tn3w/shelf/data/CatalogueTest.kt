@@ -405,6 +405,15 @@ class PackForTest {
         assertEquals("1997", yearSpan(books.drop(1)))
         assertEquals("", yearSpan(books.drop(2)))
     }
+
+    @Test
+    fun stripsVolumePrefixes() {
+        val prefixed = listOf("Bd 1: Story", "Band 2:Story", "Book 3: Story")
+        (prefixed + listOf("Vol. 4: Story", "Tome 5 : Story")).forEach {
+            assertEquals("Story", withoutVolumePrefix(it))
+        }
+        assertEquals("Book of 2: Story", withoutVolumePrefix("Book of 2: Story"))
+    }
 }
 
 class PublicDomainTest {

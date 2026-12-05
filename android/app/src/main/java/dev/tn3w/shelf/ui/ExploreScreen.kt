@@ -3,10 +3,12 @@ package dev.tn3w.shelf.ui
 import android.content.Context
 import android.content.Intent
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -184,7 +186,8 @@ class SeriesViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
     }
     val description = catalogueState {
         val first = book(work)?.let(recommender::series)?.second?.firstOrNull()
-        first?.let { catalogueOf(it.work)?.description(it.work) }
+        val about = first?.let { catalogueOf(it.work)?.description(it.work) }
+        about?.copy(text = withoutVolumePrefix(about.text))
     }
     val after = catalogueState {
         seedBook(work)?.let { recommender.recommended(RecommendSeed.Saga(it)) }
@@ -473,12 +476,12 @@ fun SeriesScreen(work: Int, navigator: Navigator) {
                         PageHeader(name, summary)
                     }
                     if (!tags.isNullOrEmpty()) {
-                        fullWidth {
-                            TagFlow(tags.orEmpty(), navigator)
+                        fullBleed {
+                            TagStrip(tags.orEmpty(), navigator)
                         }
                     }
-                    val about = description?.takeIf { it.text.isNotBlank() }
-                    if (about != null) fullWidth { DescriptionText(about) }
+                    val about = description?.text?.takeIf { it.isNotBlank() }
+                    if (about != null) fullWidth { About(about) }
                 },
                 footer = {
                     val route = SimilarRoute(SimilarKind.Saga, listOf(work))
@@ -487,6 +490,34 @@ fun SeriesScreen(work: Int, navigator: Navigator) {
             )
         }
     }
+}
+
+@Composable
+private fun TagStrip(tags: List<Pair<Int, String>>, navigator: Navigator) {
+    LazyRow(
+        Modifier.fillMaxWidth().padding(bottom = 14.dp),
+        contentPadding = PaddingValues(horizontal = ScreenPadding),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        items(tags.take(5)) { (id, label) -> Tag(label) { navigator.tag(id) } }
+    }
+}
+
+@Composable
+private fun About(text: String) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Text(
+        text,
+        Modifier
+            .padding(bottom = 18.dp)
+            .animateContentSize()
+            .clickable { expanded = !expanded },
+        Look.colors.soft,
+        style = Look.type.note,
+        textAlign = TextAlign.Center,
+        maxLines = if (expanded) Int.MAX_VALUE else 3,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -528,8 +559,8 @@ fun AuthorScreen(author: Author, navigator: Navigator) {
                     }
                 }
                 if (!tags.isNullOrEmpty()) {
-                    fullWidth {
-                        TagFlow(tags.orEmpty(), navigator)
+                    fullBleed {
+                        TagStrip(tags.orEmpty(), navigator)
                     }
                 }
             },

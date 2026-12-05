@@ -148,6 +148,13 @@ fun commonTags(books: List<Book>, tags: List<Tag>): List<Tag> {
     return shownTags(ranked.mapNotNull { tags.getOrNull(it.key) })
 }
 
+private val volumePrefix = Regex(
+    """^\s*(bd|band|book|vol|volume|tome|teil)\.?\s*\d+\s*:\s*""",
+    RegexOption.IGNORE_CASE,
+)
+
+fun withoutVolumePrefix(text: String) = text.replace(volumePrefix, "")
+
 fun yearSpan(books: List<Book>): String {
     val years = books.map { it.year }.filter { it > 0 }
     val first = years.minOrNull() ?: return ""
