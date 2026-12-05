@@ -1052,7 +1052,7 @@ private fun DefinitionSheet(state: ReaderState) {
         val html = '<' in text
         val styled = if (html) AnnotatedString.fromHtml(text) else AnnotatedString(text)
         Text(styled, style = Look.type.body)
-        if (settings.isOffline(context) || !context.isConnected()) return@Sheet
+        if (settings.isOffline(context)) return@Sheet
         Pill(stringResource(R.string.wikipedia), kind = PillKind.Bare) {
             uri.openUri("https://$language.wikipedia.org/wiki/${Uri.encode(word)}")
         }
