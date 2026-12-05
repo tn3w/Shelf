@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -476,8 +475,8 @@ fun SeriesScreen(work: Int, navigator: Navigator) {
                         PageHeader(name, summary)
                     }
                     if (!tags.isNullOrEmpty()) {
-                        fullBleed {
-                            TagStrip(tags.orEmpty(), navigator)
+                        fullWidth {
+                            TagFlow(tags.orEmpty().take(6), navigator)
                         }
                     }
                     val about = description?.text?.takeIf { it.isNotBlank() }
@@ -489,17 +488,6 @@ fun SeriesScreen(work: Int, navigator: Navigator) {
                 },
             )
         }
-    }
-}
-
-@Composable
-private fun TagStrip(tags: List<Pair<Int, String>>, navigator: Navigator) {
-    LazyRow(
-        Modifier.fillMaxWidth().padding(bottom = 14.dp),
-        contentPadding = PaddingValues(horizontal = ScreenPadding),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
-        items(tags.take(5)) { (id, label) -> Tag(label) { navigator.tag(id) } }
     }
 }
 
@@ -559,8 +547,8 @@ fun AuthorScreen(author: Author, navigator: Navigator) {
                     }
                 }
                 if (!tags.isNullOrEmpty()) {
-                    fullBleed {
-                        TagStrip(tags.orEmpty(), navigator)
+                    fullWidth {
+                        TagFlow(tags.orEmpty().take(6), navigator)
                     }
                 }
             },
