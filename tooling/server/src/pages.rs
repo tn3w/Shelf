@@ -184,7 +184,8 @@ struct AuthorPage {
     previous: Option<String>,
     next: Option<String>,
     details: Vec<lab::Detail>,
-    missing: Vec<String>,
+    missing: Vec<lab::Item>,
+    awards: Vec<(String, String)>,
     others: Vec<Other>,
 }
 
@@ -1186,7 +1187,8 @@ async fn author_page(
             names,
             bio,
             details: author_details(library, facts),
-            missing: lab::values(facts, "missing_work"),
+            missing: missing_works(facts),
+            awards: author_awards(facts),
             others: author_others(library, number, facts, page_code),
             photo: photo_path(number, PHOTO).unwrap_or_default(),
             links,
@@ -1270,11 +1272,66 @@ fn author_details(library: &Library, facts: &[Fact]) -> Vec<lab::Detail> {
         plain("Occupations", lab::occupations(&lab::values(facts, "occupation"))),
         plain("Education", described("education")),
         influences,
-        plain("Awards", described("award")),
     ]
     .into_iter()
     .flatten()
     .collect()
+}
+
+const COMPANIONS: [&str; 9] = [
+    "guide",
+    "companion",
+    "handbook",
+    "box set",
+    "boxed set",
+    "collection",
+    "omnibus",
+    "coloring",
+    "journal",
+];
+
+fn missing_works(facts: &[Fact]) -> Vec<lab::Item> {
+    let found = lab::all(facts, "missing_work").filter(|fact| {
+        let lower = fact.value.to_lowercase();
+        !COMPANIONS.iter().any(|word| lower.contains(word))
+    });
+    found
+        .map(|fact| lab::Item {
+            text: lab::describe(fact),
+            link: fact.sources.first().cloned().unwrap_or_default(),
+        })
+        .collect()
+}
+
+type Outcome = (String, Option<i32>);
+
+fn author_awards(facts: &[Fact]) -> Vec<(String, String)> {
+    let mut groups: Vec<(String, Vec<Outcome>)> = Vec::new();
+    let personal = lab::all(facts, "award").filter(|fact| !fact.value.contains(": "));
+    for fact in personal {
+        let result = if fact.detail.is_empty() { "won" } else { &fact.detail };
+        let entry = (result.to_string(), fact.year);
+        match groups.iter_mut().find(|(name, _)| *name == fact.value) {
+            Some((_, entries)) => entries.push(entry),
+            None => groups.push((fact.value.clone(), vec![entry])),
+        }
+    }
+    groups.into_iter().map(|(name, entries)| (name, award_summary(entries))).collect()
+}
+
+fn award_summary(mut entries: Vec<Outcome>) -> String {
+    entries.sort_by_key(|(result, year)| (result != "won", result.clone(), *year));
+    let mut parts: Vec<String> = Vec::new();
+    for (result, year) in &entries {
+        let year = year.map(|year| year.to_string()).unwrap_or_default();
+        let joined = parts.last_mut().filter(|part| part.starts_with(result.as_str()));
+        match joined {
+            Some(part) if !year.is_empty() => part.push_str(&format!(", {year}")),
+            Some(_) => {}
+            None => parts.push(format!("{result} {year}").trim().to_string()),
+        }
+    }
+    parts.join("; ")
 }
 
 fn author_others(
@@ -1316,7 +1373,10 @@ fn person_lab_data(facts: &[Fact]) -> Value {
         "birthPlace": place("birthplace"),
         "deathPlace": place("deathplace"),
         "nationality": names_of(facts, "nationality", "Country"),
-        "award": lab::all(facts, "award").map(lab::describe).collect::<Vec<_>>(),
+        "award": author_awards(facts)
+            .into_iter()
+            .map(|(name, summary)| format!("{name} ({summary})"))
+            .collect::<Vec<_>>(),
         "jobTitle": lab::occupations(&lab::values(facts, "occupation")),
         "hasOccupation": lab::occupations(&lab::values(facts, "occupation"))
             .iter()

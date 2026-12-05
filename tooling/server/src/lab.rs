@@ -169,6 +169,7 @@ fn add(facts: &mut Vec<Fact>, fact: Fact) {
             && known.value == fact.value
             && known.detail == fact.detail
             && known.language == fact.language
+            && known.year == fact.year
     });
     if facts.len() < MAX_FACTS && same_field.count() < MAX_PER_FIELD && !repeated {
         facts.push(fact);

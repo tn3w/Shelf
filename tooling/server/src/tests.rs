@@ -1156,6 +1156,41 @@ fn lab_fixture() -> Vec<String> {
         lab_line("author", 100, "birthplace", "Yate", none.clone()),
         lab_line("author", 100, "pseudonym", "Robert Galbraith", none.clone()),
         lab_line("author", 100, "occupation", "Novelist", none.clone()),
+        lab_line(
+            "author",
+            100,
+            "award",
+            "Hugo Award",
+            serde_json::json!({"detail": "won", "year": 2003}),
+        ),
+        lab_line(
+            "author",
+            100,
+            "award",
+            "Hugo Award",
+            serde_json::json!({"detail": "won", "year": 2001}),
+        ),
+        lab_line(
+            "author",
+            100,
+            "award",
+            "Hugo Award",
+            serde_json::json!({"detail": "nominated", "year": 2000}),
+        ),
+        lab_line(
+            "author",
+            100,
+            "award",
+            "Book Prize: Stone",
+            serde_json::json!({"detail": "won"}),
+        ),
+        lab_line(
+            "author",
+            100,
+            "missing_work",
+            "The Kane Crhonicles: Survival Guide",
+            none.clone(),
+        ),
         lab_line("author", 100, "occupation", "Literary Critic/ Historian", none.clone()),
         lab_line("author", 100, "occupation", "Story-writer", none.clone()),
         lab_line("author", 100, "influence", "Frank Herbert", none.clone()),
@@ -1207,7 +1242,7 @@ fn lab_lines_are_parsed_and_junk_is_skipped() {
     let award = dune.iter().find(|fact| fact.field == "award").unwrap();
     assert_eq!(award.sources, ["https://www.hugo.example/1966"]);
     assert_eq!((award.detail.as_str(), award.year), ("won", Some(1966)));
-    assert_eq!(lab.author(100).len(), 10);
+    assert_eq!(lab.author(100).len(), 15);
     assert!(crate::lab::load(&path.with_extension("missing")).is_none());
     let many: Vec<String> = (0..50)
         .map(|n| lab_line("work", 12, "tag", &format!("t{n}"), Default::default()))
@@ -1262,7 +1297,12 @@ async fn author_header_merges_lab_facts_and_cleans_names() {
     assert!(rowling.contains("Britische Autorin."));
     assert!(rowling.contains("rel=\"nofollow noopener\">ISFDB</a>"));
     assert!(rowling.contains("<h2>Books not in the catalogue</h2>"));
-    assert!(rowling.contains("<li>The Ickabog</li>"));
+    assert!(rowling.contains(">The Ickabog (2020)</a></li>"));
+    assert!(!rowling.contains("Survival Guide"));
+    assert!(rowling.contains(
+        "<h2>Awards</h2><ul><li>Hugo Award — won 2001, 2003; nominated 2000</li>"
+    ));
+    assert!(!rowling.contains("Book Prize: Stone"));
     assert!(rowling.contains("<meta property=og:description content=\"British author"));
     assert!(page(&app, "/a/101").await.contains("American science fiction author."));
 }
