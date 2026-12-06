@@ -763,6 +763,8 @@ async fn json_api_answers_every_route() {
         (isbn["work"].clone(), isbn["isbn"].clone()),
         (10.into(), STONE_ISBN.into())
     );
+    let zero_led = json(&app, "/api/v1/isbn/0747532699").await;
+    assert_eq!(zero_led["isbn"], STONE_ISBN);
     assert_eq!(
         json(&app, "/api/v1/isbn/abc").await["error"]["code"],
         "invalid_parameter"
