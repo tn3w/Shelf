@@ -49,13 +49,17 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -94,6 +98,7 @@ private val READER_BAR = 72.dp
 private val PARAGRAPH_INDENT = 1.5.em
 private val HEADING_SCALE = mapOf(1 to 1.6f, 2 to 1.4f, 3 to 1.25f, 4 to 1.1f)
 private const val SEARCH_DELAY = 250L
+private const val TURN_DELAY = 600L
 private const val SPOKEN_ALPHA = 0.22f
 private const val NOTE = "note"
 private val SEARCH_MATCH = Color(0x669575CD)
@@ -103,6 +108,7 @@ private data class TextPage(
     val start: Int,
     val text: AnnotatedString = AnnotatedString(""),
     val image: String? = null,
+    val continued: Boolean = false,
 )
 
 private data class Hits(val query: String = "", val matches: List<Match> = emptyList())
@@ -583,6 +589,7 @@ private fun textPages(
     val measured = layout.measurer.measure(
         text, layout.style, constraints = Constraints(maxWidth = layout.width),
     )
+    val paragraphs = text.paragraphStyles.map { it.start }.toSet()
     var line = 0
     while (line < measured.lineCount) {
         val top = measured.getLineTop(line)
@@ -596,7 +603,8 @@ private fun textPages(
         val start = measured.getLineStart(line)
         val end = measured.getLineEnd(last)
         if (text.substring(start, end).isNotBlank()) {
-            add(TextPage(section, offset + start, text.subSequence(start, end)))
+            val page = text.subSequence(start, end)
+            add(TextPage(section, offset + start, page, continued = start !in paragraphs))
         }
         line = last + 1
     }
@@ -649,7 +657,7 @@ private fun List<TextPage>.indexAt(section: Int, offset: Int) =
 private fun TextPage.marked(
     highlights: List<Highlight>,
     query: String,
-    selected: TextRange?,
+    selected: IntRange?,
     selectionColor: Color,
 ): AnnotatedString {
     val matches = matchRanges(text.text, query)
@@ -670,7 +678,9 @@ private fun TextPage.marked(
         matches.forEach {
             addStyle(SpanStyle(background = SEARCH_MATCH), it.first, it.last + 1)
         }
-        selected?.let { addStyle(SpanStyle(background = selectionColor), it.min, it.max) }
+        selected?.let {
+            addStyle(SpanStyle(background = selectionColor), it.first, it.last + 1)
+        }
     }
 }
 
@@ -690,8 +700,14 @@ private fun AnnotatedString.withSpoken(range: IntRange?, color: Color): Annotate
     }
 }
 
-private fun TextPage.selectedText(range: TextRange) =
-    paragraphsIn(text.text, text.paragraphStyles.map { it.start }, range.min, range.max)
+private fun TextPage.part(chosen: TextSelection?) = chosen
+    ?.takeIf { it.section == section }
+    ?.let { clippedRange(it.range.min, it.range.max, start, text.length) }
+
+private fun TextPage.plain(): PageText {
+    val paragraphs = text.paragraphStyles.map { it.start }
+    return PageText(start, text.text, paragraphs.filter { it > 0 || !continued })
+}
 
 private class PageMarks(
     val placed: List<Pair<Bookmark, Int>>,
@@ -780,9 +796,22 @@ private fun TextReader(
             if (pager.currentPage != initial) pager.scrollToPage(initial)
         }
         val scope = rememberCoroutineScope()
-        val annotator = remember(current, origin) { Annotator(current, chapters, origin) }
+        val haptic = LocalHapticFeedback.current
+        val reduced = LocalReducedMotion.current
+        val annotator = remember(current, origin) {
+            Annotator(current, chapters, origin, scope) { target ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                if (reduced) return@Annotator pager.scrollToPage(target)
+                pager.animateScrollToPage(target)
+            }
+        }
         val export = rememberNotesExport(state)
-        LaunchedEffect(pager.currentPage) { annotator.selection = null }
+        Box(
+            Modifier.matchParentSize().onGloballyPositioned {
+                annotator.frame = it.area()
+            },
+        )
+        LaunchedEffect(pager.currentPage) { annotator.keepOn(pager.currentPage) }
         val narration by viewModel.narrator.state.collectAsStateWithLifecycle()
         val spokenPage = if (narration.playing && narration.work == viewModel.work) {
             current.indexAt(narration.section, narration.offset)
@@ -794,7 +823,7 @@ private fun TextReader(
                 if (it != pager.currentPage) pager.animateScrollToPage(it)
             }
         }
-        BackHandler(annotator.selection != null) { annotator.selection = null }
+        BackHandler(annotator.selection != null) { annotator.clear() }
         fun pageProgress(index: Int): Progress {
             val page = current[index]
             val start =
@@ -886,19 +915,65 @@ private fun UndoRemove(viewModel: ReaderViewModel, modifier: Modifier) {
     ) { viewModel.removed = null }
 }
 
+private fun LayoutCoordinates.area() = Rect(positionInRoot(), size.toSize())
+
 @Stable
 private class Annotator(
     val pages: List<TextPage>,
     val chapters: List<Pair<String, Int>>,
     val origin: Offset,
+    val scope: CoroutineScope,
+    val turnTo: suspend (Int) -> Unit,
 ) {
-    var selection by mutableStateOf<PageSelection?>(null)
+    var selection by mutableStateOf<TextSelection?>(null)
+    var frame by mutableStateOf(Rect.Zero)
     val layouts = mutableMapOf<Int, TextLayoutResult>()
+    private val areas = mutableStateMapOf<Int, Rect>()
+    private var anchor = TextRange.Zero
+    private var source: Int? = null
+    private var turn: Job? = null
 
-    fun select(page: Int, range: TextRange, settled: Boolean) {
-        selection =
-            PageSelection(page, range, settled).takeUnless { settled && range.collapsed }
+    fun place(index: Int, area: Rect) {
+        if (areas[index] != area) areas[index] = area
     }
+
+    fun forget(index: Int) {
+        areas -= index
+        layouts -= index
+        if (source == index) settle()
+    }
+
+    fun clear() {
+        stopTurn()
+        selection = null
+    }
+
+    fun keepOn(index: Int) {
+        if (pages[index].part(selection) == null) clear()
+    }
+
+    fun settle() {
+        stopTurn()
+        source = null
+        selection = selection?.copy(settled = true)?.takeUnless { it.range.collapsed }
+    }
+
+    fun begin(index: Int, word: TextRange) {
+        val page = pages[index]
+        source = index
+        anchor = TextRange(page.start + word.min, page.start + word.max)
+        selection = TextSelection(page.section, anchor)
+    }
+
+    fun stretch(index: Int, position: Offset) {
+        val point = position + (areaOf(index) ?: return).topLeft
+        drag(point, reach = 0f) {
+            TextRange(minOf(anchor.min, it.min), maxOf(anchor.max, it.max))
+        }
+    }
+
+    fun moveEdge(start: Boolean, point: Offset, reach: Float) =
+        drag(point, reach) { word -> movedEdge(selection?.range ?: word, start, word) }
 
     fun tap(
         index: Int,
@@ -908,7 +983,7 @@ private class Annotator(
         onEdit: (Highlight) -> Unit,
     ): Boolean {
         if (selection != null) {
-            selection = null
+            clear()
             return true
         }
         val char = layouts[index]?.charAt(offset - origin) ?: return false
@@ -923,33 +998,110 @@ private class Annotator(
         return true
     }
 
-    fun moveEdge(start: Boolean, word: TextRange, settled: Boolean) {
-        val chosen = selection ?: return
-        selection =
-            chosen.copy(range = movedEdge(chosen.range, start, word), settled = settled)
+    fun cursor(chosen: TextSelection, start: Boolean): Rect? {
+        val edge = if (start) chosen.range.min else chosen.range.max - 1
+        val index = shown().firstOrNull { index ->
+            val page = pages[index]
+            page.section == chosen.section && edge - page.start in page.text.indices
+        } ?: return null
+        val offset = edge - pages[index].start + if (start) 0 else 1
+        return layouts[index]?.getCursorRect(offset)?.translate(areaOf(index)!!.topLeft)
     }
 
-    fun bounds(chosen: PageSelection) = layouts[chosen.page]
-        ?.getPathForRange(chosen.range.min, chosen.range.max)
-        ?.getBounds()
-        ?.translate(origin)
+    fun bounds(chosen: TextSelection) = shown()
+        .mapNotNull { index ->
+            val part = pages[index].part(chosen) ?: return@mapNotNull null
+            layouts[index]?.getPathForRange(part.first, part.last + 1)
+                ?.getBounds()
+                ?.translate(areaOf(index)!!.topLeft)
+        }
+        .reduceOrNull { all, next ->
+            Rect(
+                minOf(all.left, next.left),
+                minOf(all.top, next.top),
+                maxOf(all.right, next.right),
+                maxOf(all.bottom, next.bottom),
+            )
+        }
 
-    fun textOf(chosen: PageSelection) = pages[chosen.page].selectedText(chosen.range)
+    fun textOf(chosen: TextSelection): String {
+        val section = pages.filter { it.section == chosen.section }.map { it.plain() }
+        return selectedText(section, chosen.range.min, chosen.range.max)
+    }
 
     fun highlightOf(
-        chosen: PageSelection,
+        chosen: TextSelection,
         color: HighlightColor = HighlightColor.Yellow,
     ): Highlight {
-        val start = pages[chosen.page].start
+        val page = pages.indexAt(chosen.section, chosen.range.min)
         return Highlight(
-            pages[chosen.page].section,
-            start + chosen.range.min,
-            start + chosen.range.max,
+            chosen.section,
+            chosen.range.min,
+            chosen.range.max,
             textOf(chosen),
             color = color,
-            chapter = chapterAt(chapters, chosen.page)?.first.orEmpty(),
+            chapter = chapterAt(chapters, page)?.first.orEmpty(),
             created = System.currentTimeMillis(),
         )
+    }
+
+    private fun areaOf(index: Int) = areas[index]?.translate(-frame.topLeft)
+
+    private fun shown(): List<Int> {
+        val screen = Rect(Offset.Zero, frame.size)
+        return areas.keys.sorted().filter { areaOf(it)?.overlaps(screen) == true }
+    }
+
+    private fun stopTurn() {
+        turn?.cancel()
+        turn = null
+    }
+
+    private fun drag(point: Offset, reach: Float, grown: (TextRange) -> TextRange) {
+        val shown = shown().associateWith { areaOf(it)!! }
+        if (shown.isEmpty()) return
+        val under = shown.entries.firstOrNull { point.y in it.value.top..it.value.bottom }
+        val top = maxOf(0f, shown.values.minOf { it.top })
+        val bottom = minOf(frame.height - reach, shown.values.maxOf { it.bottom })
+        val step = if (under == null) turnStep(point.y, top, bottom) else 0
+        if (step == 0) stopTurn()
+        if (turn != null) return
+        if (under != null) return select(under.key, grown) { wordAt(under.key, point) }
+        if (step == 0) return
+        val edge = if (step > 0) shown.keys.last() else shown.keys.first()
+        select(edge, grown) { edgeWord(it, first = step < 0) }
+        turn = scope.launch {
+            delay(TURN_DELAY)
+            turnPage(edge + step, first = step > 0, grown)
+        }
+    }
+
+    private suspend fun turnPage(
+        target: Int,
+        first: Boolean,
+        grown: (TextRange) -> TextRange,
+    ) {
+        val page = pages.getOrNull(target) ?: return
+        select(target, grown) { edgeWord(it, first) }
+        if (page.part(selection) != null) turnTo(target)
+    }
+
+    private fun wordAt(index: Int, point: Offset): TextRange? {
+        val layout = layouts[index] ?: return null
+        val position = point - (areaOf(index) ?: return null).topLeft
+        return layout.getWordBoundary(layout.getOffsetForPosition(position))
+    }
+
+    private fun select(
+        index: Int,
+        grown: (TextRange) -> TextRange,
+        wordIn: (String) -> TextRange?,
+    ) {
+        val page = pages[index]
+        val chosen = selection?.takeIf { it.section == page.section } ?: return
+        val word = wordIn(page.text.text) ?: return
+        val placed = TextRange(page.start + word.min, page.start + word.max)
+        selection = chosen.copy(range = grown(placed), settled = false)
     }
 }
 
@@ -967,7 +1119,7 @@ private fun AnnotatedPage(
     val hits by viewModel.hits.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val selectionColor = LocalTextSelectionColors.current.backgroundColor
-    val selected = annotator.selection?.takeIf { it.page == index }?.range
+    val selected = page.part(annotator.selection)
     val narration by viewModel.narrator.state.collectAsStateWithLifecycle()
     val spoken = spokenRange(page, narration, viewModel.work)
     val spokenColor = Look.colors.accent.copy(alpha = SPOKEN_ALPHA)
@@ -975,33 +1127,37 @@ private fun AnnotatedPage(
         page.marked(highlights, hits.query, selected, selectionColor)
             .withSpoken(spoken, spokenColor)
     }
+    DisposableEffect(annotator, index) { onDispose { annotator.forget(index) } }
     Text(
         text,
         style = style,
         onTextLayout = { annotator.layouts[index] = it },
         modifier = Modifier.fillMaxWidth()
             .padding(padding)
-            .wordSelection({ annotator.layouts[index] }) { range, settled ->
-                if (annotator.selection == null) {
+            .onGloballyPositioned { annotator.place(index, it.area()) }
+            .wordSelection(
+                { annotator.layouts[index] },
+                onStart = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     viewModel.chrome = false
-                }
-                annotator.select(index, range, settled)
-            },
+                    annotator.begin(index, it)
+                },
+                onDrag = { annotator.stretch(index, it) },
+                onEnd = annotator::settle,
+            ),
     )
 }
 
 @Composable
 private fun SelectionActions(state: ReaderState, annotator: Annotator) {
     val chosen = annotator.selection ?: return
-    val layout = annotator.layouts[chosen.page] ?: return
-    val origin = annotator.origin
+    val reach = with(LocalDensity.current) { HANDLE_TOUCH.toPx() }
     listOf(true, false).forEach { start ->
-        val edge = if (start) chosen.range.min else chosen.range.max
-        SelectionHandle(layout.getCursorRect(edge).translate(origin)) { point, settled ->
-            val word = layout.getWordBoundary(layout.getOffsetForPosition(point - origin))
-            annotator.moveEdge(start, word, settled)
-        }
+        SelectionHandle(
+            annotator.cursor(chosen, start),
+            { annotator.moveEdge(start, it, reach) },
+            annotator::settle,
+        )
     }
     if (!chosen.settled) return
     val anchor = annotator.bounds(chosen) ?: return
@@ -1012,7 +1168,7 @@ private fun SelectionActions(state: ReaderState, annotator: Annotator) {
         val highlight = annotator.highlightOf(chosen, color)
         viewModel.addHighlight(highlight)
         if (writing) viewModel.editing = Editing(highlight.created, writing = true)
-        annotator.selection = null
+        annotator.clear()
     }
     SelectionBar(
         anchor,
@@ -1020,17 +1176,17 @@ private fun SelectionActions(state: ReaderState, annotator: Annotator) {
         onNote = { add(HighlightColor.Yellow, writing = true) },
         onCopy = {
             viewModel.copy(annotator.textOf(chosen))
-            annotator.selection = null
+            annotator.clear()
         },
         onShare = {
             val quote =
                 quoteText(annotator.highlightOf(chosen), state.title, state.author)
             context.shareText(quote, state.title)
-            annotator.selection = null
+            annotator.clear()
         },
         onDefine = {
             viewModel.defining = word
-            annotator.selection = null
+            annotator.clear()
         }.takeIf { word.none(Char::isWhitespace) },
     )
 }

@@ -46,8 +46,9 @@ import kotlin.math.roundToInt
 private const val WASH_ALPHA = 0.4f
 private val BAR_GAP = 20.dp
 private val BAR_EDGE = 12.dp
-private val HANDLE_TOUCH = 40.dp
+val HANDLE_TOUCH = 40.dp
 private val HANDLE_DOT = 16.dp
+private val OFF_SCREEN = Rect(Offset(-10_000f, -10_000f), Size.Zero)
 
 private val HighlightColor.swatch
     get() = when (this) {
@@ -69,8 +70,8 @@ private val HighlightColor.label
         HighlightColor.Pink -> R.string.color_pink
     }
 
-data class PageSelection(
-    val page: Int,
+data class TextSelection(
+    val section: Int,
     val range: TextRange,
     val settled: Boolean = false,
 )
@@ -96,27 +97,35 @@ fun movedEdge(range: TextRange, start: Boolean, word: TextRange) = if (start) {
     TextRange(range.min, maxOf(word.max, range.min + 1))
 }
 
+fun edgeWord(text: String, first: Boolean): TextRange? {
+    val words = Regex("\\S+").findAll(text)
+    val word = if (first) words.firstOrNull() else words.lastOrNull()
+    return word?.range?.let { TextRange(it.first, it.last + 1) }
+}
+
+fun turnStep(position: Float, top: Float, bottom: Float) = when {
+    position < top -> -1
+    position > bottom -> 1
+    else -> 0
+}
+
 fun Modifier.wordSelection(
     layout: () -> TextLayoutResult?,
-    onSelect: (TextRange, settled: Boolean) -> Unit,
+    onStart: (TextRange) -> Unit,
+    onDrag: (Offset) -> Unit,
+    onEnd: () -> Unit,
 ) = pointerInput(Unit) {
-    var anchor = TextRange.Zero
-    var selected = TextRange.Zero
-    fun wordAt(position: Offset) =
-        layout()?.let { it.getWordBoundary(it.getOffsetForPosition(position)) }
     detectDragGesturesAfterLongPress(
         onDragStart = { position ->
-            anchor = wordAt(position) ?: TextRange.Zero
-            selected = anchor
-            onSelect(selected, false)
+            layout()?.let {
+                onStart(it.getWordBoundary(it.getOffsetForPosition(position)))
+            }
         },
-        onDragEnd = { onSelect(selected, true) },
-        onDragCancel = { onSelect(selected, true) },
+        onDragEnd = onEnd,
+        onDragCancel = onEnd,
     ) { change, _ ->
         change.consume()
-        val word = wordAt(change.position) ?: return@detectDragGesturesAfterLongPress
-        selected = TextRange(minOf(anchor.min, word.min), maxOf(anchor.max, word.max))
-        onSelect(selected, false)
+        onDrag(change.position)
     }
 }
 
@@ -134,27 +143,28 @@ private fun Modifier.floating(anchor: Rect, gap: Float, edge: Float) =
     }
 
 @Composable
-fun SelectionHandle(cursor: Rect, onMove: (Offset, settled: Boolean) -> Unit) {
-    val current by rememberUpdatedState(cursor)
+fun SelectionHandle(cursor: Rect?, onMove: (Offset) -> Unit, onDrop: () -> Unit) {
+    val current by rememberUpdatedState(cursor ?: OFF_SCREEN)
     val move by rememberUpdatedState(onMove)
+    val drop by rememberUpdatedState(onDrop)
     val half = with(LocalDensity.current) { (HANDLE_TOUCH / 2).toPx() }
     Box(
         Modifier
             .offset {
-                val left = cursor.center.x - half
-                IntOffset(left.roundToInt(), cursor.bottom.roundToInt())
+                val left = current.center.x - half
+                IntOffset(left.roundToInt(), current.bottom.roundToInt())
             }
             .size(HANDLE_TOUCH)
             .pointerInput(Unit) {
                 var point = Offset.Zero
                 detectDragGestures(
                     onDragStart = { point = current.center },
-                    onDragEnd = { move(point, true) },
-                    onDragCancel = { move(point, true) },
+                    onDragEnd = { drop() },
+                    onDragCancel = { drop() },
                 ) { change, drag ->
                     change.consume()
                     point += drag
-                    move(point, false)
+                    move(point)
                 }
             },
         contentAlignment = Alignment.TopCenter,

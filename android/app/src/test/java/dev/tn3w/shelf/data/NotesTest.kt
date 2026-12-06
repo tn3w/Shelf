@@ -36,6 +36,29 @@ class NotesTest {
     }
 
     @Test
+    fun selectedTextContinuesSentencesAcrossPages() {
+        val pages = listOf(
+            PageText(0, "First one. The night ", listOf(0, 11)),
+            PageText(21, "went on.Second one.", listOf(8)),
+            PageText(40, "Third.", listOf(0)),
+        )
+
+        assertEquals("The night went on.", selectedText(pages, 11, 29))
+        assertEquals("one.\nThe night went on.\nSecond", selectedText(pages, 6, 35))
+        assertEquals("Second one.\nThird.", selectedText(pages, 29, 46))
+        assertEquals("night", selectedText(pages, 15, 20))
+    }
+
+    @Test
+    fun selectedTextSkipsPagesOutsideTheRange() {
+        val pages =
+            listOf(PageText(0, "Before.", listOf(0)), PageText(10, "After.", listOf(0)))
+
+        assertEquals("After.", selectedText(pages, 10, 16))
+        assertEquals("", selectedText(pages, 7, 10))
+    }
+
+    @Test
     fun markdownGroupsByChapterInReadingOrder() {
         val later =
             Highlight(2, 0, 5, "Dawn", note = "Hope.", chapter = "Two", created = 3)
