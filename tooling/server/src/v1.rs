@@ -587,6 +587,23 @@ fn pick<'a>(
     Some((Member { language: library.language(code)?, work: book.work }, book))
 }
 
+/// Every book of the catalogue in `code`, else of every catalogue, most popular first.
+fn browse<'a>(
+    library: &'a Library,
+    code: Option<&str>,
+) -> impl Iterator<Item = (Member, Book)> + 'a {
+    let chosen = code.map(|code| library.language(code));
+    let mut seen = HashSet::new();
+    let languages = (0..library.catalogues.len())
+        .filter(move |&language| chosen.is_none_or(|chosen| chosen == Some(language)));
+    languages
+        .flat_map(|language| {
+            library.pool(language).iter().map(move |&(work, _)| Member { language, work })
+        })
+        .filter(move |member| seen.insert(member.work))
+        .filter_map(|member| Some((member, library.book(member)?)))
+}
+
 pub async fn search(State(app): Shared, Query(params): Query<Params>) -> Response {
     let checked = paging(&params).and_then(|paging| Ok((paging, filter_of(&params)?)));
     let ((page, limit), filter) = match checked {
@@ -597,14 +614,21 @@ pub async fn search(State(app): Shared, Query(params): Query<Params>) -> Respons
     let found = blocking(&app, move |library| {
         let wanted = page * limit + 1;
         let depth = if filter.is_open() { wanted } else { wanted.max(FILTERED_DEPTH) };
-        let hits = library.search(&query, depth);
         let code = filter.language.as_deref();
-        let matching = hits
-            .iter()
-            .filter_map(|hit| pick(library, hit, code))
-            .filter(|(member, book)| filter.accepts(library, *member, book))
-            .map(|(member, book)| summary(library, member, book));
-        let (results, more) = page_of(matching, page, limit);
+        let (results, more) = if query.is_empty() {
+            let matching = browse(library, code)
+                .filter(|(member, book)| filter.accepts(library, *member, book))
+                .map(|(member, book)| summary(library, member, &book));
+            page_of(matching, page, limit)
+        } else {
+            let hits = library.search(&query, depth);
+            let matching = hits
+                .iter()
+                .filter_map(|hit| pick(library, hit, code))
+                .filter(|(member, book)| filter.accepts(library, *member, book))
+                .map(|(member, book)| summary(library, member, book));
+            page_of(matching, page, limit)
+        };
         Ok(json!({
             "query": query,
             "page": page,

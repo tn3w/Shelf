@@ -968,6 +968,11 @@ async fn search_and_lists_take_filters() {
         ids(&json(&app, "/api/v1/search?q=harry&tag=science-fiction").await).is_empty()
     );
     assert!(ids(&json(&app, "/api/v1/search?q=harry&author=101").await).is_empty());
+    assert_eq!(ids(&json(&app, "/api/v1/search?q=&tag=science-fiction").await), [12, 13]);
+    assert_eq!(
+        ids(&json(&app, "/api/v1/search?tag=science-fiction&language=en").await),
+        [12, 13]
+    );
     for invalid in ["cover=maybe", "author=x", "year_from=old", "language=xx"] {
         let found = json(&app, &format!("/api/v1/search?q=harry&{invalid}")).await;
         assert_eq!(found["error"]["code"], "invalid_parameter", "{invalid}");
