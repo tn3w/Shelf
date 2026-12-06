@@ -73,7 +73,7 @@ pub fn is_image(path: &str) -> bool {
 
 fn canonical_path(path: &str) -> String {
     let path = format!("/{}", path.trim_start_matches('/'));
-    if path.starts_with("/isbn/") {
+    if ["/isbn/", "/api/v1/isbn/"].iter().any(|prefix| path.starts_with(prefix)) {
         return path;
     }
     let segments = path.split('/').map(|segment| {
