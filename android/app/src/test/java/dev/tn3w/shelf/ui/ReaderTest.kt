@@ -192,4 +192,21 @@ class ReaderTest {
         assertEquals(TextRange(10, 24), movedEdge(selected, start = false, after))
         assertEquals(TextRange(14, 15), movedEdge(selected, start = true, after))
     }
+
+    @Test
+    fun findsTheWordsAtBothEndsOfAPage() {
+        val page = "  rest of a sentence.  "
+
+        assertEquals(TextRange(2, 6), edgeWord(page, first = true))
+        assertEquals(TextRange(12, 21), edgeWord(page, first = false))
+        assertNull(edgeWord("   ", first = true))
+    }
+
+    @Test
+    fun turnsOnlyWhenDraggedPastThePageEdges() {
+        assertEquals(-1, turnStep(90f, top = 100f, bottom = 900f))
+        assertEquals(1, turnStep(910f, top = 100f, bottom = 900f))
+        assertEquals(0, turnStep(100f, top = 100f, bottom = 900f))
+        assertEquals(0, turnStep(500f, top = 100f, bottom = 900f))
+    }
 }
