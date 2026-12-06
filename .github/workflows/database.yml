@@ -370,8 +370,8 @@ jobs:
             --wikidata /mnt/dumps/enrichment/wikidata \
             --gutenberg /mnt/dumps/enrichment/gutenberg.rdf.gz \
             $LIBRARY --requests requests ${{ inputs.rebase && '--rebase' || '' }} \
-            --translator "python tooling/translate.py --device cpu \
-              --compute-type int8 --limit 20000 --models-dir /mnt/models"
+            --translator "python tooling/translate.py --device cpu --compute-type int8 \
+              --limit 20000 --minutes 90 --chunk 2000 --models-dir /mnt/models"
           mv out/manifest.json "out/manifest-$LANGUAGE.json"
           du -sh out
 
@@ -481,7 +481,7 @@ jobs:
           if [ -s "$requests" ]; then
             python tooling/translate.py "$requests" "$translations" --language "$LANGUAGE" \
               --previous "$translations" --device cpu --compute-type int8 --limit 20000 \
-              --models-dir /mnt/models
+              --minutes 90 --chunk 2000 --models-dir /mnt/models
           fi
           bin/builder patch out "$LANGUAGE" pool
 

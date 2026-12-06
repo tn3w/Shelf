@@ -388,6 +388,10 @@ def retry_unmasked(engine, prepared, grouped, options):
     return grouped
 
 
+def is_cached(engine, cache, entry):
+    return all(cache_key(engine.name, pair) in cache for pair in flatten([entry]))
+
+
 def translate_requests(engine, requests, options):
     prepared = prepare(requests)
     pairs = flatten(prepared)
@@ -397,6 +401,9 @@ def translate_requests(engine, requests, options):
     started = time.time()
     fresh = {}
     for index in range(0, len(unique), options.chunk):
+        if options.minutes and time.time() - started > options.minutes * 60:
+            print(f"stopped after {options.minutes} min", file=sys.stderr)
+            break
         batch = unique[index : index + options.chunk]
         done = engine.translate(batch, options.beam, options.batch)
         for pair, text in zip(batch, done):
@@ -404,6 +411,8 @@ def translate_requests(engine, requests, options):
         report(index + len(batch), len(unique), started)
     save_cache(options.cache, fresh)
     cache.update(fresh)
+    prepared = [entry for entry in prepared if is_cached(engine, cache, entry)]
+    pairs = flatten(prepared)
     translated = [cache[cache_key(engine.name, pair)] for pair in pairs]
     grouped = regroup(prepared, translated)
     return prepared, retry_unmasked(engine, prepared, grouped, options)
@@ -458,6 +467,7 @@ def options(argument_list=None):
     parser.add_argument("--batch", type=int, default=8192)
     parser.add_argument("--chunk", type=int, default=20000)
     parser.add_argument("--limit", type=int, help="translate only the first N requests")
+    parser.add_argument("--minutes", type=float, help="stop starting new chunks after this")
     return parser.parse_args(argument_list)
 
 
