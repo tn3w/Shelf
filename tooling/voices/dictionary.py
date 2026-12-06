@@ -21,6 +21,8 @@ from manifest import DOWNLOAD, RELEASE
 KAIKKI = "https://kaikki.org/dictionary"
 LANGUAGES = ["de", "en", "es", "fr", "it", "nl", "pt"]
 MAX_SENSES = 8
+BASE_PARTS = 2
+BASE_SENSES = 4
 
 
 def source(language):
@@ -38,17 +40,57 @@ def entries(language):
                 yield entry
 
 
-def definition(entry):
-    glosses = [
-        "; ".join(sense["glosses"])
-        for sense in entry.get("senses", [])
-        if sense.get("glosses")
-    ][:MAX_SENSES]
-    if not glosses:
+def gloss(sense):
+    return sense["glosses"][-1] if sense.get("glosses") else None
+
+
+def base_word(sense):
+    links = sense.get("form_of") or sense.get("alt_of") or []
+    return links[0].get("word") if links else None
+
+
+def pronunciation(entry):
+    return next((sound["ipa"] for sound in entry.get("sounds", []) if "ipa" in sound), None)
+
+
+def part(entry):
+    senses = [sense for sense in entry.get("senses", []) if gloss(sense)][:MAX_SENSES]
+    if not senses:
         return None
-    title = entry.get("pos_title") or entry.get("pos", "")
-    lines = [f"{number}. {html.escape(gloss)}" for number, gloss in enumerate(glosses, 1)]
-    return f"<b>{html.escape(title)}</b><br>" + "<br>".join(lines)
+    return {
+        "pos": entry.get("pos_title") or entry.get("pos", ""),
+        "proper": entry.get("pos") == "name",
+        "ipa": pronunciation(entry),
+        "glosses": list(dict.fromkeys(gloss(sense) for sense in senses)),
+        "bases": [word for sense in senses if (word := base_word(sense))],
+    }
+
+
+def senses_html(part):
+    lines = [f"{number}. {html.escape(text)}" for number, text in enumerate(part["glosses"], 1)]
+    return f"<b>{html.escape(part['pos'])}</b><br>" + "<br>".join(lines)
+
+
+def meaning(word, words):
+    parts = [
+        part
+        for part in words.get(word, [])
+        if not part["proper"] and not part["bases"]
+    ][:BASE_PARTS]
+    if not parts:
+        return None
+    blocks = [senses_html(part | {"glosses": part["glosses"][:BASE_SENSES]}) for part in parts]
+    return f"<b><i>{html.escape(word)}</i></b><br>" + "<br><br>".join(blocks)
+
+
+def render(word, parts, words):
+    ordered = sorted(parts, key=lambda part: part["proper"])
+    ipa = next((part["ipa"] for part in ordered if part["ipa"]), None)
+    blocks = [senses_html(part) for part in ordered]
+    bases = dict.fromkeys(base for part in ordered for base in part["bases"] if base != word)
+    blocks += [text for base in bases if (text := meaning(base, words))]
+    heading = f"<i>{html.escape(ipa)}</i><br><br>" if ipa else ""
+    return heading + "<br><br>".join(blocks)
 
 
 def folded(word):
@@ -59,12 +101,11 @@ def collect(language):
     words = defaultdict(list)
     for entry in entries(language):
         word = entry["word"].strip()
-        text = definition(entry)
-        if word and "\0" not in word and text and text not in words[word]:
-            words[word].append(text)
+        if word and "\0" not in word and (found := part(entry)):
+            words[word].append(found)
     merged = defaultdict(list)
-    for word in sorted(words):
-        merged[folded(word)].append((word, words[word]))
+    for word in sorted(words, key=lambda word: word != word.lower()):
+        merged[folded(word)].append(render(word, words[word], words))
     return merged
 
 
@@ -73,11 +114,10 @@ def write(language, folder):
     index = bytearray()
     offset = 0
     with open(folder / f"{name}.dict", "wb") as definitions:
-        for key, spellings in sorted(collect(language).items()):
-            texts = [text for _, texts in spellings for text in texts]
+        for key, texts in sorted(collect(language).items()):
             body = "<br><br>".join(dict.fromkeys(texts)).encode()
             definitions.write(body)
-            index += spellings[0][0].encode() + b"\0"
+            index += key + b"\0"
             index += offset.to_bytes(4, "big") + len(body).to_bytes(4, "big")
             offset += len(body)
     if offset >= 2**32:

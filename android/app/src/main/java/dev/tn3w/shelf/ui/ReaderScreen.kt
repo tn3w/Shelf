@@ -11,6 +11,7 @@ import android.icu.util.MeasureUnit
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.speech.tts.TextToSpeech
 import android.view.Window
 import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 import android.widget.Toast
@@ -37,6 +38,7 @@ import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Toc
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -1041,6 +1043,7 @@ private fun DefinitionSheet(state: ReaderState) {
     val uri = LocalUriHandler.current
     val settings = loadedSettings() ?: Settings()
     val language = state.language(settings)
+    val speech = rememberWordSpeech(language)
     val definition by produceState<String?>("", word, language) {
         value = viewModel.define(word, language)
     }
@@ -1049,11 +1052,41 @@ private fun DefinitionSheet(state: ReaderState) {
         val html = '<' in text
         val styled = if (html) AnnotatedString.fromHtml(text) else AnnotatedString(text)
         Text(styled, style = Look.type.body)
-        if (settings.isOffline(context)) return@Sheet
-        Pill(stringResource(R.string.wikipedia), kind = PillKind.Bare) {
-            uri.openUri("https://$language.wikipedia.org/wiki/${Uri.encode(word)}")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val listen = stringResource(R.string.listen)
+            Pill(listen, icon = Icons.AutoMirrored.Rounded.VolumeUp) {
+                speech.speak(word)
+            }
+            if (settings.isOffline(context)) return@Row
+            Pill(stringResource(R.string.wikipedia), kind = PillKind.Bare) {
+                uri.openUri("https://$language.wikipedia.org/wiki/${Uri.encode(word)}")
+            }
         }
     }
+}
+
+@Composable
+private fun rememberWordSpeech(language: String): WordSpeech {
+    val context = LocalContext.current
+    val speech =
+        remember(language) { WordSpeech(context, Locale.forLanguageTag(language)) }
+    DisposableEffect(speech) { onDispose(speech::close) }
+    return speech
+}
+
+private class WordSpeech(context: Context, private val locale: Locale) {
+    private val engine = TextToSpeech(context.applicationContext) { status ->
+        if (status == TextToSpeech.SUCCESS) ready = true
+    }
+    private var ready = false
+
+    fun speak(word: String) {
+        if (!ready) return
+        engine.language = locale
+        engine.speak(word, TextToSpeech.QUEUE_FLUSH, null, word)
+    }
+
+    fun close() = engine.shutdown()
 }
 
 @Composable
