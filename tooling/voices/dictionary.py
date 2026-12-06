@@ -16,13 +16,14 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-from manifest import DOWNLOAD, RELEASE
+from manifest import DOWNLOAD
 
 KAIKKI = "https://kaikki.org/dictionary"
 LANGUAGES = ["de", "en", "es", "fr", "it", "nl", "pt"]
 MAX_SENSES = 8
 BASE_PARTS = 2
 BASE_SENSES = 4
+VERSION = "2026-12"
 
 
 def source(language):
@@ -50,7 +51,8 @@ def base_word(sense):
 
 
 def pronunciation(entry):
-    return next((sound["ipa"] for sound in entry.get("sounds", []) if "ipa" in sound), None)
+    sounds = entry.get("sounds", [])
+    return next((sound["ipa"] for sound in sounds if "ipa" in sound), None)
 
 
 def part(entry):
@@ -67,7 +69,8 @@ def part(entry):
 
 
 def senses_html(part):
-    lines = [f"{number}. {html.escape(text)}" for number, text in enumerate(part["glosses"], 1)]
+    numbered = enumerate(part["glosses"], 1)
+    lines = [f"{number}. {html.escape(text)}" for number, text in numbered]
     return f"<b>{html.escape(part['pos'])}</b><br>" + "<br>".join(lines)
 
 
@@ -75,11 +78,12 @@ def meaning(word, words):
     parts = [
         part
         for part in words.get(word, [])
-        if not part["proper"] and not part["bases"]
+        if not part["proper"] and len(part["bases"]) < len(part["glosses"])
     ][:BASE_PARTS]
     if not parts:
         return None
-    blocks = [senses_html(part | {"glosses": part["glosses"][:BASE_SENSES]}) for part in parts]
+    shortened = [part | {"glosses": part["glosses"][:BASE_SENSES]} for part in parts]
+    blocks = [senses_html(part) for part in shortened]
     return f"<b><i>{html.escape(word)}</i></b><br>" + "<br><br>".join(blocks)
 
 
@@ -87,7 +91,8 @@ def render(word, parts, words):
     ordered = sorted(parts, key=lambda part: part["proper"])
     ipa = next((part["ipa"] for part in ordered if part["ipa"]), None)
     blocks = [senses_html(part) for part in ordered]
-    bases = dict.fromkeys(base for part in ordered for base in part["bases"] if base != word)
+    linked = [base for part in ordered for base in part["bases"] if base != word]
+    bases = dict.fromkeys(linked)
     blocks += [text for base in bases if (text := meaning(base, words))]
     heading = f"<i>{html.escape(ipa)}</i><br><br>" if ipa else ""
     return heading + "<br><br>".join(blocks)
@@ -110,7 +115,7 @@ def collect(language):
 
 
 def write(language, folder):
-    name = f"shelf-dictionary-{language}"
+    name = f"shelf-dictionary-{language}-{VERSION}"
     index = bytearray()
     offset = 0
     with open(folder / f"{name}.dict", "wb") as definitions:
@@ -139,7 +144,7 @@ def model(language, paths):
     return {
         "id": f"dictionary-{language}",
         "kind": "dictionary",
-        "version": RELEASE.removeprefix("voices-"),
+        "version": VERSION,
         "licence": "CC-BY-SA-4.0",
         "language": language,
         "attribution": f"Wiktionary ({language}), CC BY-SA 4.0; extracted by Wiktextract "
