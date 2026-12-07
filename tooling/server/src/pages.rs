@@ -28,6 +28,8 @@ const AUTHOR_SERIES_WORKS: usize = 100;
 const MIN_RATINGS: u32 = 5;
 const WELL_RATED: u32 = 50;
 const SIMILAR_BOOKS: usize = 8;
+const SUMMARY_TAGS: usize = 3;
+const SUMMARY_TITLES: usize = 6;
 const DAILY_PICKS: usize = 12;
 const SEARCH_AUTHORS: usize = 3;
 const AUTHOR_HITS: usize = 20;
@@ -187,6 +189,7 @@ struct BookPage {
 #[derive(Template)]
 #[template(path = "author.html")]
 struct AuthorPage {
+    books: String,
     alternates: Vec<(String, String)>,
     series: Vec<(String, String, usize)>,
     link: String,
@@ -196,7 +199,6 @@ struct AuthorPage {
     names: String,
     bio: String,
     photo: String,
-    total: usize,
     links: Vec<Link>,
     rows: Vec<Row>,
     previous: Option<String>,
@@ -224,7 +226,9 @@ struct ListPage {
 #[derive(Template)]
 #[template(path = "series.html")]
 struct SeriesPage {
-    total: usize,
+    books: String,
+    by: String,
+    summary: String,
     alternates: Vec<(String, String)>,
     link: String,
     name: String,
@@ -361,7 +365,8 @@ fn book_data(
     facts: &[Fact],
 ) -> String {
     let authors = page.authors.iter().map(|(id, name)| {
-        json!({"@type": "Person", "name": name, "url": format!("https://shlf.bid/a/{id}")})
+        let url = format!("https://shlf.bid/a/{id}/{}", page.code);
+        json!({"@type": "Person", "name": name, "url": url})
     });
     let series = page.series.as_ref().map(|shelf| {
         let url = format!("https://shlf.bid{}", shelf.link);
@@ -416,6 +421,29 @@ fn respond(page: Option<Response>) -> Response {
 
 pub fn moved(target: String) -> Response {
     (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, target)]).into_response()
+}
+
+/// The member a page shows, else where the page moved: an old id to its work, a
+/// language the work lacks to the work's own page.
+fn resolve(
+    library: &Library,
+    base: &str,
+    id: u32,
+    code: Option<&str>,
+) -> Result<Member, Option<String>> {
+    let suffix = code.map(|code| format!("/{code}")).unwrap_or_default();
+    match library.choose(id, code) {
+        Choice::Member(member) => Ok(member),
+        Choice::Moved(to) => Err(Some(format!("{base}/{to}{suffix}"))),
+        Choice::Missing if code.is_some() && library.display(id, None).is_some() => {
+            Err(Some(format!("{base}/{id}")))
+        }
+        Choice::Missing => Err(None),
+    }
+}
+
+fn books(count: usize) -> String {
+    if count == 1 { "1 book".to_string() } else { format!("{count} books") }
 }
 
 /// `/b/{work}/{language}/{width}.avif` when the book has a cover.
@@ -498,13 +526,12 @@ fn alternates<'a>(
 fn author_series(
     library: &Library,
     works: &[Member],
-    suffix: &str,
+    code: &str,
 ) -> Vec<(String, String, usize)> {
     let mut found: Vec<(String, String, usize)> = Vec::new();
-    let code = suffix.strip_prefix('/');
     for &member in works.iter().take(AUTHOR_SERIES_WORKS) {
         let Some(series) = library.series(member) else { continue };
-        let link = series_link(library, &series, code);
+        let link = series_link(library, &series, Some(code));
         let same = |known: &String| *known == link && !link.is_empty();
         let named = |name: &String| *name == series.name;
         if !found.iter().any(|(known, name, _)| same(known) || named(name)) {
@@ -827,13 +854,9 @@ async fn book_page(app: Arc<App>, raw: String, code: Option<String>) -> Response
     let Some(id) = number(&raw) else { return not_found() };
     let lab = app.lab();
     let page = blocking(&app, move |library| {
-        let member = match library.choose(id, code.as_deref()) {
-            Choice::Member(member) => member,
-            Choice::Moved(to) => {
-                let suffix = code.map(|code| format!("/{code}")).unwrap_or_default();
-                return moved(format!("/b/{to}{suffix}"));
-            }
-            Choice::Missing => return not_found(),
+        let member = match resolve(library, "/b", id, code.as_deref()) {
+            Ok(member) => member,
+            Err(target) => return target.map_or_else(not_found, moved),
         };
         book_view(library, id, member, lab.work(id)).map_or_else(not_found, render)
     });
@@ -1088,6 +1111,10 @@ fn book_view(
     let free = links.iter().find(|link| link.label == "Project Gutenberg");
     let free = free.map(|link| link.url.clone()).unwrap_or_default();
     let author_name = book.authors.first().map(|a| a.name.clone()).unwrap_or_default();
+    let mut credited = std::collections::HashSet::new();
+    let authors =
+        book.authors.iter().map(|a| (library.author_of(a.number), a.name.clone()));
+    let authors = authors.filter(|(number, _)| credited.insert(*number)).collect();
     let listed = series_name.clone().filter(|name| {
         let series = name.split(" #").next().unwrap_or(name);
         !book.title.contains(series)
@@ -1116,11 +1143,7 @@ fn book_view(
         code: code.to_string(),
         cover: cover_path(&book, COVER).unwrap_or_default(),
         icon: cover_path(&book, THUMBNAIL).unwrap_or_default(),
-        authors: book
-            .authors
-            .iter()
-            .map(|a| (library.author_of(a.number), a.name.clone()))
-            .collect(),
+        authors,
         overview: overview.into_iter().flatten().collect::<Vec<_>>().join(" · "),
         stats: stats(library, member),
         links,
@@ -1146,9 +1169,12 @@ fn book_view(
             format!("Free ebook: {}", page.headline.trim_end_matches(" · Free ebook"))
         }
     };
-    let body =
-        if page.description.is_empty() { &page.overview } else { &page.description };
-    page.summary = format!("{lead}. {body}");
+    let genres = page.tags.iter().take(SUMMARY_TAGS).cloned().collect::<Vec<_>>();
+    let known = [page.overview.clone(), genres.join(", "), page.stats.clone()];
+    let known: Vec<String> = known.into_iter().filter(|part| !part.is_empty()).collect();
+    let body = [page.description.clone(), known.join(" · ")];
+    let body: Vec<String> = body.into_iter().filter(|part| !part.is_empty()).collect();
+    page.summary = format!("{lead}. {}", body.join(" "));
     Some(page)
 }
 
@@ -1185,10 +1211,21 @@ async fn author_page(
             found => found.flatten(),
         };
         let suffix = code.map(|code| format!("/{code}")).unwrap_or_default();
-        let Some(author) = library.author(number, wanted) else { return not_found() };
-        if author.number != number {
-            return moved(format!("/a/{}{suffix}", author.number));
+        if library.author_of(number) != number {
+            return moved(format!("/a/{}{suffix}", library.author_of(number)));
         }
+        let languages = library.author_languages(number);
+        let Some(&first) = languages.first() else { return not_found() };
+        let code_of = |language: usize| library.catalogues[language].language.as_str();
+        let language = wanted.unwrap_or(first);
+        if !languages.contains(&language) {
+            return moved(format!("/a/{number}/{}", code_of(first)));
+        }
+        let page_code = code_of(language);
+        let base = format!("/a/{number}/{page_code}");
+        let Some(author) = library.author(number, Some(language)) else {
+            return not_found();
+        };
         let total = author.works.len();
         let mut works: Vec<(u32, Member)> = author
             .works
@@ -1200,16 +1237,16 @@ async fn author_page(
             .collect();
         works.sort_by_key(|(year, _)| *year);
         let works: Vec<Member> = works.into_iter().map(|(_, member)| member).collect();
-        let languages = library.author_languages(number);
-        let codes = languages
-            .iter()
-            .map(|&language| library.catalogues[language].language.as_str());
+        let codes = languages.iter().map(|&language| code_of(language));
         let alternates = alternates(&format!("/a/{number}"), codes);
-        let series = author_series(library, &author.works, &suffix);
+        let series = author_series(library, &author.works, page_code);
         let shown = works.iter().skip(page * LIST_PER_PAGE).take(LIST_PER_PAGE);
         let shown: Vec<Member> = shown.copied().collect();
+        if page > 0 && shown.is_empty() {
+            return moved(base);
+        }
         let more = (page + 1) * LIST_PER_PAGE < total;
-        let (previous, next) = page_links(&format!("/a/{number}{suffix}"), page, more);
+        let (previous, next) = page_links(&base, page, more);
         let mut identifiers = author.person.identifiers;
         if photo_path(number, PHOTO).is_some() {
             identifiers.insert(0, format!("ol:OL{number}A"));
@@ -1220,14 +1257,14 @@ async fn author_page(
             (0, died) => format!("Died {died}"),
             (born, died) => format!("{born}–{died}"),
         };
-        let link = paged(format!("/a/{number}{suffix}"), page);
+        let link = paged(base.clone(), page);
         let facts = lab.author(number);
-        let page_code = code_of(library, wanted);
         let lab_bio = lab::text_in(facts, "bio", page_code);
         let bio = match author.person.bio.is_empty() {
             true => lab_bio.clone().unwrap_or_default(),
             false => author.person.bio.clone(),
         };
+        let bio = bio.replace("**", "");
         let pseudonyms = lab::values(facts, "pseudonym");
         let names = lab::aliases(&author.name, &author.person.names, &pseudonyms);
         let names = names.join(" · ");
@@ -1236,7 +1273,7 @@ async fn author_page(
         let mut data = json!({
             "@type": "Person",
             "name": author.name,
-            "url": format!("https://shlf.bid/a/{number}"),
+            "url": format!("https://shlf.bid{base}"),
             "alternateName": author.person.names,
             "description": bio,
             "image": photo_path(number, PHOTO).map(|path| format!("https://shlf.bid{path}")),
@@ -1245,6 +1282,7 @@ async fn author_page(
         extend(&mut data, person_lab_data(facts));
         let data = linked_data(data);
         render(AuthorPage {
+            books: books(total),
             alternates,
             series,
             link,
@@ -1260,17 +1298,11 @@ async fn author_page(
             photo: photo_path(number, PHOTO).unwrap_or_default(),
             links,
             rows: rows(library, &shown),
-            total,
             previous,
             next,
         })
     });
     respond(found.await)
-}
-
-fn code_of(library: &Library, language: Option<usize>) -> &str {
-    let first = library.catalogues.first().map_or("en", |c| c.language.as_str());
-    language.map_or(first, |language| library.catalogues[language].language.as_str())
 }
 
 pub fn pretty_date(value: &str) -> String {
@@ -1482,45 +1514,53 @@ async fn series_page(
     let Some(id) = number(&raw) else { return not_found() };
     let page = params.p.min(MAX_PAGE);
     let found = blocking(&app, move |library| {
-        let suffix = code.as_ref().map(|code| format!("/{code}")).unwrap_or_default();
-        let member = match library.choose(id, code.as_deref()) {
-            Choice::Member(member) => member,
-            Choice::Moved(to) => return moved(format!("/series/{to}{suffix}")),
-            Choice::Missing => return not_found(),
+        let member = match resolve(library, "/series", id, code.as_deref()) {
+            Ok(member) => member,
+            Err(target) => return target.map_or_else(not_found, moved),
         };
-        let Some(series) = library.series(member) else { return not_found() };
-        let total = series.members.len();
-        let shown = series.members.iter().skip(page * LIST_PER_PAGE).take(LIST_PER_PAGE);
-        let shown: Vec<Member> = shown.copied().collect();
-        let more = (page + 1) * LIST_PER_PAGE < total;
-        let (previous, next) = page_links(&format!("/series/{id}{suffix}"), page, more);
         let codes = library
             .members(id)
             .into_iter()
             .filter(|&other| library.series(other).is_some());
         let codes: Vec<&str> = codes.map(|other| library.code(other)).collect();
+        let Some(series) = library.series(member) else {
+            let listed = codes.first().map(|code| format!("/series/{id}/{code}"));
+            return listed.map_or_else(not_found, moved);
+        };
+        let base = format!("/series/{id}/{}", library.code(member));
+        let total = series.members.len();
+        let shown = series.members.iter().skip(page * LIST_PER_PAGE).take(LIST_PER_PAGE);
+        let shown: Vec<Member> = shown.copied().collect();
+        if page > 0 && shown.is_empty() {
+            return moved(base);
+        }
+        let more = (page + 1) * LIST_PER_PAGE < total;
+        let (previous, next) = page_links(&base, page, more);
         let positions = series.positions.iter().skip(page * LIST_PER_PAGE);
         let mut shown_rows = rows(library, &shown);
         for (row, position) in shown_rows.iter_mut().zip(positions) {
             row.detail = format!("#{position} · {}", row.detail);
         }
         let authors = series_authors(library, &series.members);
-        let link = paged(format!("/series/{id}{suffix}"), page);
+        let link = paged(base, page);
         let by = authors.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>();
         let by = match by.is_empty() {
             true => String::new(),
             false => format!(" by {}", by.join(", ")),
         };
-        let first =
-            shown_rows.first().map(|row| format!(", starting with {}", row.title));
-        let note = format!(
-            "{total} books in reading order{by}{}",
-            first.filter(|_| page == 0).unwrap_or_default()
-        );
+        let note = format!("{} in reading order{by}", books(total));
+        let titles = shown_rows.iter().take(SUMMARY_TITLES);
+        let titles: Vec<&str> = titles.map(|row| row.title.as_str()).collect();
+        let summary = format!("{note}: {}", titles.join(", "));
         let offset = series.positions.get(page * LIST_PER_PAGE..).unwrap_or_default();
         let data = series_data(&series.name, &link, &authors, &shown_rows, offset);
         render(SeriesPage {
-            total,
+            books: books(total),
+            by: authors
+                .first()
+                .map(|(_, name)| format!(" by {name}"))
+                .unwrap_or_default(),
+            summary,
             alternates: alternates(&format!("/series/{id}"), codes.into_iter()),
             link,
             note,
@@ -1537,12 +1577,13 @@ async fn series_page(
 
 fn series_authors(library: &Library, members: &[Member]) -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     let books = members.iter().filter_map(|&member| library.book(member));
     for book in books {
         let Some(author) = book.authors.first() else { continue };
-        let link = format!("/a/{}", library.author_of(author.number));
-        if !found.iter().any(|(known, _)| *known == link) {
-            found.push((link, author.name.clone()));
+        let number = library.author_of(author.number);
+        if seen.insert(number) {
+            found.push((format!("/a/{number}/{}", book.language), author.name.clone()));
         }
     }
     found.truncate(3);
@@ -1664,6 +1705,9 @@ pub async fn catalogue(
         let popular = library.popular(language);
         let shown = popular.iter().skip(page * LIST_PER_PAGE).take(LIST_PER_PAGE);
         let shown: Vec<Member> = shown.map(|&work| Member { language, work }).collect();
+        if page > 0 && shown.is_empty() {
+            return moved(format!("/l/{code}"));
+        }
         let more = (page + 1) * LIST_PER_PAGE < popular.len();
         let (previous, next) = page_links(&format!("/l/{code}"), page, more);
         let total = library.catalogues[language].work_count();

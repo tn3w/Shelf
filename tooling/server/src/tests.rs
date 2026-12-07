@@ -491,6 +491,11 @@ async fn variants_redirect_to_one_url() {
         ("/b/010/en/160.avif?w=1", "/b/10/en/160.avif"),
         ("//books?x=1", "/books"),
         ("///b/10", "/b/10"),
+        ("/b/10/en/", "/b/10/en"),
+        ("/books/", "/books"),
+        ("/b/10/en?p=3&language=de", "/b/10/en"),
+        ("/books?p=2", "/books"),
+        ("/a/100/en?p=0", "/a/100/en"),
     ] {
         let response = send(&app, get(from)).await;
         assert_eq!(response.status(), StatusCode::MOVED_PERMANENTLY, "{from}");
@@ -508,6 +513,15 @@ async fn variants_redirect_to_one_url() {
         (&format!("/b/{GERMAN_STONE}"), "/b/10"),
         ("/b/9", "/b/12"),
         ("/series/5", "/series/10"),
+        ("/b/10/fr", "/b/10"),
+        ("/b/10/xx", "/b/10"),
+        ("/series/12", "/series/12/sv"),
+        ("/series/12/en", "/series/12/sv"),
+        ("/series/10/fr", "/series/10"),
+        ("/a/101/de", "/a/101/en"),
+        ("/a/100/en?p=9", "/a/100/en"),
+        ("/series/10/en?p=9", "/series/10/en"),
+        ("/l/en?p=9", "/l/en"),
         ("/api/v1/works/5?language=de", "/api/v1/works/10?language=de"),
         ("/api/v1/similar/9", "/api/v1/similar/12"),
     ] {
@@ -597,8 +611,7 @@ async fn pages_render_the_catalogue() {
     assert!(!dune.contains("Sandvärlden"));
     assert!(page(&app, "/b/12/sv").await.contains("Sandvärlden</a>"));
     assert!(dune.contains("You might also like") && dune.contains("<a href=/b/13/en"));
-    for missing in
-        ["/b/10/fr", "/b/10/xx", "/a/999", "/series/12", "/l/fr", "/isbn/9780000000002"]
+    for missing in ["/b/999/fr", "/a/999", "/series/999", "/l/fr", "/isbn/9780000000002"]
     {
         let response = send(&app, get(missing)).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{missing}");
@@ -650,7 +663,9 @@ async fn pages_carry_search_engine_metadata() {
         (Some("Book"), Some(STONE_ISBN))
     );
     assert_eq!(data["isPartOf"]["url"], "https://shlf.bid/series/10/en");
-    assert_eq!(data["author"][0]["url"], "https://shlf.bid/a/100");
+    assert_eq!(data["author"][0]["url"], "https://shlf.bid/a/100/en");
+    assert!(stone.contains("content=\"Free ebook: Harry Potter and the Philosopher"));
+    assert!(stone.contains("1997 · English · Harry Potter #1 · Fiction, Fantasy"));
     assert!(stone.contains("hreflang=de href=\"https://shlf.bid/b/10/de\""));
     assert!(stone.contains("alt=\"Cover of Harry Potter and the Philosopher"));
     assert!(
@@ -666,17 +681,27 @@ async fn pages_carry_search_engine_metadata() {
     let rowling = page(&app, "/a/100").await;
     assert!(rowling.contains("\"@type\":\"Person\""));
     assert!(rowling.contains("<title>J. K. Rowling Books in Order: all 4 books – Shelf"));
+    assert!(rowling.contains("<link rel=canonical href=\"https://shlf.bid/a/100/en\">"));
+    assert!(rowling.contains("\"url\":\"https://shlf.bid/a/100/en\""));
     assert!(
-        rowling.contains("<h2>Series</h2><ul><li><a href=/series/10>Harry Potter</a>")
+        rowling.contains("<h2>Series</h2><ul><li><a href=/series/10/en>Harry Potter</a>")
     );
+    let herbert = page(&app, "/a/101").await;
+    assert!(herbert.contains("<title>Frank Herbert Books in Order: all 1 book – Shelf"));
     assert!(rowling.contains("hreflang=de href=\"https://shlf.bid/a/100/de\""));
     let order = rowling.split("in order of publication</h2>").nth(1).unwrap();
     assert!(order.find("Philosopher").unwrap() < order.find("Chamber").unwrap());
     let harry = page(&app, "/series/10/en").await;
-    assert!(harry.contains("<title>Harry Potter: Books in Reading Order (3) – Shelf"));
+    let title = "<title>Harry Potter in Order: 3 books by J. K. Rowling – Shelf";
+    assert!(harry.contains(title));
+    let summary = "content=\"Harry Potter: 3 books in reading order by J. K. Rowling: \
+        Harry Potter and the Philosopher&#39;s Stone, Harry Potter and the Chamber";
+    assert!(harry.contains(summary));
+    let plain = page(&app, "/series/10").await;
+    assert!(
+        plain.contains("<link rel=canonical href=\"https://shlf.bid/series/10/en\">")
+    );
     assert!(harry.contains("hreflang=de href=\"https://shlf.bid/series/10/de\""));
-    let series = page(&app, "/series/10/en?p=1").await;
-    assert!(series.contains("href=\"https://shlf.bid/series/10/en?p=1\""));
     assert!(page(&app, "/s?q=dune").await.contains("content=noindex"));
     let index = page(&app, "/books/sitemap.xml").await;
     assert!(index.contains("<loc>https://shlf.bid/books/sitemap/de-0.xml</loc>"));
@@ -1394,13 +1419,13 @@ async fn series_pages_carry_book_series_data() {
     let data = linked_data_of(&harry);
     assert_eq!(data["@type"], "BookSeries");
     assert_eq!(data["hasPart"][0]["position"], 1);
-    assert_eq!(data["author"][0]["url"], "https://shlf.bid/a/100");
+    assert_eq!(data["author"][0]["url"], "https://shlf.bid/a/100/en");
     assert!(harry.contains("#1 · "));
     assert!(
         harry
             .contains("<meta property=og:title content=\"Harry Potter books in order\">")
     );
-    assert!(harry.contains("by <a href=/a/100>"));
+    assert!(harry.contains("by <a href=/a/100/en>"));
 }
 
 fn linked_data_of(html: &str) -> serde_json::Value {
