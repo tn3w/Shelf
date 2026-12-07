@@ -87,14 +87,30 @@ fn canonical_path(path: &str) -> String {
             false => segment,
         }
     });
-    segments.collect::<Vec<_>>().join("/")
+    let joined = segments.collect::<Vec<_>>().join("/");
+    match joined.trim_end_matches('/') {
+        "" => "/".to_string(),
+        trimmed => trimmed.to_string(),
+    }
+}
+
+fn page_keys(path: &str) -> &'static [&'static str] {
+    let listed = ["/a/", "/series/", "/l/"].iter().any(|prefix| path.starts_with(prefix));
+    match path {
+        "/s" => &["q", "p"],
+        _ if listed => &["p"],
+        _ => &[],
+    }
 }
 
 fn canonical_query(path: &str, query: &str) -> String {
-    let api = path.starts_with("/api/");
+    let api = path.starts_with("/api/") || path == "/suggest";
     let known = |pair: &&str| {
         let key = pair.split('=').next().unwrap_or("");
-        QUERY_KEYS.contains(&key) || api && API_KEYS.contains(&key)
+        match api {
+            true => QUERY_KEYS.contains(&key) || API_KEYS.contains(&key),
+            false => page_keys(path).contains(&key) && *pair != "p=0",
+        }
     };
     query.split('&').filter(known).collect::<Vec<_>>().join("&")
 }

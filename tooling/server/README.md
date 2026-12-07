@@ -42,7 +42,12 @@ export's hash is part of every ETag.
 Ids: works are unified ids (`works.bin`); `/b/{work}` shows one member,
 `/b/{work}/{language}` a chosen one. Old ids and aliases answer 301. Authors are segment
 author numbers; alias numbers (`works.bin` v2: twin Open Library records, library ids) 301
-to one, whose page joins all their books. Series are the unified id of their first
+to one, whose page joins all their books.
+
+One indexed URL per page: `/b/{work}`, `/a/{author}` and `/series/{id}` name their
+language URL as canonical (authors: their first catalogue language). A language the
+work, author or series lacks answers 301 to one it has, a page number past the end 301
+to the first page; only unknown ids answer 404. Series are the unified id of their first
 volume, languages two-letter codes.
 
 Language order: a work shows its member in the first catalogue of `LANGUAGES` (English,
@@ -93,7 +98,8 @@ No cookie or token in responses, so the URL is the Cloudflare cache key. Pages a
 `max-age=600, s-maxage=86400` + ETag; 3xx/4xx `s-maxage=3600`; all with
 `stale-while-revalidate=86400, stale-if-error=604800`; images and `/s/` assets
 `immutable`; 429, `/api/pow`, `/random`, `/api/v1/random`, `/health`, 5xx `no-store`.
-Junk URLs (leading zeros, unknown query keys) 301 to one spelling. CSP
+Junk URLs (leading zeros, trailing slashes, `p=0`, query keys the page ignores: only
+`/s` reads `q`, only lists read `p`) 301 to one spelling. CSP
 `default-src 'none'`, `nosniff`, `no-referrer` everywhere.
 
 ## Running
