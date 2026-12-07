@@ -535,6 +535,8 @@ async fn pages_render_the_catalogue() {
     assert!(home.contains("<a href=/l/en lang=en><b>English</b><small>"));
     assert!(home.contains("<b>Deutsch</b><small>German · "));
     assert!(home.contains("languages") && home.contains("Popular today"));
+    assert!(home.contains("Recent books") && home.contains("id=light"));
+    assert!(home.contains("Shelf Books</a>") && home.contains(assets::THEME));
     assert!(home.contains("<footer>") && home.contains("href=/random"));
     assert!(home.contains("9 books") && home.contains("/b/10/en/160.avif"));
     let results = page(&app, "/s?q=dune").await;

@@ -79,6 +79,18 @@ fn built(
     Built { name, content_type, stem: stem.to_string(), bytes }
 }
 
+fn wrapped(script: &str) -> Vec<u8> {
+    minify_script(&format!("(() => {{\n{script}}})();"))
+}
+
+fn linked(css: &str, assets: &[Built]) -> String {
+    assets.iter().fold(css.to_string(), |css, asset| {
+        let extension = asset.name.rsplit('.').next().unwrap_or_default();
+        let file = format!("{}.{extension}", asset.stem);
+        css.replace(&file, &format!("/s/{}", asset.name))
+    })
+}
+
 fn main() {
     let output_directory = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
     let directories = ["static"];
@@ -90,24 +102,35 @@ fn main() {
         .flat_map(|directory| std::fs::read_dir(directory).expect("asset directory"))
         .map(|entry| entry.expect("entry").path())
         .collect();
-    entries.sort();
+    entries.sort_by_key(|path| (path.extension() == Some("css".as_ref()), path.clone()));
     let mut scripts = String::new();
-    let mut assets = Vec::new();
+    let mut assets: Vec<Built> = Vec::new();
+    let mut inlined = String::new();
     for path in entries {
         let bytes = std::fs::read(&path).expect("read asset");
         let source = String::from_utf8_lossy(&bytes);
         let stem = path.file_stem().and_then(|value| value.to_str()).expect("file stem");
         match path.extension().and_then(|value| value.to_str()) {
             Some("webp") => assets.push(built(stem, "webp", "image/webp", bytes.clone())),
+            Some("avif") => assets.push(built(stem, "avif", "image/avif", bytes.clone())),
+            Some("woff2") => {
+                assets.push(built(stem, "woff2", "font/woff2", bytes.clone()))
+            }
             Some("css") => {
-                assets.push(built(stem, "css", "text/css", minify_css(&source)))
+                let css = minify_css(&linked(&source, &assets));
+                let text = String::from_utf8_lossy(&css);
+                let name = stem.to_uppercase();
+                let _ = writeln!(inlined, "pub const {name}_TEXT: &str = {text:?};");
+                assets.push(built(stem, "css", "text/css", css));
+            }
+            Some("js") if stem == "theme" => {
+                assets.push(built(stem, "js", "text/javascript", wrapped(&source)))
             }
             Some("js") => scripts.push_str(&source),
             other => panic!("unsupported asset type {other:?}"),
         }
     }
-    let script = minify_script(&format!("(() => {{\n{scripts}}})();"));
-    assets.push(built("script", "js", "text/javascript", script));
+    assets.push(built("script", "js", "text/javascript", wrapped(&scripts)));
     let icon = std::fs::read_to_string(FAVICON).expect("read favicon");
     assets.push(built("favicon", "svg", "image/svg+xml", minify_svg(&icon)));
     let mut build = Sha256::new();
@@ -140,7 +163,7 @@ brotli: include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}.br\")) }},"
     }
     let build_id = &hex(&build.finalize())[..12];
     let generated = format!(
-        "pub const BUILD: &str = \"{build_id}\";\n{constants}\
+        "pub const BUILD: &str = \"{build_id}\";\n{constants}{inlined}\
 pub const ASSETS: &[Asset] = &[\n{table}];\n"
     );
     std::fs::write(Path::new(&output_directory).join("assets.rs"), generated)

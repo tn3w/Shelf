@@ -26,6 +26,7 @@ const MAX_SEARCH_PAGE: usize = 11;
 const SHELF_BOOKS: usize = 12;
 const AUTHOR_SERIES_WORKS: usize = 100;
 const MIN_RATINGS: u32 = 5;
+const WELL_RATED: u32 = 50;
 const SIMILAR_BOOKS: usize = 8;
 const DAILY_PICKS: usize = 12;
 const SEARCH_AUTHORS: usize = 3;
@@ -116,6 +117,9 @@ struct Home {
     release: String,
     languages: Vec<LanguageLink>,
     rows: Vec<Row>,
+    recent: Vec<Row>,
+    starters: Vec<Row>,
+    rated: Vec<Row>,
 }
 
 #[derive(Template)]
@@ -617,6 +621,31 @@ fn today() -> u64 {
     elapsed.as_secs() / 86_400
 }
 
+/// The `DAILY_PICKS` books with the highest `key`, most read first among equals.
+fn top<K: Ord>(
+    library: &Library,
+    books: &[(Member, Book)],
+    key: impl Fn(Member, &Book) -> Option<K>,
+) -> Vec<Row> {
+    let keyed =
+        books.iter().filter_map(|(member, book)| Some((key(*member, book)?, *member)));
+    let mut kept: Vec<(K, Member)> = keyed.collect();
+    kept.sort_by(|a, b| b.0.cmp(&a.0));
+    let members: Vec<Member> =
+        kept.into_iter().take(DAILY_PICKS).map(|kept| kept.1).collect();
+    rows(library, &members)
+}
+
+fn opens_series(library: &Library, member: Member) -> bool {
+    let facts = library.catalogues[member.language].facts(member.work);
+    facts.is_some_and(|facts| facts.position == 1)
+}
+
+fn rating_rank(library: &Library, member: Member) -> Option<u32> {
+    let found = library.popularity(member).filter(|found| found.ratings >= WELL_RATED)?;
+    Some((found.rating * 100.0) as u32)
+}
+
 pub async fn home(State(app): Shared) -> Response {
     let day = today();
     let page = blocking(&app, move |library| {
@@ -626,12 +655,18 @@ pub async fn home(State(app): Shared) -> Response {
             native: native_name(&catalogue.language),
             books: grouped(catalogue.work_count()),
         });
+        let books = library.most_read();
         let home = Home {
             works: millions(library.work_count),
             authors: millions(library.author_count),
             release: library.release.clone(),
             languages: languages.collect(),
             rows: rows(library, &library.daily(day, DAILY_PICKS)),
+            recent: top(library, books, |_, book| Some(book.year)),
+            starters: top(library, books, |member, _| {
+                opens_series(library, member).then_some(())
+            }),
+            rated: top(library, books, |member, _| rating_rank(library, member)),
         };
         with_cache(render(home), CACHE_DAILY)
     });

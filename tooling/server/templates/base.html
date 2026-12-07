@@ -3,8 +3,10 @@
 <meta name=description content="{% block description %}Free book catalogue: millions of books and authors in many languages, from the Shelf app.{% endblock %}">
 <link rel=icon href={% block icon %}{{ crate::assets::FAVICON }}{% endblock %}>
 {% block head %}{% endblock %}
-<link rel=stylesheet href={{ crate::assets::STYLE }}>
-<script src={{ crate::assets::SCRIPT }} defer></script>
-{% block search %}<header><a href=/books><img src={{ crate::assets::FAVICON }} width=24 height=24 alt>Shelf</a><form action=/s role=search><input name=q type=search value="{% block query %}{% endblock %}" placeholder="Title, author or ISBN" aria-label=Search autocomplete=off></form></header>{% endblock %}
+<link rel=preload as=font type=font/woff2 href={{ crate::assets::FRAUNCES }} crossorigin media="(prefers-color-scheme: dark)"><link rel=preload as=font type=font/woff2 href={{ crate::assets::FIGTREE }} crossorigin media="(prefers-color-scheme: dark)">
+<link rel=preload as=font type=font/woff2 href={{ crate::assets::BRICOLAGE }} crossorigin media="(prefers-color-scheme: light)"><link rel=preload as=font type=font/woff2 href={{ crate::assets::INSTRUMENT_SANS }} crossorigin media="(prefers-color-scheme: light)">
+<style>{{ crate::assets::STYLE_TEXT|safe }}</style><style id=light media="(prefers-color-scheme: light)">{{ crate::assets::LIGHT_TEXT|safe }}</style>
+<script src={{ crate::assets::THEME }} async></script><script src={{ crate::assets::SCRIPT }} defer></script>
+{% block hero %}{% endblock %}<header><a class=brand href=/books>Shelf Books</a>{% block search %}<form action=/s role=search><input name=q type=search value="{% block query %}{% endblock %}" placeholder="Search by title, author or ISBN" aria-label="Search the catalogue" autocomplete=off><button>Search</button></form>{% endblock %}<div class=links><a href=/books>Catalogue</a><a href=/random>Random book</a><a href=/api>Book API</a><a href=https://github.com/tn3w/Shelf>GitHub</a></div><button class=theme aria-label="Switch between light and dark"></button><a class=button href=/>Get the app</a></header>
 {% block body %}{% endblock %}
 <footer><a href=/books>Catalogue</a><a href=/random>Random book</a><a href=/api>Book API</a><a href=/>Get the app</a></footer>
