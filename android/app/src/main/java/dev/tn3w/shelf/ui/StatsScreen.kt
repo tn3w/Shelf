@@ -75,6 +75,7 @@ fun StatsScreen(navigator: Navigator) {
             item { YearChips(years.orEmpty(), year, viewModel::choose) }
         }
         if (current == null) return@LazyColumn
+        if (year == LocalDate.now().year) item { YearlyGoal(current.books.size) }
         if (current.isEmpty) {
             item {
                 val text = stringResource(R.string.stats_empty)
@@ -97,6 +98,47 @@ fun StatsScreen(navigator: Navigator) {
         if (current.books.isNotEmpty()) readingLog(current, navigator)
         item { Spacer(Modifier.height(24.dp)) }
     }
+}
+
+@Composable
+private fun YearlyGoal(read: Int) {
+    val (settings, update) = rememberSettings() ?: return
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val challenge = challengeOf(settings.yearlyGoal, read)
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = ScreenPadding)
+            .padding(top = 8.dp)
+            .surface()
+            .clickable { editing = true }
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Eyebrow(stringResource(R.string.yearly_goal), color = Look.colors.accent)
+        challenge?.let { GoalProgress(it) }
+        Hint(paceLabel(challenge))
+    }
+    if (!editing) return
+    YearlyGoalSheet(settings.yearlyGoal, { editing = false }) { goal ->
+        update { it.copy(yearlyGoal = goal) }
+    }
+}
+
+@Composable
+private fun GoalProgress(challenge: Challenge) {
+    val progress =
+        stringResource(R.string.yearly_progress, challenge.read, challenge.goal)
+    Text(progress, style = Look.type.heading)
+    Meter(challenge.fraction, height = 8.dp)
+}
+
+@Composable
+private fun paceLabel(challenge: Challenge?) = when {
+    challenge == null -> stringResource(R.string.yearly_goal_hint)
+    challenge.done -> stringResource(R.string.yearly_done)
+    challenge.lead > 0 -> stringResource(R.string.yearly_ahead, challenge.lead)
+    challenge.lead < 0 -> stringResource(R.string.yearly_behind, -challenge.lead)
+    else -> stringResource(R.string.yearly_on_track)
 }
 
 @Composable

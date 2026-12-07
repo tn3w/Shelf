@@ -71,7 +71,7 @@ Search forgives typos and finds titles, authors, series and ISBNs in airplane mo
 <td valign="top">
 
 ### 🔥 Your reading year
-Daily goal, streaks, monthly stats and a yearly recap to share.
+Daily and yearly goals, streaks, monthly stats and a yearly recap to share.
 
 </td>
 <td valign="top">
@@ -99,7 +99,7 @@ Point your camera at a book. Shelf recognizes it on your phone. Barcodes work to
 
 <img src="android/design/wrapped.png" width="100%" alt="Year in books: ten story slides from cover wall to shareable card">
 
-Daily goal, streaks and monthly stats, replayed as stories with a card to share.
+Daily and yearly goals, streaks and monthly stats, replayed as stories with a card to share.
 
 ## Covers for every book
 

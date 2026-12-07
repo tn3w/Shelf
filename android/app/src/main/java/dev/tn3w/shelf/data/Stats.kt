@@ -99,6 +99,20 @@ data class Recap(
     }
 }
 
+data class Challenge(val goal: Int, val read: Int, val expected: Int) {
+    val done
+        get() = read >= goal
+    val lead
+        get() = read - expected
+    val fraction
+        get() = read.toFloat() / goal
+}
+
+fun challengeOf(goal: Int, read: Int, today: LocalDate = LocalDate.now()): Challenge? {
+    if (goal <= 0) return null
+    return Challenge(goal, read, goal * today.dayOfYear / today.lengthOfYear())
+}
+
 fun wrappedYear(today: LocalDate) = when (today.month) {
     Month.DECEMBER -> today.year
     Month.JANUARY -> today.year - 1

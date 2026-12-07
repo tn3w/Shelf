@@ -226,6 +226,7 @@ internal fun List<Saved>.edited(work: Int, now: Long, change: (Saved) -> Saved) 
 }
 
 const val MAX_DAILY_GOAL = 500
+const val MAX_YEARLY_GOAL = 999
 
 @Serializable
 data class Progress(
@@ -284,6 +285,7 @@ data class Settings(
     val wallpaperColors: Boolean = true,
     val eInk: Boolean = false,
     val dailyGoal: Int = 10,
+    val yearlyGoal: Int = 0,
     val fontScale: Float = 1f,
     val lineSpacing: Float = 1.55f,
     val margin: Int = 28,
@@ -1452,6 +1454,7 @@ internal fun <T> Map<Int, List<T>>.changed(
 private fun restoredSettings(imported: Settings, current: Settings) = imported.copy(
     onboarded = current.onboarded,
     dailyGoal = imported.dailyGoal.coerceIn(0, MAX_DAILY_GOAL),
+    yearlyGoal = imported.yearlyGoal.coerceIn(0, MAX_YEARLY_GOAL),
     language = imported.language.takeIf { it.isEmpty() || it in LANGUAGES }
         ?: current.language,
     fontScale = imported.fontScale.coerceIn(FONT_SCALES),

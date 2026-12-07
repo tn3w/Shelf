@@ -42,6 +42,13 @@
     <string name="cover_of">Cover von %s</string>
     <string name="daily_goal">Tagesziel</string>
     <string name="daily_goal_hint">Seiten pro Tag, um die Serie zu halten.</string>
+    <string name="yearly_goal">Jahresziel</string>
+    <string name="yearly_goal_hint">Bücher, die du dieses Jahr beenden möchtest.</string>
+    <string name="yearly_progress">%1$d von %2$d Büchern</string>
+    <string name="yearly_done">Jahresziel erreicht!</string>
+    <string name="yearly_ahead">%d vor dem Plan</string>
+    <string name="yearly_behind">%d hinter dem Plan</string>
+    <string name="yearly_on_track">Im Plan</string>
     <string name="download">Herunterladen</string>
     <string name="download_all">Alle Pakete (%s)</string>
     <string name="download_item">%s herunterladen</string>

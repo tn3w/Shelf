@@ -43,6 +43,13 @@
     <string name="cover_of">%s ಮುಖಪುಟ</string>
     <string name="daily_goal">ದೈನಂದಿನ ಗುರಿ</string>
     <string name="daily_goal_hint">ನಿಮ್ಮ ಸರಣಿಯನ್ನು ಉಳಿಸಲು ಪ್ರತಿದಿನ ಓದಬೇಕಾದ ಪುಟಗಳು.</string>
+    <string name="yearly_goal">ವಾರ್ಷಿಕ ಗುರಿ</string>
+    <string name="yearly_goal_hint">ಈ ವರ್ಷ ಮುಗಿಸಬೇಕಾದ ಪುಸ್ತಕಗಳು.</string>
+    <string name="yearly_progress">%2$d ರಲ್ಲಿ %1$d ಪುಸ್ತಕಗಳು</string>
+    <string name="yearly_done">ವಾರ್ಷಿಕ ಗುರಿ ತಲುಪಿದ್ದೀರಿ!</string>
+    <string name="yearly_ahead">ಯೋಜನೆಗಿಂತ %d ಮುಂದೆ</string>
+    <string name="yearly_behind">ಯೋಜನೆಗಿಂತ %d ಹಿಂದೆ</string>
+    <string name="yearly_on_track">ಯೋಜನೆಯಂತೆ</string>
     <string name="download">ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ</string>
     <string name="download_all">ಎಲ್ಲಾ ಪ್ಯಾಕ್‌ಗಳು (%s)</string>
     <string name="download_item">%s ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ</string>

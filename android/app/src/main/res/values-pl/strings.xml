@@ -42,6 +42,13 @@
     <string name="cover_of">Okładka: %s</string>
     <string name="daily_goal">Cel dzienny</string>
     <string name="daily_goal_hint">Strony do przeczytania każdego dnia, by utrzymać serię.</string>
+    <string name="yearly_goal">Cel roczny</string>
+    <string name="yearly_goal_hint">Książki do ukończenia w tym roku.</string>
+    <string name="yearly_progress">%1$d z %2$d książek</string>
+    <string name="yearly_done">Cel roczny osiągnięty!</string>
+    <string name="yearly_ahead">%d przed planem</string>
+    <string name="yearly_behind">%d za planem</string>
+    <string name="yearly_on_track">Zgodnie z planem</string>
     <string name="download">Pobierz</string>
     <string name="download_all">Wszystkie pakiety (%s)</string>
     <string name="download_item">Pobierz %s</string>

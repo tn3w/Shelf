@@ -43,6 +43,13 @@
     <string name="cover_of">%s-ന്റെ കവർ</string>
     <string name="daily_goal">ദൈനംദിന ലക്ഷ്യം</string>
     <string name="daily_goal_hint">സ്ട്രീക്ക് നിലനിർത്താൻ ദിവസവും വായിക്കേണ്ട പേജുകൾ.</string>
+    <string name="yearly_goal">വാർഷിക ലക്ഷ്യം</string>
+    <string name="yearly_goal_hint">ഈ വർഷം പൂർത്തിയാക്കേണ്ട പുസ്തകങ്ങൾ.</string>
+    <string name="yearly_progress">%2$d-ൽ %1$d പുസ്തകങ്ങൾ</string>
+    <string name="yearly_done">വാർഷിക ലക്ഷ്യം നേടി!</string>
+    <string name="yearly_ahead">പദ്ധതിയേക്കാൾ %d മുന്നിൽ</string>
+    <string name="yearly_behind">പദ്ധതിയേക്കാൾ %d പിന്നിൽ</string>
+    <string name="yearly_on_track">പദ്ധതി പ്രകാരം</string>
     <string name="download">ഡൗൺലോഡ് ചെയ്യുക</string>
     <string name="download_all">എല്ലാ പാക്കുകളും (%s)</string>
     <string name="download_item">%s ഡൗൺലോഡ് ചെയ്യുക</string>

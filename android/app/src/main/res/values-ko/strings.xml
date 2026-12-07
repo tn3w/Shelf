@@ -42,6 +42,13 @@
     <string name="cover_of">%s 표지</string>
     <string name="daily_goal">하루 목표</string>
     <string name="daily_goal_hint">연속 기록을 유지하기 위해 매일 읽을 페이지 수.</string>
+    <string name="yearly_goal">연간 목표</string>
+    <string name="yearly_goal_hint">올해 다 읽을 책 수.</string>
+    <string name="yearly_progress">책 %2$d권 중 %1$d권</string>
+    <string name="yearly_done">연간 목표 달성!</string>
+    <string name="yearly_ahead">계획보다 %d권 앞섬</string>
+    <string name="yearly_behind">계획보다 %d권 뒤처짐</string>
+    <string name="yearly_on_track">계획대로 진행 중</string>
     <string name="download">다운로드</string>
     <string name="download_all">모든 팩 (%s)</string>
     <string name="download_item">%s 다운로드</string>

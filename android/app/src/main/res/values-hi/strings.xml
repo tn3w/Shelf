@@ -43,6 +43,13 @@
     <string name="cover_of">%s का कवर</string>
     <string name="daily_goal">दैनिक लक्ष्य</string>
     <string name="daily_goal_hint">अपनी स्ट्रीक बनाए रखने के लिए रोज़ पढ़े जाने वाले पेज।</string>
+    <string name="yearly_goal">वार्षिक लक्ष्य</string>
+    <string name="yearly_goal_hint">इस साल पूरी की जाने वाली किताबें।</string>
+    <string name="yearly_progress">%2$d में से %1$d किताबें</string>
+    <string name="yearly_done">वार्षिक लक्ष्य पूरा हुआ!</string>
+    <string name="yearly_ahead">योजना से %d आगे</string>
+    <string name="yearly_behind">योजना से %d पीछे</string>
+    <string name="yearly_on_track">योजना के अनुसार</string>
     <string name="download">डाउनलोड करें</string>
     <string name="download_all">सभी पैक (%s)</string>
     <string name="download_item">%s डाउनलोड करें</string>

@@ -42,6 +42,13 @@
     <string name="cover_of">Omslag till %s</string>
     <string name="daily_goal">Dagligt mål</string>
     <string name="daily_goal_hint">Sidor att läsa varje dag för att hålla din svit.</string>
+    <string name="yearly_goal">Årsmål</string>
+    <string name="yearly_goal_hint">Böcker att läsa ut i år.</string>
+    <string name="yearly_progress">%1$d av %2$d böcker</string>
+    <string name="yearly_done">Årsmålet är nått!</string>
+    <string name="yearly_ahead">%d före planen</string>
+    <string name="yearly_behind">%d efter planen</string>
+    <string name="yearly_on_track">Enligt planen</string>
     <string name="download">Ladda ner</string>
     <string name="download_all">Alla paket (%s)</string>
     <string name="download_item">Ladda ner %s</string>
