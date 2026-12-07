@@ -15,6 +15,7 @@ use builder::search::{Hit, tokenize};
 use builder::sidecar::Extras;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::cmp::Reverse;
 use std::hash::{BuildHasher, RandomState};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -1659,8 +1660,9 @@ fn sitemap_chunk(file: &str) -> Option<(String, usize)> {
     Some((code.to_string(), chunk.parse().ok()?))
 }
 
-/// `/books/sitemap/{language}-{chunk}.xml`: a slice of a language's books with their
-/// covers, first authors and series; the first slice also lists the language page.
+/// `/books/sitemap/{language}-{chunk}.xml`: a slice of a language's books, most read
+/// first, with their covers, first authors and series; the first slice also lists the
+/// language page.
 pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {
     if file == "pages.xml" {
         return sitemap_xml("url", [("/lost-books".to_string(), None)].into_iter());
@@ -1668,7 +1670,9 @@ pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {
     let Some((code, chunk)) = sitemap_chunk(&file) else { return not_found() };
     let page = blocking(&app, move |library| {
         let Some(language) = library.language(&code) else { return not_found() };
-        let works = library.catalogues[language].works();
+        let catalogue = &library.catalogues[language];
+        let mut works = catalogue.works().to_vec();
+        works.sort_by_cached_key(|&work| Reverse(catalogue.score(work) as u64));
         let Some(works) = works.chunks(SITEMAP_BOOKS).nth(chunk) else {
             return not_found();
         };
