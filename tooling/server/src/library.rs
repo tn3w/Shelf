@@ -12,6 +12,7 @@ use builder::sidecar::{EXTRAS, Extras, PEOPLE, Person, Sidecar};
 use builder::works::Works;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
+use std::sync::OnceLock;
 
 const POPULAR: usize = 2500;
 const COVER_ISBNS: usize = 3;
@@ -75,6 +76,7 @@ pub struct Library {
     author_aliases: HashMap<u32, u32>,
     author_groups: HashMap<u32, Vec<u32>>,
     popular: Vec<Vec<(u32, Vec<u8>)>>,
+    most_read: OnceLock<Vec<(Member, Book)>>,
     isbns: Vec<Vec<(u32, u32)>>,
     weights: Vec<Vec<f64>>,
     pub work_count: usize,
@@ -359,6 +361,7 @@ impl Library {
             author_aliases: works.authors.iter().copied().collect(),
             author_groups,
             popular: Vec::new(),
+            most_read: OnceLock::new(),
             isbns: Vec::new(),
             weights: Vec::new(),
             work_count: 0,
@@ -816,6 +819,22 @@ impl Library {
             .take(count.min(candidates.len()))
             .copied()
             .collect()
+    }
+
+    /// The most read books of the first language with covers, most read first.
+    pub fn most_read(&self) -> &[(Member, Book)] {
+        self.most_read.get_or_init(|| {
+            let mut seen = HashSet::new();
+            let works = self.popular.first().into_iter().flatten();
+            let shown = works.filter_map(|&(work, _)| {
+                let unified = self.unified_of(work);
+                let member = self.display(unified, None)?;
+                let book = self.book(member)?;
+                let covered = member.language == 0 && cover_url(&book).is_some();
+                (covered && seen.insert(unified)).then_some((member, book))
+            });
+            shown.collect()
+        })
     }
 
     fn vector(&self, language: usize, tags: &[u8]) -> HashMap<u8, f64> {

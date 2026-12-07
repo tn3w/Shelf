@@ -7,7 +7,7 @@
   <meta name="description" content="Shelf is a free, open source book app for Android:
     track your reading, read EPUB ebooks, listen to audiobooks and search millions of
     books offline. A private Goodreads alternative with no account and no ads.">
-  <meta name="theme-color" content="#16110d">
+  <meta name="theme-color" content="#0b1413">
   <meta property="og:title" content="Shelf · Your books, offline">
   <meta property="og:description" content="The private book app for Android.">
   <link rel="canonical" href="https://shlf.bid/">
@@ -19,6 +19,22 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/thumbnail.jpg">
+  <link rel="preload" as="image" href="/images/lamp-wide.avif" fetchpriority="high"
+    media="(prefers-color-scheme: dark) and (min-aspect-ratio: 5/6)">
+  <link rel="preload" as="image" href="/images/lamp-tall.avif" fetchpriority="high"
+    media="(prefers-color-scheme: dark) and (max-aspect-ratio: 5/6)">
+  <link rel="preload" as="image" href="/images/rain-wide.avif" fetchpriority="high"
+    media="(prefers-color-scheme: light) and (min-aspect-ratio: 5/6)">
+  <link rel="preload" as="image" href="/images/rain-tall.avif" fetchpriority="high"
+    media="(prefers-color-scheme: light) and (max-aspect-ratio: 5/6)">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/fraunces.woff2" crossorigin
+    media="(prefers-color-scheme: dark)">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/figtree.woff2" crossorigin
+    media="(prefers-color-scheme: dark)">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/newsreader.woff2" crossorigin
+    media="(prefers-color-scheme: light)">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/plex-mono.woff2" crossorigin
+    media="(prefers-color-scheme: light)">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -36,7 +52,7 @@
       ],
       "applicationCategory": "BookApplication",
       "operatingSystem": "Android 8.0 or newer",
-      "softwareVersion": "1.7.0",
+      "softwareVersion": "1.8.0",
       "image": "https://shlf.bid/thumbnail.jpg",
       "license": "https://opensource.org/licenses/MIT",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
@@ -61,35 +77,795 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="/style.css">
+  <style>
+    @font-face {
+      font-family: Fraunces;
+      font-weight: 500;
+      font-display: swap;
+      src: url(/fonts/fraunces.woff2) format("woff2");
+    }
+
+    @font-face {
+      font-family: Figtree;
+      font-weight: 400 600;
+      font-display: swap;
+      src: url(/fonts/figtree.woff2) format("woff2");
+    }
+
+    :root {
+      --page: #0b1413;
+      --text: #f4e8d6;
+      --soft: #c9bfae;
+      --accent: #f0a85a;
+      --solid: #f0a85a;
+      --solid-ink: #24160a;
+      --edge: rgb(244 232 214 / 0.5);
+      --line: rgb(244 232 214 / 0.14);
+      --raised: rgb(244 232 214 / 0.06);
+      --display: Fraunces, Georgia, serif;
+      --body: Figtree, system-ui, sans-serif;
+      --heavy: 500;
+      --radius: 14px;
+      --gutter: clamp(20px, 5vw, 80px);
+      --image: url(/images/lamp-wide.avif);
+      --focus: 100% 100%;
+      --scrim: linear-gradient(90deg, rgb(11 20 19 / 0.7) 20%, rgb(11 20 19 / 0) 50%);
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background: var(--page);
+      color: var(--text);
+      font: 16px/1.5 var(--body);
+      overflow-x: clip;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    h1,
+    h2,
+    h3,
+    .brand {
+      font-family: var(--display);
+      font-weight: var(--heavy);
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+
+    h2 {
+      font-size: clamp(30px, 3.6vw, 46px);
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .day,
+    .theme {
+      display: none;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: 100svh;
+      min-height: 540px;
+      max-height: 60vw;
+      padding: clamp(18px, 3vw, 36px) var(--gutter) clamp(22px, 4vw, 48px);
+      background: var(--scrim), var(--image) var(--focus) / cover var(--page);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: clamp(12px, 2vw, 28px);
+    }
+
+    .brand {
+      font-size: 30px;
+    }
+
+    .links {
+      display: flex;
+      gap: clamp(16px, 2.4vw, 36px);
+      margin-inline: clamp(4px, 1vw, 16px) auto;
+      color: var(--soft);
+      font-size: 15px;
+    }
+
+    .links a:hover {
+      color: var(--text);
+    }
+
+    .button,
+    .theme {
+      align-items: center;
+      border: 1.5px solid var(--edge);
+      border-radius: var(--radius);
+      background: none;
+      color: inherit;
+      font: 600 15px var(--body);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .button {
+      display: inline-flex;
+      padding: 13px 24px;
+    }
+
+    .button:hover,
+    .theme:hover {
+      transform: translateY(-2px);
+      background: var(--raised);
+    }
+
+    .button.solid {
+      border-color: var(--solid);
+      background: var(--solid);
+      color: var(--solid-ink);
+    }
+
+    .button.solid:hover {
+      filter: brightness(1.1);
+    }
+
+    [data-theme] .theme {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+    }
+
+    .theme::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 4px var(--page), 0 0 0 5.5px currentColor;
+    }
+
+    .copy {
+      align-self: center;
+      max-width: min(600px, 39vw);
+    }
+
+    h1 {
+      font-size: clamp(36px, min(4.6vw, 10vh), 92px);
+      line-height: 1;
+    }
+
+    h1 em {
+      color: var(--accent);
+    }
+
+    .lede {
+      max-width: 42ch;
+      margin-top: clamp(14px, 2vw, 26px);
+      color: var(--soft);
+      font-size: clamp(16px, 1.25vw, 19px);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: clamp(20px, 3vw, 36px);
+    }
+
+    .wrap {
+      width: min(1040px, 100% - 2 * var(--gutter));
+      margin-inline: auto;
+    }
+
+    .feature {
+      display: grid;
+      grid-template-columns: 1fr 288px;
+      align-items: center;
+      gap: 80px;
+      padding-block: 96px;
+    }
+
+    .feature + .feature,
+    .plate + .feature,
+    .more,
+    .catalogue,
+    .get,
+    .faq,
+    .footer {
+      border-top: 1px solid var(--line);
+    }
+
+    .feature.flip {
+      grid-template-columns: 288px 1fr;
+    }
+
+    .feature.flip .feature-text {
+      order: 2;
+    }
+
+    .label {
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .feature h2 {
+      margin-block: 10px 18px;
+    }
+
+    .feature-text p:not(.label),
+    .grid p,
+    .plate figcaption,
+    .privacy,
+    .get p,
+    .get details,
+    .catalogue p,
+    .faq details p,
+    .footer {
+      color: var(--soft);
+    }
+
+    .feature-text p:not(.label) {
+      max-width: 52ch;
+      font-size: 17px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-width: 52ch;
+      margin-top: 20px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .chips li {
+      padding: 2px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--soft);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+
+    .shot img {
+      border: 7px solid #1b1714;
+      border-radius: 32px;
+      box-shadow: 0 32px 48px -24px rgb(0 0 0 / 0.5);
+    }
+
+    .plate {
+      padding-bottom: 80px;
+    }
+
+    .plate img {
+      border-radius: 16px;
+    }
+
+    .plate figcaption {
+      margin-top: 16px;
+      font-size: 15px;
+      text-align: center;
+    }
+
+    .more {
+      padding-block: 80px;
+    }
+
+    .more h2 {
+      margin-bottom: 40px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .grid article {
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--raised);
+    }
+
+    .grid h3 {
+      margin-bottom: 8px;
+      font-size: 21px;
+    }
+
+    .grid p,
+    .footer,
+    .privacy {
+      font-size: 15px;
+    }
+
+    .privacy {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 32px;
+      margin-top: 48px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .privacy strong {
+      color: var(--text);
+    }
+
+    .catalogue,
+    .get {
+      display: grid;
+      justify-items: center;
+      gap: 20px;
+      padding-block: 80px;
+      text-align: center;
+    }
+
+    .catalogue form {
+      display: flex;
+      gap: 8px;
+      width: min(100%, 480px);
+    }
+
+    .catalogue input,
+    .catalogue button {
+      padding: 13px 20px;
+      border: 1.5px solid var(--edge);
+      border-radius: var(--radius);
+      background: var(--raised);
+      color: inherit;
+      font: inherit;
+    }
+
+    .catalogue input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .catalogue button {
+      border-color: var(--solid);
+      background: var(--solid);
+      color: var(--solid-ink);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .catalogue > a,
+    .stores a,
+    .faq a {
+      color: var(--accent);
+    }
+
+    .get details {
+      max-width: 480px;
+      font-size: 14px;
+    }
+
+    summary {
+      cursor: pointer;
+    }
+
+    code {
+      display: block;
+      margin-top: 8px;
+      font: 12px/1.5 ui-monospace, monospace;
+      overflow-wrap: anywhere;
+    }
+
+    .faq {
+      max-width: 704px;
+      padding-block: 64px 80px;
+    }
+
+    .faq h2 {
+      margin-bottom: 16px;
+    }
+
+    .faq details {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .faq summary {
+      padding-block: 16px;
+      font-weight: 600;
+    }
+
+    .faq details p {
+      padding-bottom: 16px;
+    }
+
+    .footer {
+      display: grid;
+      gap: 16px;
+      padding-block: 40px;
+    }
+
+    .footer nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 24px;
+    }
+
+    .footer a:hover {
+      color: var(--text);
+    }
+
+    @media (max-width: 860px) {
+      .links {
+        display: none;
+      }
+
+      .nav {
+        justify-content: space-between;
+      }
+
+      .brand {
+        margin-right: auto;
+      }
+
+      .feature,
+      .feature.flip {
+        grid-template-columns: 1fr;
+        gap: 40px;
+        padding-block: 64px;
+      }
+
+      .feature.flip .feature-text {
+        order: 0;
+      }
+
+      .shot {
+        width: min(100%, 256px);
+        justify-self: center;
+      }
+    }
+
+    @media (max-aspect-ratio: 5/6) {
+      :root {
+        --image: url(/images/lamp-tall.avif);
+        --focus: 50% 100%;
+        --scrim: linear-gradient(
+          rgb(11 20 19 / 0.5) 25%,
+          rgb(11 20 19 / 0) 45%,
+          rgb(11 20 19 / 0) 70%,
+          rgb(11 20 19 / 0.8)
+        );
+      }
+
+      .hero {
+        grid-template-rows: auto auto auto auto 1fr auto;
+        max-height: none;
+      }
+
+      .nav .button {
+        padding: 9px 16px;
+      }
+
+      .copy {
+        display: contents;
+      }
+
+      h1 {
+        padding-top: clamp(14px, 3vh, 40px);
+        font-size: clamp(36px, 9.4vw, 76px);
+      }
+
+      .lede {
+        max-width: 46ch;
+      }
+
+      .actions {
+        grid-row: 6;
+      }
+
+      .actions .button {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      .button,
+      .theme {
+        transition: none;
+      }
+    }
+  </style>
+  <style id="light" media="(prefers-color-scheme: light)">
+    @font-face {
+      font-family: Newsreader;
+      font-weight: 300;
+      font-display: swap;
+      src: url(/fonts/newsreader.woff2) format("woff2");
+    }
+
+    @font-face {
+      font-family: Newsreader;
+      font-style: italic;
+      font-weight: 300;
+      font-display: swap;
+      src: url(/fonts/newsreader-italic.woff2) format("woff2");
+    }
+
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-display: swap;
+      src: url(/fonts/plex-mono.woff2) format("woff2");
+    }
+
+    :root {
+      --page: #eef3f1;
+      --text: #10171a;
+      --soft: #4a5a5b;
+      --accent: #2c6a45;
+      --solid: #10171a;
+      --solid-ink: #eef3f1;
+      --edge: rgb(16 23 26 / 0.5);
+      --line: rgb(16 23 26 / 0.16);
+      --raised: rgb(16 23 26 / 0.05);
+      --display: Newsreader, Georgia, serif;
+      --body: "IBM Plex Mono", ui-monospace, monospace;
+      --heavy: 300;
+      --radius: 999px;
+      --image: url(/images/rain-wide.avif);
+      --focus: 0 100%;
+      --scrim: linear-gradient(270deg, rgb(16 23 26 / 0.62) 25%, rgb(16 23 26 / 0) 55%),
+        linear-gradient(rgb(16 23 26 / 0.45), rgb(16 23 26 / 0) 22%);
+      color-scheme: light;
+    }
+
+    body {
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .hero {
+      --page: #10171a;
+      --text: #eef3f1;
+      --soft: #b9c6c3;
+      --accent: #a9d6b4;
+      --solid: #eef3f1;
+      --solid-ink: #10171a;
+      --edge: rgb(238 243 241 / 0.55);
+      --raised: rgb(238 243 241 / 0.14);
+      color: var(--text);
+    }
+
+    .night {
+      display: none;
+    }
+
+    .day {
+      display: block;
+    }
+
+    .brand {
+      margin-right: auto;
+      font-size: 32px;
+      font-style: italic;
+      letter-spacing: 0;
+    }
+
+    .links {
+      margin-inline: 0;
+      color: inherit;
+    }
+
+    .links a:hover {
+      color: var(--accent);
+    }
+
+    .links,
+    .button,
+    .label,
+    .catalogue button {
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .button,
+    .theme {
+      border-width: 1px;
+      backdrop-filter: blur(8px);
+    }
+
+    .theme::before {
+      width: 16px;
+      height: 16px;
+      background: none;
+      box-shadow: inset -5px -4px 0 0 currentColor;
+    }
+
+    .copy {
+      justify-self: end;
+      width: min(520px, 35vw);
+      margin-bottom: 7vh;
+    }
+
+    h1 {
+      font-size: clamp(36px, min(4.5vw, 9.6vh), 92px);
+      line-height: 1.02;
+    }
+
+    .lede {
+      font-size: 14px;
+    }
+
+    .player {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 4px 14px;
+      align-items: center;
+      margin-top: clamp(18px, 2.4vw, 30px);
+      padding: 12px 18px 12px 12px;
+      border: 1px solid rgb(238 243 241 / 0.22);
+      border-radius: 999px;
+      background: rgb(16 23 26 / 0.5);
+      backdrop-filter: blur(14px);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .play {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .play::after {
+      content: "";
+      margin-left: 3px;
+      border: 7px solid #0000;
+      border-left: 12px solid var(--page);
+      border-right: 0;
+    }
+
+    .track {
+      display: grid;
+      gap: 6px;
+    }
+
+    .track::after {
+      content: "";
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent) 38%, rgb(238 243 241 / 0.25) 38%);
+    }
+
+    .player time {
+      color: var(--soft);
+    }
+
+    .actions {
+      gap: 10px;
+    }
+
+    .feature-text p:not(.label),
+    .grid p,
+    .footer,
+    .privacy,
+    .plate figcaption {
+      font-size: 14px;
+    }
+
+    .chips li,
+    .faq summary {
+      font-weight: 400;
+    }
+
+    .grid h3 {
+      font-size: 24px;
+    }
+
+    @media (max-aspect-ratio: 5/6) {
+      :root {
+        --image: url(/images/rain-tall.avif);
+        --focus: 10% 100%;
+        --scrim: linear-gradient(
+          rgb(16 23 26 / 0.6) 20%,
+          rgb(16 23 26 / 0) 55%,
+          rgb(16 23 26 / 0) 82%,
+          rgb(16 23 26 / 0.6)
+        );
+      }
+
+      h1 {
+        font-size: clamp(40px, 11vw, 92px);
+      }
+
+      .lede {
+        max-width: 40ch;
+      }
+
+      .player {
+        justify-self: start;
+        min-width: min(300px, 100%);
+        margin-top: 16px;
+      }
+    }
+  </style>
+  <script src="/theme.js" async></script>
 </head>
 <body>
-  <header class="top">
+  <header class="hero">
     <nav class="nav">
-      <a class="brand" href="/"><img src="/icon.svg" width="28" height="28" alt="">Shelf</a>
-      <a href="#find">Features</a>
-      <a href="/books">Catalogue</a>
-      <a href="https://github.com/tn3w/Shelf">GitHub</a>
-      <a class="button" href="#get">Download</a>
+      <a class="brand" href="/">Shelf</a>
+      <div class="links">
+        <a href="#find">Features</a>
+        <a href="/books">Catalogue</a>
+        <a href="/api">Book API</a>
+        <a href="https://github.com/tn3w/Shelf">Source</a>
+        <a href="https://hosted.weblate.org/engage/shelf/">Translate</a>
+      </div>
+      <button class="theme" aria-label="Switch between light and dark"></button>
+      <a class="button" href="#get">Get the app</a>
     </nav>
+
+    <div class="copy">
+      <h1>
+        <span class="night">One more chapter. <em>Nobody is watching.</em></span>
+        <span class="day">Stay in. Let the book <em>read to you.</em></span>
+      </h1>
+      <p class="lede night">
+        Shelf is the private book app for Android. Find, track and read your books
+        fully offline, with no account, no ads and no tracking.
+      </p>
+      <p class="lede day">
+        Shelf plays your own audiobooks with chapters, or lets your phone read any
+        ebook aloud. Fully offline, no account, free and open source.
+      </p>
+      <div class="player day" aria-hidden="true">
+        <span class="play"></span>
+        <span class="track">Reading aloud · Chapter 3</span>
+        <time>12:40</time>
+      </div>
+      <div class="actions">
+        <a class="button solid" href="https://f-droid.org/packages/dev.tn3w.shelf/">
+          Get it on F-Droid
+        </a>
+        <a class="button" href="https://dl.shlf.bid/latest/shelf.apk">Download APK</a>
+      </div>
+    </div>
   </header>
 
   <main>
-    <section class="hero">
-      <img class="wall" src="/wall.avif" srcset="/wall-1000.avif 1000w, /wall.avif 1600w"
-        sizes="max(110vw, 1.9 * min(52rem, 100vh))" width="1600" height="1160"
-        fetchpriority="high" alt="">
-      <div class="hero-text wrap">
-        <h1>Your books, offline.</h1>
-        <p>
-          The free book app for Android: find, track, read and listen to books.
-          No account, no ads, no tracking.
-        </p>
-        <a class="button" href="https://dl.shlf.bid/latest/shelf.apk">Download for Android</a>
-        <small>Free and open source · Android 8 or newer</small>
-      </div>
-    </section>
-
     <article id="find" class="feature wrap">
       <div class="feature-text">
         <p class="label">Search</p>
@@ -97,7 +873,7 @@
         <p>The whole catalogue lives on your phone, built from Open Library, Wikidata and national libraries from Finland to Korea. Search forgives typos and finds titles, authors, series and ISBNs as you type.</p>
       </div>
       <picture class="shot">
-        <source media="(prefers-color-scheme: dark)"
+        <source data-theme="dark" media="(prefers-color-scheme: dark)"
           sizes="(max-width: 48rem) 16rem, 18rem"
           srcset="/shots/dark/book-250.webp 250w, /shots/dark/book-300.webp 300w,
             /shots/dark/book-450.webp 450w,
@@ -129,7 +905,7 @@
         <ul class="chips" aria-label="Supported formats"><li>EPUB</li><li>MOBI</li><li>AZW3</li><li>PDF</li><li>FB2</li><li>CBZ</li><li>CBR</li><li>CB7</li><li>CBT</li><li>DOCX</li><li>ODT</li><li>RTF</li><li>HTML</li><li>TXT</li><li>MD</li></ul>
       </div>
       <picture class="shot">
-        <source media="(prefers-color-scheme: dark)"
+        <source data-theme="dark" media="(prefers-color-scheme: dark)"
           sizes="(max-width: 48rem) 16rem, 18rem"
           srcset="/shots/dark/reader-250.webp 250w, /shots/dark/reader-300.webp 300w,
             /shots/dark/reader-450.webp 450w,
@@ -148,10 +924,10 @@
         <p class="label">Listen</p>
         <h2>Listen in the car, on a walk, in bed.</h2>
         <p>Play your own audiobooks with chapters, or let your phone read any ebook aloud with voices that run on the device. Android Auto included.</p>
-        <ul class="chips" aria-label="Supported formats"><li>MP3</li><li>M4B</li><li>M4A</li><li>OGG</li><li>Opus</li><li>FLAC</li><li>WAV</li></ul>
+        <ul class="chips" aria-label="Supported formats"><li>MP3</li><li>M4B</li><li>M4A</li><li>AAC</li><li>OGG</li><li>Opus</li><li>FLAC</li><li>WAV</li></ul>
       </div>
       <picture class="shot">
-        <source media="(prefers-color-scheme: dark)"
+        <source data-theme="dark" media="(prefers-color-scheme: dark)"
           sizes="(max-width: 48rem) 16rem, 18rem"
           srcset="/shots/dark/listen-250.webp 250w, /shots/dark/listen-300.webp 300w,
             /shots/dark/listen-450.webp 450w,
@@ -182,7 +958,7 @@
         <p>Set a daily goal and watch the week fill up. At the end of the year Shelf tells your reading back as stories, with a card to share.</p>
       </div>
       <picture class="shot">
-        <source media="(prefers-color-scheme: dark)"
+        <source data-theme="dark" media="(prefers-color-scheme: dark)"
           sizes="(max-width: 48rem) 16rem, 18rem"
           srcset="/shots/dark/wrapped-250.webp 250w, /shots/dark/wrapped-300.webp 300w,
             /shots/dark/wrapped-450.webp 450w,
@@ -223,7 +999,7 @@
         <p>Browse genres, follow series and authors, and get recommendations worked out on the device from what you read.</p>
       </div>
       <picture class="shot">
-        <source media="(prefers-color-scheme: dark)"
+        <source data-theme="dark" media="(prefers-color-scheme: dark)"
           sizes="(max-width: 48rem) 16rem, 18rem"
           srcset="/shots/dark/explore-250.webp 250w, /shots/dark/explore-300.webp 300w,
             /shots/dark/explore-450.webp 450w,
@@ -244,7 +1020,7 @@
         <p>Hold a book up to the camera and Shelf recognizes it on your phone. Barcodes work too. No frame ever leaves the device.</p>
       </div>
       <picture class="shot">
-        <source media="(prefers-color-scheme: dark)"
+        <source data-theme="dark" media="(prefers-color-scheme: dark)"
           sizes="(max-width: 48rem) 16rem, 18rem"
           srcset="/shots/dark/scan-250.webp 250w, /shots/dark/scan-300.webp 300w,
             /shots/dark/scan-450.webp 450w,
@@ -280,6 +1056,10 @@
             comfortable.</p>
         </article>
         <article>
+          <h3>Dictionary</h3>
+          <p>Look up a word's meaning, pronunciation and base form while you read.</p>
+        </article>
+        <article>
           <h3>22 languages</h3>
           <p>From English and Deutsch to 한국어, 日本語, 中文 and తెలుగు, translated on Weblate.</p>
         </article>
@@ -295,6 +1075,7 @@
 
     <section class="catalogue wrap">
       <h2>Browse the catalogue on the web.</h2>
+      <p>3.3 million books and 1.3 million authors in 19 languages.</p>
       <form action="/s" role="search">
         <input name="q" type="search" placeholder="Title, author or ISBN"
           aria-label="Search the catalogue" autocomplete="off">
@@ -307,7 +1088,7 @@
       <img src="/icon.svg" width="64" height="64" alt="">
       <h2>Get Shelf</h2>
       <p>Free, no account, no ads. Android 8 or newer.</p>
-      <a class="button" href="https://dl.shlf.bid/latest/shelf.apk">Download APK</a>
+      <a class="button solid" href="https://dl.shlf.bid/latest/shelf.apk">Download APK</a>
       <p class="stores">
         or get it on
         <a href="https://f-droid.org/packages/dev.tn3w.shelf/">F-Droid</a> ·

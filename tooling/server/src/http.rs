@@ -16,7 +16,7 @@ const CACHE_IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const POLICY: &str = "default-src 'none'; \
 style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/; \
 script-src 'self' https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/; \
-img-src 'self' data:; connect-src 'self'; \
+img-src 'self' data:; font-src 'self'; connect-src 'self'; \
 base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const QUERY_KEYS: [&str; 5] = ["q", "p", "page", "limit", "language"];
 const API_KEYS: [&str; 8] =
