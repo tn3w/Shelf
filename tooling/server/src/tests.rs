@@ -710,6 +710,9 @@ async fn pages_carry_search_engine_metadata() {
         let entry = format!("<loc>https://shlf.bid{link}</loc>");
         assert_eq!(english.matches(&entry).count(), 1, "{link}");
     }
+    let position = |link: &str| english.find(&format!("{link}</loc>")).unwrap();
+    assert!(position("/b/10/en") < position("/b/12/en"));
+    assert!(position("/b/12/en") < position("/b/11/en"));
     let cover = "<loc>https://shlf.bid/b/10/en</loc><image:image>\
         <image:loc>https://shlf.bid/b/10/en/320.avif</image:loc></image:image>";
     assert!(english.contains(cover));
