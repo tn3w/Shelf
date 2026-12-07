@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -124,13 +126,17 @@ fun WrappedScreen(year: Int, navigator: Navigator) {
 }
 
 @Composable
-private fun LightBars() {
+fun LightBars() {
     val window = LocalActivity.current?.window ?: return
     DisposableEffect(window) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         val light = controller.isAppearanceLightStatusBars
         controller.isAppearanceLightStatusBars = false
-        onDispose { controller.isAppearanceLightStatusBars = light }
+        controller.isAppearanceLightNavigationBars = false
+        onDispose {
+            controller.isAppearanceLightStatusBars = light
+            controller.isAppearanceLightNavigationBars = light
+        }
     }
 }
 
@@ -386,6 +392,14 @@ internal fun days(count: Int) = pluralStringResource(R.plurals.days_count, count
 private fun pages(count: Int) = pluralStringResource(R.plurals.pages_count, count, count)
 
 @Composable
+private fun unit(@PluralsRes plural: Int, count: Int, @StringRes fallback: Int): String {
+    val counted = pluralStringResource(plural, count, count)
+    val bare = counted.replace("$count", "").trim()
+    if (bare == counted || bare.isEmpty()) return stringResource(fallback)
+    return bare.replaceFirstChar(Char::uppercase)
+}
+
+@Composable
 private fun booksCount(count: Int) = pluralStringResource(R.plurals.books, count, count)
 
 @Composable
@@ -393,7 +407,7 @@ private fun IntroSlide(recap: Recap, books: List<Book>) {
     Box(Modifier.fillMaxSize()) {
         if (books.isNotEmpty()) CoverWall(books)
         val edge = Color(Slide.Intro.top)
-        val fade = listOf(edge, Color.Transparent, Color.Transparent, edge)
+        val fade = listOf(edge, Color.Transparent, edge.copy(alpha = 0.85f), edge)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(fade)))
         SlideColumn(if (books.isEmpty()) Arrangement.Center else Arrangement.Bottom) {
             Kicker(stringResource(R.string.year_in_books))
@@ -472,7 +486,7 @@ private fun BooksSlide(books: List<Book>) {
     SlideColumn {
         Kicker(stringResource(R.string.wrapped_books))
         CountUp(books.size, 1)
-        Caption(stringResource(R.string.books_metric), 1)
+        Caption(unit(R.plurals.books, books.size, R.string.books_metric), 1)
         Spacer(Modifier.height(32.dp))
         CoverFan(books.reversed())
     }
@@ -484,7 +498,7 @@ private fun PagesSlide(recap: Recap) {
     SlideColumn {
         Kicker(stringResource(R.string.wrapped_pages))
         CountUp(recap.pages, 1)
-        Caption(stringResource(R.string.pages_metric), 1)
+        Caption(unit(R.plurals.pages_count, recap.pages, R.string.pages_metric), 1)
         Spacer(Modifier.height(32.dp))
         val hours = recap.hours
         Caption(pluralStringResource(R.plurals.wrapped_hours, hours, hours), 3)
@@ -848,15 +862,20 @@ private suspend fun Context.shareImage(image: ImageBitmap, recap: Recap, text: S
 }
 
 @Composable
-fun WrappedBanner(recap: Recap, onPlay: () -> Unit, corner: @Composable () -> Unit = {}) {
+fun WrappedBanner(
+    recap: Recap,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier.padding(top = 16.dp),
+    corner: @Composable () -> Unit = {},
+) {
     val books = remember(recap) { recap.allBooks.reversed().take(3).map { it.toBook() } }
     CoverTheme(coverTone(books.firstOrNull())) {
         Column(
-            Modifier.fillMaxWidth()
+            modifier.fillMaxWidth()
                 .padding(horizontal = ScreenPadding)
-                .padding(top = 16.dp)
                 .tintedCard(onPlay)
                 .padding(20.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BannerText(recap, Modifier.weight(1f))

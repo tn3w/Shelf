@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -369,6 +370,8 @@ fun MediaRow(
     }
 }
 
+private const val MIN_COVER_PIXELS = 48f
+
 @Composable
 fun RemoteCover(
     url: String?,
@@ -385,8 +388,14 @@ fun RemoteCover(
     authorization?.let {
         request.httpHeaders(NetworkHeaders.Builder().set("Authorization", it).build())
     }
-    val crop = ContentScale.Crop
-    AsyncImage(request.build(), null, Modifier.fillMaxSize(), contentScale = crop)
+    var icon by remember(url) { mutableStateOf(false) }
+    AsyncImage(
+        request.build(),
+        null,
+        Modifier.fillMaxSize().alpha(if (icon) 0f else 1f),
+        contentScale = ContentScale.Crop,
+        onSuccess = { icon = it.painter.intrinsicSize.width < MIN_COVER_PIXELS },
+    )
 }
 
 @Composable

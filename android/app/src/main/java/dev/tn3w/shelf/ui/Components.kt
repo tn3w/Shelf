@@ -62,6 +62,16 @@ private const val TONE_WIDTH = 24
 private const val TONE_HEIGHT = 36
 private const val MAX_TONES = 600
 
+private val ReadableWidth = 640.dp
+
+fun Modifier.readable() = widthIn(max = ReadableWidth)
+
+@Composable
+fun Readable(content: @Composable () -> Unit) =
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Box(Modifier.readable()) { content() }
+    }
+
 val LocalDock = compositionLocalOf { 0.dp }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

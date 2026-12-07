@@ -87,7 +87,8 @@ fun nativeName(language: String) = Locale.forLanguageTag(language).let {
 }
 
 @Composable
-fun bytes(value: Long) = Formatter.formatShortFileSize(LocalContext.current, value)
+fun bytes(value: Long) =
+    Formatter.formatShortFileSize(LocalContext.current, value).replace(' ', '\u00A0')
 
 typealias SettingsUpdate = ((Settings) -> Settings) -> Unit
 

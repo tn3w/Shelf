@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -128,6 +129,7 @@ fun ScanScreen(navigator: Navigator) {
     val found = viewModel.found
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(Unit) { viewModel.resume() }
+    LightBars()
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val current = scanner
@@ -142,6 +144,7 @@ fun ScanScreen(navigator: Navigator) {
             }
         }
         viewModel.frozen?.let { Frozen(it) }
+        TopShade()
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             Box(Modifier.padding(top = statusBarHeight())) { BackBar(navigator::back) }
         }
@@ -165,6 +168,16 @@ fun ScanScreen(navigator: Navigator) {
             navigator.bookPage(book, origin)
         }
     }
+}
+
+@Composable
+private fun TopShade() {
+    val shade = listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent)
+    Box(
+        Modifier.fillMaxWidth()
+            .height(statusBarHeight() + 72.dp)
+            .background(Brush.verticalGradient(shade)),
+    )
 }
 
 @Composable

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.*
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.tn3w.shelf.Navigator
@@ -40,6 +41,7 @@ import java.time.format.TextStyle
 
 private val Flame = Color(0xFFF08A1C)
 private val HeroHeight = 196.dp
+private val PairedWidth = 840.dp
 
 class HomeViewModel(app: ShelfApp) : ShelfViewModel(app) {
     val rows = combine(loaded.filterNotNull(), library.saved, library.dismissed, ::Triple)
@@ -86,19 +88,26 @@ fun HomeScreen(navigator: Navigator) {
 
     LazyColumn(contentPadding = screenInsets()) {
         item { HomeTitle(navigator) }
-        if (reading.isNotEmpty()) {
-            item { ContinueReading(reading, progress.orEmpty(), ::resume) }
-        }
         val streak = habit?.takeIf { settings.dailyGoal > 0 }
         val recap = wrapped
-        when {
-            recap != null -> item {
-                WrappedBanner(recap, { navigator.wrapped(recap.year) }) {
-                    streak?.let { RecapStreak(it, navigator::stats) }
-                }
+        item {
+            val continued: (@Composable (Dp) -> Unit)? = { spacing ->
+                ContinueReading(reading, progress.orEmpty(), spacing, ::resume)
             }
+            val summary: (@Composable (Modifier) -> Unit)? = when {
+                recap != null -> { modifier ->
+                    WrappedBanner(recap, { navigator.wrapped(recap.year) }, modifier) {
+                        streak?.let { RecapStreak(it, navigator::stats) }
+                    }
+                }
 
-            streak != null -> item { HabitCard(streak, navigator::stats) }
+                streak != null -> { modifier ->
+                    HabitCard(streak, modifier, navigator::stats)
+                }
+
+                else -> null
+            }
+            HeroCards(continued.takeIf { reading.isNotEmpty() }, summary)
         }
         if (want.isNotEmpty()) {
             item {
@@ -141,9 +150,28 @@ private fun HomeTitle(navigator: Navigator) {
 }
 
 @Composable
+private fun HeroCards(
+    continued: (@Composable (Dp) -> Unit)?,
+    summary: (@Composable (Modifier) -> Unit)?,
+) = BoxWithConstraints {
+    if (continued == null || summary == null || maxWidth < PairedWidth) {
+        Column(Modifier.readable(), Arrangement.spacedBy(16.dp)) {
+            continued?.invoke(12.dp)
+            summary?.invoke(Modifier)
+        }
+        return@BoxWithConstraints
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp - ScreenPadding * 2)) {
+        Box(Modifier.weight(1f)) { continued(ScreenPadding * 2) }
+        Box(Modifier.weight(1f)) { summary(Modifier.height(HeroHeight)) }
+    }
+}
+
+@Composable
 private fun ContinueReading(
     reading: List<Saved>,
     progress: Map<Int, Progress>,
+    spacing: Dp,
     onOpen: (Saved) -> Unit,
 ) {
     val pager = rememberPagerState { reading.size }
@@ -151,7 +179,7 @@ private fun ContinueReading(
         HorizontalPager(
             pager,
             contentPadding = PaddingValues(horizontal = ScreenPadding),
-            pageSpacing = 12.dp,
+            pageSpacing = spacing,
             key = { reading[it].work },
         ) { page ->
             val entry = reading[page]
@@ -251,15 +279,14 @@ private fun rowMore(row: HomeRow, navigator: Navigator): (() -> Unit)? = when {
 }
 
 @Composable
-private fun HabitCard(habit: Habit, onOpen: () -> Unit) {
+private fun HabitCard(habit: Habit, modifier: Modifier, onOpen: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
             .padding(horizontal = ScreenPadding)
-            .padding(top = 16.dp)
             .surface()
             .clickable(onClick = onOpen)
             .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         StreakHeader(habit)
         WeekRow(habit)
@@ -290,6 +317,7 @@ private fun RecapStreak(habit: Habit, onOpen: () -> Unit) {
             .clip(CircleShape)
             .clickable(onClick = onOpen)
             .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.LocalFireDepartment, null, Modifier.size(18.dp), flame())
