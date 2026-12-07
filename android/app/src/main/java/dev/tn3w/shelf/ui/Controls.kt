@@ -216,7 +216,12 @@ fun Tag(
 }
 
 @Composable
-fun Toggle(checked: Boolean, onChange: ((Boolean) -> Unit)?, enabled: Boolean = true) {
+fun Toggle(
+    checked: Boolean,
+    onChange: ((Boolean) -> Unit)?,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
     val colors = Look.colors
     val motion: AnimationSpec<Float> =
         if (LocalReducedMotion.current) snap() else tween(Motion.QUICK)
@@ -227,7 +232,7 @@ fun Toggle(checked: Boolean, onChange: ((Boolean) -> Unit)?, enabled: Boolean = 
         Modifier.toggleable(checked, enabled, Role.Switch, onValueChange = it)
     }
     Box(
-        Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA)
+        modifier.alpha(if (enabled) 1f else DISABLED_ALPHA)
             .size(50.dp, 30.dp)
             .clip(CircleShape)
             .background(track)
@@ -472,7 +477,8 @@ fun Scrubber(
         val end = Offset(size.width - thumb, center.y)
         val knob = Offset(thumb + (size.width - 2 * thumb) * across, center.y)
         val width = 4.dp.toPx()
-        drawLine(colors.line, start, end, width, StrokeCap.Round)
+        val track = if (colors.plain) 1.dp.toPx() else width
+        drawLine(colors.line, start, end, track, StrokeCap.Round)
         drawLine(colors.accent, if (rtl) end else start, knob, width, StrokeCap.Round)
         drawCircle(colors.accent, thumb, knob)
         drawCircle(colors.onAccent, thumb / 3, knob)
@@ -497,9 +503,16 @@ fun Meter(
     color: Color = Look.colors.accent,
     height: Dp = 4.dp,
 ) {
-    val track = Look.colors.line
+    val colors = Look.colors
+    val track = if (colors.plain) colors.paper else colors.line
+    val edge = if (colors.plain) colors.line else Color.Transparent
     val phase = if (progress == null) spin() else 0f
-    Canvas(modifier.height(height).clip(CircleShape).background(track)) {
+    Canvas(
+        modifier.height(maxOf(height, if (colors.plain) 6.dp else 0.dp))
+            .clip(CircleShape)
+            .background(track)
+            .border(1.dp, edge, CircleShape),
+    ) {
         if (progress != null) {
             val filled = Size(size.width * progress.coerceIn(0f, 1f), size.height)
             return@Canvas drawRoundRect(color, size = filled)
@@ -518,16 +531,29 @@ fun Ring(
     color: Color = Look.colors.accent,
 ) {
     val track = Look.colors.line
+    val plain = Look.colors.plain
     val turn = if (progress == null) spin() else 0f
     Canvas(modifier.size(size)) {
         val stroke = Stroke(size.toPx() / 8, cap = StrokeCap.Round)
+        val thin = if (plain) Stroke(1.dp.toPx()) else stroke
         val inset = stroke.width / 2
         val box = Size(this.size.width - stroke.width, this.size.height - stroke.width)
         val corner = Offset(inset, inset)
-        drawArc(track, 0f, 360f, false, corner, box, style = stroke)
+        drawArc(track, 0f, 360f, false, corner, box, style = thin)
         val sweep = 360f * (progress?.coerceIn(0f, 1f) ?: 0.28f)
         drawArc(color, turn * 360f - 90f, sweep, false, corner, box, style = stroke)
     }
+}
+
+@Composable
+fun Dot(filled: Boolean, size: Dp, color: Color = Look.colors.ink) {
+    val colors = Look.colors
+    val empty = if (colors.plain) colors.paper else colors.line
+    Box(
+        Modifier.size(size)
+            .background(if (filled) color else empty, CircleShape)
+            .border(1.dp, if (filled) color else colors.line, CircleShape),
+    )
 }
 
 @Composable

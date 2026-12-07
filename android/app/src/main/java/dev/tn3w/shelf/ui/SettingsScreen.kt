@@ -298,23 +298,26 @@ fun rememberSettings(): Pair<Settings, SettingsUpdate>? {
 
 @Composable
 fun SettingsScreen(page: SettingsPage, navigator: Navigator) {
-    Column(
-        Modifier.verticalScroll(rememberScrollState())
-            .padding(top = statusBarHeight(), bottom = bottomSpace()),
-    ) {
+    Column(Modifier.padding(top = statusBarHeight())) {
         BackBar(navigator::back)
-        LargeTitle(stringResource(page.title))
-        when (page) {
-            SettingsPage.Main -> SettingsOverview(navigator)
-            SettingsPage.Catalogue -> CatalogueSettings()
-            SettingsPage.FreeBooks -> FreeBookSettings(navigator)
-            SettingsPage.General -> GeneralSettings(navigator)
-            SettingsPage.Reading -> ReadingSettings()
-            SettingsPage.Listening -> ListeningSettings()
-            SettingsPage.Privacy -> PrivacySettings()
-            SettingsPage.Data -> DataSettings()
-            SettingsPage.Licences -> CatalogueLicences()
-        }
+        val scroll = Modifier.verticalScroll(rememberScrollState())
+        Column(scroll.padding(bottom = bottomSpace())) { SettingsBody(page, navigator) }
+    }
+}
+
+@Composable
+private fun SettingsBody(page: SettingsPage, navigator: Navigator) {
+    LargeTitle(stringResource(page.title))
+    when (page) {
+        SettingsPage.Main -> SettingsOverview(navigator)
+        SettingsPage.Catalogue -> CatalogueSettings()
+        SettingsPage.FreeBooks -> FreeBookSettings(navigator)
+        SettingsPage.General -> GeneralSettings(navigator)
+        SettingsPage.Reading -> ReadingSettings()
+        SettingsPage.Listening -> ListeningSettings()
+        SettingsPage.Privacy -> PrivacySettings()
+        SettingsPage.Data -> DataSettings()
+        SettingsPage.Licences -> CatalogueLicences()
     }
 }
 
@@ -754,14 +757,15 @@ fun SettingRow(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
-    trailing: @Composable () -> Unit = {},
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val clickable = onClick?.let { Modifier.clickable(enabled, onClick = it) } ?: Modifier
+    val end = if (trailing == null) ScreenPadding else 10.dp
     Row(
         clickable
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .padding(start = ScreenPadding, end = 10.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = ScreenPadding, end = end, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -770,11 +774,14 @@ fun SettingRow(
             Text(title, style = Look.type.subhead)
             summary?.let { Hint(it, Modifier.padding(top = 2.dp)) }
         }
+        if (trailing == null) return@Row
         Box(Modifier.widthIn(min = 48.dp), contentAlignment = Alignment.Center) {
             trailing()
         }
     }
 }
+
+val RowToggle = Modifier.padding(end = 12.dp)
 
 @Composable
 private fun IconBadge(icon: ImageVector) {
@@ -817,7 +824,7 @@ fun SwitchRow(
     hint?.let { stringResource(it) },
     enabled = enabled,
     onClick = { onChange(!checked) },
-) { Toggle(checked, onChange, enabled) }
+) { Toggle(checked, onChange, enabled, RowToggle) }
 
 val TickShape = RoundedCornerShape(6.dp)
 

@@ -167,10 +167,7 @@ private fun PageDots(count: Int, current: Int) {
         Modifier.padding(top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        repeat(count) { index ->
-            val color = if (index == current) Look.colors.ink else Look.colors.line
-            Box(Modifier.size(6.dp).background(color, CircleShape))
-        }
+        repeat(count) { Dot(it == current, 6.dp) }
     }
 }
 
@@ -191,19 +188,27 @@ private fun ContinueCard(book: Book, progress: Float?, onOpen: () -> Unit) {
             BookCover(book, modifier = Modifier.fillMaxHeight(), lift = 14.dp)
             Column(Modifier.fillMaxHeight()) {
                 Eyebrow(stringResource(R.string.continue_reading), color = colors.accent)
-                Text(
-                    book.title,
-                    Modifier.padding(top = 8.dp),
-                    style = Look.type.heading,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Hint(book.author, Modifier.padding(top = 2.dp))
-                Spacer(Modifier.weight(1f))
+                Column(Modifier.weight(1f).padding(top = 8.dp)) {
+                    Text(
+                        book.title,
+                        Modifier.weight(1f, fill = false),
+                        style = Look.type.heading,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        book.author,
+                        Modifier.padding(top = 2.dp),
+                        colors.soft,
+                        style = Look.type.note,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 val label = progress?.let {
                     stringResource(R.string.percent_read, (it * 100).toInt())
                 } ?: stringResource(R.string.import_to_start)
-                Text(label, Modifier.padding(bottom = 8.dp), style = Look.type.label)
+                Text(label, Modifier.padding(vertical = 8.dp), style = Look.type.label)
                 Meter(progress ?: 0f)
             }
         }
@@ -294,11 +299,7 @@ private fun RecapStreak(habit: Habit, onOpen: () -> Unit) {
             style = Look.type.label,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            habit.week.forEach { pages ->
-                val done = pages >= habit.goal
-                val fill = if (done) flame() else Look.colors.line
-                Box(Modifier.size(7.dp).background(fill, CircleShape))
-            }
+            habit.week.forEach { Dot(it >= habit.goal, 7.dp, flame()) }
         }
     }
 }

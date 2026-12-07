@@ -540,6 +540,7 @@ fun AuthorScreen(author: Author, navigator: Navigator) {
             groups,
             "author-${author.number}",
             navigator::book,
+            navigator::series,
             header = {
                 fullWidth {
                     PageHeader(author.name, details.joinToString(" · ")) {

@@ -97,6 +97,9 @@ private val PAGE_PADDING = 28.dp
 private val READER_BAR = 72.dp
 private val PARAGRAPH_INDENT = 1.5.em
 private val HEADING_SCALE = mapOf(1 to 1.6f, 2 to 1.4f, 3 to 1.25f, 4 to 1.1f)
+private const val HEADING_LEADING = 1.3f
+private val HeadingLines =
+    LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 private const val SEARCH_DELAY = 250L
 private const val TURN_DELAY = 600L
 private const val SPOKEN_ALPHA = 0.22f
@@ -544,9 +547,17 @@ private fun AnnotatedString.Builder.appendBlock(block: Block, layout: PageLayout
     val alignment = if (block.centered) TextAlign.Center else TextAlign.Unspecified
     val body = block.heading == 0 && !block.centered
     val indent = if (body) TextIndent(firstLine = PARAGRAPH_INDENT) else null
-    withStyle(ParagraphStyle(textAlign = alignment, textIndent = indent)) {
+    val scale = HEADING_SCALE[block.heading]
+    val paragraph = ParagraphStyle(
+        textAlign = alignment,
+        textIndent = indent,
+        lineHeight = scale?.let { layout.style.lineHeight * it * HEADING_LEADING }
+            ?: TextUnit.Unspecified,
+        lineHeightStyle = scale?.let { HeadingLines },
+    )
+    withStyle(paragraph) {
         val start = length
-        val heading = HEADING_SCALE[block.heading]?.let {
+        val heading = scale?.let {
             SpanStyle(fontSize = (fontSize * it).sp, fontWeight = FontWeight.Bold)
         }
         if (heading == null) {
@@ -1898,17 +1909,14 @@ private fun ReaderBottomBar(
                 },
             )
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             val shown = (dragging?.roundToInt() ?: pager.currentPage) + 1
             val percent = shown * 100 / maxOf(1, pager.pageCount)
-            Hint(
-                stringResource(R.string.percent_read, percent),
-                Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-            )
+            Hint(stringResource(R.string.percent_read, percent))
             onText?.let {
                 val description = stringResource(R.string.text_size)
-                val described = Modifier.semantics { contentDescription = description }
+                val described = Modifier.align(Alignment.CenterEnd)
+                    .semantics { contentDescription = description }
                 Tag("Aa", described) { it() }
             }
         }
@@ -2011,18 +2019,19 @@ private fun ChapterList(
             ) {
                 Text(
                     chapter.first,
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).alignByBaseline(),
                     if (here) Look.colors.accent else Look.colors.ink,
                     style = if (here) Look.type.subhead else Look.type.body,
                 )
-                PageNumber(chapter.second)
+                PageNumber(chapter.second, Modifier.alignByBaseline())
             }
         }
     }
 }
 
 @Composable
-fun PageNumber(index: Int) = Hint("${index + 1}", color = Look.colors.faint)
+fun PageNumber(index: Int, modifier: Modifier = Modifier) =
+    Hint("${index + 1}", modifier, Look.colors.faint)
 
 private val Bookmark.key
     get() = "$section:$offset:$page"

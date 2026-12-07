@@ -643,7 +643,7 @@ private fun Routes(controller: NavHostController, navigator: Navigator) {
             ReaderScreen(route.work, route.listen, navigator)
         }
         screen<ScanRoute> { ScanScreen(navigator) }
-        screen<StatsRoute> { StatsScreen(navigator) }
+        screen<StatsRoute>(scrim = true) { StatsScreen(navigator) }
         screen<CatalogRoute> { CatalogScreen(it.toRoute<CatalogRoute>(), navigator) }
         screen<WrappedRoute> { WrappedScreen(it.toRoute<WrappedRoute>().year, navigator) }
         screen<SettingsRoute> {
@@ -663,13 +663,6 @@ private inline fun <reified T : Any> NavGraphBuilder.screen(
         }
     }
 }
-
-@Composable
-private fun StatusScrim() = Box(
-    Modifier.fillMaxWidth()
-        .windowInsetsTopHeight(WindowInsets.statusBars)
-        .background(Look.colors.paper),
-)
 
 val sharedCover = MutableStateFlow<Uri?>(null)
 
