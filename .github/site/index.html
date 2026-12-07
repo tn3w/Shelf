@@ -22,11 +22,15 @@
   <link rel="preload" as="image" href="/images/lamp-wide.avif" fetchpriority="high"
     media="(prefers-color-scheme: dark) and (min-aspect-ratio: 5/6)">
   <link rel="preload" as="image" href="/images/lamp-tall.avif" fetchpriority="high"
-    media="(prefers-color-scheme: dark) and (max-aspect-ratio: 5/6)">
+    media="(prefers-color-scheme: dark) and (max-aspect-ratio: 5/6) and (min-width: 481px)">
+  <link rel="preload" as="image" href="/images/lamp-phone.avif" fetchpriority="high"
+    media="(prefers-color-scheme: dark) and (max-width: 480px)">
   <link rel="preload" as="image" href="/images/rain-wide.avif" fetchpriority="high"
     media="(prefers-color-scheme: light) and (min-aspect-ratio: 5/6)">
   <link rel="preload" as="image" href="/images/rain-tall.avif" fetchpriority="high"
-    media="(prefers-color-scheme: light) and (max-aspect-ratio: 5/6)">
+    media="(prefers-color-scheme: light) and (max-aspect-ratio: 5/6) and (min-width: 481px)">
+  <link rel="preload" as="image" href="/images/rain-phone.avif" fetchpriority="high"
+    media="(prefers-color-scheme: light) and (max-width: 480px)">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/fraunces.woff2" crossorigin
     media="(prefers-color-scheme: dark)">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/figtree.woff2" crossorigin
@@ -35,6 +39,8 @@
     media="(prefers-color-scheme: light)">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/plex-mono.woff2" crossorigin
     media="(prefers-color-scheme: light)">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/newsreader-italic.woff2"
+    crossorigin media="(prefers-color-scheme: light)">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -274,6 +280,11 @@
       flex-wrap: wrap;
       gap: 12px;
       margin-top: clamp(20px, 3vw, 36px);
+    }
+
+    main > * {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 640px;
     }
 
     .wrap {
@@ -593,6 +604,12 @@
       }
     }
 
+    @media (max-width: 480px) {
+      :root {
+        --image: url(/images/lamp-phone.avif);
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       html {
         scroll-behavior: auto;
@@ -818,6 +835,12 @@
         justify-self: start;
         min-width: min(300px, 100%);
         margin-top: 16px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      :root {
+        --image: url(/images/rain-phone.avif);
       }
     }
   </style>

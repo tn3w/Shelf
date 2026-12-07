@@ -66,3 +66,9 @@ h2 {
     );
   }
 }
+
+@media (max-width: 480px) {
+  :root {
+    --image: url(library_phone.avif);
+  }
+}

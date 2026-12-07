@@ -378,6 +378,16 @@ summary {
   color: inherit;
 }
 
+:not(.picks) > .shelf a:nth-child(n + 9) {
+  display: none;
+}
+
+body > .shelf,
+.languages {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 14rem;
+}
+
 .scroll {
   overflow-x: auto;
 }
@@ -546,7 +556,8 @@ footer a {
 }
 
 @media (max-width: 1100px) {
-  .links {
+  .links,
+  .shelf a:nth-child(n + 9) {
     display: none;
   }
 }
@@ -583,5 +594,17 @@ footer a {
 
   .copy form {
     width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --image: url(library_dark_phone.avif);
+  }
+}
+
+@media (max-width: 458px) {
+  .shelf a:nth-child(n + 4) {
+    display: none;
   }
 }
