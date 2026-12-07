@@ -532,8 +532,10 @@ async fn pages_render_the_catalogue() {
     let root = redirect(&app, "/").await;
     assert_eq!(root, (StatusCode::PERMANENT_REDIRECT, "/books".to_string()));
     let home = page(&app, "/books").await;
-    assert!(home.contains("<a href=/l/en lang=en><b>English</b><small>"));
-    assert!(home.contains("<b>Deutsch</b><small>German · "));
+    assert!(
+        home.contains("<a href=/l/en lang=en title=\"English\"><b>English</b> <small>")
+    );
+    assert!(home.contains("title=\"German\"><b>Deutsch</b> <small>"));
     assert!(home.contains("languages") && home.contains("Popular today"));
     assert!(home.contains("Recent books") && home.contains("id=light"));
     assert!(home.contains("Shelf Books</a>") && home.contains(assets::THEME));

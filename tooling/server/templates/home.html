@@ -9,6 +9,6 @@
 {% if !recent.is_empty() %}<h2>Recent books</h2>{% let rows = &recent %}{% include "shelf.html" %}{% endif %}
 {% if !starters.is_empty() %}<h2>Start a series</h2>{% let rows = &starters %}{% include "shelf.html" %}{% endif %}
 {% if !rated.is_empty() %}<h2>Highest rated</h2>{% let rows = &rated %}{% include "shelf.html" %}{% endif %}
-<h2>Browse by language</h2><div class=languages>{% for language in languages %}<a href=/l/{{ language.code }} lang={{ language.code }}><b>{{ language.native }}</b><small>{% if language.native != language.name %}{{ language.name }} · {% endif %}{{ language.books }} books</small></a>{% endfor %}</div>
+<h2>Browse by language</h2><div class=languages>{% for language in languages %}<a href=/l/{{ language.code }} lang={{ language.code }} title="{{ language.name }}"><b>{{ language.native }}</b> <small>{{ language.books }} books</small></a>{% endfor %}</div>
 <p class=banner>Books still disappear, through fire, war and copyright. <a href=/lost-books>How books get lost</a></p>
 <p class=muted>Catalogue {{ release }}, built from Open Library, Wikidata and national libraries. The same catalogue works offline in the Shelf app.</p>{% endblock %}
