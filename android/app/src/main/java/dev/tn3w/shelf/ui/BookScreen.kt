@@ -244,6 +244,7 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
                 }
             }
         }
+        StatusScrim()
         if (book == null) return@CoverTheme
         if (menu) {
             val website = details?.website

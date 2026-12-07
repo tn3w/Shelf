@@ -61,6 +61,13 @@ private val SLEEP_OPTIONS =
 private enum class Choosing { Speed, Sleep, Voice, Bookmarks }
 
 @Composable
+private fun VoiceSettingsPill(onDismiss: () -> Unit, onSettings: () -> Unit) =
+    Pill(stringResource(R.string.voice_settings), kind = PillKind.Line) {
+        onDismiss()
+        onSettings()
+    }
+
+@Composable
 fun ListenSheet(
     work: Int,
     title: String,
@@ -114,8 +121,13 @@ fun ListenSheet(
                 val center = TextAlign.Center
                 val loading = state.work != work || !state.active
                 when {
-                    state.failed -> Hint(stringResource(failure), textAlign = center)
+                    state.failed -> {
+                        Hint(stringResource(failure), textAlign = center)
+                        if (!isAudio) VoiceSettingsPill(onDismiss, onSettings)
+                    }
+
                     loading -> Ring(null, Modifier.padding(28.dp))
+
                     else -> Player(state, playback, isAudio)
                 }
             }

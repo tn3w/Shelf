@@ -115,7 +115,8 @@ private fun FolderRow(@StringRes title: Int, folder: String, choose: (Uri?) -> U
     val off = stringResource(R.string.off)
     val summary = if (folder.isEmpty()) off else folderName(folder)
     SettingRow(stringResource(title), summary, onClick = { picker.launch(null) }) {
-        Toggle(folder.isNotEmpty(), { if (it) picker.launch(null) else choose(null) })
+        val toggle = { on: Boolean -> if (on) picker.launch(null) else choose(null) }
+        Toggle(folder.isNotEmpty(), toggle, modifier = RowToggle)
     }
 }
 

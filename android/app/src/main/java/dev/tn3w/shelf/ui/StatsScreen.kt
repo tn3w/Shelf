@@ -9,7 +9,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -114,7 +117,12 @@ private fun YearlyGoal(read: Int) {
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Eyebrow(stringResource(R.string.yearly_goal), color = Look.colors.accent)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val title = stringResource(R.string.yearly_goal)
+            Eyebrow(title, Modifier.weight(1f), Look.colors.accent)
+            val icon = if (challenge == null) Icons.Rounded.Add else Icons.Rounded.Edit
+            Icon(icon, null, Modifier.size(18.dp), Look.colors.faint)
+        }
         challenge?.let { GoalProgress(it) }
         Hint(paceLabel(challenge))
     }

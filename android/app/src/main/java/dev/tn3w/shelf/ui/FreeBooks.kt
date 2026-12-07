@@ -70,7 +70,7 @@ fun ProviderSwitch(
         about.filter { it.isNotEmpty() }.joinToString(" · "),
         enabled = enabled || onOpen != null,
         onClick = onOpen ?: { toggle(!on) },
-    ) { Toggle(on, ::toggle, enabled) }
+    ) { Toggle(on, ::toggle, enabled, RowToggle) }
 }
 
 @Composable
@@ -196,7 +196,7 @@ private fun CatalogSwitch(catalog: Catalog, settings: Settings, update: Settings
     val on = catalog.id in settings.providers
     fun toggle(value: Boolean) = update { it.withProvider(catalog.id, value) }
     SettingRow(catalog.name, catalogSummary(catalog), onClick = { toggle(!on) }) {
-        Toggle(on, ::toggle)
+        Toggle(on, ::toggle, modifier = RowToggle)
     }
 }
 

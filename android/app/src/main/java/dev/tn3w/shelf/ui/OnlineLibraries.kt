@@ -208,7 +208,7 @@ fun CatalogRows(
             catalogSummary(catalog),
             enabled = enabled,
             onClick = { navigator.catalog(catalog.id) },
-        ) { if (!catalog.isAudiobookshelf) Toggle(on, ::toggle, enabled) }
+        ) { if (!catalog.isAudiobookshelf) Toggle(on, ::toggle, enabled, RowToggle) }
     }
 }
 

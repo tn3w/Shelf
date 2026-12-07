@@ -117,6 +117,14 @@ private fun Modifier.sharedCover(key: String?): Modifier {
     }
 }
 
+@Composable
+fun StatusScrim() = Box(
+    Modifier.fillMaxWidth()
+        .windowInsetsTopHeight(WindowInsets.statusBars)
+        .clipToBounds()
+        .glow(),
+)
+
 private val PlaceholderHues =
     listOf(0xFF8C4A2F, 0xFF3F5B73, 0xFF5E6B3A, 0xFF7A3E5C, 0xFF4B4E6D, 0xFF9A6B2F)
 
@@ -1003,17 +1011,35 @@ fun GroupedBookGrid(
     groups: List<AuthorGroup>?,
     origin: String,
     onOpen: (Book, String) -> Unit,
+    onSeries: (Int) -> Unit,
     header: LazyGridScope.() -> Unit = {},
     footer: LazyGridScope.() -> Unit = {},
 ) {
     val hiding = LocalHiding.current
-    TileGrid { groupedTiles(groups, origin, onOpen, hiding, header, footer) }
+    TileGrid { groupedTiles(groups, origin, onOpen, onSeries, hiding, header, footer) }
+}
+
+@Composable
+private fun GroupHeader(group: AuthorGroup, onSeries: (Int) -> Unit) {
+    Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            group.series ?: stringResource(R.string.other_books),
+            Modifier.weight(1f),
+            style = Look.type.heading,
+        )
+        if (group.series == null) return
+        val more = stringResource(R.string.show_all)
+        Pill(more, Modifier.offset(x = 8.dp), kind = PillKind.Bare) {
+            onSeries(group.books.first().work)
+        }
+    }
 }
 
 private fun LazyGridScope.groupedTiles(
     groups: List<AuthorGroup>?,
     origin: String,
     onOpen: (Book, String) -> Unit,
+    onSeries: (Int) -> Unit,
     hiding: Hiding,
     header: LazyGridScope.() -> Unit,
     footer: LazyGridScope.() -> Unit,
@@ -1022,15 +1048,7 @@ private fun LazyGridScope.groupedTiles(
     if (groups == null) return skeletonTiles()
     val labelled = groups.size > 1 || groups.firstOrNull()?.series != null
     groups.forEach { group ->
-        if (labelled) {
-            fullWidth {
-                Text(
-                    group.series ?: stringResource(R.string.other_books),
-                    Modifier.padding(top = 18.dp),
-                    style = Look.type.heading,
-                )
-            }
-        }
+        if (labelled) fullWidth { GroupHeader(group, onSeries) }
         val shown = group.books.filterNot { it.work in hiding.works }
         bookTiles(shown, origin, onOpen, onDismiss = hiding.hide) {
             if (it.year > 0) "${it.year}" else ""

@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -490,6 +491,12 @@ private fun SuggestionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()
-        Text(text, Modifier.padding(start = 14.dp), style = Look.type.body, maxLines = 1)
+        Text(
+            text,
+            Modifier.padding(start = 14.dp),
+            style = Look.type.body,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
