@@ -624,7 +624,7 @@ private fun Routes(controller: NavHostController, navigator: Navigator) {
         screen<HomeRoute>(scrim = true) { HomeScreen(navigator) }
         screen<LibraryRoute>(scrim = true) { LibraryScreen(navigator) }
         screen<ExploreRoute>(scrim = true) { ExploreScreen(navigator) }
-        screen<SearchRoute>(scrim = true) { SearchScreen(navigator) }
+        screen<SearchRoute>(scrim = true) { Readable { SearchScreen(navigator) } }
         screen<BookRoute> {
             val route = it.toRoute<BookRoute>()
             BookScreen(route.work, route.origin, navigator)
@@ -643,11 +643,11 @@ private fun Routes(controller: NavHostController, navigator: Navigator) {
             ReaderScreen(route.work, route.listen, navigator)
         }
         screen<ScanRoute> { ScanScreen(navigator) }
-        screen<StatsRoute>(scrim = true) { StatsScreen(navigator) }
+        screen<StatsRoute>(scrim = true) { Readable { StatsScreen(navigator) } }
         screen<CatalogRoute> { CatalogScreen(it.toRoute<CatalogRoute>(), navigator) }
         screen<WrappedRoute> { WrappedScreen(it.toRoute<WrappedRoute>().year, navigator) }
         screen<SettingsRoute> {
-            SettingsScreen(it.toRoute<SettingsRoute>().page, navigator)
+            Readable { SettingsScreen(it.toRoute<SettingsRoute>().page, navigator) }
         }
     }
 }
