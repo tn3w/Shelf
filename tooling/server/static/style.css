@@ -30,6 +30,7 @@
   --heavy: 500;
   --radius: 14px;
   --gutter: clamp(16px, 5vw, 72px);
+  --wide: calc(81.9rem + 34px);
   --image: url(library_dark_wide.avif);
   --scrim: linear-gradient(rgb(16 10 17 / 0.5), rgb(16 10 17 / 0) 45%);
   color-scheme: dark;
@@ -48,8 +49,12 @@ body {
 }
 
 body > * {
-  width: min(880px, 100% - 2 * var(--gutter));
+  width: min(100% - 2 * var(--gutter), var(--wide));
   margin-inline: auto;
+}
+
+body > main {
+  max-width: 880px;
 }
 
 a {
@@ -235,7 +240,7 @@ form button {
 
 .picks {
   justify-self: center;
-  width: min(100%, 81.9rem + 34px);
+  width: min(100%, var(--wide));
   padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: calc(var(--radius) + 4px);
@@ -378,14 +383,10 @@ summary {
   color: inherit;
 }
 
-:not(.picks) > .shelf a:nth-child(n + 9) {
-  display: none;
-}
-
 body > .shelf,
 .languages {
   content-visibility: auto;
-  contain-intrinsic-size: auto 14rem;
+  contain-intrinsic-size: auto 12rem;
 }
 
 .scroll {
@@ -465,19 +466,15 @@ nav {
 }
 
 .languages {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  gap: 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
 }
 
 .languages a {
-  padding: 0.6rem 0.9rem;
   color: inherit;
-  background: var(--tint);
-  border-radius: var(--radius);
 }
 
-.languages small,
 .shelf small {
   display: block;
   font-size: inherit;
