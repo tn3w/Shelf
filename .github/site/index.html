@@ -188,7 +188,7 @@
     }
 
     .brand {
-      font-size: 30px;
+      font: 500 30px/1.05 Wordmark, Fraunces, Georgia, serif;
     }
 
     .links {
@@ -245,13 +245,18 @@
       padding: 0;
     }
 
-    .theme::before {
-      content: "";
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: currentColor;
-      box-shadow: 0 0 0 4px var(--page), 0 0 0 5.5px currentColor;
+    .theme svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .moon {
+      display: none;
     }
 
     .copy {
@@ -623,6 +628,12 @@
   </style>
   <style id="light" media="(prefers-color-scheme: light)">
     @font-face {
+      font-family: Wordmark;
+      font-display: swap;
+      src: url(/fonts/wordmark.woff2) format("woff2");
+    }
+
+    @font-face {
       font-family: Newsreader;
       font-weight: 300;
       font-display: swap;
@@ -691,9 +702,6 @@
 
     .brand {
       margin-right: auto;
-      font-size: 32px;
-      font-style: italic;
-      letter-spacing: 0;
     }
 
     .links {
@@ -721,11 +729,12 @@
       backdrop-filter: blur(8px);
     }
 
-    .theme::before {
-      width: 16px;
-      height: 16px;
-      background: none;
-      box-shadow: inset -5px -4px 0 0 currentColor;
+    .sun {
+      display: none;
+    }
+
+    .moon {
+      display: block;
     }
 
     .copy {
@@ -857,7 +866,7 @@
         <a href="https://github.com/tn3w/Shelf">Source</a>
         <a href="https://hosted.weblate.org/engage/shelf/">Translate</a>
       </div>
-      <button class="theme" aria-label="Switch between light and dark"></button>
+      <button class="theme" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sun" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/><path class="moon" d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg></button>
       <a class="button" href="#get">Get the app</a>
     </nav>
 

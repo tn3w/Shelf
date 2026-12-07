@@ -1,4 +1,10 @@
 @font-face {
+  font-family: Wordmark;
+  font-display: swap;
+  src: url(wordmark.woff2) format("woff2");
+}
+
+@font-face {
   font-family: "Bricolage Grotesque";
   font-weight: 700;
   font-display: swap;
@@ -15,7 +21,7 @@
 :root {
   --page: #e9dfd0;
   --text: #2b2420;
-  --muted: #5d5148;
+  --muted: #453a32;
   --link: #a83815;
   --go: #1f3a2e;
   --go-ink: #fff8ee;
@@ -24,7 +30,7 @@
   --line: rgb(43 36 32 / 0.2);
   --tint: rgb(43 36 32 / 0.07);
   --field: #fff8ee;
-  --panel: rgb(233 223 208 / 0.86);
+  --panel: rgb(233 223 208 / 0.95);
   --display: "Bricolage Grotesque", system-ui, sans-serif;
   --body: "Instrument Sans", system-ui, sans-serif;
   --heavy: 700;
@@ -34,25 +40,21 @@
   color-scheme: light;
 }
 
-.brand,
 h1,
 h2 {
   letter-spacing: -0.035em;
-}
-
-.brand {
-  font-size: 26px;
 }
 
 .button {
   background: rgb(233 223 208 / 0.7);
 }
 
-.theme::before {
-  width: 16px;
-  height: 16px;
-  background: none;
-  box-shadow: inset -5px -4px 0 0 currentColor;
+.sun {
+  display: none;
+}
+
+.moon {
+  display: block;
 }
 
 @media (max-aspect-ratio: 5/6) {
