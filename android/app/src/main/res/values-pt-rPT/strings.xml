@@ -134,6 +134,8 @@
     <string name="cover_of">Capa de %s</string>
     <string name="daily_goal">Objetivo diário</string>
     <string name="daily_goal_hint">Páginas a ler por dia para manter a sequência.</string>
+    <string name="yearly_goal">Objetivo anual</string>
+    <string name="yearly_done">Objetivo anual alcançado!</string>
     <string name="download_all">Todos os pacotes (%s)</string>
     <string name="explore">Explorar</string>
     <string name="finished">Lidos</string>

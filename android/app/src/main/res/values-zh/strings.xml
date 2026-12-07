@@ -43,6 +43,13 @@
     <string name="cover_of">%s 的封面</string>
     <string name="daily_goal">每日目标</string>
     <string name="daily_goal_hint">每天要读的页数,以保持连续阅读。</string>
+    <string name="yearly_goal">年度目标</string>
+    <string name="yearly_goal_hint">今年要读完的书的数量。</string>
+    <string name="yearly_progress">%2$d 本中的 %1$d 本</string>
+    <string name="yearly_done">已达成年度目标!</string>
+    <string name="yearly_ahead">比计划超前 %d 本</string>
+    <string name="yearly_behind">比计划落后 %d 本</string>
+    <string name="yearly_on_track">进度正常</string>
     <string name="download">下载</string>
     <string name="download_all">全部数据包 (%s)</string>
     <string name="download_item">下载 %s</string>

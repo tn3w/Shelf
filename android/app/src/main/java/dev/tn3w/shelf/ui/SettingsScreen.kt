@@ -44,6 +44,7 @@ import kotlin.math.roundToInt
 private const val TTS_SETTINGS = "com.android.settings.TTS_SETTINGS"
 private const val SOURCE_URL = "https://github.com/tn3w/Shelf"
 private val GOALS = listOf(0, 5, 10, 20, 30, 50)
+private val YEARLY_GOALS = listOf(0, 12, 24, 36, 52)
 private val SPACINGS = mapOf(
     1.35f to R.string.spacing_compact,
     1.55f to R.string.normal,
@@ -418,7 +419,18 @@ private fun ReadingSettings() {
     }
     SettingsGroup(
         stringResource(R.string.daily_goal), stringResource(R.string.daily_goal_hint),
-    ) { GoalChoice(settings.dailyGoal) { goal -> update { it.copy(dailyGoal = goal) } } }
+    ) {
+        DailyGoalChoice(settings.dailyGoal) { goal ->
+            update { it.copy(dailyGoal = goal) }
+        }
+    }
+    SettingsGroup(
+        stringResource(R.string.yearly_goal), stringResource(R.string.yearly_goal_hint),
+    ) {
+        YearlyGoalChoice(settings.yearlyGoal) { goal ->
+            update { it.copy(yearlyGoal = goal) }
+        }
+    }
     SettingsGroup(stringResource(R.string.reader)) {
         ReaderPreview(settings.copy(fontScale = scale))
         Row(
@@ -506,27 +518,73 @@ private fun ListeningSettings() {
 }
 
 @Composable
-private fun GoalChoice(goal: Int, onChange: (Int) -> Unit) {
+private fun DailyGoalChoice(goal: Int, onChange: (Int) -> Unit) =
+    GoalChoice(GOALS, goal, onChange) { onDismiss ->
+        GoalSheet(
+            R.string.daily_goal,
+            goal,
+            MAX_DAILY_GOAL,
+            onDismiss,
+            hint = stringResource(R.string.pages_suffix),
+            onChange = onChange,
+        )
+    }
+
+@Composable
+private fun YearlyGoalChoice(goal: Int, onChange: (Int) -> Unit) =
+    GoalChoice(YEARLY_GOALS, goal, onChange) { onDismiss ->
+        YearlyGoalSheet(goal, onDismiss, onChange)
+    }
+
+@Composable
+private fun GoalChoice(
+    options: List<Int>,
+    goal: Int,
+    onChange: (Int) -> Unit,
+    sheet: @Composable (onDismiss: () -> Unit) -> Unit,
+) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    val custom = goal.takeIf { it !in GOALS }
+    val custom = goal.takeIf { it !in options }
     fun select(option: Int?) {
         if (option == null || option == custom) editing = true else onChange(option)
     }
     val off = stringResource(R.string.off)
-    Choice(GOALS + custom, goal, ::select) { option ->
+    Choice(options + custom, goal, ::select) { option ->
         if (option == 0) off else option?.toString() ?: "…"
     }
-    if (!editing) return
-    PromptSheet(
-        stringResource(R.string.daily_goal),
-        goal.toString(),
-        onDismiss = { editing = false },
-        hint = stringResource(R.string.pages_suffix),
-        keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
-        clean = { it.filter(Char::isDigit).take(3) },
-        valid = { it.toIntOrNull() in 0..MAX_DAILY_GOAL },
-    ) { onChange(it.toInt()) }
+    if (editing) sheet { editing = false }
 }
+
+@Composable
+private fun GoalSheet(
+    @StringRes title: Int,
+    goal: Int,
+    limit: Int,
+    onDismiss: () -> Unit,
+    text: String? = null,
+    hint: String = "",
+    onChange: (Int) -> Unit,
+) = PromptSheet(
+    stringResource(title),
+    goal.toString(),
+    onDismiss,
+    text,
+    hint,
+    keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
+    clean = { it.filter(Char::isDigit).take(3) },
+    valid = { it.toIntOrNull() in 0..limit },
+) { onChange(it.toInt()) }
+
+@Composable
+fun YearlyGoalSheet(goal: Int, onDismiss: () -> Unit, onChange: (Int) -> Unit) =
+    GoalSheet(
+        R.string.yearly_goal,
+        goal,
+        MAX_YEARLY_GOAL,
+        onDismiss,
+        text = stringResource(R.string.yearly_goal_hint),
+        onChange = onChange,
+    )
 
 @Composable
 fun TypefaceChoice(settings: Settings, update: SettingsUpdate) {

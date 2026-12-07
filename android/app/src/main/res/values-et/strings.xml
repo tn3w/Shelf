@@ -42,6 +42,13 @@
     <string name="cover_of">Raamatu kaas: %s</string>
     <string name="daily_goal">Päeva eesmärk</string>
     <string name="daily_goal_hint">Lehekülgi päevas, et seeria püsiks.</string>
+    <string name="yearly_goal">Aasta eesmärk</string>
+    <string name="yearly_goal_hint">Raamatud, mida sel aastal lõpetada.</string>
+    <string name="yearly_progress">%1$d raamatut %2$d-st</string>
+    <string name="yearly_done">Aasta eesmärk on täidetud!</string>
+    <string name="yearly_ahead">%d graafikust ees</string>
+    <string name="yearly_behind">%d graafikust maas</string>
+    <string name="yearly_on_track">Graafikus</string>
     <string name="download">Laadi alla</string>
     <string name="download_all">Kõik paketid (%s)</string>
     <string name="download_item">Laadi alla %s</string>

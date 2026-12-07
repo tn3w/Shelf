@@ -221,4 +221,22 @@ class StatsTest {
         assertNull(reading.daysToFinish(ZONE))
         assertNull(recapOf(YEAR, emptyList(), emptyMap(), zone = ZONE).averageRating)
     }
+
+    @Test
+    fun challengeComparesFinishedBooksWithTheDayOfTheYear() {
+        val midYear = LocalDate.of(2026, 7, 2)
+        assertEquals(12, challengeOf(24, 0, midYear)?.expected)
+        assertEquals(3, challengeOf(24, 15, midYear)?.lead)
+        assertEquals(-2, challengeOf(24, 10, midYear)?.lead)
+        assertEquals(0, challengeOf(24, 0, LocalDate.of(2026, 1, 1))?.lead)
+        assertEquals(-1, challengeOf(24, 23, LocalDate.of(2026, 12, 31))?.lead)
+        assertEquals(-1, challengeOf(24, 23, LocalDate.of(2028, 12, 31))?.lead)
+    }
+
+    @Test
+    fun challengeIsDoneAtTheGoalAndOffWithoutOne() {
+        assertEquals(true, challengeOf(12, 12, LocalDate.of(2026, 3, 1))?.done)
+        assertEquals(false, challengeOf(12, 11, LocalDate.of(2026, 12, 31))?.done)
+        assertNull(challengeOf(0, 5))
+    }
 }

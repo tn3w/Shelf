@@ -42,6 +42,13 @@
     <string name="cover_of">Obálka: %s</string>
     <string name="daily_goal">Denní cíl</string>
     <string name="daily_goal_hint">Počet stran za den, abyste udrželi sérii.</string>
+    <string name="yearly_goal">Roční cíl</string>
+    <string name="yearly_goal_hint">Knihy, které chcete letos dočíst.</string>
+    <string name="yearly_progress">%1$d z %2$d knih</string>
+    <string name="yearly_done">Roční cíl splněn!</string>
+    <string name="yearly_ahead">%d napřed oproti plánu</string>
+    <string name="yearly_behind">%d pozadu oproti plánu</string>
+    <string name="yearly_on_track">Podle plánu</string>
     <string name="download">Stáhnout</string>
     <string name="download_all">Všechny balíčky (%s)</string>
     <string name="download_item">Stáhnout %s</string>

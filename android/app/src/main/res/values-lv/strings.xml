@@ -44,6 +44,13 @@
     <string name="cover_of">%s vāks</string>
     <string name="daily_goal">Dienas mērķis</string>
     <string name="daily_goal_hint">Lapas, kas jāizlasa katru dienu, lai saglabātu sēriju.</string>
+    <string name="yearly_goal">Gada mērķis</string>
+    <string name="yearly_goal_hint">Grāmatas, ko šogad pabeigt.</string>
+    <string name="yearly_progress">%1$d no %2$d grāmatām</string>
+    <string name="yearly_done">Gada mērķis sasniegts!</string>
+    <string name="yearly_ahead">%d priekšā plānam</string>
+    <string name="yearly_behind">%d aiz plāna</string>
+    <string name="yearly_on_track">Pēc plāna</string>
     <string name="download">Lejupielādēt</string>
     <string name="download_all">Visas pakotnes (%s)</string>
     <string name="download_item">Lejupielādēt %s</string>

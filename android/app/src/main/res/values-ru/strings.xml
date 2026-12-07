@@ -42,6 +42,13 @@
     <string name="cover_of">Обложка: %s</string>
     <string name="daily_goal">Цель на день</string>
     <string name="daily_goal_hint">Сколько страниц читать в день, чтобы не прервать серию.</string>
+    <string name="yearly_goal">Цель на год</string>
+    <string name="yearly_goal_hint">Сколько книг закончить в этом году.</string>
+    <string name="yearly_progress">%1$d из %2$d книг</string>
+    <string name="yearly_done">Цель на год достигнута!</string>
+    <string name="yearly_ahead">%d с опережением плана</string>
+    <string name="yearly_behind">%d с отставанием от плана</string>
+    <string name="yearly_on_track">По плану</string>
     <string name="download">Скачать</string>
     <string name="download_all">Все пакеты (%s)</string>
     <string name="download_item">Скачать %s</string>

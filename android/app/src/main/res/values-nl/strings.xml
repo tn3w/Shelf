@@ -44,6 +44,13 @@
     <string name="cover_of">Omslag van %s</string>
     <string name="daily_goal">Dagdoel</string>
     <string name="daily_goal_hint">Pagina\'s per dag om je reeks te behouden.</string>
+    <string name="yearly_goal">Jaardoel</string>
+    <string name="yearly_goal_hint">Boeken om dit jaar uit te lezen.</string>
+    <string name="yearly_progress">%1$d van %2$d boeken</string>
+    <string name="yearly_done">Jaardoel gehaald!</string>
+    <string name="yearly_ahead">%d voor op schema</string>
+    <string name="yearly_behind">%d achter op schema</string>
+    <string name="yearly_on_track">Op schema</string>
     <string name="download">Downloaden</string>
     <string name="download_all">Alle pakketten (%s)</string>
     <string name="download_item">%s downloaden</string>

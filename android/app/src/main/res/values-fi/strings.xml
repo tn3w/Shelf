@@ -42,6 +42,13 @@
     <string name="cover_of">Kansi: %s</string>
     <string name="daily_goal">Päivätavoite</string>
     <string name="daily_goal_hint">Päivittäin luettavat sivut putken ylläpitämiseksi.</string>
+    <string name="yearly_goal">Vuositavoite</string>
+    <string name="yearly_goal_hint">Tänä vuonna loppuun luettavat kirjat.</string>
+    <string name="yearly_progress">%1$d/%2$d kirjaa</string>
+    <string name="yearly_done">Vuositavoite saavutettu!</string>
+    <string name="yearly_ahead">%d edellä aikataulua</string>
+    <string name="yearly_behind">%d jäljessä aikataulusta</string>
+    <string name="yearly_on_track">Aikataulussa</string>
     <string name="download">Lataa</string>
     <string name="download_all">Kaikki paketit (%s)</string>
     <string name="download_item">Lataa %s</string>

@@ -44,6 +44,13 @@
     <string name="cover_of">Cover of %s</string>
     <string name="daily_goal">Daily goal</string>
     <string name="daily_goal_hint">Pages to read each day to keep your streak.</string>
+    <string name="yearly_goal">Yearly goal</string>
+    <string name="yearly_goal_hint">Books to finish this year.</string>
+    <string name="yearly_progress">%1$d of %2$d books</string>
+    <string name="yearly_done">Yearly goal reached!</string>
+    <string name="yearly_ahead">%d ahead of schedule</string>
+    <string name="yearly_behind">%d behind schedule</string>
+    <string name="yearly_on_track">On track</string>
     <string name="download">Download</string>
     <string name="download_all">All packs (%s)</string>
     <string name="download_item">Download %s</string>

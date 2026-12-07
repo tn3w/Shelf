@@ -44,6 +44,13 @@
     <string name="cover_of">Capa de %s</string>
     <string name="daily_goal">Meta diária</string>
     <string name="daily_goal_hint">Páginas para ler por dia e manter sua sequência.</string>
+    <string name="yearly_goal">Meta anual</string>
+    <string name="yearly_goal_hint">Livros para terminar este ano.</string>
+    <string name="yearly_progress">%1$d de %2$d livros</string>
+    <string name="yearly_done">Meta anual alcançada!</string>
+    <string name="yearly_ahead">%d à frente do plano</string>
+    <string name="yearly_behind">%d atrás do plano</string>
+    <string name="yearly_on_track">Em dia</string>
     <string name="download">Baixar</string>
     <string name="download_all">Todos os pacotes (%s)</string>
     <string name="download_item">Baixar %s</string>

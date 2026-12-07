@@ -42,6 +42,13 @@
     <string name="cover_of">Couverture de %s</string>
     <string name="daily_goal">Objectif quotidien</string>
     <string name="daily_goal_hint">Pages à lire chaque jour pour garder votre série.</string>
+    <string name="yearly_goal">Objectif annuel</string>
+    <string name="yearly_goal_hint">Livres à terminer cette année.</string>
+    <string name="yearly_progress">%1$d livres sur %2$d</string>
+    <string name="yearly_done">Objectif annuel atteint !</string>
+    <string name="yearly_ahead">%d d’avance</string>
+    <string name="yearly_behind">%d de retard</string>
+    <string name="yearly_on_track">Dans les temps</string>
     <string name="download">Télécharger</string>
     <string name="download_all">Tous les packs (%s)</string>
     <string name="download_item">Télécharger %s</string>

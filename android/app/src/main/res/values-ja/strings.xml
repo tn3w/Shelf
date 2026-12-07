@@ -43,6 +43,13 @@
     <string name="cover_of">%s の表紙</string>
     <string name="daily_goal">1 日の目標</string>
     <string name="daily_goal_hint">連続記録を保つために毎日読むページ数。</string>
+    <string name="yearly_goal">年間目標</string>
+    <string name="yearly_goal_hint">今年読み終える本の冊数。</string>
+    <string name="yearly_progress">%2$d 冊中 %1$d 冊</string>
+    <string name="yearly_done">年間目標を達成しました！</string>
+    <string name="yearly_ahead">予定より %d 冊先行</string>
+    <string name="yearly_behind">予定より %d 冊遅れ</string>
+    <string name="yearly_on_track">予定どおり</string>
     <string name="download">ダウンロード</string>
     <string name="download_all">すべてのパック (%s)</string>
     <string name="download_item">%s をダウンロード</string>

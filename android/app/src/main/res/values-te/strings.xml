@@ -43,6 +43,13 @@
     <string name="cover_of">%s ముఖచిత్రం</string>
     <string name="daily_goal">రోజువారీ లక్ష్యం</string>
     <string name="daily_goal_hint">మీ వరుసను కొనసాగించడానికి రోజూ చదవాల్సిన పేజీలు.</string>
+    <string name="yearly_goal">వార్షిక లక్ష్యం</string>
+    <string name="yearly_goal_hint">ఈ సంవత్సరం పూర్తి చేయాల్సిన పుస్తకాలు.</string>
+    <string name="yearly_progress">%2$dలో %1$d పుస్తకాలు</string>
+    <string name="yearly_done">వార్షిక లక్ష్యం చేరుకున్నారు!</string>
+    <string name="yearly_ahead">ప్రణాళిక కంటే %d ముందు</string>
+    <string name="yearly_behind">ప్రణాళిక కంటే %d వెనుక</string>
+    <string name="yearly_on_track">ప్రణాళిక ప్రకారం</string>
     <string name="download">డౌన్‌లోడ్ చేయండి</string>
     <string name="download_all">అన్ని ప్యాక్‌లు (%s)</string>
     <string name="download_item">%s డౌన్‌లోడ్ చేయండి</string>
