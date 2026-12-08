@@ -22,7 +22,14 @@ const QUERY_KEYS: [&str; 5] = ["q", "p", "page", "limit", "language"];
 const API_KEYS: [&str; 8] =
     ["ids", "isbns", "author", "tag", "year_from", "year_to", "cover", "sort"];
 const EXPOSED: &str = "ETag, Retry-After";
-const ROBOTS: &str = "User-agent: *\n\
+const ROBOTS: &str = "User-agent: GPTBot\n\
+    User-agent: ClaudeBot\n\
+    User-agent: meta-externalagent\n\
+    User-agent: CCBot\n\
+    User-agent: Bytespider\n\
+    User-agent: AhrefsBot\n\
+    Disallow: /\n\n\
+    User-agent: *\n\
     Content-Signal: search=yes, ai-train=no\n\
     Disallow: /api/\nDisallow: /s?\nDisallow: /random\nDisallow: /suggest\n";
 
