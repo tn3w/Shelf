@@ -835,6 +835,8 @@ private fun TextReader(
             }
         }
         BackHandler(annotator.selection != null) { annotator.clear() }
+        val zoom = remember { mutableStateOf(Zoom()) }
+        LaunchedEffect(zoom.value.zoomed) { if (zoom.value.zoomed) annotator.clear() }
         fun pageProgress(index: Int): Progress {
             val page = current[index]
             val start =
@@ -863,7 +865,7 @@ private fun TextReader(
             onTap = { index, offset ->
                 annotator.tap(
                     index,
-                    offset,
+                    zoom.value.content(offset),
                     highlights,
                     onNote = { viewModel.footnote = it },
                 ) { viewModel.editing = Editing(it.created) }
@@ -872,12 +874,20 @@ private fun TextReader(
                 position = pageProgress(pager.currentPage)
                 viewModel.listen(state.title) { sourceOf(document, position) }
             },
+            zoom = zoom,
+            doubleTapZoom = false,
         ) { index ->
             val page = current[index]
-            if (page.image == null) {
-                AnnotatedPage(state, index, page, annotator, style, padding)
-            } else {
-                PageImage(document, page.image)
+            val shown = if (index == pager.currentPage) zoom.value else Zoom()
+            val clip = if (shown.zoomed) Modifier.clipToBounds() else Modifier
+            Box(Modifier.fillMaxSize().then(clip).zoomed(shown)) {
+                if (page.image == null) {
+                    AnnotatedPage(
+                        state, index, page, annotator, style, padding, !shown.zoomed,
+                    )
+                } else {
+                    PageImage(document, page.image)
+                }
             }
         }
         SelectionActions(state, annotator)
@@ -1124,6 +1134,7 @@ private fun AnnotatedPage(
     annotator: Annotator,
     style: TextStyle,
     padding: PaddingValues,
+    selectable: Boolean,
 ) {
     val viewModel = state.viewModel
     val highlights by viewModel.highlights.collectAsStateWithLifecycle()
@@ -1139,6 +1150,16 @@ private fun AnnotatedPage(
             .withSpoken(spoken, spokenColor)
     }
     DisposableEffect(annotator, index) { onDispose { annotator.forget(index) } }
+    val selection = Modifier.wordSelection(
+        { annotator.layouts[index] },
+        onStart = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            viewModel.chrome = false
+            annotator.begin(index, it)
+        },
+        onDrag = { annotator.stretch(index, it) },
+        onEnd = annotator::settle,
+    )
     Text(
         text,
         style = style,
@@ -1146,16 +1167,7 @@ private fun AnnotatedPage(
         modifier = Modifier.fillMaxWidth()
             .padding(padding)
             .onGloballyPositioned { annotator.place(index, it.area()) }
-            .wordSelection(
-                { annotator.layouts[index] },
-                onStart = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    viewModel.chrome = false
-                    annotator.begin(index, it)
-                },
-                onDrag = { annotator.stretch(index, it) },
-                onEnd = annotator::settle,
-            ),
+            .then(if (selectable) selection else Modifier),
     )
 }
 
@@ -1509,6 +1521,8 @@ internal data class Zoom(val scale: Float = 1f, val offset: Offset = Offset.Zero
 
     fun toggled(at: Offset, size: Size) =
         if (zoomed) Zoom() else by(at, DOUBLE_TAP_ZOOM, Offset.Zero, size)
+
+    fun content(point: Offset) = (point - offset) / scale
 }
 
 private fun Modifier.zoomed(zoom: Zoom) = graphicsLayer {
@@ -1534,6 +1548,7 @@ private fun Pages(
     onTap: (Int, Offset) -> Boolean = { _, _ -> false },
     onListen: (() -> Unit)? = null,
     zoom: MutableState<Zoom>? = null,
+    doubleTapZoom: Boolean = true,
     rightToLeft: Boolean = false,
     onDirection: (() -> Unit)? = null,
     spoken: Int? = null,
@@ -1649,7 +1664,7 @@ private fun Pages(
                         }
                         .then(zoomGestures)
                         .pointerInput(rightToLeft, zoom) {
-                            val toggleZoom = zoom?.let {
+                            val toggleZoom = zoom?.takeIf { doubleTapZoom }?.let {
                                 { at: Offset ->
                                     it.value = it.value.toggled(at, size.toSize())
                                 }
