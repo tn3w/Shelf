@@ -286,6 +286,8 @@ data class Settings(
     val eInk: Boolean = false,
     val dailyGoal: Int = 10,
     val yearlyGoal: Int = 0,
+    val reminder: Boolean = false,
+    val reminderTime: Int = 20 * 60,
     val fontScale: Float = 1f,
     val lineSpacing: Float = 1.55f,
     val margin: Int = 28,
@@ -1455,6 +1457,8 @@ private fun restoredSettings(imported: Settings, current: Settings) = imported.c
     onboarded = current.onboarded,
     dailyGoal = imported.dailyGoal.coerceIn(0, MAX_DAILY_GOAL),
     yearlyGoal = imported.yearlyGoal.coerceIn(0, MAX_YEARLY_GOAL),
+    reminder = current.reminder,
+    reminderTime = current.reminderTime,
     language = imported.language.takeIf { it.isEmpty() || it in LANGUAGES }
         ?: current.language,
     fontScale = imported.fontScale.coerceIn(FONT_SCALES),

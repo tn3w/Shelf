@@ -43,6 +43,9 @@
     <string name="cover_of">%s 的封面</string>
     <string name="daily_goal">每日目标</string>
     <string name="daily_goal_hint">每天要读的页数,以保持连续阅读。</string>
+    <string name="reminder">每日提醒</string>
+    <string name="reminder_hint">每日目标尚未达成时通知你。</string>
+    <string name="reminder_time">提醒时间</string>
     <string name="yearly_goal">年度目标</string>
     <string name="yearly_goal_hint">今年要读完的书的数量。</string>
     <string name="yearly_progress">%2$d 本中的 %1$d 本</string>

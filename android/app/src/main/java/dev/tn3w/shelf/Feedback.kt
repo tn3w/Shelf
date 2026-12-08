@@ -43,6 +43,7 @@ private val NOISY_MESSAGES = listOf(
 private val REPORTED_SETTINGS = setOf(
     "theme",
     "eInk",
+    "reminder",
     "pageColor",
     "keepScreenOn",
     "volumeKeys",

@@ -44,6 +44,9 @@
     <string name="cover_of">Copertina di %s</string>
     <string name="daily_goal">Obiettivo giornaliero</string>
     <string name="daily_goal_hint">Pagine da leggere ogni giorno per mantenere la serie.</string>
+    <string name="reminder">Promemoria giornaliero</string>
+    <string name="reminder_hint">Una notifica quando l\'obiettivo giornaliero non è ancora raggiunto.</string>
+    <string name="reminder_time">Ricordamelo alle</string>
     <string name="yearly_goal">Obiettivo annuale</string>
     <string name="yearly_goal_hint">Libri da finire quest’anno.</string>
     <string name="yearly_progress">%1$d libri su %2$d</string>

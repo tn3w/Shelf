@@ -43,6 +43,9 @@
     <string name="cover_of">%s ముఖచిత్రం</string>
     <string name="daily_goal">రోజువారీ లక్ష్యం</string>
     <string name="daily_goal_hint">మీ వరుసను కొనసాగించడానికి రోజూ చదవాల్సిన పేజీలు.</string>
+    <string name="reminder">రోజువారీ రిమైండర్</string>
+    <string name="reminder_hint">మీ రోజువారీ లక్ష్యం ఇంకా పూర్తి కానప్పుడు ఒక నోటిఫికేషన్.</string>
+    <string name="reminder_time">గుర్తు చేయాల్సిన సమయం</string>
     <string name="yearly_goal">వార్షిక లక్ష్యం</string>
     <string name="yearly_goal_hint">ఈ సంవత్సరం పూర్తి చేయాల్సిన పుస్తకాలు.</string>
     <string name="yearly_progress">%2$dలో %1$d పుస్తకాలు</string>

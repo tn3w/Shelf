@@ -43,6 +43,9 @@
     <string name="cover_of">%s அட்டைப்படம்</string>
     <string name="daily_goal">தினசரி இலக்கு</string>
     <string name="daily_goal_hint">உங்கள் தொடரைத் தக்கவைக்க தினமும் படிக்க வேண்டிய பக்கங்கள்.</string>
+    <string name="reminder">தினசரி நினைவூட்டல்</string>
+    <string name="reminder_hint">உங்கள் தினசரி இலக்கு இன்னும் நிறைவடையாதபோது ஓர் அறிவிப்பு.</string>
+    <string name="reminder_time">நினைவூட்டும் நேரம்</string>
     <string name="yearly_goal">ஆண்டு இலக்கு</string>
     <string name="yearly_goal_hint">இந்த ஆண்டு முடிக்க வேண்டிய புத்தகங்கள்.</string>
     <string name="yearly_progress">%2$d-இல் %1$d புத்தகங்கள்</string>

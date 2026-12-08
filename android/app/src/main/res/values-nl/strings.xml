@@ -44,6 +44,9 @@
     <string name="cover_of">Omslag van %s</string>
     <string name="daily_goal">Dagdoel</string>
     <string name="daily_goal_hint">Pagina\'s per dag om je reeks te behouden.</string>
+    <string name="reminder">Dagelijkse herinnering</string>
+    <string name="reminder_hint">Een melding als je dagdoel nog niet is gehaald.</string>
+    <string name="reminder_time">Herinner me om</string>
     <string name="yearly_goal">Jaardoel</string>
     <string name="yearly_goal_hint">Boeken om dit jaar uit te lezen.</string>
     <string name="yearly_progress">%1$d van %2$d boeken</string>

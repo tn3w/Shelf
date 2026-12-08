@@ -43,6 +43,9 @@
     <string name="cover_of">%s ಮುಖಪುಟ</string>
     <string name="daily_goal">ದೈನಂದಿನ ಗುರಿ</string>
     <string name="daily_goal_hint">ನಿಮ್ಮ ಸರಣಿಯನ್ನು ಉಳಿಸಲು ಪ್ರತಿದಿನ ಓದಬೇಕಾದ ಪುಟಗಳು.</string>
+    <string name="reminder">ದೈನಂದಿನ ಜ್ಞಾಪನೆ</string>
+    <string name="reminder_hint">ನಿಮ್ಮ ದೈನಂದಿನ ಗುರಿ ಇನ್ನೂ ಪೂರ್ಣವಾಗದಿದ್ದಾಗ ಒಂದು ಸೂಚನೆ.</string>
+    <string name="reminder_time">ನೆನಪಿಸುವ ಸಮಯ</string>
     <string name="yearly_goal">ವಾರ್ಷಿಕ ಗುರಿ</string>
     <string name="yearly_goal_hint">ಈ ವರ್ಷ ಮುಗಿಸಬೇಕಾದ ಪುಸ್ತಕಗಳು.</string>
     <string name="yearly_progress">%2$d ರಲ್ಲಿ %1$d ಪುಸ್ತಕಗಳು</string>
