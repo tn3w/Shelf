@@ -42,6 +42,9 @@
     <string name="cover_of">Omslag till %s</string>
     <string name="daily_goal">Dagligt mål</string>
     <string name="daily_goal_hint">Sidor att läsa varje dag för att hålla din svit.</string>
+    <string name="reminder">Daglig påminnelse</string>
+    <string name="reminder_hint">En avisering när ditt dagsmål inte är nått än.</string>
+    <string name="reminder_time">Påminn mig klockan</string>
     <string name="yearly_goal">Årsmål</string>
     <string name="yearly_goal_hint">Böcker att läsa ut i år.</string>
     <string name="yearly_progress">%1$d av %2$d böcker</string>

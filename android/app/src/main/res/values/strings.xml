@@ -44,6 +44,9 @@
     <string name="cover_of">Cover of %s</string>
     <string name="daily_goal">Daily goal</string>
     <string name="daily_goal_hint">Pages to read each day to keep your streak.</string>
+    <string name="reminder">Daily reminder</string>
+    <string name="reminder_hint">A notification when your daily goal is still open.</string>
+    <string name="reminder_time">Remind me at</string>
     <string name="yearly_goal">Yearly goal</string>
     <string name="yearly_goal_hint">Books to finish this year.</string>
     <string name="yearly_progress">%1$d of %2$d books</string>

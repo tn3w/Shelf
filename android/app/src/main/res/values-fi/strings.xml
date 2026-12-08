@@ -42,6 +42,9 @@
     <string name="cover_of">Kansi: %s</string>
     <string name="daily_goal">Päivätavoite</string>
     <string name="daily_goal_hint">Päivittäin luettavat sivut putken ylläpitämiseksi.</string>
+    <string name="reminder">Päivittäinen muistutus</string>
+    <string name="reminder_hint">Ilmoitus, kun päivätavoite on vielä kesken.</string>
+    <string name="reminder_time">Muistuta kello</string>
     <string name="yearly_goal">Vuositavoite</string>
     <string name="yearly_goal_hint">Tänä vuonna loppuun luettavat kirjat.</string>
     <string name="yearly_progress">%1$d/%2$d kirjaa</string>

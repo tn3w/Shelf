@@ -1,13 +1,20 @@
 package dev.tn3w.shelf.ui
 
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.content.Context
 import android.content.Intent
 import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
 import android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+import android.provider.Settings.EXTRA_APP_PACKAGE
+import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.annotation.Keep
 import androidx.annotation.StringRes
 import androidx.compose.foundation.*
@@ -38,6 +45,7 @@ import dev.tn3w.shelf.R
 import dev.tn3w.shelf.data.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -428,6 +436,7 @@ private fun ReadingSettings() {
             update { it.copy(dailyGoal = goal) }
         }
     }
+    SettingsGroup { ReminderSettings(settings, update) }
     SettingsGroup(
         stringResource(R.string.yearly_goal), stringResource(R.string.yearly_goal_hint),
     ) {
@@ -519,6 +528,63 @@ private fun ListeningSettings() {
         }
     }
     VoiceModels(settings.isOffline(context), viewModel.bookLanguage(settings))
+}
+
+@Composable
+private fun rememberReminderSwitch(update: SettingsUpdate): (Boolean) -> Unit {
+    val activity = LocalActivity.current
+    val request = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        val asks = activity?.shouldShowRequestPermissionRationale(POST_NOTIFICATIONS)
+        update { it.copy(reminder = granted) }
+        if (!granted && asks == false) activity?.openNotificationSettings()
+    }
+    return { on ->
+        val needed = on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        if (needed) {
+            request.launch(POST_NOTIFICATIONS)
+        } else {
+            update {
+                it.copy(reminder = on)
+            }
+        }
+    }
+}
+
+private fun Context.openNotificationSettings() = startActivity(
+    Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, packageName),
+)
+
+@Composable
+private fun ReminderSettings(settings: Settings, update: SettingsUpdate) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val time = reminderTime(settings.reminderTime)
+    val context = LocalContext.current
+    val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
+    val locale = LocalConfiguration.current.locales[0]
+    SwitchRow(
+        R.string.reminder,
+        R.string.reminder_hint,
+        settings.reminds,
+        enabled = settings.dailyGoal > 0,
+        onChange = rememberReminderSwitch(update),
+    )
+    if (!settings.reminds) return
+
+    SettingRow(stringResource(R.string.reminder_time), onClick = { picking = true }) {
+        Text(
+            time.format(DateTimeFormatter.ofPattern(pattern, locale)),
+            RowToggle,
+            Look.colors.accent,
+            style = Look.type.subhead,
+        )
+    }
+    if (!picking) return
+
+    TimeSheet(stringResource(R.string.reminder_time), time, {
+        picking = false
+    }) { picked ->
+        update { it.copy(reminderTime = picked.hour * 60 + picked.minute) }
+    }
 }
 
 @Composable

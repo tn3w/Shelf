@@ -44,6 +44,9 @@
     <string name="cover_of">Capa de %s</string>
     <string name="daily_goal">Meta diária</string>
     <string name="daily_goal_hint">Páginas para ler por dia e manter sua sequência.</string>
+    <string name="reminder">Lembrete diário</string>
+    <string name="reminder_hint">Uma notificação quando a meta diária ainda não foi alcançada.</string>
+    <string name="reminder_time">Lembrar às</string>
     <string name="yearly_goal">Meta anual</string>
     <string name="yearly_goal_hint">Livros para terminar este ano.</string>
     <string name="yearly_progress">%1$d de %2$d livros</string>

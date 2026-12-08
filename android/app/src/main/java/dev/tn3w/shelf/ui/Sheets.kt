@@ -1,5 +1,6 @@
 package dev.tn3w.shelf.ui
 
+import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,7 +21,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
@@ -31,6 +34,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -41,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import dev.tn3w.shelf.R
 import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
@@ -285,6 +290,31 @@ fun Notice(
         CompositionLocalProvider(
             LocalColors provides colors.copy(accent = colors.paper),
         ) { Pill(action, kind = PillKind.Bare, onClick = onAction) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimeSheet(
+    title: String,
+    initial: LocalTime,
+    onDismiss: () -> Unit,
+    onPick: (LocalTime) -> Unit,
+) {
+    val context = LocalContext.current
+    val state = rememberTimePickerState(
+        initial.hour, initial.minute, DateFormat.is24HourFormat(context),
+    )
+    Sheet(onDismiss, title) {
+        TimePicker(state, Modifier.align(Alignment.CenterHorizontally))
+        SheetButtons {
+            val cancel = stringResource(R.string.cancel)
+            Pill(cancel, Modifier.weight(1f), kind = PillKind.Line, onClick = onDismiss)
+            Pill(stringResource(R.string.save), Modifier.weight(1f)) {
+                onDismiss()
+                onPick(LocalTime.of(state.hour, state.minute))
+            }
+        }
     }
 }
 

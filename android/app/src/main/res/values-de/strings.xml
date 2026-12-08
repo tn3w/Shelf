@@ -42,6 +42,9 @@
     <string name="cover_of">Cover von %s</string>
     <string name="daily_goal">Tagesziel</string>
     <string name="daily_goal_hint">Seiten pro Tag, um die Serie zu halten.</string>
+    <string name="reminder">Tägliche Erinnerung</string>
+    <string name="reminder_hint">Eine Benachrichtigung, wenn dein Tagesziel noch offen ist.</string>
+    <string name="reminder_time">Erinnern um</string>
     <string name="yearly_goal">Jahresziel</string>
     <string name="yearly_goal_hint">Bücher, die du dieses Jahr beenden möchtest.</string>
     <string name="yearly_progress">%1$d von %2$d Büchern</string>

@@ -43,6 +43,9 @@
     <string name="cover_of">%s का कवर</string>
     <string name="daily_goal">दैनिक लक्ष्य</string>
     <string name="daily_goal_hint">अपनी स्ट्रीक बनाए रखने के लिए रोज़ पढ़े जाने वाले पेज।</string>
+    <string name="reminder">दैनिक रिमाइंडर</string>
+    <string name="reminder_hint">जब आपका दैनिक लक्ष्य अभी पूरा न हुआ हो, तब एक सूचना।</string>
+    <string name="reminder_time">याद दिलाने का समय</string>
     <string name="yearly_goal">वार्षिक लक्ष्य</string>
     <string name="yearly_goal_hint">इस साल पूरी की जाने वाली किताबें।</string>
     <string name="yearly_progress">%2$d में से %1$d किताबें</string>

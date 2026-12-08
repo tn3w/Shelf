@@ -44,6 +44,9 @@
     <string name="cover_of">%s vāks</string>
     <string name="daily_goal">Dienas mērķis</string>
     <string name="daily_goal_hint">Lapas, kas jāizlasa katru dienu, lai saglabātu sēriju.</string>
+    <string name="reminder">Ikdienas atgādinājums</string>
+    <string name="reminder_hint">Paziņojums, ja dienas mērķis vēl nav sasniegts.</string>
+    <string name="reminder_time">Atgādināt plkst.</string>
     <string name="yearly_goal">Gada mērķis</string>
     <string name="yearly_goal_hint">Grāmatas, ko šogad pabeigt.</string>
     <string name="yearly_progress">%1$d no %2$d grāmatām</string>

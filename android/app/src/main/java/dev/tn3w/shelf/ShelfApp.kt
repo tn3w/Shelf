@@ -73,6 +73,7 @@ class ShelfApp :
             library.settings.collect { networkAllowed = !it.isOffline(this@ShelfApp) }
         }
         scope.launch { refreshWidgetsOnChange(this@ShelfApp) }
+        scope.launch { keepReminder() }
         scope.launch { library.addEmbeddedCovers() }
         scope.launch {
             val settings = library.settings.first()
@@ -82,6 +83,17 @@ class ShelfApp :
             showLanguage(bookLanguage(settings))
             if (settings.onboarded) checkCatalogue()
         }
+    }
+
+    private suspend fun keepReminder() = coroutineScope {
+        launch {
+            library.settings
+                .distinctUntilChanged { old, new ->
+                    old.reminds == new.reminds && old.reminderTime == new.reminderTime
+                }
+                .collect { scheduleReminder(this@ShelfApp, it) }
+        }
+        library.habit.filter { it.done }.collect { dismissReminder(this@ShelfApp) }
     }
 
     override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)

@@ -42,6 +42,9 @@
     <string name="cover_of">Okładka: %s</string>
     <string name="daily_goal">Cel dzienny</string>
     <string name="daily_goal_hint">Strony do przeczytania każdego dnia, by utrzymać serię.</string>
+    <string name="reminder">Codzienne przypomnienie</string>
+    <string name="reminder_hint">Powiadomienie, gdy dzienny cel nie jest jeszcze osiągnięty.</string>
+    <string name="reminder_time">Przypomnij o</string>
     <string name="yearly_goal">Cel roczny</string>
     <string name="yearly_goal_hint">Książki do ukończenia w tym roku.</string>
     <string name="yearly_progress">%1$d z %2$d książek</string>

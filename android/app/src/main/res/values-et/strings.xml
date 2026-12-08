@@ -42,6 +42,9 @@
     <string name="cover_of">Raamatu kaas: %s</string>
     <string name="daily_goal">Päeva eesmärk</string>
     <string name="daily_goal_hint">Lehekülgi päevas, et seeria püsiks.</string>
+    <string name="reminder">Igapäevane meeldetuletus</string>
+    <string name="reminder_hint">Teavitus, kui päevaeesmärk on veel täitmata.</string>
+    <string name="reminder_time">Tuleta meelde kell</string>
     <string name="yearly_goal">Aasta eesmärk</string>
     <string name="yearly_goal_hint">Raamatud, mida sel aastal lõpetada.</string>
     <string name="yearly_progress">%1$d raamatut %2$d-st</string>
