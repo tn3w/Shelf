@@ -501,6 +501,12 @@
     <string name="format_paper">Papīrs</string>
     <string name="format_ebook">E-grāmata</string>
     <string name="format_audiobook">Audiogrāmata</string>
+    <string name="lend">Aizdot</string>
+    <string name="lend_hint">Kas to aizņemas?</string>
+    <string name="lent_to">Aizdota: %s</string>
+    <string name="lent_out">Aizdotās</string>
+    <string name="lent_since">Aizdota %s. Vai tā ir atpakaļ tavā plauktā?</string>
+    <string name="returned">Atdota</string>
     <string name="log_page">Atzīmēt lappusi</string>
     <string name="current_page">Pašreizējā lappuse</string>
     <string name="page_number">%d. lappuse</string>

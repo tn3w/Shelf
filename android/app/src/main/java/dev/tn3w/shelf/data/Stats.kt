@@ -131,6 +131,8 @@ fun Saved.finishedOn(zone: ZoneId = ZoneId.systemDefault()) =
 fun Saved.startedOn(zone: ZoneId = ZoneId.systemDefault()) =
     if (shelf == Shelf.Want) null else dayOf(started, zone)
 
+fun Saved.lentDay(zone: ZoneId = ZoneId.systemDefault()) = dayOf(lentOn, zone)
+
 fun Saved.daysToFinish(zone: ZoneId = ZoneId.systemDefault()): Int? {
     val start = startedOn(zone) ?: return null
     val end = finishedOn(zone) ?: return null

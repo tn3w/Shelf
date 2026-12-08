@@ -486,6 +486,12 @@
     <string name="format_paper">Paber</string>
     <string name="format_ebook">E-raamat</string>
     <string name="format_audiobook">Audioraamat</string>
+    <string name="lend">Laena välja</string>
+    <string name="lend_hint">Kes selle laenab?</string>
+    <string name="lent_to">Laenatud: %s</string>
+    <string name="lent_out">Välja laenatud</string>
+    <string name="lent_since">Laenatud %s. Kas see on tagasi sinu riiulis?</string>
+    <string name="returned">Tagastatud</string>
     <string name="log_page">Märgi lehekülg</string>
     <string name="current_page">Praegune lehekülg</string>
     <string name="page_number">Lehekülg %d</string>

@@ -501,6 +501,12 @@
     <string name="format_paper">Papel</string>
     <string name="format_ebook">Libro electrónico</string>
     <string name="format_audiobook">Audiolibro</string>
+    <string name="lend">Prestar</string>
+    <string name="lend_hint">¿Quién se lo lleva?</string>
+    <string name="lent_to">Prestado a %s</string>
+    <string name="lent_out">Prestados</string>
+    <string name="lent_since">Prestado el %s. ¿Ha vuelto a tu estantería?</string>
+    <string name="returned">Devuelto</string>
     <string name="log_page">Anotar página</string>
     <string name="current_page">Página actual</string>
     <string name="page_number">Página %d</string>

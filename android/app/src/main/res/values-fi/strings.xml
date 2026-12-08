@@ -486,6 +486,12 @@
     <string name="format_paper">Paperi</string>
     <string name="format_ebook">E-kirja</string>
     <string name="format_audiobook">Äänikirja</string>
+    <string name="lend">Lainaa</string>
+    <string name="lend_hint">Kuka sen lainaa?</string>
+    <string name="lent_to">Lainassa: %s</string>
+    <string name="lent_out">Lainassa</string>
+    <string name="lent_since">Lainattu %s. Onko se taas hyllyssäsi?</string>
+    <string name="returned">Palautettu</string>
     <string name="log_page">Kirjaa sivu</string>
     <string name="current_page">Nykyinen sivu</string>
     <string name="page_number">Sivu %d</string>

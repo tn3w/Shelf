@@ -470,6 +470,12 @@
     <string name="format_paper">紙</string>
     <string name="format_ebook">電子書籍</string>
     <string name="format_audiobook">オーディオブック</string>
+    <string name="lend">貸す</string>
+    <string name="lend_hint">誰に貸しますか？</string>
+    <string name="lent_to">%sに貸出中</string>
+    <string name="lent_out">貸出中</string>
+    <string name="lent_since">%sに貸しました。本棚に戻りましたか？</string>
+    <string name="returned">返却済み</string>
     <string name="log_page">ページを記録</string>
     <string name="current_page">現在のページ</string>
     <string name="page_number">%dページ</string>

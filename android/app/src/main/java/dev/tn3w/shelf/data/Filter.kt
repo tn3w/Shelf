@@ -79,18 +79,20 @@ fun List<Saved>.filtered(
     tag: Int? = null,
     readable: Set<Int>? = null,
     language: String? = null,
+    lent: Boolean = false,
     languageOf: (Saved) -> String = Saved::language,
     tagsOf: (Int) -> List<Int> = { emptyList() },
 ) = filter { saved ->
     (shelf == null || saved.shelf == shelf) &&
         (language == null || languageOf(saved) == language) &&
         (readable == null || saved.work in readable) &&
+        (!lent || saved.isLent) &&
         (tag == null || tag in tagsOf(saved.work)) &&
         matchesWords(saved.searchText, query)
 }
 
 private val Saved.searchText
-    get() = listOf(title, author, review, notes).plus(lists).joinToString(" ")
+    get() = listOf(title, author, review, notes, lentTo).plus(lists).joinToString(" ")
 
 private val Saved.since
     get() = added.takeIf { it > 0 } ?: updated

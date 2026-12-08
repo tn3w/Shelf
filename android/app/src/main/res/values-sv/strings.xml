@@ -486,6 +486,12 @@
     <string name="format_paper">Papper</string>
     <string name="format_ebook">E-bok</string>
     <string name="format_audiobook">Ljudbok</string>
+    <string name="lend">Låna ut</string>
+    <string name="lend_hint">Vem lånar den?</string>
+    <string name="lent_to">Utlånad till %s</string>
+    <string name="lent_out">Utlånade</string>
+    <string name="lent_since">Utlånad %s. Står den i din hylla igen?</string>
+    <string name="returned">Tillbaka</string>
     <string name="log_page">Logga sida</string>
     <string name="current_page">Aktuell sida</string>
     <string name="page_number">Sida %d</string>

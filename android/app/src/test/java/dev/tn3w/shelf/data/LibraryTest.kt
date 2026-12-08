@@ -561,6 +561,17 @@ class LibraryTest {
     }
 
     @Test
+    fun placingKeepsLoanUntilReturned() {
+        val book = Book(SYNTHETIC + 1, "T")
+        val lent = placed(book, Shelf.Want, null, now = 1).lent(" Anna ", now = 2)
+        val read = placed(book, Shelf.Read, lent, now = 3)
+        assertEquals("Anna" to 2L, read.lentTo to read.lentOn)
+        assertEquals("" to 0L, read.returned().run { lentTo to lentOn })
+        val stored = """{"work":1,"shelf":"Read","updated":0}"""
+        assertTrue(!json.decodeFromString<Saved>(stored).isLent)
+    }
+
+    @Test
     fun onlyPagesAheadCountAsRead() {
         assertEquals(12, pagesTurned(30, 42))
         assertEquals(0, pagesTurned(42, 30))
