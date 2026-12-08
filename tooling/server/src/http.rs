@@ -22,7 +22,9 @@ const QUERY_KEYS: [&str; 5] = ["q", "p", "page", "limit", "language"];
 const API_KEYS: [&str; 8] =
     ["ids", "isbns", "author", "tag", "year_from", "year_to", "cover", "sort"];
 const EXPOSED: &str = "ETag, Retry-After";
-const ROBOTS: &str = "User-agent: *\nDisallow: /api/\nDisallow: /s?\nDisallow: /random\nDisallow: /suggest\n";
+const ROBOTS: &str = "User-agent: *\n\
+    Content-Signal: search=yes, ai-train=no\n\
+    Disallow: /api/\nDisallow: /s?\nDisallow: /random\nDisallow: /suggest\n";
 
 #[derive(Serialize)]
 struct Detail {
