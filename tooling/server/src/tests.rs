@@ -468,6 +468,7 @@ async fn responses_carry_the_cache_table() {
     assert_eq!(header_of(&challenge, header::CACHE_CONTROL), "no-store");
     let robots = send(&app, get("/robots.txt")).await;
     assert!(header_of(&robots, header::CACHE_CONTROL).starts_with("public"));
+    assert!(text_of(robots).await.contains("Content-Signal: search=yes, ai-train=no\n"));
     let health = send(&app, get("/health")).await;
     assert_eq!(header_of(&health, header::CACHE_CONTROL), "no-store");
     let headers = book.headers();
