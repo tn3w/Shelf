@@ -485,6 +485,12 @@
     <string name="format_paper">കടലാസ്</string>
     <string name="format_ebook">ഇ-ബുക്ക്</string>
     <string name="format_audiobook">ഓഡിയോബുക്ക്</string>
+    <string name="lend">കടം കൊടുക്കുക</string>
+    <string name="lend_hint">ആരാണ് വാങ്ങുന്നത്?</string>
+    <string name="lent_to">%s-ന് കടം കൊടുത്തു</string>
+    <string name="lent_out">കടം കൊടുത്തവ</string>
+    <string name="lent_since">%s-ന് കടം കൊടുത്തു. ഇത് നിങ്ങളുടെ ഷെൽഫിൽ തിരിച്ചെത്തിയോ?</string>
+    <string name="returned">തിരികെ കിട്ടി</string>
     <string name="log_page">പേജ് രേഖപ്പെടുത്തുക</string>
     <string name="current_page">നിലവിലെ പേജ്</string>
     <string name="page_number">പേജ് %d</string>

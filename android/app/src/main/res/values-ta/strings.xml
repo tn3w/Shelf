@@ -485,6 +485,12 @@
     <string name="format_paper">காகிதம்</string>
     <string name="format_ebook">மின்னூல்</string>
     <string name="format_audiobook">ஒலிநூல்</string>
+    <string name="lend">இரவல் கொடு</string>
+    <string name="lend_hint">யார் வாங்குகிறார்?</string>
+    <string name="lent_to">%s-க்கு இரவல்</string>
+    <string name="lent_out">இரவல் கொடுத்தவை</string>
+    <string name="lent_since">%s அன்று இரவல் கொடுத்தது. உங்கள் அலமாரிக்குத் திரும்பியதா?</string>
+    <string name="returned">திரும்பியது</string>
     <string name="log_page">பக்கத்தைப் பதிவுசெய்</string>
     <string name="current_page">தற்போதைய பக்கம்</string>
     <string name="page_number">பக்கம் %d</string>

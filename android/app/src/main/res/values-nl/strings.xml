@@ -486,6 +486,12 @@
     <string name="format_paper">Papier</string>
     <string name="format_ebook">E-book</string>
     <string name="format_audiobook">Luisterboek</string>
+    <string name="lend">Uitlenen</string>
+    <string name="lend_hint">Wie leent het?</string>
+    <string name="lent_to">Uitgeleend aan %s</string>
+    <string name="lent_out">Uitgeleend</string>
+    <string name="lent_since">Uitgeleend op %s. Staat het weer op je plank?</string>
+    <string name="returned">Terug</string>
     <string name="log_page">Pagina noteren</string>
     <string name="current_page">Huidige pagina</string>
     <string name="page_number">Pagina %d</string>

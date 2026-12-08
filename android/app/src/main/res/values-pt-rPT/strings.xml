@@ -497,6 +497,8 @@
     <string name="format_paper">Papel</string>
     <string name="format_ebook">E-book</string>
     <string name="format_audiobook">Audiolivro</string>
+    <string name="lend_hint">Quem o leva emprestado?</string>
+    <string name="lent_since">Emprestado em %s. Já voltou para a sua estante?</string>
     <string name="log_page">Registar página</string>
     <string name="current_page">Página atual</string>
     <string name="page_number">Página %d</string>

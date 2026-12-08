@@ -486,6 +486,12 @@
     <string name="format_paper">Papier</string>
     <string name="format_ebook">E-Book</string>
     <string name="format_audiobook">Hörbuch</string>
+    <string name="lend">Verleihen</string>
+    <string name="lend_hint">Wer leiht es sich aus?</string>
+    <string name="lent_to">Verliehen an %s</string>
+    <string name="lent_out">Verliehen</string>
+    <string name="lent_since">Verliehen am %s. Steht es wieder in deinem Regal?</string>
+    <string name="returned">Zurückbekommen</string>
     <string name="log_page">Seite eintragen</string>
     <string name="current_page">Aktuelle Seite</string>
     <string name="page_number">Seite %d</string>

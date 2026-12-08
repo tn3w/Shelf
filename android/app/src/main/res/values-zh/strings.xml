@@ -470,6 +470,12 @@
     <string name="format_paper">纸张</string>
     <string name="format_ebook">电子书</string>
     <string name="format_audiobook">有声书</string>
+    <string name="lend">借出</string>
+    <string name="lend_hint">借给谁？</string>
+    <string name="lent_to">已借给%s</string>
+    <string name="lent_out">已借出</string>
+    <string name="lent_since">%s借出。已经回到你的书架了吗？</string>
+    <string name="returned">已归还</string>
     <string name="log_page">记录页码</string>
     <string name="current_page">当前页</string>
     <string name="page_number">第 %d 页</string>

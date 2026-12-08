@@ -516,6 +516,12 @@
     <string name="format_paper">Papier</string>
     <string name="format_ebook">E-book</string>
     <string name="format_audiobook">Książka audio</string>
+    <string name="lend">Pożycz</string>
+    <string name="lend_hint">Kto ją pożycza?</string>
+    <string name="lent_to">Pożyczona: %s</string>
+    <string name="lent_out">Pożyczone</string>
+    <string name="lent_since">Pożyczona %s. Czy wróciła na twoją półkę?</string>
+    <string name="returned">Zwrócona</string>
     <string name="log_page">Zapisz stronę</string>
     <string name="current_page">Bieżąca strona</string>
     <string name="page_number">Strona %d</string>

@@ -485,6 +485,12 @@
     <string name="format_paper">कागज़</string>
     <string name="format_ebook">ई-बुक</string>
     <string name="format_audiobook">ऑडियोबुक</string>
+    <string name="lend">उधार दें</string>
+    <string name="lend_hint">इसे कौन ले रहा है?</string>
+    <string name="lent_to">%s को उधार दी</string>
+    <string name="lent_out">उधार दी गईं</string>
+    <string name="lent_since">%s को उधार दी। क्या यह आपकी शेल्फ़ पर वापस आ गई?</string>
+    <string name="returned">वापस मिली</string>
     <string name="log_page">पेज दर्ज करें</string>
     <string name="current_page">वर्तमान पेज</string>
     <string name="page_number">पेज %d</string>

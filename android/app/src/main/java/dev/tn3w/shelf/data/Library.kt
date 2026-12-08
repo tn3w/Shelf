@@ -96,7 +96,16 @@ data class Saved(
     val page: Int = 0,
     val pastReads: List<PastRead> = emptyList(),
     val language: String = "",
+    val lentTo: String = "",
+    val lentOn: Long = 0,
 )
+
+val Saved.isLent
+    get() = lentTo.isNotEmpty()
+
+fun Saved.lent(to: String, now: Long) = copy(lentTo = to.trim(), lentOn = now)
+
+fun Saved.returned() = copy(lentTo = "", lentOn = 0)
 
 fun Saved.owned() = formats.ifEmpty { listOfNotNull(format) }
 
@@ -215,6 +224,8 @@ internal fun placed(book: Book, shelf: Shelf, previous: Saved?, now: Long): Save
         page = kept?.page ?: 0,
         pastReads = kept?.pastReads.orEmpty(),
         language = kept?.language?.ifEmpty { null } ?: book.language,
+        lentTo = kept?.lentTo.orEmpty(),
+        lentOn = kept?.lentOn ?: 0,
         added = kept?.added?.takeIf { it > 0 } ?: now,
         started = started,
         finished = finished,

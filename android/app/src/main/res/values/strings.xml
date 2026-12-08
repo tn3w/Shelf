@@ -489,6 +489,12 @@
     <string name="format_paper">Paper</string>
     <string name="format_ebook">Ebook</string>
     <string name="format_audiobook">Audiobook</string>
+    <string name="lend">Lend</string>
+    <string name="lend_hint">Who is borrowing it?</string>
+    <string name="lent_to">Lent to %s</string>
+    <string name="lent_out">Lent out</string>
+    <string name="lent_since">Lent on %s. Is it back on your shelf?</string>
+    <string name="returned">Returned</string>
     <string name="log_page">Log page</string>
     <string name="current_page">Current page</string>
     <string name="page_number">Page %d</string>

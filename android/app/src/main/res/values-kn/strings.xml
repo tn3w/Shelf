@@ -485,6 +485,12 @@
     <string name="format_paper">ಕಾಗದ</string>
     <string name="format_ebook">ಇಬುಕ್</string>
     <string name="format_audiobook">ಆಡಿಯೋಬುಕ್</string>
+    <string name="lend">ಎರವಲು ಕೊಡಿ</string>
+    <string name="lend_hint">ಯಾರು ತೆಗೆದುಕೊಳ್ಳುತ್ತಿದ್ದಾರೆ?</string>
+    <string name="lent_to">%s ಅವರಿಗೆ ಎರವಲು</string>
+    <string name="lent_out">ಎರವಲು ಕೊಟ್ಟವು</string>
+    <string name="lent_since">%s ರಂದು ಎರವಲು ಕೊಟ್ಟಿದೆ. ಇದು ನಿಮ್ಮ ಕಪಾಟಿಗೆ ಮರಳಿದೆಯೇ?</string>
+    <string name="returned">ಮರಳಿ ಬಂದಿದೆ</string>
     <string name="log_page">ಪುಟ ದಾಖಲಿಸಿ</string>
     <string name="current_page">ಪ್ರಸ್ತುತ ಪುಟ</string>
     <string name="page_number">ಪುಟ %d</string>

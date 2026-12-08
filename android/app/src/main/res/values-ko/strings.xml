@@ -471,6 +471,12 @@
     <string name="format_paper">종이책</string>
     <string name="format_ebook">전자책</string>
     <string name="format_audiobook">오디오북</string>
+    <string name="lend">빌려주기</string>
+    <string name="lend_hint">누가 빌려 가나요?</string>
+    <string name="lent_to">%s에게 빌려줌</string>
+    <string name="lent_out">빌려준 책</string>
+    <string name="lent_since">%s에 빌려주었습니다. 책장에 돌아왔나요?</string>
+    <string name="returned">돌려받음</string>
     <string name="log_page">페이지 기록</string>
     <string name="current_page">현재 페이지</string>
     <string name="page_number">%d페이지</string>

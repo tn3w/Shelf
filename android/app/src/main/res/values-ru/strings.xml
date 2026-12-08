@@ -516,6 +516,12 @@
     <string name="format_paper">Бумажная</string>
     <string name="format_ebook">Электронная</string>
     <string name="format_audiobook">Аудиокнига</string>
+    <string name="lend">Одолжить</string>
+    <string name="lend_hint">Кто берёт книгу?</string>
+    <string name="lent_to">Одолжено: %s</string>
+    <string name="lent_out">Одолженные</string>
+    <string name="lent_since">Одолжено %s. Книга уже вернулась на полку?</string>
+    <string name="returned">Вернули</string>
     <string name="log_page">Отметить страницу</string>
     <string name="current_page">Текущая страница</string>
     <string name="page_number">Страница %d</string>

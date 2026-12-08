@@ -24,6 +24,7 @@ import dev.tn3w.shelf.data.*
 import java.time.LocalDate
 
 private const val MAX_STARS = 5
+private const val MAX_BORROWER_LENGTH = 40
 
 private enum class Writing(
     @StringRes val title: Int,
@@ -58,6 +59,7 @@ fun YourBookCard(
     var picking by rememberSaveable { mutableStateOf<ReadingDate?>(null) }
     var addingList by rememberSaveable { mutableStateOf(false) }
     var removingRead by rememberSaveable { mutableStateOf<Int?>(null) }
+    var lending by rememberSaveable { mutableStateOf(false) }
     val reading = entry.shelf != Shelf.Want
 
     Column(
@@ -79,6 +81,7 @@ fun YourBookCard(
             onRemoveRead = { removingRead = it },
             onFormat = { format -> onEdit { it.toggledFormat(format) } },
             onLogPage = { loggingPage = true },
+            onLend = { lending = true },
         ) { addingList = true }
     }
     if (loggingPage) PageSheet(entry.page, onLogPage) { loggingPage = false }
@@ -92,6 +95,7 @@ fun YourBookCard(
     }
     picking?.let { DatePicking(it, entry, onEdit) { picking = null } }
     removingRead?.let { RemoveRead(entry, it, onEdit) { removingRead = null } }
+    if (lending) LendSheet(entry, onEdit) { lending = false }
     if (addingList) {
         ListSheet(
             entry.lists,
@@ -136,6 +140,42 @@ private fun FormatChips(
 }
 
 @Composable
+private fun LendChip(entry: Saved, onLend: () -> Unit) {
+    if (!entry.isLent && BookFormat.Paper !in entry.owned()) return
+    val label = entry.lentTo.ifEmpty { null }
+        ?.let { stringResource(R.string.lent_to, it) }
+        ?: stringResource(R.string.lend)
+    Tag(label, selected = entry.isLent, icon = Icons.Rounded.Handshake, onClick = onLend)
+}
+
+@Composable
+private fun LendSheet(
+    entry: Saved,
+    onEdit: ((Saved) -> Saved) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (entry.isLent) {
+        val day = entry.lentDay()?.let { dateLabel(it) }.orEmpty()
+        return ConfirmSheet(
+            stringResource(R.string.lent_to, entry.lentTo),
+            stringResource(R.string.lent_since, day),
+            stringResource(R.string.returned),
+            onDismiss,
+            danger = false,
+        ) { onEdit(Saved::returned) }
+    }
+    PromptSheet(
+        stringResource(R.string.lend),
+        "",
+        onDismiss,
+        hint = stringResource(R.string.lend_hint),
+        keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        clean = { it.take(MAX_BORROWER_LENGTH) },
+        valid = { it.isNotBlank() },
+    ) { name -> onEdit { it.lent(name, System.currentTimeMillis()) } }
+}
+
+@Composable
 private fun PageSheet(page: Int, onLog: (Int) -> Unit, onDismiss: () -> Unit) =
     PromptSheet(
         stringResource(R.string.current_page),
@@ -157,6 +197,7 @@ private fun YourChips(
     onRemoveRead: (Int) -> Unit,
     onFormat: (BookFormat) -> Unit,
     onLogPage: () -> Unit,
+    onLend: () -> Unit,
     onAddList: () -> Unit,
 ) {
     val dates = when (entry.shelf) {
@@ -184,6 +225,7 @@ private fun YourChips(
             Tag(label, icon = Icons.Rounded.History) { onRemoveRead(index) }
         }
         FormatChips(entry, onFormat, onLogPage)
+        LendChip(entry, onLend)
         entry.lists.forEach { name ->
             Tag(name, icon = Icons.AutoMirrored.Rounded.Label) { onOpenList(name) }
         }

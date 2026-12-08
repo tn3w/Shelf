@@ -53,6 +53,14 @@ class FilterTest {
     }
 
     @Test
+    fun lentFilterKeepsLentBooksAndSearchFindsBorrower() {
+        val lent = entries.map { if (it.work == 4) it.lent("Anna", now = 60) else it }
+        assertEquals(listOf(4), lent.filtered("", lent = true).works())
+        assertEquals(listOf(4), lent.filtered("anna").works())
+        assertEquals(entries.works(), lent.filtered("").works())
+    }
+
+    @Test
     fun addedSortFallsBackToUpdated() {
         assertEquals(listOf(4, 2, 1, 3), entries.sorted(LibrarySort.Added).works())
     }

@@ -516,6 +516,12 @@
     <string name="format_paper">Papír</string>
     <string name="format_ebook">E-kniha</string>
     <string name="format_audiobook">Audiokniha</string>
+    <string name="lend">Půjčit</string>
+    <string name="lend_hint">Kdo si ji půjčuje?</string>
+    <string name="lent_to">Půjčeno: %s</string>
+    <string name="lent_out">Půjčené</string>
+    <string name="lent_since">Půjčeno %s. Je už zpátky ve tvé knihovně?</string>
+    <string name="returned">Vráceno</string>
     <string name="log_page">Zapsat stránku</string>
     <string name="current_page">Aktuální stránka</string>
     <string name="page_number">Strana %d</string>

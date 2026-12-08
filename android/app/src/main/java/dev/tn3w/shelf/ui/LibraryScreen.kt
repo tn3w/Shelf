@@ -81,6 +81,7 @@ fun LibraryScreen(navigator: Navigator) {
     var onlyReadable by rememberSaveable { mutableStateOf(false) }
     val readable by viewModel.readable.collectAsStateWithLifecycle()
     val readableOnly = readable.orEmpty().takeIf { onlyReadable }
+    var onlyLent by rememberSaveable { mutableStateOf(false) }
     var language by rememberSaveable { mutableStateOf<String?>(null) }
     val languagesByWork by viewModel.languagesByWork.collectAsStateWithLifecycle()
     val languages = languagesByWork?.values.orEmpty().filter(String::isNotEmpty)
@@ -100,6 +101,7 @@ fun LibraryScreen(navigator: Navigator) {
             tag,
             readable = readableOnly,
             language = language,
+            lent = onlyLent,
             languageOf = { languagesByWork?.get(it.work).orEmpty() },
         ) { tagsByWork?.get(it).orEmpty() }
         ?.sorted(sort)
@@ -137,6 +139,9 @@ fun LibraryScreen(navigator: Navigator) {
                 if (onlyReadable || !readable.isNullOrEmpty()) {
                     ReadyChip(onlyReadable) { onlyReadable = it }
                 }
+                if (onlyLent || saved.orEmpty().any { it.isLent }) {
+                    LentChip(onlyLent) { onlyLent = it }
+                }
                 Shelf.entries.forEach { value ->
                     Tag(stringResource(value.label), selected = value == shelf) {
                         shelf = value.takeIf { it != shelf }
@@ -145,7 +150,7 @@ fun LibraryScreen(navigator: Navigator) {
             }
         }
         val filtering = query.isNotBlank() || shelf != null || tag != null ||
-            onlyReadable || language != null
+            onlyReadable || onlyLent || language != null
         val showLists = lists.isNotEmpty() && !filtering
         if (empty && shown != null) {
             EmptyLibrary(navigator::explore, import)
@@ -210,6 +215,13 @@ fun ReadyChip(selected: Boolean, onSelect: (Boolean) -> Unit) = Tag(
     stringResource(R.string.ready_to_read),
     selected = selected,
     icon = Icons.Rounded.DownloadDone,
+) { onSelect(!selected) }
+
+@Composable
+private fun LentChip(selected: Boolean, onSelect: (Boolean) -> Unit) = Tag(
+    stringResource(R.string.lent_out),
+    selected = selected,
+    icon = Icons.Rounded.Handshake,
 ) { onSelect(!selected) }
 
 @Composable
@@ -285,6 +297,8 @@ private fun LibraryList(
         items(entries, key = { it.work }) { saved ->
             val detail = listOfNotNull(
                 saved.author.ifEmpty { null },
+                saved.lentTo.ifEmpty { null }
+                    ?.let { stringResource(R.string.lent_to, it) },
                 saved.finishedOn()?.let { dateLabel(it) }
                     ?: stringResource(saved.shelf.label),
                 saved.rating.takeIf { it > 0 }?.let { "★ $it" },
