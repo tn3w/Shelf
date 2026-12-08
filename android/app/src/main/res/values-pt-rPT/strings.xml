@@ -634,4 +634,11 @@
     <string name="share_shelf_hint">Conte a um amigo que lê</string>
     <string name="share_shelf_text">Shelf: uma app de livros gratuita e offline, sem anúncios e sem conta. %s</string>
     <string name="support_prompt">Está a gostar do Shelf? Uma estrela no GitHub ajuda outras pessoas a encontrá-lo. Só pedimos desta vez.</string>
+    <string name="reminder">Lembrete diário</string>
+    <string name="reminder_hint">Uma notificação quando o objetivo diário ainda não foi atingido.</string>
+    <string name="reminder_time">Lembrar às</string>
+    <string name="lend">Emprestar</string>
+    <string name="lent_to">Emprestado a %s</string>
+    <string name="lent_out">Emprestados</string>
+    <string name="returned">Devolvido</string>
 </resources>
