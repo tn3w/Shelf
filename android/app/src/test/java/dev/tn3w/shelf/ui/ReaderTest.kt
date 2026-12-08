@@ -141,6 +141,15 @@ class ReaderTest {
     }
 
     @Test
+    fun zoomedTapLandsOnTheContentUnderTheFinger() {
+        val finger = Offset(300f, 800f)
+        val zoom = Zoom().by(finger, 2f, Offset(40f, -60f), SCREEN)
+
+        assertEquals(finger, Zoom().content(finger))
+        assertEquals(finger, zoom.content(finger) * zoom.scale + zoom.offset)
+    }
+
+    @Test
     fun anyTapClosesOpenMenu() {
         assertEquals(TapAction.Menu, tapAction(50f, 1000, menuShown = true))
         assertEquals(TapAction.Menu, tapAction(950f, 1000, menuShown = true))
