@@ -26,13 +26,13 @@ jobs:
       - name: Collect all releases and README badges
         run: |
           mkdir site
-          excluded='"/", "/latest/*", "/catalogue/*", "/voices/*", "/sources/*", "/badges/*"'
+          excluded='"/", "/latest/*", "/catalogue/*", "/voices/*", "/badges/*"'
           limit=$((25 * 1024 * 1024))
           releases() {
             gh release list --limit 1000 --exclude-drafts --exclude-pre-releases \
               --json tagName --jq ".[].tagName | select(test(\"^$1\"))"
           }
-          for pair in 'v[0-9]:latest' catalogue-:catalogue voices-:voices sources-:sources; do
+          for pair in 'v[0-9]:latest' catalogue-:catalogue voices-:voices; do
             prefix=${pair%%:*}
             alias=${pair#*:}
             tags=$(releases "$prefix")

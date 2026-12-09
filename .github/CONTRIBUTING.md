@@ -486,8 +486,8 @@ Both resume after a kill or reboot.
 `fetch` downloads every source into `<data dir>` (`SOURCES` in `src/fetch.rs`): Open
 Library dumps, the national library dumps, the B3Kat, K10plus, Columbia and BAnQ dumps
 (newest set from their index pages), Swiss Book and HNM harvested over OAI-PMH by
-`tooling/oai.py`, the NLLB model, the previous `catalogue-*` release into `previous/`
-and the `sources-*` snapshot release into `dumps/sources/`. Files download in parallel
+`tooling/oai.py`, the NLLB model and the previous `catalogue-*` release into
+`previous/`. Files download in parallel
 (`--files`), each in several ranges (`--connections`, `--host-connections` per host) into
 `<file>.part` with a `.part.json` of its URL, size and validators, so a restarted fetch
 continues where it stopped and starts over only when the remote file changed. A file
@@ -496,15 +496,16 @@ build what has no download (`tooling/bnf.py`, `tooling/ncl.py`, `tooling/wikidat
 The Fennica index is behind a Cloudflare challenge: `tooling/cloudflare.py` gets the
 newest `Fennica-bib-*.zip` through the cloudflare-skip package of `<data dir>/venv`
 (needs Chrome or Chromium; `chromium-headless-shell` gets a clearance Cloudflare then
-refuses). A source that fails upstream falls back to its copy in the snapshot release
+refuses). A source that fails upstream falls back to its copy in `dumps/sources/`
 (Fennica, Gutenberg, Wikidata, BNE, CiNii, LNB). `--layout` prints where `run` finds
 every input (`fetch::layout`); `--dry-run` only reports what would change.
 
 | In `<data dir>` | Holds |
 |---|---|
 | `dumps/` | Open Library dumps, national library dumps, `wikidata/` (TSVs), `gutenberg.rdf.gz` |
-| `dumps/b3kat/`, `dumps/k10plus/`, `dumps/columbia/` | the union catalogue dumps `builder union` filters (Harvard comes in `dumps/sources/`) |
-| `dumps/sources/` | the snapshot release: BNB 2018, Library of Congress 2016, Harvard, mirrored files |
+| `dumps/b3kat/`, `dumps/k10plus/`, `dumps/columbia/` | the union catalogue dumps `builder union` filters (Harvard comes from `static/harvard/`) |
+| `dumps/sources/` | kept on disk, never refreshed: BNB 2018, Library of Congress 2016, BNE and CiNii parts, fallback copies |
+| `static/` | dumps placed by hand: `harvard/*.bib.xml.gz`, `ndl.jsonl.gz` |
 | `previous/` | the release before: `state-*.bin`, `translations-*.bin`, `works.bin`, `manifest.json` and every segment that manifest lists |
 | `venv/`, `models/nllb-200-3.3B/` | Python with `ctranslate2`, `transformers` and `cloudflare-skip`, the int8 model; without them translation is skipped |
 | `<work>/union/` | the union extracts and their parts |
@@ -535,17 +536,13 @@ lines, the ISBNs each set of sources holds alone and the works they form togethe
 `tooling/wikidata.sh <dir>` writes one TSV per `tooling/wikidata/*.rq` from QLever,
 labels per language; Norwegian labels are `nb`, read as `no`.
 
-BNE (Cloudflare), CiNii (multi-day OpenSearch crawl), the static BNB 2018 and Library
-of Congress 2016 dumps, Harvard (Dataverse guestbook: `HARVARD_NAME=… HARVARD_EMAIL=…
-python3 tooling/harvard.py <static dir>` answers it and downloads the 67 files in
-parallel) and NDL (`python3 tooling/ndl.py <static dir>/ndl.jsonl.gz` streams the 113 GB,
-26 k file dump once and keeps ~0.4 M literary books; refresh by hand) come from a snapshot
-release `sources-<YYYY-MM>`, never from their servers: `tooling/snapshot.sh <bne dir> <cinii pages dir> <static dir> <out>` zstd -19's
-BNE and CiNii into ≤ 1.9 GB parts, copies `BNBLODBooks_201805_nt.zip` and
-`BooksAll.2016.part*.utf8.gz` from the static dir as they are, links its `*.bib.xml.gz`
-as `harvard-*` and its `ndl.jsonl.gz`, prints the
-`gh release create` command and uploads only after confirmation. `fetch` joins and unpacks
-the parts into `dumps/`.
+BNE (Cloudflare), CiNii (multi-day OpenSearch crawl) and the static BNB 2018 and Library
+of Congress 2016 dumps live only in `dumps/sources/` on the build server; `fetch` joins the
+BNE and CiNii parts into `dumps/`. Two dumps are placed by hand in `static/`: Harvard
+(`HARVARD_NAME=… HARVARD_EMAIL=… python3 tooling/harvard.py <data dir>/static/harvard`
+answers the Dataverse guestbook and downloads the 67 files in parallel) and NDL
+(`python3 tooling/ndl.py <data dir>/static/ndl.jsonl.gz` streams the 113 GB, 26 k file
+dump once and keeps ~0.4 M literary books). Refresh both by hand.
 
 Flavors, set in `distributions` (`app/build.gradle.kts`):
 
