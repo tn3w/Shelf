@@ -179,6 +179,7 @@ struct BookPage {
     tags: Vec<String>,
     facts: Vec<(&'static str, String)>,
     others: Vec<Other>,
+    titled: Vec<Other>,
     series: Option<Shelf>,
     author: Option<(u32, String)>,
     author_rows: Vec<Row>,
@@ -871,6 +872,7 @@ fn others(
     member: Member,
     extras: &Extras,
     facts: &[Fact],
+    page_title: &str,
 ) -> Vec<Other> {
     let members = library.members(id);
     let other_members = members.iter().filter(|&&other| other != member);
@@ -893,37 +895,74 @@ fn others(
     let covered: Vec<&str> = members.iter().map(|&member| library.code(member)).collect();
     let descriptions =
         extras.descriptions.iter().filter(|(code, _)| !covered.contains(&&**code));
-    others.extend(descriptions.map(|(code, text)| Other {
-        code: code.clone(),
-        language: language_name(code),
-        link: String::new(),
-        title: String::new(),
-        text: text.clone(),
-    }));
-    fill_others(&mut others, library.code(member), facts);
-    others
-}
-
-fn fill_others(others: &mut Vec<Other>, code: &str, facts: &[Fact]) {
-    for fact in lab::all(facts, "summary").filter(|fact| fact.language != code) {
+    others.extend(descriptions.map(|(code, text)| row(code, text)));
+    let own = library.code(member);
+    for fact in lab::all(facts, "summary").filter(|fact| fact.language != own) {
         match others.iter_mut().find(|other| other.code == fact.language) {
             Some(other) if other.text.is_empty() => other.text = fact.value.clone(),
             Some(_) => {}
-            None => others.push(Other {
-                code: fact.language.clone(),
-                language: language_name(&fact.language),
-                link: String::new(),
-                title: String::new(),
-                text: fact.value.clone(),
-            }),
+            None => others.push(row(&fact.language, &fact.value)),
         }
     }
-    for fact in lab::all(facts, "title_translation") {
-        let found = others.iter_mut().find(|other| other.code == fact.detail);
-        if let Some(other) = found.filter(|other| other.title.is_empty()) {
-            other.title = fact.value.clone();
+    let labelled = extras.titles.iter().map(|(code, _)| code.as_str());
+    let translated =
+        lab::all(facts, "title_translation").map(|fact| fact.detail.as_str());
+    for code in labelled.chain(translated).filter(|&code| code != own) {
+        if !others.iter().any(|other| other.code == code) {
+            others.push(row(code, ""));
         }
     }
+    for other in &mut others {
+        let titles = other_titles(extras, facts, &other.code);
+        other.title = joined_titles(&titles, &other.title, page_title);
+    }
+    others.sort_by_key(|other| language_order(&other.code));
+    others
+}
+
+fn row(code: &str, text: &str) -> Other {
+    Other {
+        code: code.to_string(),
+        language: language_name(code),
+        link: String::new(),
+        title: String::new(),
+        text: text.to_string(),
+    }
+}
+
+fn language_order(code: &str) -> usize {
+    builder::LANGUAGES.iter().position(|known| *known == code).unwrap_or(usize::MAX)
+}
+
+/// Titles other sources give the work in one language: Wikidata labels, then lab facts.
+fn other_titles(extras: &Extras, facts: &[Fact], code: &str) -> Vec<String> {
+    let labels = extras.titles.iter().filter(|(known, _)| known == code);
+    let mut titles: Vec<String> = labels.map(|(_, title)| title.clone()).collect();
+    let translated =
+        lab::all(facts, "title_translation").filter(|fact| fact.detail == code);
+    titles.extend(translated.map(|fact| fact.value.clone()));
+    titles
+}
+
+fn distinct<'a>(titles: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut unique: Vec<&str> = Vec::new();
+    for title in titles.filter(|title| !title.is_empty()) {
+        if !unique.iter().any(|seen| seen.to_lowercase() == title.to_lowercase()) {
+            unique.push(title);
+        }
+    }
+    unique
+}
+
+/// One language's titles without repeats (ignoring case), the page's own title only when
+/// the language has no other.
+fn joined_titles(titles: &[String], catalogue: &str, page_title: &str) -> String {
+    let all = titles.iter().map(String::as_str).chain([catalogue]);
+    let mut unique = distinct(all);
+    if unique.len() > 1 {
+        unique.retain(|title| title.to_lowercase() != page_title.to_lowercase());
+    }
+    unique.join(" / ")
 }
 
 fn merged(mut names: Vec<String>, facts: &[Fact], field: &str) -> Vec<String> {
@@ -940,16 +979,13 @@ fn facts(
     book: &Book,
     extras: &Extras,
     lab_facts: &[Fact],
+    code: &str,
 ) -> Vec<(&'static str, String)> {
-    let titles = extras.titles.iter().filter(|(_, title)| *title != book.title);
-    let mut titles: Vec<String> = titles
-        .map(|(code, title)| format!("{title} ({})", language_name(code)))
-        .collect();
-    let known = |code: &str| extras.titles.iter().any(|(known, _)| known == code);
-    let translated = lab::all(lab_facts, "title_translation");
-    let translated =
-        translated.filter(|fact| !known(&fact.detail) && fact.value != book.title);
-    titles.extend(translated.map(lab::describe));
+    let own_titles = other_titles(extras, lab_facts, code);
+    let page_title = book.title.to_lowercase();
+    let titles = distinct(own_titles.iter().map(String::as_str));
+    let titles: Vec<&str> =
+        titles.into_iter().filter(|title| title.to_lowercase() != page_title).collect();
     let lab_original = lab::first(lab_facts, "original_title").map(|fact| &fact.value);
     let original = Some(&extras.original_title).filter(|title| !title.is_empty());
     let original = original.or(lab_original).filter(|title| **title != book.title);
@@ -1128,6 +1164,8 @@ fn book_view(
         (!free.is_empty()).then(|| "· Free ebook".to_string()),
     ];
     let headline = headline.into_iter().flatten().collect::<Vec<_>>().join(" ");
+    let others = others(library, id, member, &extras, lab_facts, &book.title);
+    let (others, titled) = others.into_iter().partition(|other| !other.text.is_empty());
     let mut page = BookPage {
         headline,
         summary: String::new(),
@@ -1150,8 +1188,9 @@ fn book_view(
         stats: stats(library, member),
         links,
         tags: Vec::new(),
-        facts: facts(&book, &extras, lab_facts),
-        others: others(library, id, member, &extras, lab_facts),
+        facts: facts(&book, &extras, lab_facts, code),
+        others,
+        titled,
         author_rows: rows(library, &author_works),
         rows: rows(library, &similar),
         editions: editions.collect(),
