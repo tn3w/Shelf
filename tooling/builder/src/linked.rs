@@ -1,6 +1,9 @@
 use crate::catalog;
 use crate::dumps;
-use crate::libraries::{EBOOK, HARDCOVER, MAX_VOLUME, Record, Source, author_name};
+use crate::libraries::price_of;
+use crate::libraries::{
+    COMIC, EBOOK, HARDCOVER, MAX_VOLUME, Record, Source, author_name,
+};
 use crate::libraries::{capitalized, clean, first_number, format_of, normalized_name};
 use crate::people;
 use crate::release;
@@ -1129,6 +1132,89 @@ pub fn ncl_record(line: &str) -> Option<Record> {
     .filter(|record| !record.title.is_empty() && !record.isbns.is_empty())
 }
 
+/// NDC literature classes end in the form: 9x1 poetry, 9x2 drama, 9x3 fiction.
+fn ndc_form(class: &str) -> Option<char> {
+    let mut digits = class.chars();
+    (digits.next() == Some('9')).then_some(())?;
+    digits.nth(1)
+}
+
+fn ndl_title(full: &str, volume: &str) -> String {
+    let main = full.split(" = ").next().unwrap_or(full);
+    let main = main.split(" : ").next().unwrap_or(main);
+    let numbered = main.strip_suffix(volume).and_then(|main| main.strip_suffix(". "));
+    clean(numbered.filter(|_| !volume.is_empty()).unwrap_or(main))
+}
+
+pub fn ndl_record(line: &str) -> Option<Record> {
+    let value: Value = serde_json::from_str(line).ok()?;
+    let first = |key: &str| text(&value[key]);
+    if !texts(&value["languages"]).contains(&"jpn") {
+        return None;
+    }
+    let class = first("classes");
+    let genres = texts(&value["genres"]);
+    let comics = class.starts_with("726.1") || genres.contains(&"漫画");
+    let picture = class.starts_with("726.6") || genres.contains(&"絵本");
+    let form = ndc_form(class);
+    let children = class.starts_with("909");
+    let terms: Vec<String> = [&value["subjects"], &value["genres"], &value["series"]]
+        .into_iter()
+        .flat_map(texts)
+        .map(str::to_string)
+        .collect();
+    let mut subjects = mapped(&terms, &CINII_SUBJECTS);
+    subjects.extend(comics.then_some("comics & graphic novels"));
+    subjects.extend(picture.then_some("picture books"));
+    subjects.extend((form == Some('1')).then_some("poetry"));
+    subjects.extend((form == Some('2')).then_some("drama"));
+    let fiction = form == Some('3') || children || comics;
+    let traits = Traits {
+        kid: children || texts(&value["audience"]).contains(&"児童"),
+        teen: false,
+        fiction,
+    };
+    let joins_only = !fiction && !picture && !matches!(form, Some('1' | '2'));
+    let (subjects, classes) = finished(subjects, &traits);
+
+    let creators = texts(&value["creators"]).join(" ; ").replace(['[', ']'], "");
+    let (name, translators) = cinii_clauses(&creators);
+    let original = texts(&value["descriptions"])
+        .into_iter()
+        .find_map(|description| description.strip_prefix("原タイトル: "))
+        .map(|title| clean(title.split(" (").next().unwrap_or(title)));
+    let volume = first("volume");
+    let series = clean(first("series"));
+    let source = Source::Ndl;
+    let id = first("id");
+    Some(Record {
+        source,
+        id: source.local_id(id),
+        identifier: format!("ndl:{id}"),
+        language: source.language(),
+        isbns: isbn_keys(texts(&value["isbns"]).into_iter()),
+        title: ndl_title(first("title"), volume),
+        original: original.unwrap_or_default(),
+        original_language: first("originals").to_string(),
+        volume: first_number(volume)
+            .filter(|volume| (1..=MAX_VOLUME).contains(volume) && !series.is_empty())
+            .unwrap_or_default(),
+        series,
+        author: source.author_id(&name),
+        name,
+        translators,
+        publisher: clean(first("publisher")),
+        year: dumps::year_of(first("issued")),
+        price: price_of(first("price")),
+        format: if comics { COMIC } else { 0 },
+        classes,
+        subjects,
+        joins_only,
+        ..Record::default()
+    })
+    .filter(|record| !record.title.is_empty() && !record.isbns.is_empty())
+}
+
 #[cfg(test)]
 pub mod tests {
     use super::*;
@@ -1317,6 +1403,45 @@ pub mod tests {
         );
         let unknown = CINII_NOVEL.replace("ncid/BD2121585X", "ncid/ZZ2121585X");
         assert!(cinii_record(&unknown).is_none());
+    }
+
+    const NDL_NOVEL: &str = concat!(
+        r#"{"id": ["000007628340"], "isbns": ["4-562-03848-9"],"#,
+        r#" "title": ["ハリー・ポッターと賢者の石 = Harry Potter. 1"],"#,
+        r#" "series": ["静山社ペガサス文庫"], "volume": ["1"],"#,
+        r#" "creators": ["J.K.ローリング 作", "[松岡佑子] [訳]"],"#,
+        r#" "publisher": ["静山社"], "issued": ["2014"], "classes": ["933.7"],"#,
+        r#" "subjects": [], "genres": [], "audience": ["児童"], "languages": ["jpn"],"#,
+        r#" "originals": ["eng"], "price": ["680円 (税別)"],"#,
+        r#" "descriptions": ["原タイトル: Harry Potter and the philosopher's stone"]}"#
+    );
+
+    #[test]
+    fn ndl_translated_novel_parsed() {
+        let record = ndl_record(NDL_NOVEL).expect("record");
+        assert_eq!(record.id, 845_000_000 + 7_628_340);
+        assert_eq!(record.identifier, "ndl:000007628340");
+        assert_eq!(record.title, "ハリー・ポッターと賢者の石");
+        assert_eq!((record.series.as_str(), record.volume), ("静山社ペガサス文庫", 1));
+        assert_eq!(record.name, "J.K.ローリング");
+        assert_eq!(record.translators, ["松岡佑子"]);
+        assert_eq!(record.original, "Harry Potter and the philosopher's stone");
+        assert_eq!(record.original_language, "eng");
+        assert_eq!((record.year, record.price.as_str()), (2014, "680円"));
+        assert_eq!(record.subjects, ["juvenile fiction"]);
+        assert!(!record.joins_only);
+    }
+
+    #[test]
+    fn ndl_essays_only_join_and_comics_and_poetry_classed() {
+        let essays = ndl_record(&NDL_NOVEL.replace("933.7", "914.6")).expect("record");
+        assert!(essays.joins_only);
+        let poems = NDL_NOVEL.replace("933.7", "911.56").replace("児童", "一般");
+        assert_eq!(ndl_record(&poems).expect("record").subjects, ["poetry"]);
+        let comics = NDL_NOVEL.replace(r#""genres": []"#, r#""genres": ["漫画"]"#);
+        let comics = ndl_record(&comics).expect("record");
+        assert_eq!((comics.format, comics.classes.comics), (COMIC, 1));
+        assert!(ndl_record(&NDL_NOVEL.replace("jpn", "eng")).is_none());
     }
 
     pub fn nbt_fixture() -> String {

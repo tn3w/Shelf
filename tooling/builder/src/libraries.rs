@@ -270,6 +270,7 @@ pub enum Source {
     Loc,
     Harvard,
     Columbia,
+    Ndl,
 }
 
 pub const DNB_COVER: u8 = 1;
@@ -277,7 +278,7 @@ const DIGAR_COVER: u8 = 2;
 const ISBN_COVER: u8 = 3;
 const BOOKBITES_COVER: u8 = 4;
 
-const NAMES: [(&str, Source); 26] = [
+const NAMES: [(&str, Source); 27] = [
     ("dnb", Source::Dnb),
     ("erb", Source::Erb),
     ("libris", Source::Libris),
@@ -304,9 +305,10 @@ const NAMES: [(&str, Source); 26] = [
     ("loc", Source::Loc),
     ("harvard", Source::Harvard),
     ("columbia", Source::Columbia),
+    ("ndl", Source::Ndl),
 ];
 
-pub const ID_RANGES: [(Source, u32, u32); 26] = [
+pub const ID_RANGES: [(Source, u32, u32); 27] = [
     (Source::Dnb, 0, MAX_DNB_ID),
     (Source::Libris, 200_000_000, LOCAL_IDS),
     (Source::Bnp, 300_000_000, LOCAL_IDS),
@@ -317,6 +319,7 @@ pub const ID_RANGES: [(Source, u32, u32); 26] = [
     (Source::Bnb, 800_000_000, 10_000_000),
     (Source::Harvard, 810_000_000, 20_000_000),
     (Source::Columbia, 830_000_000, 15_000_000),
+    (Source::Ndl, 845_000_000, 30_000_000),
     (Source::Bne, 900_000_000, LOCAL_IDS),
     (Source::Erb, 1_000_000_000, ERB_IDS),
     (Source::Cinii, 1_020_000_000, CINII_IDS),
@@ -371,7 +374,7 @@ impl Source {
             Source::Bnf => "fr",
             Source::Bnb => "en",
             Source::Bne => "es",
-            Source::Cinii => "ja",
+            Source::Cinii | Source::Ndl => "ja",
             Source::LnbLv => "lv",
             Source::BnPt | Source::LocPt => "pt",
             Source::LnbRu | Source::LocRu => "ru",
@@ -422,7 +425,8 @@ impl Source {
             Source::LocZh,
             Source::Loc,
         ];
-        congress.contains(&self) || self == Source::Bnb || self.is_union()
+        let static_dumps = [Source::Bnb, Source::Ndl];
+        congress.contains(&self) || static_dumps.contains(&self) || self.is_union()
     }
 
     fn separator(self) -> &'static [u8] {
@@ -438,7 +442,7 @@ impl Source {
             Source::LocZh | Source::Loc => b"\x1d",
             Source::Nlk => linked::NLK_SEPARATOR,
             Source::Libris | Source::Bnb | Source::Nbt => b"\n",
-            Source::Cinii | Source::Ncl => b"\n",
+            Source::Cinii | Source::Ncl | Source::Ndl => b"\n",
         }
     }
 
@@ -476,6 +480,7 @@ impl Source {
             Source::Nlk => linked::nlk_record(text()?),
             Source::Cinii => linked::cinii_record(text()?),
             Source::Ncl => linked::ncl_record(text()?),
+            Source::Ndl => linked::ndl_record(text()?),
             Source::Libris | Source::Bnb | Source::Nbt => None,
         }
     }

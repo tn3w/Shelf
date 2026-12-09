@@ -201,13 +201,14 @@ Packs include ISBNs of editions in their language; older apps ignore them.
 <tr><td><a href="https://wiki.k10plus.de/display/K10PLUS/Open+Data">K10plus</a> union catalogue (GBV, SWB; MARCXML)</td><td>Italian, Danish, Norwegian, Hungarian, Romanian, Turkish, Croatian, Catalan, Greek, Ukrainian, Bulgarian, Serbian, Arabic and Hebrew editions, ISBNs, series, BK classes</td><td>CC0</td></tr>
 <tr><td><a href="https://library.harvard.edu/services-tools/harvard-library-apis-datasets">Harvard Library</a> bibliographic dataset (MARCXML)</td><td>the shared languages above, editions, ISBNs, original titles (240 <code>$l</code>), series</td><td>CC0</td></tr>
 <tr><td><a href="https://lito.cul.columbia.edu/extracts/ColumbiaLibraryCatalog/">Columbia University Libraries</a> catalogue extracts (MARCXML)</td><td>the shared languages above, editions, ISBNs, original titles (240 <code>$l</code>), series</td><td>CC0</td></tr>
+<tr><td><a href="https://ndlsearch.ndl.go.jp/help/api/specifications">NDL</a> full OAI-PMH dump (DC-NDL), filtered once by <code>tooling/ndl.py</code></td><td>Japanese literature (NDC 9xx, 726.1 comics, 726.6 picture books) with ISBN, series, volumes, translators, original titles and languages</td><td>NDL Public Data License 1.0</td></tr>
 <tr><td><a href="https://data.bibliotheken.nl/id/dataset/nbt">KB NBT</a> Nederlandse Bibliografie Totaal</td><td>Dutch editions, series, volumes, ISBNs, genres, original titles, publishers, translators</td><td>ODC-By 1.0, KB</td></tr>
 <tr><td><a href="https://www.wikidata.org">Wikidata</a> via <a href="https://qlever.dev">QLever</a></td><td>work Q ids, labels, original language, main subjects and genres (themes), series names per language and volume numbers, OL ids, author GND/VIAF/ISNI (sidecars, author guard)</td><td>CC0</td></tr>
 <tr><td><a href="https://www.gutenberg.org/ebooks/offline_catalogs.html">Project Gutenberg</a> RDF</td><td><code>pg:</code> ids, summaries (sidecars)</td><td>public domain</td></tr>
 </table>
 
 One library per catalogue: DNB → de, ERB → et, BnF → fr, LIBRIS → sv, BN → pl, NKP → cs,
-NLK → ko, Fennica → fi, BNB → en (joins only, adds no works), BNE → es, CiNii → ja, LNB →
+NLK → ko, Fennica → fi, BNB → en (joins only, adds no works), BNE → es, CiNii and NDL → ja, LNB →
 lv (`lnb_lv`) and ru (`lnb_ru`, same files, 008 `rus`), BNP → pt, Library of Congress →
 pt, ru, it, hi, zh (`loc_pt`/`loc_ru`/`loc_it`/`loc_hi`/`loc_zh`, same 43 files filtered by
 008/35; `loc_zh` reads vernacular 880 fields and counts LC classes PL2250–3299 and PZ as
@@ -276,6 +277,7 @@ install the languages that use them.
 | BNB | 800 M | 10 M | never emitted (joins only) |
 | Harvard | 810 M | 20 M | language slot (0.5 M) + record id hash |
 | Columbia | 830 M | 15 M | language slot (0.375 M) + record id hash |
+| NDL | 845 M | 30 M | NDL bib id |
 | BNE | 900 M | 100 M | Alma MMS sequence (`99` + n + check + `8606`) − 10⁹ |
 | ERB | 1,000 M | 20 M | `b` number |
 | CiNii | 1,020 M | 27 M | NCID prefix slot + 7 digits (`NCID_RANGES`, 12.8 M NCIDs) |
@@ -291,7 +293,7 @@ install the languages that use them.
 | K10plus (extended) | 2³¹ + 400 M | 40 M | language slot (1 M) + PPN hash |
 | LoC shared (extended) | 2³¹ + 440 M | 10 M | language slot (0.25 M) + LCCN hash |
 
-Free: 845 M … 900 M below 2³¹ − 10⁹ (kept for NDL, Swiss Book, BAnQ, HNM); extended ranges have 50 M left below 10⁹ (2³¹ + 450 M …). Slotted ranges give each of up to 40 languages its own share (`slot_id`), so one hashed id never names works in two catalogues. Hashed ids that collide are probed to the next free id in the
+Free: 875 M … 900 M below 2³¹ − 10⁹ (kept for Swiss Book, BAnQ, HNM); extended ranges have 50 M left below 10⁹ (2³¹ + 450 M …). Slotted ranges give each of up to 40 languages its own share (`slot_id`), so one hashed id never names works in two catalogues. Hashed ids that collide are probed to the next free id in the
 range (sorted by record id, so stable).
 
 Join guards (`libraries.rs`, named constants):
@@ -525,11 +527,13 @@ lines, the ISBNs each set of sources holds alone and the works they form togethe
 labels per language; Norwegian labels are `nb`, read as `no`.
 
 BNE (Cloudflare), CiNii (multi-day OpenSearch crawl), the static BNB 2018 and Library
-of Congress 2016 dumps and Harvard (Dataverse guestbook, download by hand) come from a snapshot release `sources-<YYYY-MM>`, never from their
+of Congress 2016 dumps, Harvard (Dataverse guestbook, download by hand) and NDL
+(`python3 tooling/ndl.py <static dir>/ndl.jsonl.gz` streams the 113 GB, 26 k file dump
+once and keeps ~0.4 M literary books; refresh by hand) come from a snapshot release `sources-<YYYY-MM>`, never from their
 servers: `tooling/snapshot.sh <bne dir> <cinii pages dir> <static dir> <out>` zstd -19's
 BNE and CiNii into ≤ 1.9 GB parts, copies `BNBLODBooks_201805_nt.zip` and
 `BooksAll.2016.part*.utf8.gz` from the static dir as they are, links its `*.bib.xml.gz`
-as `harvard-*`, prints the
+as `harvard-*` and its `ndl.jsonl.gz`, prints the
 `gh release create` command and uploads only after confirmation. `fetch` joins and unpacks
 the parts into `dumps/`.
 
