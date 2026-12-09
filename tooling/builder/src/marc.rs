@@ -46,7 +46,7 @@ pub struct Profile {
     teens: &'static [&'static str],
 }
 
-const PLAIN: Profile = Profile {
+pub const PLAIN: Profile = Profile {
     joins: false,
     classes: &[],
     forms: &[],

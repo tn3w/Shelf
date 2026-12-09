@@ -1215,6 +1215,80 @@ pub fn ndl_record(line: &str) -> Option<Record> {
     .filter(|record| !record.title.is_empty() && !record.isbns.is_empty())
 }
 
+const BANQ_FICTION: [&str; 4] =
+    ["Romans, nouvelles, etc.", "Romans", "Fiction", "Bandes dessinées"];
+const BANQ_LITERARY: [&str; 3] = ["Poésie", "Théâtre", "Contes"];
+const BANQ_SUBJECTS: [(&str, &str); 11] = [
+    ("policier", "fiction / mystery & detective"),
+    ("Enquêtes policières", "fiction / mystery & detective"),
+    ("Science-fiction", "fiction / science fiction"),
+    ("Fantastique", "fiction / fantasy"),
+    ("Romans d'amour", "fiction / romance"),
+    ("Romans historiques", "fiction / historical"),
+    ("Horreur", "fiction / horror"),
+    ("Bandes dessinées", "comics & graphic novels"),
+    ("Albums illustrés", "picture books"),
+    ("Poésie", "poetry"),
+    ("Théâtre", "drama"),
+];
+
+fn csv_fields(line: &str) -> Vec<String> {
+    let mut fields = vec![String::new()];
+    let mut quoted = false;
+    let mut characters = line.trim_end().chars().peekable();
+    while let Some(character) = characters.next() {
+        let field = fields.last_mut().expect("field");
+        match character {
+            '"' if quoted && characters.peek() == Some(&'"') => {
+                characters.next();
+                field.push('"');
+            }
+            '"' => quoted = !quoted,
+            ',' if !quoted => fields.push(String::new()),
+            _ => field.push(character),
+        }
+    }
+    fields
+}
+
+pub fn banq_record(line: &str) -> Option<Record> {
+    let fields = csv_fields(line);
+    let field = |index: usize| fields.get(index).map_or("", |value| value.trim());
+    if field(19) != "français" || field(11) != "PUBLIÉ" {
+        return None;
+    }
+    let isbn = field(1);
+    let genre = field(15);
+    let terms = vec![genre.to_string(), field(9).to_string()];
+    let subjects = mapped(&terms, &BANQ_SUBJECTS);
+    let fiction = BANQ_FICTION.contains(&genre);
+    let literary =
+        fiction || BANQ_LITERARY.contains(&genre) || field(16).contains("ittérature");
+    let traits =
+        Traits { kid: genre == "Ouvrages pour la jeunesse", teen: false, fiction };
+    let (subjects, classes) = finished(subjects, &traits);
+    let name = normalized_name(&format!("{} {}", field(4), field(3)));
+    let title = field(2).split(" : ").next().unwrap_or_default();
+    let source = Source::Banq;
+    Some(Record {
+        source,
+        id: source.local_id(isbn),
+        identifier: format!("banq:{}", field(0)),
+        language: source.language(),
+        isbns: isbn_keys([isbn].into_iter()),
+        title: clean(title.trim_end_matches([' ', ';', ':', '/'])),
+        author: source.author_id(&name),
+        name,
+        publisher: clean(field(10)),
+        year: dumps::year_of(field(12)),
+        classes,
+        subjects,
+        joins_only: !literary,
+        ..Record::default()
+    })
+    .filter(|record| !record.title.is_empty() && !record.isbns.is_empty())
+}
+
 #[cfg(test)]
 pub mod tests {
     use super::*;

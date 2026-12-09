@@ -202,13 +202,18 @@ Packs include ISBNs of editions in their language; older apps ignore them.
 <tr><td><a href="https://library.harvard.edu/services-tools/harvard-library-apis-datasets">Harvard Library</a> bibliographic dataset (MARCXML)</td><td>the shared languages above, editions, ISBNs, original titles (240 <code>$l</code>), series</td><td>CC0</td></tr>
 <tr><td><a href="https://lito.cul.columbia.edu/extracts/ColumbiaLibraryCatalog/">Columbia University Libraries</a> catalogue extracts (MARCXML)</td><td>the shared languages above, editions, ISBNs, original titles (240 <code>$l</code>), series</td><td>CC0</td></tr>
 <tr><td><a href="https://ndlsearch.ndl.go.jp/help/api/specifications">NDL</a> full OAI-PMH dump (DC-NDL), filtered once by <code>tooling/ndl.py</code></td><td>Japanese literature (NDC 9xx, 726.1 comics, 726.6 picture books) with ISBN, series, volumes, translators, original titles and languages</td><td>NDL Public Data License 1.0</td></tr>
+<tr><td><a href="https://opendata.swiss/en/dataset/swiss-book-2001">Swiss Book</a> (Swiss National Library, OAI-PMH MARC21, harvested by <code>tooling/oai.py</code>)</td><td>German, French and Italian editions published in Switzerland, ISBNs, series, GND genres</td><td>open, no restrictions</td></tr>
+<tr><td><a href="http://client.asp.hunteka.hu/mnm-oai/repositories/mnmkvt-bib?verb=Identify">Hungarian National Museum library</a> (OAI-PMH MARC21, <code>tooling/oai.py</code>)</td><td>the few Hungarian literary books of a history library (008/33 only)</td><td>CC0</td></tr>
+<tr><td><a href="https://www.donneesquebec.ca/recherche/dataset/documents_publies_quebec">BAnQ Documents publiés au Québec</a> (CSV, Windows-1252)</td><td>French editions from Quebec legal deposit, ISBNs, genres, Dewey labels</td><td>CC BY 4.0</td></tr>
 <tr><td><a href="https://data.bibliotheken.nl/id/dataset/nbt">KB NBT</a> Nederlandse Bibliografie Totaal</td><td>Dutch editions, series, volumes, ISBNs, genres, original titles, publishers, translators</td><td>ODC-By 1.0, KB</td></tr>
 <tr><td><a href="https://www.wikidata.org">Wikidata</a> via <a href="https://qlever.dev">QLever</a></td><td>work Q ids, labels, original language, main subjects and genres (themes), series names per language and volume numbers, OL ids, author GND/VIAF/ISNI (sidecars, author guard)</td><td>CC0</td></tr>
 <tr><td><a href="https://www.gutenberg.org/ebooks/offline_catalogs.html">Project Gutenberg</a> RDF</td><td><code>pg:</code> ids, summaries (sidecars)</td><td>public domain</td></tr>
 </table>
 
 One library per catalogue: DNB → de, ERB → et, BnF → fr, LIBRIS → sv, BN → pl, NKP → cs,
-NLK → ko, Fennica → fi, BNB → en (joins only, adds no works), BNE → es, CiNii and NDL → ja, LNB →
+NLK → ko, Fennica → fi, BNB → en (joins only, adds no works), BNE → es, CiNii and NDL → ja,
+Swiss Book → de, fr, it (`swiss_de`, `swiss_fr`, `swiss_it`, same file filtered by 008/35),
+HNM → hu, BAnQ → fr, LNB →
 lv (`lnb_lv`) and ru (`lnb_ru`, same files, 008 `rus`), BNP → pt, Library of Congress →
 pt, ru, it, hi, zh (`loc_pt`/`loc_ru`/`loc_it`/`loc_hi`/`loc_zh`, same 43 files filtered by
 008/35; `loc_zh` reads vernacular 880 fields and counts LC classes PL2250–3299 and PZ as
@@ -278,6 +283,9 @@ install the languages that use them.
 | Harvard | 810 M | 20 M | language slot (0.5 M) + record id hash |
 | Columbia | 830 M | 15 M | language slot (0.375 M) + record id hash |
 | NDL | 845 M | 30 M | NDL bib id |
+| Swiss Book de, fr, it | 875 M, 879 M, 883 M | 4 M, 4 M, 2 M | MMS id hash |
+| HNM | 885 M | 1 M | `MNMKVT` number hash |
+| BAnQ | 886 M | 5 M | ISBN hash (one CSV row per record and ISBN) |
 | BNE | 900 M | 100 M | Alma MMS sequence (`99` + n + check + `8606`) − 10⁹ |
 | ERB | 1,000 M | 20 M | `b` number |
 | CiNii | 1,020 M | 27 M | NCID prefix slot + 7 digits (`NCID_RANGES`, 12.8 M NCIDs) |
@@ -293,7 +301,7 @@ install the languages that use them.
 | K10plus (extended) | 2³¹ + 400 M | 40 M | language slot (1 M) + PPN hash |
 | LoC shared (extended) | 2³¹ + 440 M | 10 M | language slot (0.25 M) + LCCN hash |
 
-Free: 875 M … 900 M below 2³¹ − 10⁹ (kept for Swiss Book, BAnQ, HNM); extended ranges have 50 M left below 10⁹ (2³¹ + 450 M …). Slotted ranges give each of up to 40 languages its own share (`slot_id`), so one hashed id never names works in two catalogues. Hashed ids that collide are probed to the next free id in the
+Free: 891 M … 900 M below 2³¹ − 10⁹; extended ranges have 50 M left below 10⁹ (2³¹ + 450 M …). Slotted ranges give each of up to 40 languages its own share (`slot_id`), so one hashed id never names works in two catalogues. Hashed ids that collide are probed to the next free id in the
 range (sorted by record id, so stable).
 
 Join guards (`libraries.rs`, named constants):
@@ -476,8 +484,9 @@ date, `run` builds the app catalogue and the website database from it without ne
 Both resume after a kill or reboot.
 
 `fetch` downloads every source into `<data dir>` (`SOURCES` in `src/fetch.rs`): Open
-Library dumps, the national library dumps, the B3Kat, K10plus and Columbia dumps (newest set
-from their index pages), the NLLB model, the previous `catalogue-*` release into `previous/`
+Library dumps, the national library dumps, the B3Kat, K10plus, Columbia and BAnQ dumps
+(newest set from their index pages), Swiss Book and HNM harvested over OAI-PMH by
+`tooling/oai.py`, the NLLB model, the previous `catalogue-*` release into `previous/`
 and the `sources-*` snapshot release into `dumps/sources/`. Files download in parallel
 (`--files`), each in several ranges (`--connections`, `--host-connections` per host) into
 `<file>.part` with a `.part.json` of its URL, size and validators, so a restarted fetch
