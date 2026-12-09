@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packs source dumps `builder fetch` cannot get upstream into a release: BNE (Cloudflare),
 # the CiNii crawl and static dumps (BNB 2018, Library of Congress 2016, Harvard behind a
-# Dataverse guestbook).
+# Dataverse guestbook) and the NDL literary books `tooling/ndl.py` filters.
 # usage: tooling/snapshot.sh <bne dir> <cinii pages dir> <static dir> <out dir>
 set -euo pipefail
 
@@ -25,7 +25,8 @@ for name in monomodernas recelectronicos persona; do
   pack "bne-$name.mrc" < "$bne/$name-MARC.mrc"
 done
 cat "$cinii"/*.jsonl.gz | gzip -dc | pack cinii.jsonl
-for file in "$static"/BNBLODBooks_201805_nt.zip "$static"/BooksAll.2016.part*.utf8.gz; do
+for file in "$static"/BNBLODBooks_201805_nt.zip "$static"/BooksAll.2016.part*.utf8.gz \
+  "$static"/ndl.jsonl.gz; do
   ln -f "$file" "$out/"
 done
 for file in "$static"/*.bib.xml.gz; do
@@ -35,8 +36,8 @@ done
 ls -lh "$out"
 
 upload=(gh release create "$tag" --latest=false --title "Sources $tag"
-  --notes "BNE (CC0), CiNii Books (CC BY 4.0, NII), BNB (CC0), Harvard (CC0) and \
-Library of Congress (public domain) snapshots for the database workflow."
+  --notes "BNE (CC0), CiNii Books (CC BY 4.0, NII), BNB (CC0), Harvard (CC0), NDL \
+(NDL Public Data License 1.0) and Library of Congress (public domain) snapshots for the database workflow."
   "$out"/*)
 printf 'Upload command:\n  %s\n' "${upload[*]}"
 read -r -p "Upload now? [y/N] " answer

@@ -237,7 +237,7 @@ const UNIONS: [(&str, &str); 4] = [
 const SWEDISH: &[&str] =
     &[r"dumps/libris-instances\.ndjsonld\.gz", r"dumps/libris-persons\.ndjsonld\.gz"];
 
-const LIBRARIES: [(&str, &str, &[&str]); 23] = [
+const LIBRARIES: [(&str, &str, &[&str]); 24] = [
     ("en", "bnb", &[r"dumps/sources/BNBLODBooks_201805_nt\.zip"]),
     ("de", "dnb", &[r"dumps/dnb-all_lds\.rdf\.gz"]),
     ("fr", "bnf", &[r"dumps/bnf/.+\.zip"]),
@@ -251,6 +251,7 @@ const LIBRARIES: [(&str, &str, &[&str]); 23] = [
     ("ko", "nlk", &[r"dumps/(book_json_\d{8})\.zip"]),
     ("fi", "fennica", &[r"dumps/(Fennica-bib-\d+)\.zip"]),
     ("ja", "cinii", &[r"dumps/cinii\.jsonl"]),
+    ("ja", "ndl", &[r"dumps/sources/ndl\.jsonl\.gz"]),
     ("lv", "lnb_lv", &[LATVIAN]),
     ("pt", "bn_pt", &[r"dumps/catalogo\.marcxchange\.zip"]),
     ("pt", "loc_pt", &[CONGRESS]),
