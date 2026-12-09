@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
-import android.os.LocaleList
 import android.util.Log
 import androidx.annotation.StringRes
 import coil3.ImageLoader
@@ -135,8 +134,7 @@ class ShelfApp :
         if (BuildConfig.BUNDLED_SCAN_MODEL) scanCopy.delete()
     }
 
-    fun systemLanguage() = LocaleList.getDefault().getFirstMatch(LANGUAGES.toTypedArray())
-        ?.language?.takeIf { it in LANGUAGES } ?: "en"
+    fun systemLanguage() = catalogueLanguage(AppLanguage.systemLocales())
 
     fun bookLanguage(settings: Settings) = settings.language.ifEmpty { systemLanguage() }
 

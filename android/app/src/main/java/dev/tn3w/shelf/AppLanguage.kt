@@ -7,11 +7,22 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import androidx.annotation.RequiresApi
+import dev.tn3w.shelf.data.LANGUAGES
 import java.util.Locale
 
 private const val RECORD =
     "androidx.appcompat.app.AppCompatDelegate.application_locales_record_file"
 private val RECORDED_TAGS = Regex("application_locales=\"([^\"]*)\"")
+private val NORWEGIAN = setOf("nb", "nn")
+
+fun appLocale(locale: Locale): Locale {
+    if (locale.language !in NORWEGIAN) return locale
+    return Locale.Builder().setLocale(locale).setLanguage("no").build()
+}
+
+fun catalogueLanguage(locales: List<Locale>) =
+    locales.map { appLocale(it).toLanguageTag().substringBefore('-') }
+        .firstOrNull { it in LANGUAGES } ?: "en"
 
 fun recordedLanguage(record: String?) =
     record?.let(RECORDED_TAGS::find)?.groupValues?.get(1).orEmpty()
@@ -32,9 +43,11 @@ object AppLanguage {
     }
 
     fun localized(base: Context): Context {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return base
-        val system = base.resources.configuration.locales
-        val locales = chosen(base).takeUnless { it.isEmpty } ?: system
+        val current = base.resources.configuration.locales
+        val tiramisu = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        val chosen = if (tiramisu) current else chosen(base).takeUnless { it.isEmpty }
+        val locales = withAppLocales(chosen ?: current)
+        if (tiramisu && locales == current) return base
         LocaleList.setDefault(locales)
         val configuration = Configuration(base.resources.configuration)
         configuration.setLocales(locales)
@@ -48,6 +61,11 @@ object AppLanguage {
         val record = runCatching { record(context).readText() }.getOrNull()
         return LocaleList.forLanguageTags(recordedLanguage(record))
     }
+
+    fun systemLocales() = LocaleList.getDefault().let { List(it.size(), it::get) }
+
+    private fun withAppLocales(locales: LocaleList) =
+        LocaleList(*List(locales.size()) { appLocale(locales[it]) }.toTypedArray())
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun manager(context: Context) =
