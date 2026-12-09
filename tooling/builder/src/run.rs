@@ -188,7 +188,7 @@ fn libraries(layout: &Layout, union: &Path, built: &Built) -> Vec<(Source, Strin
     }
     let shared = SHARED_LANGUAGES.iter().filter(|code| built[language_index(code)]);
     let shared: Vec<&str> = shared.copied().collect();
-    for name in ["b3kat", "k10plus"] {
+    for name in builder::union::UNIONS.map(|union| union.name) {
         let extracts =
             shared.iter().map(|code| union.join(format!("{name}-{code}.xml.gz")));
         let extracts: Vec<String> = extracts
@@ -206,12 +206,15 @@ fn libraries(layout: &Layout, union: &Path, built: &Built) -> Vec<(Source, Strin
     libraries
 }
 
-/// `builder union` over the B3Kat and K10plus dumps; fresh parts are kept.
+/// `builder union` over the union catalogue dumps; fresh parts are kept.
 fn union(run: &Run, layout: &Layout) {
-    let dumps: Vec<PathBuf> =
-        layout.b3kat.iter().chain(&layout.k10plus).map(PathBuf::from).collect();
+    let dumps = layout
+        .unions
+        .iter()
+        .flat_map(|(name, files)| files.iter().map(|file| (*name, PathBuf::from(file))));
+    let dumps: Vec<(&str, PathBuf)> = dumps.collect();
     if dumps.is_empty() {
-        return eprintln!("union: no B3Kat or K10plus dump, built without");
+        return eprintln!("union: no union catalogue dump, built without");
     }
     timed("union", || builder::union::extract(&run.union(), &dumps));
 }

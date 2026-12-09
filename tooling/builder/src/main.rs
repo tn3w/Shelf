@@ -63,7 +63,7 @@ fn usage() -> ! {
          [--release YYYY-MM-DD[-N]] \
          [--rebase] [--threads <count>] [--parallel <languages>] [--work <dir>] \
          [--translate-minutes <minutes>]\n       \
-         builder union <extract dir> <b3kat or k10plus dump>...\n       \
+         builder union <extract dir> <union>=<dump>...\n       \
          builder survey <library>=<file>[,<file>]...\n       \
          builder fetch <data dir> [--only <name>,...] [--dry-run] \
          | --layout <data dir>\n       \
@@ -939,7 +939,11 @@ pub fn build(options: &Build) {
 
 fn union_command(arguments: &[String]) {
     let [output, inputs @ ..] = arguments else { usage() };
-    let inputs: Vec<PathBuf> = inputs.iter().map(PathBuf::from).collect();
+    let inputs = inputs.iter().map(|input| {
+        let (name, dump) = input.split_once('=').unwrap_or_else(|| usage());
+        (name, PathBuf::from(dump))
+    });
+    let inputs: Vec<(&str, PathBuf)> = inputs.collect();
     union::extract(Path::new(output), &inputs);
 }
 

@@ -268,6 +268,8 @@ pub enum Source {
     B3kat,
     K10plus,
     Loc,
+    Harvard,
+    Columbia,
 }
 
 pub const DNB_COVER: u8 = 1;
@@ -275,7 +277,7 @@ const DIGAR_COVER: u8 = 2;
 const ISBN_COVER: u8 = 3;
 const BOOKBITES_COVER: u8 = 4;
 
-const NAMES: [(&str, Source); 24] = [
+const NAMES: [(&str, Source); 26] = [
     ("dnb", Source::Dnb),
     ("erb", Source::Erb),
     ("libris", Source::Libris),
@@ -300,9 +302,11 @@ const NAMES: [(&str, Source); 24] = [
     ("b3kat", Source::B3kat),
     ("k10plus", Source::K10plus),
     ("loc", Source::Loc),
+    ("harvard", Source::Harvard),
+    ("columbia", Source::Columbia),
 ];
 
-pub const ID_RANGES: [(Source, u32, u32); 24] = [
+pub const ID_RANGES: [(Source, u32, u32); 26] = [
     (Source::Dnb, 0, MAX_DNB_ID),
     (Source::Libris, 200_000_000, LOCAL_IDS),
     (Source::Bnp, 300_000_000, LOCAL_IDS),
@@ -310,7 +314,9 @@ pub const ID_RANGES: [(Source, u32, u32); 24] = [
     (Source::Nlk, 500_000_000, LOCAL_IDS),
     (Source::Fennica, 600_000_000, LOCAL_IDS),
     (Source::Bnf, 700_000_000, LOCAL_IDS),
-    (Source::Bnb, 800_000_000, LOCAL_IDS),
+    (Source::Bnb, 800_000_000, 10_000_000),
+    (Source::Harvard, 810_000_000, 20_000_000),
+    (Source::Columbia, 830_000_000, 15_000_000),
     (Source::Bne, 900_000_000, LOCAL_IDS),
     (Source::Erb, 1_000_000_000, ERB_IDS),
     (Source::Cinii, 1_020_000_000, CINII_IDS),
@@ -374,19 +380,34 @@ impl Source {
             Source::LocZh | Source::Ncl => "zh",
             Source::Nbt => "nl",
             Source::B3kat | Source::K10plus => "de",
-            Source::Loc => "en",
+            Source::Loc | Source::Harvard | Source::Columbia => "en",
         };
         crate::language_index(code)
     }
 
     pub fn is_shared(self) -> bool {
-        matches!(self, Source::B3kat | Source::K10plus | Source::Loc)
+        self.is_union() || self.is_american()
+    }
+
+    pub fn is_union(self) -> bool {
+        matches!(
+            self,
+            Source::B3kat | Source::K10plus | Source::Harvard | Source::Columbia
+        )
+    }
+
+    /// Catalogued to Library of Congress rules: 240 `$l` marks a translation, non-Latin
+    /// scripts are romanised the LC way.
+    pub fn is_american(self) -> bool {
+        matches!(self, Source::Loc | Source::Harvard | Source::Columbia)
     }
 
     pub fn feeds(self, language: usize) -> bool {
         let shared = SHARED_LANGUAGES.contains(&LANGUAGES[language]);
         match self {
-            Source::B3kat | Source::K10plus => shared,
+            Source::B3kat | Source::K10plus | Source::Harvard | Source::Columbia => {
+                shared
+            }
             Source::Loc => shared && language != Source::LocIt.language(),
             _ => language == self.language(),
         }
@@ -401,8 +422,7 @@ impl Source {
             Source::LocZh,
             Source::Loc,
         ];
-        let union = [Source::Bnb, Source::B3kat, Source::K10plus];
-        congress.contains(&self) || union.contains(&self)
+        congress.contains(&self) || self == Source::Bnb || self.is_union()
     }
 
     fn separator(self) -> &'static [u8] {
@@ -410,6 +430,7 @@ impl Source {
             Source::Dnb => b"\n</rdf:Description>\n",
             Source::Erb | Source::Fennica => b"</marc:record>",
             Source::B3kat | Source::K10plus => b"</marc:record>",
+            Source::Harvard | Source::Columbia => b"</record>",
             Source::Nkp | Source::LnbLv | Source::LnbRu => b"</record>",
             Source::BnPt => b"</mx:record>",
             Source::Bnp | Source::Bnf | Source::Bne => b"\x1d",
@@ -440,6 +461,9 @@ impl Source {
                 marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC)
             }
             Source::Loc => marc::shared_record(Marc::binary(bytes)?, self, &marc::LOC),
+            Source::Harvard | Source::Columbia => {
+                marc::shared_record(Marc::xml(text()?), self, &marc::AMERICAN)
+            }
             Source::LocZh => marc::marc21_record(
                 &Marc::binary(bytes)?.vernacular(),
                 self,

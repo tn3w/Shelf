@@ -165,6 +165,12 @@ const K10PLUS: Locate = Locate::Index {
     base: "https://swblod.bsz-bw.de/od/",
 };
 
+const COLUMBIA: Locate = Locate::Index {
+    page: "https://lito.cul.columbia.edu/extracts/ColumbiaLibraryCatalog/full/",
+    pattern: r"extract-\d+\.xml\.gz",
+    base: "https://lito.cul.columbia.edu/extracts/ColumbiaLibraryCatalog/full/",
+};
+
 const FRANCE: Locate = Locate::Tool(&[
     "python3",
     "{tooling}/bnf.py",
@@ -182,7 +188,7 @@ const ESTONIA: &[(&str, &str)] =
     &[("ERB_eestikeelne_raamat.zip", "https://data.digar.ee/erb/")];
 const CZECHIA: &[(&str, &str)] = &[("nkc.xml.gz", "https://aleph.nkp.cz/data/")];
 
-pub static SOURCES: [Source; 22] = [
+pub static SOURCES: [Source; 23] = [
     finished(source("sources", MIRROR, Locate::Release("sources-")), Finish::Checksums),
     source("previous", "previous", Locate::Release("catalogue-")),
     source("openlibrary", "dumps", Locate::Fixed(OPEN_LIBRARY)),
@@ -197,6 +203,7 @@ pub static SOURCES: [Source; 22] = [
     source("nlk", "dumps", KOREA),
     source("b3kat", "dumps/b3kat", B3KAT),
     source("k10plus", "dumps/k10plus", K10PLUS),
+    source("columbia", "dumps/columbia", COLUMBIA),
     source("bnf", "dumps/bnf", FRANCE),
     source("ncl", "dumps/ncl.jsonl", TAIWAN),
     mirrored(
@@ -221,8 +228,12 @@ pub static SOURCES: [Source; 22] = [
 
 const CONGRESS: &str = r"dumps/sources/BooksAll\.2016\.part\d+\.utf8\.gz";
 const LATVIAN: &str = r"dumps/lnb-bk_[a-z0-9_]+\.xml";
-const B3KAT_FILES: &str = r"dumps/b3kat/(b3kat_export_\d{4}_\d{2})_teil\d+\.xml\.gz";
-const K10PLUS_FILES: &str = r"dumps/k10plus/SA-MARC-verbund-\d+\.xml\.gz";
+const UNIONS: [(&str, &str); 4] = [
+    ("b3kat", r"dumps/b3kat/(b3kat_export_\d{4}_\d{2})_teil\d+\.xml\.gz"),
+    ("k10plus", r"dumps/k10plus/SA-MARC-verbund-\d+\.xml\.gz"),
+    ("harvard", r"dumps/sources/harvard-\d{8}_\d{3}\.bib\.xml\.gz"),
+    ("columbia", r"dumps/columbia/extract-\d+\.xml\.gz"),
+];
 const SWEDISH: &[&str] =
     &[r"dumps/libris-instances\.ndjsonld\.gz", r"dumps/libris-persons\.ndjsonld\.gz"];
 
@@ -259,8 +270,7 @@ pub struct Layout {
     pub gutenberg: PathBuf,
     pub previous: PathBuf,
     pub models: PathBuf,
-    pub b3kat: Vec<String>,
-    pub k10plus: Vec<String>,
+    pub unions: Vec<(&'static str, Vec<String>)>,
     pub loc: Vec<String>,
     pub libraries: Vec<(&'static str, Vec<String>)>,
     pub missing: Vec<String>,
@@ -298,8 +308,9 @@ pub fn layout(data: &Path) -> Layout {
         gutenberg: present(data, "dumps/gutenberg.rdf.gz", &mut missing),
         previous: data.join("previous"),
         models: data.join("models"),
-        b3kat: matched(data, B3KAT_FILES, &mut missing),
-        k10plus: matched(data, K10PLUS_FILES, &mut missing),
+        unions: UNIONS
+            .map(|(name, files)| (name, matched(data, files, &mut missing)))
+            .into(),
         loc: matched(data, CONGRESS, &mut Vec::new()),
         libraries,
         missing,
@@ -1333,8 +1344,9 @@ fn print(layout: &Layout) {
     println!("gutenberg {}", layout.gutenberg.display());
     println!("previous {}", layout.previous.display());
     println!("models {}", layout.models.display());
-    println!("b3kat {}", layout.b3kat.join(","));
-    println!("k10plus {}", layout.k10plus.join(","));
+    for (name, files) in &layout.unions {
+        println!("{name} {}", files.join(","));
+    }
     for (language, pairs) in &layout.libraries {
         pairs.iter().for_each(|pair| println!("library {language} {pair}"));
     }
@@ -1740,7 +1752,8 @@ mod tests {
 
         assert!(pairs("de").is_empty() && pairs("te").is_empty());
         assert!(layout.missing.contains(&path(r"dumps/dnb-all_lds\.rdf\.gz")));
-        assert_eq!(layout.b3kat.len(), 2);
+        assert_eq!(layout.unions[0].0, "b3kat");
+        assert_eq!(layout.unions[0].1.len(), 2);
         assert_eq!(layout.previous, data.join("previous"));
         assert_eq!(layout.open_library, data.join("dumps"));
     }

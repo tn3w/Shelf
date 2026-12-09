@@ -388,83 +388,86 @@ pub const LOC: Profile = Profile {
     ..PLAIN
 };
 
+/// Literary forms named in the first words of a 245 `$b` subtitle (`roman`, `versek`).
+const FORM_WORDS: &[(&str, &str)] = &[
+    ("roman", "fiction"),
+    ("romaner", "fiction"),
+    ("regény", "fiction"),
+    ("kisregény", "fiction"),
+    ("regények", "fiction"),
+    ("kriminalroman", "fiction / mystery & detective"),
+    ("krimi", "fiction / mystery & detective"),
+    ("thriller", "fiction / thrillers"),
+    ("krimithriller", "fiction / thrillers"),
+    ("spenningsroman", "fiction / thrillers"),
+    ("noveller", "fiction / short stories"),
+    ("fortællinger", "fiction / short stories"),
+    ("fortellinger", "fiction / short stories"),
+    ("elbeszélések", "fiction / short stories"),
+    ("novellák", "fiction / short stories"),
+    ("nuvele", "fiction / short stories"),
+    ("povestiri", "fiction / short stories"),
+    ("öyküler", "fiction / short stories"),
+    ("hikayeler", "fiction / short stories"),
+    ("pripovijetke", "fiction / short stories"),
+    ("novele", "fiction / short stories"),
+    ("contes", "fiction / short stories"),
+    ("narracions", "fiction / short stories"),
+    ("novel·la", "fiction"),
+    ("digte", "poetry"),
+    ("dikt", "poetry"),
+    ("versek", "poetry"),
+    ("poezii", "poetry"),
+    ("versuri", "poetry"),
+    ("poeme", "poetry"),
+    ("şiirler", "poetry"),
+    ("pjesme", "poetry"),
+    ("poemes", "poetry"),
+    ("skuespil", "drama"),
+    ("skuespill", "drama"),
+    ("színmű", "drama"),
+    ("eventyr", "fairy tales"),
+    ("mesék", "fairy tales"),
+    ("masallar", "fairy tales"),
+    ("роман", "fiction"),
+    ("повість", "fiction"),
+    ("повісті", "fiction"),
+    ("повест", "fiction"),
+    ("оповідання", "fiction / short stories"),
+    ("новели", "fiction / short stories"),
+    ("разкази", "fiction / short stories"),
+    ("приповетке", "fiction / short stories"),
+    ("приче", "fiction / short stories"),
+    ("pripovetke", "fiction / short stories"),
+    ("priče", "fiction / short stories"),
+    ("вірші", "poetry"),
+    ("поезії", "poetry"),
+    ("поезія", "poetry"),
+    ("стихове", "poetry"),
+    ("стихотворения", "poetry"),
+    ("песме", "poetry"),
+    ("pesme", "poetry"),
+    ("казки", "fairy tales"),
+    ("приказки", "fairy tales"),
+    ("μυθιστόρημα", "fiction"),
+    ("νουβέλα", "fiction"),
+    ("διηγήματα", "fiction / short stories"),
+    ("ποιήματα", "poetry"),
+    ("ποίηση", "poetry"),
+    ("παραμύθια", "fairy tales"),
+    ("رواية", "fiction"),
+    ("قصص", "fiction / short stories"),
+    ("شعر", "poetry"),
+    ("مسرحية", "drama"),
+    ("רומן", "fiction"),
+    ("סיפורים", "fiction / short stories"),
+    ("שירים", "poetry"),
+    ("מחזה", "drama"),
+];
+
 pub const UNION: Profile = Profile {
     joins: true,
-    forms: &[
-        ("roman", "fiction"),
-        ("romaner", "fiction"),
-        ("regény", "fiction"),
-        ("kisregény", "fiction"),
-        ("regények", "fiction"),
-        ("kriminalroman", "fiction / mystery & detective"),
-        ("krimi", "fiction / mystery & detective"),
-        ("thriller", "fiction / thrillers"),
-        ("krimithriller", "fiction / thrillers"),
-        ("spenningsroman", "fiction / thrillers"),
-        ("noveller", "fiction / short stories"),
-        ("fortællinger", "fiction / short stories"),
-        ("fortellinger", "fiction / short stories"),
-        ("elbeszélések", "fiction / short stories"),
-        ("novellák", "fiction / short stories"),
-        ("nuvele", "fiction / short stories"),
-        ("povestiri", "fiction / short stories"),
-        ("öyküler", "fiction / short stories"),
-        ("hikayeler", "fiction / short stories"),
-        ("pripovijetke", "fiction / short stories"),
-        ("novele", "fiction / short stories"),
-        ("contes", "fiction / short stories"),
-        ("narracions", "fiction / short stories"),
-        ("novel·la", "fiction"),
-        ("digte", "poetry"),
-        ("dikt", "poetry"),
-        ("versek", "poetry"),
-        ("poezii", "poetry"),
-        ("versuri", "poetry"),
-        ("poeme", "poetry"),
-        ("şiirler", "poetry"),
-        ("pjesme", "poetry"),
-        ("poemes", "poetry"),
-        ("skuespil", "drama"),
-        ("skuespill", "drama"),
-        ("színmű", "drama"),
-        ("eventyr", "fairy tales"),
-        ("mesék", "fairy tales"),
-        ("masallar", "fairy tales"),
-        ("роман", "fiction"),
-        ("повість", "fiction"),
-        ("повісті", "fiction"),
-        ("повест", "fiction"),
-        ("оповідання", "fiction / short stories"),
-        ("новели", "fiction / short stories"),
-        ("разкази", "fiction / short stories"),
-        ("приповетке", "fiction / short stories"),
-        ("приче", "fiction / short stories"),
-        ("pripovetke", "fiction / short stories"),
-        ("priče", "fiction / short stories"),
-        ("вірші", "poetry"),
-        ("поезії", "poetry"),
-        ("поезія", "poetry"),
-        ("стихове", "poetry"),
-        ("стихотворения", "poetry"),
-        ("песме", "poetry"),
-        ("pesme", "poetry"),
-        ("казки", "fairy tales"),
-        ("приказки", "fairy tales"),
-        ("μυθιστόρημα", "fiction"),
-        ("νουβέλα", "fiction"),
-        ("διηγήματα", "fiction / short stories"),
-        ("ποιήματα", "poetry"),
-        ("ποίηση", "poetry"),
-        ("παραμύθια", "fairy tales"),
-        ("رواية", "fiction"),
-        ("قصص", "fiction / short stories"),
-        ("شعر", "poetry"),
-        ("مسرحية", "drama"),
-        ("רומן", "fiction"),
-        ("סיפורים", "fiction / short stories"),
-        ("שירים", "poetry"),
-        ("מחזה", "drama"),
-    ],
+    forms: FORM_WORDS,
     literature: &["fiktionale darstellung", "erzählende literatur", "theaterstück"],
     skipped: &[
         "aufsatzsammlung",
@@ -507,6 +510,8 @@ pub const UNION: Profile = Profile {
     teens: &["jugendbuch"],
     ..PLAIN
 };
+
+pub const AMERICAN: Profile = Profile { joins: true, forms: FORM_WORDS, ..LOC };
 
 pub const LOC_ZH: Profile =
     Profile { classes: &[("PL", 2250, 3300), ("PZ", 0, 10_000)], ..LOC };
@@ -952,7 +957,9 @@ fn lnb_lv_sequence(control: &str) -> Option<String> {
 fn marc_id(source: Source, control: &str, language: usize) -> Option<u32> {
     let sequence = match source {
         Source::Erb => return erb_id(control),
-        Source::K10plus | Source::Loc => return Some(source.slot_id(control, language)),
+        Source::K10plus | Source::Loc | Source::Harvard | Source::Columbia => {
+            return Some(source.slot_id(control, language));
+        }
         Source::Bne => bne_sequence(control),
         Source::LnbLv | Source::LnbRu => lnb_lv_sequence(control),
         Source::B3kat => control.strip_prefix("BV").map(str::to_string),
@@ -1188,7 +1195,7 @@ pub fn shared_record(marc: Marc, source: Source, profile: &Profile) -> Option<Re
     let Some(language) = scripted else {
         return marc21_record(&marc, source, profile);
     };
-    let original = if source == Source::Loc { 'l' } else { 'a' };
+    let original = if source.is_american() { 'l' } else { 'a' };
     let translated =
         marc.values("041", 'h').chain(marc.values("240", original)).next().is_some();
     let heading = marc.first("100", 'a');
@@ -1198,7 +1205,7 @@ pub fn shared_record(marc: Marc, source: Source, profile: &Profile) -> Option<Re
         return Some(record);
     }
     let own = |text: &str| catalog::is_own_script(text, language);
-    let reversed = |text: &str| cyrillic(text, code).filter(|_| source == Source::Loc);
+    let reversed = |text: &str| cyrillic(text, code).filter(|_| source.is_american());
     let written = |text: &str| match own(text) {
         true => Some(unmixed(text)),
         false => reversed(text),
