@@ -57,7 +57,6 @@ pub enum Locate {
 pub enum Finish {
     Keep,
     Gutenberg,
-    Checksums,
 }
 
 #[derive(Clone, Copy)]
@@ -211,8 +210,7 @@ const ESTONIA: &[(&str, &str)] =
     &[("ERB_eestikeelne_raamat.zip", "https://data.digar.ee/erb/")];
 const CZECHIA: &[(&str, &str)] = &[("nkc.xml.gz", "https://aleph.nkp.cz/data/")];
 
-pub static SOURCES: [Source; 26] = [
-    finished(source("sources", MIRROR, Locate::Release("sources-")), Finish::Checksums),
+pub static SOURCES: [Source; 25] = [
     source("previous", "previous", Locate::Release("catalogue-")),
     source("openlibrary", "dumps", Locate::Fixed(OPEN_LIBRARY)),
     source("model", MODEL_PATH, Locate::Fixed(MODEL)),
@@ -257,7 +255,7 @@ const LATVIAN: &str = r"dumps/lnb-bk_[a-z0-9_]+\.xml";
 const UNIONS: [(&str, &str); 4] = [
     ("b3kat", r"dumps/b3kat/(b3kat_export_\d{4}_\d{2})_teil\d+\.xml\.gz"),
     ("k10plus", r"dumps/k10plus/SA-MARC-verbund-\d+\.xml\.gz"),
-    ("harvard", r"dumps/sources/harvard-\d{8}_\d{3}\.bib\.xml\.gz"),
+    ("harvard", r"static/harvard/\d{8}_\d{3}\.bib\.xml\.gz"),
     ("columbia", r"dumps/columbia/extract-\d+\.xml\.gz"),
 ];
 const SWISS: &str = r"dumps/swissbook\.xml\.gz";
@@ -278,7 +276,7 @@ const LIBRARIES: [(&str, &str, &[&str]); 29] = [
     ("ko", "nlk", &[r"dumps/(book_json_\d{8})\.zip"]),
     ("fi", "fennica", &[r"dumps/(Fennica-bib-\d+)\.zip"]),
     ("ja", "cinii", &[r"dumps/cinii\.jsonl"]),
-    ("ja", "ndl", &[r"dumps/sources/ndl\.jsonl\.gz"]),
+    ("ja", "ndl", &[r"static/ndl\.jsonl\.gz"]),
     ("de", "swiss_de", &[SWISS]),
     ("fr", "swiss_fr", &[SWISS]),
     ("it", "swiss_it", &[SWISS]),
@@ -685,12 +683,7 @@ impl Fetcher {
         let chosen = SOURCES.iter().filter(|source| {
             only.is_empty() || only.iter().any(|name| name == source.name)
         });
-        let (mirror, rest): (Vec<_>, Vec<_>) =
-            chosen.partition(|source| source.path == MIRROR);
-
-        let mut results = self.synced(mirror);
-        results.extend(self.synced(rest));
-        results
+        self.synced(chosen.collect())
     }
 
     fn synced(&self, sources: Vec<&'static Source>) -> Vec<(&'static str, Outcome<()>)> {
@@ -944,7 +937,6 @@ impl Fetcher {
         match source.finish {
             Finish::Keep => Ok(()),
             Finish::Gutenberg => self.convert(&directory),
-            Finish::Checksums => self.checksums(&directory),
         }
     }
 
@@ -960,20 +952,6 @@ impl Fetcher {
         self.claim(0, || run(command.arg(&archive).arg(&partial)))?;
         fs::rename(&partial, &output).map_err(text)?;
         self.note("built", &output)
-    }
-
-    fn checksums(&self, directory: &Path) -> Outcome<()> {
-        let sums = fs::read_to_string(directory.join("SHA256SUMS")).map_err(text)?;
-        let state = self.state.lock().expect("state");
-        for (hash, name) in sums.lines().filter_map(|line| line.split_once("  ")) {
-            let key = self.key(&directory.join(name.trim_start_matches("./")));
-            let record = state.get(&key);
-            let recorded = record.and_then(|record| record.sha256.as_deref());
-            if recorded != Some(hash) {
-                return Err(format!("{key} does not match SHA256SUMS"));
-            }
-        }
-        Ok(())
     }
 
     fn link(&self, source: &Source, pattern: &str) -> Outcome<()> {
