@@ -1,6 +1,7 @@
-//! `builder union`: one pass over the B3Kat and K10plus dumps. Every dump file gets a
-//! part holding its monographs with an ISBN in a shared language, then the parts are
-//! split into one extract per source and language, see CONTRIBUTING.
+//! `builder union`: one pass over the union catalogue dumps (B3Kat, K10plus, Harvard,
+//! Columbia). Every dump file gets a part holding its monographs with an ISBN in a shared
+//! language, then the parts are split into one extract per source and language, see
+//! CONTRIBUTING.
 
 use crate::LANGUAGES;
 use crate::catalog;
@@ -15,9 +16,28 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Instant, SystemTime};
 
-const RECORD_START: &[u8] = b"<marc:record";
-const RECORD_END: &[u8] = b"</marc:record>";
-const AGENCIES: [(&[u8], &str); 2] = [(b"DE-604", "b3kat"), (b"DE-627", "k10plus")];
+pub struct Union {
+    pub name: &'static str,
+    agency: Option<&'static [u8]>,
+    start: &'static [u8],
+    end: &'static [u8],
+}
+
+const fn german(name: &'static str, agency: &'static [u8]) -> Union {
+    let (start, end) = (b"<marc:record".as_slice(), b"</marc:record>".as_slice());
+    Union { name, agency: Some(agency), start, end }
+}
+
+const fn american(name: &'static str) -> Union {
+    Union { name, agency: None, start: b"<record", end: b"</record>" }
+}
+
+pub const UNIONS: [Union; 4] = [
+    german("b3kat", b"DE-604"),
+    german("k10plus", b"DE-627"),
+    american("harvard"),
+    american("columbia"),
+];
 
 type Writer = GzEncoder<BufWriter<File>>;
 
@@ -29,16 +49,24 @@ fn after<'a>(record: &'a [u8], marker: &[u8]) -> Option<&'a [u8]> {
     position(record, marker).map(|at| &record[at + marker.len()..])
 }
 
-fn slot(record: &[u8]) -> Option<(usize, usize)> {
+fn slot(union: &Union, record: &[u8]) -> Option<usize> {
     let fixed = after(record, b"tag=\"008\">")?;
     let code = std::str::from_utf8(fixed.get(35..38)?).ok()?;
     let language = LANGUAGES[catalog::target_language(code)?];
     let language = SHARED_LANGUAGES.iter().position(|&code| code == language)?;
     let monograph = after(record, b"leader>")?.get(6..8) == Some(b"am");
-    let agency = after(record, b"tag=\"003\">")?;
-    let source = AGENCIES.iter().position(|(code, _)| agency.starts_with(code))?;
+    let agency = |code: &[u8]| {
+        after(record, b"tag=\"003\">").is_some_and(|found| found.starts_with(code))
+    };
+    let ours = union.agency.is_none_or(agency);
     let numbered = position(record, b"tag=\"020\"").is_some();
-    (monograph && numbered).then_some((source, language))
+    (monograph && numbered && ours).then_some(language)
+}
+
+fn union_of(part: &Path) -> &'static Union {
+    let name = part.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+    let known = UNIONS.iter().find(|union| name.starts_with(&format!("{}-", union.name)));
+    known.expect("part named after its union")
 }
 
 fn modified(path: &Path) -> Option<SystemTime> {
@@ -69,27 +97,28 @@ fn publish(writer: Writer, path: &Path) {
     fs::rename(temporary(path), path).expect("rename extract");
 }
 
-fn write_record(writer: &mut Writer, record: &[u8]) {
-    let start = position(record, RECORD_START).unwrap_or(0);
+fn write_record(writer: &mut Writer, union: &Union, record: &[u8]) {
+    let start = position(record, union.start).unwrap_or(0);
     let written = writer
         .write_all(&record[start..])
-        .and_then(|_| writer.write_all(RECORD_END))
+        .and_then(|_| writer.write_all(union.end))
         .and_then(|_| writer.write_all(b"\n"));
     written.expect("write extract");
 }
 
-fn records(path: &Path, each: impl FnMut(&[u8])) {
+fn records(union: &Union, path: &Path, each: impl FnMut(&[u8])) {
     let location = path.to_str().expect("utf-8 path");
-    let reader = dumps::open_location(location, RECORD_END);
-    dumps::each_record(reader, RECORD_END, each);
+    let reader = dumps::open_location(location, union.end);
+    dumps::each_record(reader, union.end, each);
 }
 
 fn write_part(input: &Path, part: &Path) -> usize {
+    let union = union_of(part);
     let mut writer = create(part);
     let mut kept = 0;
-    records(input, |record| {
-        if slot(record).is_some() {
-            write_record(&mut writer, record);
+    records(union, input, |record| {
+        if slot(union, record).is_some() {
+            write_record(&mut writer, union, record);
             kept += 1;
         }
     });
@@ -114,8 +143,8 @@ fn write_parts(inputs: &[PathBuf], parts: &[PathBuf], next: &AtomicUsize) {
 }
 
 fn extracts(output: &Path) -> Vec<PathBuf> {
-    let names = AGENCIES.iter().flat_map(|(_, source)| {
-        let named = move |language| format!("{source}-{language}.xml.gz");
+    let names = UNIONS.iter().flat_map(|union| {
+        let named = move |language| format!("{}-{language}.xml.gz", union.name);
         SHARED_LANGUAGES.iter().map(named)
     });
     names.map(|name| output.join(name)).collect()
@@ -130,12 +159,14 @@ fn split(parts: &[PathBuf], output: &Path) {
         extracts.iter().map(|extract| create(extract)).collect();
     let mut counts = vec![0usize; extracts.len()];
     for part in parts {
-        records(part, |record| {
-            let Some((source, language)) = slot(record) else {
+        let union = union_of(part);
+        let source = UNIONS.iter().position(|known| known.name == union.name).unwrap();
+        records(union, part, |record| {
+            let Some(language) = slot(union, record) else {
                 return;
             };
             let index = source * SHARED_LANGUAGES.len() + language;
-            write_record(&mut writers[index], record);
+            write_record(&mut writers[index], union, record);
             counts[index] += 1;
         });
     }
@@ -153,16 +184,20 @@ fn remove_stale(directory: &Path, parts: &[PathBuf]) {
     stale.for_each(|path| fs::remove_file(path).expect("remove stale part"));
 }
 
-pub fn extract(output: &Path, inputs: &[PathBuf]) {
+/// `inputs` pairs each dump file with the name of its union catalogue.
+pub fn extract(output: &Path, inputs: &[(&str, PathBuf)]) {
     let directory = output.join("parts");
     fs::create_dir_all(&directory).expect("create parts directory");
-    let mut inputs = inputs.to_vec();
-    inputs.sort_by_key(|input| input.file_name().map(|name| name.to_os_string()));
-    let name = |input: &PathBuf| {
-        Path::new(input.file_name().expect("dump file")).with_extension("gz")
+    let name = |(union, input): &(&str, PathBuf)| {
+        let file = Path::new(input.file_name().expect("dump file")).with_extension("gz");
+        format!("{union}-{}", file.display())
     };
+    let mut named: Vec<(String, PathBuf)> =
+        inputs.iter().map(|input| (name(input), input.1.clone())).collect();
+    named.sort();
     let parts: Vec<PathBuf> =
-        inputs.iter().map(|input| directory.join(name(input))).collect();
+        named.iter().map(|(name, _)| directory.join(name)).collect();
+    let inputs: Vec<PathBuf> = named.into_iter().map(|(_, input)| input).collect();
     remove_stale(&directory, &parts);
     let next = AtomicUsize::new(0);
     let workers = thread::available_parallelism().map_or(4, |count| count.get());
@@ -216,7 +251,11 @@ mod tests {
         let directory = std::env::temp_dir().join(name);
         let output = directory.join("extracts");
         fs::create_dir_all(output.join("parts")).expect("create directory");
-        let inputs = [directory.join("b.xml.gz"), directory.join("a.xml.gz")];
+        let inputs = [
+            ("b3kat", directory.join("b.xml.gz")),
+            ("k10plus", directory.join("a.xml.gz")),
+            ("harvard", directory.join("c.xml.gz")),
+        ];
         let bavarian = [
             record("DE-604", "am", "dan", "9788702173222"),
             record("DE-604", "am", "ger", "9783150000014"),
@@ -229,8 +268,10 @@ mod tests {
             record("DE-627", "am", "ita", "9788804538660"),
             record("DE-101", "am", "hun", "9789631412345"),
         ];
-        dump(&inputs[0], &bavarian);
-        dump(&inputs[1], &northern);
+        let american = [record("", "am", "ukr", "9786171234567").replace("marc:", "")];
+        dump(&inputs[0].1, &bavarian);
+        dump(&inputs[1].1, &northern);
+        dump(&inputs[2].1, &american);
         let leftovers =
             ["gone.gz", "a.xml.tmp"].map(|name| output.join("parts").join(name));
         for leftover in &leftovers {
@@ -243,7 +284,8 @@ mod tests {
         assert_eq!(text(&output.join("b3kat-no.xml.gz")), bavarian[4]);
         assert_eq!(text(&output.join("k10plus-hu.xml.gz")), northern[0]);
         assert_eq!(text(&output.join("k10plus-da.xml.gz")), "");
-        assert_eq!(extracts(&output).len(), 2 * SHARED_LANGUAGES.len());
+        assert_eq!(text(&output.join("harvard-uk.xml.gz")), american[0]);
+        assert_eq!(extracts(&output).len(), UNIONS.len() * SHARED_LANGUAGES.len());
         assert!(leftovers.iter().all(|leftover| !leftover.exists()));
 
         let (bytes, written) = (fs::read(&danish).unwrap(), modified(&danish));

@@ -199,6 +199,8 @@ Packs include ISBNs of editions in their language; older apps ignore them.
 <tr><td><a href="https://www.loc.gov/cds/products/MDSConnect-books_all.html">Library of Congress</a> Books All 2016</td><td>Portuguese, Russian, Italian, Hindi, Chinese, Danish, Norwegian, Hungarian, Romanian, Turkish, Croatian, Catalan, Greek, Ukrainian, Bulgarian, Serbian, Arabic and Hebrew editions, ISBNs, series, genres</td><td>public domain</td></tr>
 <tr><td><a href="https://www.bib-bvb.de/web/b3kat/open-data">B3Kat</a> union catalogue (BVB, KOBV; MARCXML)</td><td>Italian, Danish, Norwegian, Hungarian, Romanian, Turkish, Croatian, Catalan, Greek, Ukrainian, Bulgarian, Serbian, Arabic and Hebrew editions, ISBNs, series, genres</td><td>CC0</td></tr>
 <tr><td><a href="https://wiki.k10plus.de/display/K10PLUS/Open+Data">K10plus</a> union catalogue (GBV, SWB; MARCXML)</td><td>Italian, Danish, Norwegian, Hungarian, Romanian, Turkish, Croatian, Catalan, Greek, Ukrainian, Bulgarian, Serbian, Arabic and Hebrew editions, ISBNs, series, BK classes</td><td>CC0</td></tr>
+<tr><td><a href="https://library.harvard.edu/services-tools/harvard-library-apis-datasets">Harvard Library</a> bibliographic dataset (MARCXML)</td><td>the shared languages above, editions, ISBNs, original titles (240 <code>$l</code>), series</td><td>CC0</td></tr>
+<tr><td><a href="https://lito.cul.columbia.edu/extracts/ColumbiaLibraryCatalog/">Columbia University Libraries</a> catalogue extracts (MARCXML)</td><td>the shared languages above, editions, ISBNs, original titles (240 <code>$l</code>), series</td><td>CC0</td></tr>
 <tr><td><a href="https://data.bibliotheken.nl/id/dataset/nbt">KB NBT</a> Nederlandse Bibliografie Totaal</td><td>Dutch editions, series, volumes, ISBNs, genres, original titles, publishers, translators</td><td>ODC-By 1.0, KB</td></tr>
 <tr><td><a href="https://www.wikidata.org">Wikidata</a> via <a href="https://qlever.dev">QLever</a></td><td>work Q ids, labels, original language, main subjects and genres (themes), series names per language and volume numbers, OL ids, author GND/VIAF/ISNI (sidecars, author guard)</td><td>CC0</td></tr>
 <tr><td><a href="https://www.gutenberg.org/ebooks/offline_catalogs.html">Project Gutenberg</a> RDF</td><td><code>pg:</code> ids, summaries (sidecars)</td><td>public domain</td></tr>
@@ -215,11 +217,14 @@ TriG dump; schema.org books in `nl` with ISBN). NBT genres are forms, not subgen
 31 literary Brinkman genre ids (`NBT_GENRES`: novels, poems, plays, youth stories,
 picture books, comics, fairy tales, humour) add works, other Dutch records only join.
 Shared sources feed several catalogues, the record's 008/35 picks one: B3Kat (`b3kat`),
-K10plus (`k10plus`) and the Library of Congress (`loc`) → da, no (`nor`, `nob`, `nno`),
+K10plus (`k10plus`), Harvard (`harvard`), Columbia (`columbia`) and the Library of
+Congress (`loc`) → da, no (`nor`, `nob`, `nno`),
 hu, ro, tr, hr (`hrv`, `scr`), ca, el (`gre`), uk, bg, sr (`srp`, `scc`), ar, he
 (`SHARED_LANGUAGES`); none has a national dump here. B3Kat and K10plus feed it too (three
 times the literary works of `loc_it` alone); `loc` leaves Italian to `loc_it`.
-`builder union <dir> <dump>...` filters the 110 B3Kat and K10plus files (56 GB, 100 M
+`builder union <dir> <union>=<dump>...` filters the union dumps (`UNIONS` in
+`src/union.rs`; B3Kat and K10plus by their 003 agency, Harvard and Columbia whole), 110
+B3Kat and K10plus files (56 GB, 100 M
 records) once into `<dir>/<source>-<language>.xml.gz`: monographs (leader `am`) with an
 ISBN in a shared language, 1.65 M records in 28 extracts, 3.5 min on 14 cores. One part
 per dump file under `<dir>/parts`, written to `.tmp` and renamed, skipped while newer than
@@ -267,7 +272,10 @@ install the languages that use them.
 | Library | Base | Size | Local id |
 |---|---|---|---|
 | DNB | 0 | 200 M | record number |
-| LIBRIS, BN, NKP, NLK, Fennica, BnF, BNB | 200 M … 800 M | 100 M each | number or hash |
+| LIBRIS, BN, NKP, NLK, Fennica, BnF | 200 M … 700 M | 100 M each | number or hash |
+| BNB | 800 M | 10 M | never emitted (joins only) |
+| Harvard | 810 M | 20 M | language slot (0.5 M) + record id hash |
+| Columbia | 830 M | 15 M | language slot (0.375 M) + record id hash |
 | BNE | 900 M | 100 M | Alma MMS sequence (`99` + n + check + `8606`) − 10⁹ |
 | ERB | 1,000 M | 20 M | `b` number |
 | CiNii | 1,020 M | 27 M | NCID prefix slot + 7 digits (`NCID_RANGES`, 12.8 M NCIDs) |
@@ -283,7 +291,7 @@ install the languages that use them.
 | K10plus (extended) | 2³¹ + 400 M | 40 M | language slot (1 M) + PPN hash |
 | LoC shared (extended) | 2³¹ + 440 M | 10 M | language slot (0.25 M) + LCCN hash |
 
-Free: none below 2³¹ − 10⁹ (1,147 M); extended ranges have 50 M left below 10⁹ (2³¹ + 450 M …). Slotted ranges give each of up to 40 languages its own share (`slot_id`), so one hashed id never names works in two catalogues. Hashed ids that collide are probed to the next free id in the
+Free: 845 M … 900 M below 2³¹ − 10⁹ (kept for NDL, Swiss Book, BAnQ, HNM); extended ranges have 50 M left below 10⁹ (2³¹ + 450 M …). Slotted ranges give each of up to 40 languages its own share (`slot_id`), so one hashed id never names works in two catalogues. Hashed ids that collide are probed to the next free id in the
 range (sorted by record id, so stable).
 
 Join guards (`libraries.rs`, named constants):
@@ -455,7 +463,7 @@ target/release/builder fetch --layout <data dir>
 target/release/builder run <data dir> [--languages sv,fi] [--release YYYY-MM-DD[-N]] \
   [--rebase] [--threads <n>] [--parallel <languages>] [--work <dir>] \
   [--translate-minutes <n>]
-target/release/builder union <union dir> <b3kat or k10plus dump>...
+target/release/builder union <union dir> <union>=<dump>...
 target/release/builder survey <library>=<file>[,<file>]...
 target/release/builder web <release dir> <books.bin> [--bios <bios dir>]
 target/release/builder qa <release dir> [qa dir]
@@ -466,8 +474,8 @@ date, `run` builds the app catalogue and the website database from it without ne
 Both resume after a kill or reboot.
 
 `fetch` downloads every source into `<data dir>` (`SOURCES` in `src/fetch.rs`): Open
-Library dumps, the national library dumps, the B3Kat and K10plus dumps (newest set from
-their index pages), the NLLB model, the previous `catalogue-*` release into `previous/`
+Library dumps, the national library dumps, the B3Kat, K10plus and Columbia dumps (newest set
+from their index pages), the NLLB model, the previous `catalogue-*` release into `previous/`
 and the `sources-*` snapshot release into `dumps/sources/`. Files download in parallel
 (`--files`), each in several ranges (`--connections`, `--host-connections` per host) into
 `<file>.part` with a `.part.json` of its URL, size and validators, so a restarted fetch
@@ -484,8 +492,8 @@ every input (`fetch::layout`); `--dry-run` only reports what would change.
 | In `<data dir>` | Holds |
 |---|---|
 | `dumps/` | Open Library dumps, national library dumps, `wikidata/` (TSVs), `gutenberg.rdf.gz` |
-| `dumps/b3kat/`, `dumps/k10plus/` | the union catalogue dumps `builder union` filters |
-| `dumps/sources/` | the snapshot release: BNB 2018, Library of Congress 2016, mirrored files |
+| `dumps/b3kat/`, `dumps/k10plus/`, `dumps/columbia/` | the union catalogue dumps `builder union` filters (Harvard comes in `dumps/sources/`) |
+| `dumps/sources/` | the snapshot release: BNB 2018, Library of Congress 2016, Harvard, mirrored files |
 | `previous/` | the release before: `state-*.bin`, `translations-*.bin`, `works.bin`, `manifest.json` and every segment that manifest lists |
 | `venv/`, `models/nllb-200-3.3B/` | Python with `ctranslate2`, `transformers` and `cloudflare-skip`, the int8 model; without them translation is skipped |
 | `<work>/union/` | the union extracts and their parts |
@@ -516,11 +524,12 @@ lines, the ISBNs each set of sources holds alone and the works they form togethe
 `tooling/wikidata.sh <dir>` writes one TSV per `tooling/wikidata/*.rq` from QLever,
 labels per language; Norwegian labels are `nb`, read as `no`.
 
-BNE (Cloudflare), CiNii (multi-day OpenSearch crawl) and the static BNB 2018 and Library
-of Congress 2016 dumps come from a snapshot release `sources-<YYYY-MM>`, never from their
+BNE (Cloudflare), CiNii (multi-day OpenSearch crawl), the static BNB 2018 and Library
+of Congress 2016 dumps and Harvard (Dataverse guestbook, download by hand) come from a snapshot release `sources-<YYYY-MM>`, never from their
 servers: `tooling/snapshot.sh <bne dir> <cinii pages dir> <static dir> <out>` zstd -19's
 BNE and CiNii into ≤ 1.9 GB parts, copies `BNBLODBooks_201805_nt.zip` and
-`BooksAll.2016.part*.utf8.gz` from the static dir as they are, prints the
+`BooksAll.2016.part*.utf8.gz` from the static dir as they are, links its `*.bib.xml.gz`
+as `harvard-*`, prints the
 `gh release create` command and uploads only after confirmation. `fetch` joins and unpacks
 the parts into `dumps/`.
 
