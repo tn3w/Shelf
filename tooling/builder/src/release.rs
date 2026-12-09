@@ -1,12 +1,15 @@
+use crate::LANGUAGES;
 use crate::catalog::{
-    Entry, MAX_SERIES_MEMBERS, is_mostly_cyrillic, is_mostly_devanagari, is_mostly_japanese,
+    Entry, MAX_SERIES_MEMBERS, is_mostly_arabic, is_mostly_cyrillic,
+    is_mostly_devanagari, is_mostly_greek, is_mostly_hebrew, is_mostly_japanese,
     is_mostly_latin, is_mostly_telugu, series_key, title_key, tokenize,
 };
 use crate::dumps::Book;
+use crate::sidecar::u32_at;
 use crate::tags;
-use crate::{Built, LANGUAGES};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::path::Path;
 
 pub use crate::reader::PACKS;
@@ -19,12 +22,12 @@ const MIN_SERIES_NAME: usize = 4;
 const MAX_SERIES_NAME: usize = 80;
 
 const VOLUME_MARKERS: &[&str] = &[
-    "no", "nos", "v", "vol", "volume", "bk", "book", "part", "pt", "band", "tome", "issue",
+    "no", "nos", "v", "vol", "volume", "bk", "book", "part", "pt", "band", "tome",
+    "issue",
 ];
 
-const SERIES_MARKERS: &[&str] = &[
-    "seria", "seeria", "nivel", "level", "serie", "série", "bk", "bk.", "vol", "vol.",
-];
+const SERIES_MARKERS: &[&str] =
+    &["seria", "seeria", "nivel", "level", "serie", "série", "bk", "bk.", "vol", "vol."];
 
 const GENERIC_SERIES: &[&str] = &[
     "a novel",
@@ -80,16 +83,14 @@ fn roman_value(token: &str) -> Option<u32> {
 fn position_of(part: &str) -> Option<u16> {
     let tokens = tokenize(part);
     let (number, markers) = tokens.split_last()?;
-    let all_markers = markers
-        .iter()
-        .all(|token| VOLUME_MARKERS.contains(&token.as_str()) || roman_value(token).is_some());
+    let all_markers = markers.iter().all(|token| {
+        VOLUME_MARKERS.contains(&token.as_str()) || roman_value(token).is_some()
+    });
     if !all_markers {
         return None;
     }
     let value = number.parse().ok().or_else(|| roman_value(number))?;
-    u16::try_from(value)
-        .ok()
-        .filter(|&value| value > 0 && value < 500)
+    u16::try_from(value).ok().filter(|&value| value > 0 && value < 500)
 }
 
 fn tidy(text: &str) -> &str {
@@ -98,25 +99,31 @@ fn tidy(text: &str) -> &str {
 
 fn strip_volume_suffix(name: &str) -> &str {
     match name.rfind([',', '#']) {
-        Some(cut) if cut > 0 && position_of(&name[cut..]).is_some() => name[..cut].trim_end(),
+        Some(cut) if cut > 0 && position_of(&name[cut..]).is_some() => {
+            name[..cut].trim_end()
+        }
         _ => name,
     }
 }
 
 fn strip_marked_number(name: &str) -> &str {
-    let tail = name
-        .rsplit_once(' ')
-        .filter(|(_, number)| number.parse::<u16>().is_ok());
+    let tail = name.rsplit_once(' ').filter(|(_, number)| number.parse::<u16>().is_ok());
     let marked = tail.and_then(|(rest, _)| rest.rsplit_once(' '));
     match marked {
-        Some((head, marker)) if SERIES_MARKERS.contains(&marker.to_lowercase().as_str()) => head,
+        Some((head, marker))
+            if SERIES_MARKERS.contains(&marker.to_lowercase().as_str()) =>
+        {
+            head
+        }
         _ => name,
     }
 }
 
 fn without_dashes(name: &str) -> &str {
     match name.split_once("--") {
-        Some((head, tail)) if tail.trim().is_empty() || position_of(tail).is_some() => head,
+        Some((head, tail)) if tail.trim().is_empty() || position_of(tail).is_some() => {
+            head
+        }
         _ => name,
     }
 }
@@ -130,9 +137,7 @@ fn without_open_bracket(mut name: &str) -> &str {
 
 fn clean_series_name(raw: &str) -> Option<String> {
     let name = tidy(without_dashes(tidy(raw)));
-    let name = tidy(strip_marked_number(strip_volume_suffix(
-        without_open_bracket(name),
-    )));
+    let name = tidy(strip_marked_number(strip_volume_suffix(without_open_bracket(name))));
     let name = name.strip_suffix("-sarja").unwrap_or(name);
     let name = name.trim_end_matches('-').trim_end();
     let lowered = name.to_ascii_lowercase();
@@ -143,6 +148,9 @@ fn clean_series_name(raw: &str) -> Option<String> {
             is_mostly_cyrillic,
             is_mostly_telugu,
             is_mostly_devanagari,
+            is_mostly_greek,
+            is_mostly_arabic,
+            is_mostly_hebrew,
         ]
         .iter()
         .any(|script| script(name))
@@ -180,12 +188,6 @@ pub struct State {
     pub taxonomy: u64,
     pub works: Vec<Tracked>,
     pub aliases: Vec<(u32, u32)>,
-}
-
-fn u32_at(bytes: &[u8], offset: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(
-        bytes.get(offset..offset + 4)?.try_into().ok()?,
-    ))
 }
 
 fn aliases(trailer: &[u8]) -> Vec<(u32, u32)> {
@@ -234,12 +236,7 @@ impl State {
                 hash: u64::from_le_bytes(record[5..].try_into().expect("8 bytes")),
             })
             .collect();
-        Some(State {
-            base,
-            taxonomy,
-            works,
-            aliases: aliases(&bytes[end..]),
-        })
+        Some(State { base, taxonomy, works, aliases: aliases(&bytes[end..]) })
     }
 
     pub fn save(&self, path: &Path) {
@@ -267,10 +264,8 @@ impl State {
     }
 
     pub fn get(&self, work: u32) -> Option<&Tracked> {
-        let index = self
-            .works
-            .binary_search_by_key(&work, |tracked| tracked.work)
-            .ok()?;
+        let index =
+            self.works.binary_search_by_key(&work, |tracked| tracked.work).ok()?;
         Some(&self.works[index])
     }
 
@@ -295,10 +290,7 @@ pub fn merge_small(merged: &mut Merged, sizes: &[usize]) {
 }
 
 fn pack_index(pack: &str) -> u8 {
-    PACKS
-        .iter()
-        .position(|&known| known == pack)
-        .expect("known pack") as u8
+    PACKS.iter().position(|&known| known == pack).expect("known pack") as u8
 }
 
 fn primary_pack(tags: &[u8]) -> u8 {
@@ -350,12 +342,7 @@ pub fn select<'a>(
             None => placed_pack(primary_pack(&book.tags), merged),
         };
         fresh += usize::from(entry.sticky.is_none());
-        chosen.push(Chosen {
-            entry,
-            book,
-            pack,
-            series: None,
-        });
+        chosen.push(Chosen { entry, book, pack, series: None });
     }
     let series = group_series(&mut chosen);
     Selection { chosen, series }
@@ -367,17 +354,13 @@ fn dominant_author(chosen: &[Chosen], members: &[usize]) -> Option<u32> {
         .filter_map(|&index| chosen[index].book.authors.first().copied())
         .collect();
     authors.sort_unstable();
-    let largest = authors
-        .chunk_by(|a, b| a == b)
-        .max_by_key(|same| same.len())?;
+    let largest = authors.chunk_by(|a, b| a == b).max_by_key(|same| same.len())?;
     (largest.len() * 2 > members.len()).then_some(largest[0])
 }
 
 fn reading_order(chosen: &[Chosen], mut members: Vec<usize>) -> (Vec<usize>, bool) {
-    let mut positions: Vec<u16> = members
-        .iter()
-        .map(|&index| chosen[index].entry.series_position)
-        .collect();
+    let mut positions: Vec<u16> =
+        members.iter().map(|&index| chosen[index].entry.series_position).collect();
     positions.sort_unstable();
     positions.dedup();
     let numbered = positions.len() == members.len() && !positions.contains(&0);
@@ -403,9 +386,7 @@ fn reading_order(chosen: &[Chosen], mut members: Vec<usize>) -> (Vec<usize>, boo
 
 fn is_single_title(chosen: &[Chosen], members: &[usize], name: &str) -> bool {
     let key = series_key(name);
-    members
-        .iter()
-        .all(|&index| title_key(&chosen[index].entry.title, &[]) == key)
+    members.iter().all(|&index| title_key(&chosen[index].entry.title, &[]) == key)
 }
 
 fn group_series(chosen: &mut [Chosen]) -> Vec<Series> {
@@ -416,6 +397,13 @@ fn group_series(chosen: &mut [Chosen]) -> Vec<Series> {
         .map(|(index, item)| (series_key(&item.entry.series), index))
         .collect();
     named.sort_unstable();
+    let mut unnumbered: HashMap<u32, Vec<usize>> = HashMap::new();
+    for (index, item) in chosen.iter().enumerate() {
+        let author = item.book.authors.first().copied();
+        if let Some(author) = author.filter(|_| item.entry.series_position == 0) {
+            unnumbered.entry(author).or_default().push(index);
+        }
+    }
     let mut series = Vec::new();
     for group in named.chunk_by(|a, b| a.0 == b.0) {
         let members: Vec<usize> = group.iter().map(|&(_, index)| index).collect();
@@ -435,10 +423,8 @@ fn group_series(chosen: &mut [Chosen]) -> Vec<Series> {
         }
         let (mut ordered, numbered) = reading_order(chosen, kept);
         ordered.truncate(MAX_SERIES_MEMBERS);
-        let mut spellings: Vec<&str> = ordered
-            .iter()
-            .map(|&index| chosen[index].entry.series.as_str())
-            .collect();
+        let mut spellings: Vec<&str> =
+            ordered.iter().map(|&index| chosen[index].entry.series.as_str()).collect();
         spellings.sort_unstable();
         let name = spellings
             .chunk_by(|a, b| a == b)
@@ -447,14 +433,8 @@ fn group_series(chosen: &mut [Chosen]) -> Vec<Series> {
         if !numbered && is_single_title(chosen, &ordered, name) {
             continue;
         }
-        let members = ordered
-            .iter()
-            .map(|&index| chosen[index].book.work)
-            .collect();
-        series.push(Series {
-            name: name.to_string(),
-            members,
-        });
+        let members = ordered.iter().map(|&index| chosen[index].book.work).collect();
+        series.push(Series { name: name.to_string(), members });
         let volumes: Vec<u16> = ordered
             .iter()
             .map(|&index| chosen[index].entry.series_position)
@@ -469,25 +449,22 @@ fn group_series(chosen: &mut [Chosen]) -> Vec<Series> {
             let order = if known { volume } else { order as u16 + 1 };
             chosen[index].series = Some((series.len() - 1, order));
         }
-        if let Some(index) = omnibus(chosen, name, author) {
-            series
-                .last_mut()
-                .expect("pushed")
-                .members
-                .push(chosen[index].book.work);
+        let candidates = unnumbered.get(&author).map_or(&[][..], Vec::as_slice);
+        if let Some(index) = omnibus(chosen, candidates, name) {
+            series.last_mut().expect("pushed").members.push(chosen[index].book.work);
             chosen[index].series = Some((series.len() - 1, 0));
         }
     }
     series
 }
 
-fn omnibus(chosen: &[Chosen], name: &str, author: u32) -> Option<usize> {
+/// The first of the author's unnumbered works, `candidates`, titled like the series.
+fn omnibus(chosen: &[Chosen], candidates: &[usize], name: &str) -> Option<usize> {
     let key = series_key(name);
-    chosen.iter().position(|item| {
-        item.series.is_none()
-            && item.entry.series_position == 0
-            && item.book.authors.first() == Some(&author)
-            && title_key(&item.entry.title, &[]) == key
+    let mut free = candidates.iter().copied();
+    free.find(|&index| {
+        let item = &chosen[index];
+        item.series.is_none() && title_key(&item.entry.title, &[]) == key
     })
 }
 
@@ -500,10 +477,8 @@ pub struct Published {
 
 fn manifest_entry(output: &Path, published: &Published, base_url: &str) -> Value {
     let bytes = std::fs::read(output.join(&published.file)).expect("read published file");
-    let sha256: String = Sha256::digest(&bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+    let sha256: String =
+        Sha256::digest(&bytes).iter().map(|byte| format!("{byte:02x}")).collect();
     json!({
         "id": published.file.trim_end_matches(".bin"),
         "language": LANGUAGES[published.language],
@@ -515,44 +490,67 @@ fn manifest_entry(output: &Path, published: &Published, base_url: &str) -> Value
     })
 }
 
-fn is_kept(entry: &Value, rebased: &Built, built: &Built) -> bool {
-    let language = entry["language"].as_str().unwrap_or_default();
-    let Some(index) = LANGUAGES.iter().position(|&known| known == language) else {
-        return false;
-    };
-    built[index] && !rebased[index] && entry["pack"] != "ranks"
+pub fn manifest_file(output: &Path, language: usize) -> std::path::PathBuf {
+    output.join(format!("manifest-{}.json", LANGUAGES[language]))
 }
 
+/// Writes `manifest-<language>.json` last, so its presence marks a finished language:
+/// the segments kept from the previous release and the ones just published.
 pub fn write_manifest(
-    previous: Option<&Path>,
+    previous: &Path,
     output: &Path,
-    month: &str,
-    rebased: &Built,
+    language: usize,
+    rebased: bool,
     published: &[Published],
-    base_url: &str,
-    built: &Built,
 ) {
-    let previous: Option<Value> = previous
-        .and_then(|directory| std::fs::read(directory.join("manifest.json")).ok())
+    let previous: Option<Value> = std::fs::read(previous.join("manifest.json"))
+        .ok()
         .map(|bytes| serde_json::from_slice(&bytes).expect("parse previous manifest"));
-    let kept = previous
-        .as_ref()
-        .and_then(|manifest| manifest["segments"].as_array())
-        .into_iter()
-        .flatten()
-        .filter(|entry| is_kept(entry, rebased, built))
-        .cloned();
-    let fresh = published
-        .iter()
-        .map(|entry| manifest_entry(output, entry, base_url));
+    let is_kept = |entry: &&Value| {
+        !rebased && entry["language"] == LANGUAGES[language] && entry["pack"] != "ranks"
+    };
+    let listed = previous.as_ref();
+    let listed = listed.and_then(|manifest| manifest["segments"].as_array());
+    let kept = listed.into_iter().flatten().filter(is_kept).cloned();
+    let fresh = published.iter().map(|entry| manifest_entry(output, entry, RELEASE_URL));
     let segments: Vec<Value> = kept.chain(fresh).collect();
+    let month = published.first().map(|entry| entry.month.as_str());
     let manifest = json!({
         "format": crate::segment::VERSION,
         "month": month,
         "segments": segments,
     });
     let text = serde_json::to_string_pretty(&manifest).expect("serialize manifest");
-    std::fs::write(output.join("manifest.json"), text + "\n").expect("write manifest");
+    write_atomically(&manifest_file(output, language), (text + "\n").as_bytes());
+}
+
+/// `{format, month, segments}` of every language's `manifest-<language>.json`.
+pub fn merged_manifest(directory: &Path, codes: &[&str]) -> String {
+    let manifests: Vec<Value> = codes
+        .iter()
+        .map(|code| {
+            let path = directory.join(format!("manifest-{code}.json"));
+            let bytes = std::fs::read(&path).expect("read language manifest");
+            serde_json::from_slice(&bytes).expect("parse language manifest")
+        })
+        .collect();
+    let listed = manifests.iter().map(|manifest| manifest["segments"].as_array());
+    let segments: Vec<&Value> = listed.flatten().flatten().collect();
+    let first = manifests.first().expect("a built language");
+    let manifest = json!({
+        "format": first["format"],
+        "month": first["month"],
+        "segments": segments,
+    });
+    serde_json::to_string_pretty(&manifest).expect("manifest json") + "\n"
+}
+
+/// Writes under a temporary name and renames, so a killed run leaves no partial file.
+pub fn write_atomically(path: &Path, bytes: &[u8]) {
+    let partial = path.with_extension("partial");
+    std::fs::write(&partial, bytes)
+        .and_then(|()| std::fs::rename(&partial, path))
+        .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
 }
 
 #[cfg(test)]
@@ -567,22 +565,13 @@ mod tests {
             entry.series_position = series_position;
             entry
         };
-        let book = |work| Book {
-            work,
-            authors: vec![7],
-            ..Book::default()
-        };
+        let book = |work| Book { work, authors: vec![7], ..Book::default() };
         let entries = [entry(1), entry(2), entry(0)];
         let books = [book(1), book(2), book(3)];
         let mut chosen: Vec<Chosen> = entries
             .iter()
             .zip(&books)
-            .map(|(entry, book)| Chosen {
-                entry,
-                book,
-                pack: CORE,
-                series: None,
-            })
+            .map(|(entry, book)| Chosen { entry, book, pack: CORE, series: None })
             .collect();
         let series = group_series(&mut chosen);
         assert_eq!(series[0].members, [1, 2]);
@@ -598,11 +587,7 @@ mod tests {
             entry.series_position = series_position;
             entry
         };
-        let book = |work| Book {
-            work,
-            authors: vec![7],
-            ..Book::default()
-        };
+        let book = |work| Book { work, authors: vec![7], ..Book::default() };
         let entries = [
             entry("The Fellowship of the Ring", "The Lord of the Rings", 1),
             entry("The Two Towers", "The Lord of the Rings", 2),
@@ -614,12 +599,7 @@ mod tests {
         let mut chosen: Vec<Chosen> = entries
             .iter()
             .zip(&books)
-            .map(|(entry, book)| Chosen {
-                entry,
-                book,
-                pack: CORE,
-                series: None,
-            })
+            .map(|(entry, book)| Chosen { entry, book, pack: CORE, series: None })
             .collect();
         let series = group_series(&mut chosen);
         assert_eq!(series[0].members, [1, 2, 3, 4]);
@@ -634,21 +614,13 @@ mod tests {
             entry.series_position = series_position;
             entry
         };
-        let book = |year| Book {
-            year,
-            ..Book::default()
-        };
+        let book = |year| Book { year, ..Book::default() };
         let entries = [entry(1), entry(2), entry(0), entry(3)];
         let books = [book(1990), book(1991), book(1991), book(1992)];
         let chosen: Vec<Chosen> = entries
             .iter()
             .zip(&books)
-            .map(|(entry, book)| Chosen {
-                entry,
-                book,
-                pack: CORE,
-                series: None,
-            })
+            .map(|(entry, book)| Chosen { entry, book, pack: CORE, series: None })
             .collect();
         let (ordered, numbered) = reading_order(&chosen, vec![3, 2, 1, 0]);
         assert_eq!(ordered, [0, 1, 2, 3]);
@@ -667,11 +639,7 @@ mod tests {
 
     #[test]
     fn aliases_survive_state_round_trip() {
-        let works = vec![Tracked {
-            work: 5,
-            pack: 1,
-            hash: 9,
-        }];
+        let works = vec![Tracked { work: 5, pack: 1, hash: 9 }];
         let plain = State {
             base: "base".to_string(),
             taxonomy: 7,
@@ -697,10 +665,7 @@ mod tests {
     fn series_names_cleaned() {
         for (raw, expected) in [
             ("La casa del árbol --", Some("La casa del árbol")),
-            (
-                "Elige tu propia aventura -- 2",
-                Some("Elige tu propia aventura"),
-            ),
+            ("Elige tu propia aventura -- 2", Some("Elige tu propia aventura")),
             ("Oxford reading tree -- bk.5", Some("Oxford reading tree")),
             ("Pisma zebrane. Seria 2", Some("Pisma zebrane")),
             ("The Black Jewels (", Some("The Black Jewels")),

@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""Translate builder description requests into a translations-<lang>.bin segment."""
+"""Translate builder description requests into translations-<lang>.bin segments.
+
+Reads a jobs file, one JSON object per line: `requests` (requests-<lang>.jsonl from the
+builder), `output` (translations-<lang>.bin to write), `language` and optionally
+`previous` (translations-<lang>.bin to merge into). The model is loaded once, on the
+first sentence no job has cached, and `--minutes` bounds all jobs together: requests
+left over stay out of the output and are asked for again by the next build.
+"""
 
 import argparse
 import hashlib
 import json
 import re
-import subprocess
 import sys
 import time
 import zlib
@@ -32,15 +38,25 @@ NLLB_CODES = {
     "ja": "jpn_Jpan",
     "lv": "lvs_Latn",
     "ru": "rus_Cyrl",
-    "lt": "lit_Latn",
     "te": "tel_Telu",
     "hi": "hin_Deva",
     "zh": "zho_Hant",
+    "no": "nob_Latn",
+    "hu": "hun_Latn",
+    "ro": "ron_Latn",
+    "tr": "tur_Latn",
+    "hr": "hrv_Latn",
+    "ca": "cat_Latn",
+    "el": "ell_Grek",
+    "uk": "ukr_Cyrl",
+    "bg": "bul_Cyrl",
+    "sr": "srp_Cyrl",
+    "ar": "arb_Arab",
+    "he": "heb_Hebr",
 }
 UNSPACED = {"ja", "zh"}
-BYTES_PER_LETTER = {"te": 3, "hi": 3}
-OPUS_CODES = {"en": "eng", "de": "deu", "fr": "fra", "es": "spa", "et": "est"}
-MULTI_TARGET_SUFFIXES = ("-ine", "-gem", "-gmw", "-itc", "-mul")
+TWO_BYTE_SCRIPTS = ("el", "uk", "bg", "sr", "ar", "he")
+BYTES_PER_LETTER = {"te": 3, "hi": 3} | dict.fromkeys(TWO_BYTE_SCRIPTS, 2)
 PLACEHOLDER = "@{}@"
 PLACEHOLDER_PATTERN = re.compile(r"@\s?(\d{1,2})\s?@")
 AGE_NOTE = re.compile(
@@ -210,62 +226,50 @@ def rejection(source, target, replacements, language):
 
 
 class Engine:
-    def __init__(self, model, models_dir, device, compute_type, language="de"):
+    def __init__(self, options):
+        self.options = options
+        self.loaded = None
+
+    def aim(self, language):
+        self.name = f"{MODEL}:{language}"
+        self.target = NLLB_CODES[language]
+
+    def load(self):
         import ctranslate2
         from transformers import AutoTokenizer
 
-        self.name = f"{model}:{language}"
-        self.target = NLLB_CODES[language] if "nllb" in model else None
-        multi_target = model.endswith(MULTI_TARGET_SUFFIXES)
-        self.prefix = f">>{OPUS_CODES[language]}<< " if multi_target else ""
-        path = convert(model, models_dir, compute_type)
-        self.translator = ctranslate2.Translator(
-            str(path), device=device, compute_type=compute_type
+        options = self.options
+        path = Path(options.models_dir) / MODEL.split("/")[-1]
+        translator = ctranslate2.Translator(
+            str(path),
+            device=options.device,
+            compute_type=options.compute_type,
+            intra_threads=options.threads,
         )
-        self.tokenizer = AutoTokenizer.from_pretrained(model)
+        return translator, AutoTokenizer.from_pretrained(str(path))
 
-    def encode(self, source, piece):
-        if self.target:
-            self.tokenizer.src_lang = NLLB_CODES.get(source, NLLB_CODES["en"])
-        ids = self.tokenizer(self.prefix + piece).input_ids
-        return self.tokenizer.convert_ids_to_tokens(ids)
+    def encode(self, tokenizer, source, piece):
+        tokenizer.src_lang = NLLB_CODES.get(source, NLLB_CODES["en"])
+        return tokenizer.convert_ids_to_tokens(tokenizer(piece).input_ids)
 
     def translate(self, pairs, beam_size, batch_tokens):
-        tokens = [self.encode(source, piece) for source, piece in pairs]
-        prefix = [[self.target]] * len(tokens) if self.target else None
-        results = self.translator.translate_batch(
+        self.loaded = self.loaded or self.load()
+        translator, tokenizer = self.loaded
+        tokens = [self.encode(tokenizer, source, piece) for source, piece in pairs]
+        results = translator.translate_batch(
             tokens,
-            target_prefix=prefix,
+            target_prefix=[[self.target]] * len(tokens),
             beam_size=beam_size,
             max_batch_size=batch_tokens,
             batch_type="tokens",
             max_decoding_length=512,
             replace_unknowns=True,
         )
-        return [self.decode(result.hypotheses[0]) for result in results]
+        return [self.decode(tokenizer, result.hypotheses[0]) for result in results]
 
-    def decode(self, hypothesis):
-        tokens = hypothesis[1:] if self.target else hypothesis
-        ids = self.tokenizer.convert_tokens_to_ids(tokens)
-        return self.tokenizer.decode(ids, skip_special_tokens=True)
-
-
-def convert(model, models_dir, compute_type):
-    path = Path(models_dir) / model.split("/")[-1]
-    if path.exists():
-        return path
-    command = [
-        "ct2-transformers-converter",
-        "--model",
-        model,
-        "--output_dir",
-        str(path),
-        "--quantization",
-        compute_type,
-        "--low_cpu_mem_usage",
-    ]
-    subprocess.run(command, check=True)
-    return path
+    def decode(self, tokenizer, hypothesis):
+        ids = tokenizer.convert_tokens_to_ids(hypothesis[1:])
+        return tokenizer.decode(ids, skip_special_tokens=True)
 
 
 def cache_key(model, pair):
@@ -364,27 +368,28 @@ def regroup(prepared, translated):
     return grouped
 
 
+def unmasked(request, replacements, paragraphs):
+    source = request.get("source_language")
+    pieces = [piece for paragraph in paragraphs for piece in paragraph]
+    return [(source, restore(piece, replacements, original=True)) for piece in pieces]
+
+
 def retry_unmasked(engine, prepared, grouped, options):
-    pairs, spots = [], []
+    cache, retried = options.sentences, []
     for index, ((request, _, replacements, paragraphs), translated) in enumerate(
         zip(prepared, grouped)
     ):
         joined = " ".join(piece for paragraph in translated for piece in paragraph)
-        if all(token in joined for token in replacements):
+        if not all(token in joined for token in replacements):
+            retried.append((index, unmasked(request, replacements, paragraphs)))
+    fill(engine, [pair for _, pairs in retried for pair in pairs], options)
+    for index, pairs in retried:
+        if not all(cache_key(engine.name, pair) in cache for pair in pairs):
             continue
-        for number, paragraph in enumerate(paragraphs):
-            for position, source in enumerate(paragraph):
-                piece = restore(source, replacements, original=True)
-                pairs.append((request.get("source_language"), piece))
-                spots.append((index, number, position))
-        replacements.clear()
-    if not pairs:
-        return grouped
-    print(f"retranslating {len(spots)} sentences unmasked", file=sys.stderr)
-    done = engine.translate(pairs, options.beam, options.batch)
-    for spot, text in zip(spots, done):
-        index, number, position = spot
-        grouped[index][number][position] = text
+        entry = prepared[index]
+        entry[2].clear()
+        done = [cache[cache_key(engine.name, pair)] for pair in pairs]
+        grouped[index] = regroup([entry], done)[0]
     return grouped
 
 
@@ -392,28 +397,29 @@ def is_cached(engine, cache, entry):
     return all(cache_key(engine.name, pair) in cache for pair in flatten([entry]))
 
 
-def translate_requests(engine, requests, options):
-    prepared = prepare(requests)
-    pairs = flatten(prepared)
-    cache = load_cache(options.cache)
+def fill(engine, pairs, options):
+    cache = options.sentences
     missing = [pair for pair in pairs if cache_key(engine.name, pair) not in cache]
-    unique = sorted(set(missing), key=lambda pair: len(pair[1]), reverse=True)
+    unique = list(dict.fromkeys(missing))
     started = time.time()
-    fresh = {}
     for index in range(0, len(unique), options.chunk):
-        if options.minutes and time.time() - started > options.minutes * 60:
+        if time.time() > options.deadline:
             print(f"stopped after {options.minutes} min", file=sys.stderr)
             break
         batch = unique[index : index + options.chunk]
         done = engine.translate(batch, options.beam, options.batch)
-        for pair, text in zip(batch, done):
-            fresh[cache_key(engine.name, pair)] = text
+        fresh = {cache_key(engine.name, pair): text for pair, text in zip(batch, done)}
+        save_cache(options.cache, fresh)
+        cache.update(fresh)
         report(index + len(batch), len(unique), started)
-    save_cache(options.cache, fresh)
-    cache.update(fresh)
+
+
+def translate_requests(engine, requests, options):
+    prepared = prepare(requests)
+    cache = options.sentences
+    fill(engine, flatten(prepared), options)
     prepared = [entry for entry in prepared if is_cached(engine, cache, entry)]
-    pairs = flatten(prepared)
-    translated = [cache[cache_key(engine.name, pair)] for pair in pairs]
+    translated = [cache[cache_key(engine.name, pair)] for pair in flatten(prepared)]
     grouped = regroup(prepared, translated)
     return prepared, retry_unmasked(engine, prepared, grouped, options)
 
@@ -452,40 +458,44 @@ def summarize(requests, translations, rejected, merged):
         print(f"rejected {reason}: {count}", file=sys.stderr)
 
 
-def options(argument_list=None):
+def options():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("requests", help="requests-<lang>.jsonl from the builder")
-    parser.add_argument("output", help="translations-<lang>.bin to write")
-    parser.add_argument("--language", required=True, choices=sorted(NLLB_CODES))
-    parser.add_argument("--model", default=MODEL)
-    parser.add_argument("--previous", help="translations-<lang>.bin to merge into")
+    parser.add_argument("jobs", help="JSON lines: requests, output, language, previous")
     parser.add_argument("--models-dir", default="models")
     parser.add_argument("--cache", default="cache.jsonl")
-    parser.add_argument("--device", default="cuda")
-    parser.add_argument("--compute-type", default="int8_float16")
+    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--compute-type", default="int8")
+    parser.add_argument("--threads", type=int, default=0, help="CPU threads")
     parser.add_argument("--beam", type=int, default=1)
     parser.add_argument("--batch", type=int, default=8192)
     parser.add_argument("--chunk", type=int, default=20000)
-    parser.add_argument("--limit", type=int, help="translate only the first N requests")
     parser.add_argument("--minutes", type=float, help="stop starting new chunks after this")
-    return parser.parse_args(argument_list)
+    return parser.parse_args()
+
+
+def run(engine, job, chosen):
+    requests = load_requests(job["requests"])
+    engine.aim(job["language"])
+    prepared, grouped = translate_requests(engine, requests, chosen)
+    translations, rejected = collect(prepared, grouped, job["language"])
+    merged = read_segment(job.get("previous")) | translations
+    partial = Path(job["output"] + ".partial")
+    write_segment(partial, merged)
+    partial.replace(job["output"])
+    print(f"{job['language']}:", file=sys.stderr)
+    summarize(requests, translations, rejected, merged)
 
 
 def main():
     chosen = options()
-    requests = load_requests(chosen.requests)[: chosen.limit]
-    engine = Engine(
-        chosen.model,
-        chosen.models_dir,
-        chosen.device,
-        chosen.compute_type,
-        chosen.language,
-    )
-    prepared, grouped = translate_requests(engine, requests, chosen)
-    translations, rejected = collect(prepared, grouped, chosen.language)
-    merged = read_segment(chosen.previous) | translations
-    write_segment(chosen.output, merged)
-    summarize(requests, translations, rejected, merged)
+    chosen.deadline = time.time() + 60 * (chosen.minutes or float("inf"))
+    chosen.sentences = load_cache(chosen.cache)
+    engine = Engine(chosen)
+    for job in load_requests(chosen.jobs):
+        run(engine, job, chosen)
+    status = Path("/proc/self/status").read_text()
+    peak = int(status.split("VmHWM:")[1].split()[0]) // 1024
+    print(f"translator peak memory {peak} MB", file=sys.stderr)
 
 
 if __name__ == "__main__":

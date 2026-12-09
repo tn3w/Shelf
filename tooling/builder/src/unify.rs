@@ -70,14 +70,10 @@ fn shares_authority(left: &Node, right: &Node) -> bool {
 
 fn authorities_conflict(left: &Node, right: &Node) -> bool {
     let scheme = |id: &String| {
-        id.split_once(':')
-            .map_or(id.clone(), |(scheme, _)| scheme.to_string())
+        id.split_once(':').map_or(id.clone(), |(scheme, _)| scheme.to_string())
     };
     let theirs: HashSet<String> = right.links.authorities.iter().map(scheme).collect();
-    left.links
-        .authorities
-        .iter()
-        .any(|id| theirs.contains(&scheme(id)))
+    left.links.authorities.iter().any(|id| theirs.contains(&scheme(id)))
         && !shares_authority(left, right)
 }
 
@@ -140,9 +136,7 @@ impl Clusters {
     }
 
     fn has_open_library(&self, nodes: &[Node], node: usize) -> bool {
-        self.members[self.of[node]]
-            .iter()
-            .any(|&member| nodes[member].is_open_library())
+        self.members[self.of[node]].iter().any(|&member| nodes[member].is_open_library())
     }
 
     /// The one Wikidata item of a cluster: None without, Err on disagreement.
@@ -152,11 +146,7 @@ impl Clusters {
             .map(|&member| nodes[member].links.wikidata)
             .filter(|&item| item != 0);
         let first = items.next()?;
-        Some(if items.all(|item| item == first) {
-            Ok(first)
-        } else {
-            Err(())
-        })
+        Some(if items.all(|item| item == first) { Ok(first) } else { Err(()) })
     }
 
     /// Applies `(source, target)` proposals, one per source cluster; sources fighting over
@@ -196,10 +186,8 @@ fn index_by<'a, K: std::hash::Hash + Eq>(
     keys: impl Fn(&'a Node) -> Vec<K>,
 ) -> HashMap<K, Vec<usize>> {
     let mut index: HashMap<K, Vec<usize>> = HashMap::new();
-    for (position, node) in nodes
-        .iter()
-        .enumerate()
-        .filter(|(position, _)| keep(*position))
+    for (position, node) in
+        nodes.iter().enumerate().filter(|(position, _)| keep(*position))
     {
         for key in keys(node) {
             index.entry(key).or_default().push(position);
@@ -245,7 +233,12 @@ fn wikidata_merges(nodes: &[Node], clusters: &mut Clusters, stats: &mut Stats) {
     }
 }
 
-fn wikidata_clash(nodes: &[Node], clusters: &Clusters, left: usize, right: usize) -> bool {
+fn wikidata_clash(
+    nodes: &[Node],
+    clusters: &Clusters,
+    left: usize,
+    right: usize,
+) -> bool {
     let item = |node| clusters.wikidata(nodes, node);
     match (item(left), item(right)) {
         (Some(Ok(left)), Some(Ok(right))) => left != right,
@@ -254,7 +247,10 @@ fn wikidata_clash(nodes: &[Node], clusters: &Clusters, left: usize, right: usize
     }
 }
 
-fn distinct_clusters(clusters: &Clusters, found: impl Iterator<Item = usize>) -> Vec<usize> {
+fn distinct_clusters(
+    clusters: &Clusters,
+    found: impl Iterator<Item = usize>,
+) -> Vec<usize> {
     let mut targets: Vec<usize> = found.map(|node| clusters.of[node]).collect();
     targets.sort_unstable();
     targets.dedup();
@@ -277,20 +273,15 @@ fn vote_merges(nodes: &[Node], clusters: &mut Clusters, stats: &mut Stats) {
         if support < VOTE_RECORDS {
             continue;
         }
-        let found = by_title
-            .get(key)
-            .into_iter()
-            .flatten()
-            .copied()
-            .filter(|&other| {
-                let candidate = &nodes[other];
-                clusters.of[other] != clusters.of[position]
-                    && !candidate.links.compilation
-                    && node.other_language(candidate)
-                    && node.links.records <= candidate.links.records
-                    && same_author(node, candidate)
-                    && !wikidata_clash(nodes, clusters, position, other)
-            });
+        let found = by_title.get(key).into_iter().flatten().copied().filter(|&other| {
+            let candidate = &nodes[other];
+            clusters.of[other] != clusters.of[position]
+                && !candidate.links.compilation
+                && node.other_language(candidate)
+                && node.links.records <= candidate.links.records
+                && same_author(node, candidate)
+                && !wikidata_clash(nodes, clusters, position, other)
+        });
         let found: Vec<usize> = found.collect();
         match distinct_clusters(clusters, found.iter().copied()).len() {
             0 => {}
@@ -320,7 +311,8 @@ fn library_evidence(
         let authored = titled.filter(|&other| shares_authority(node, &nodes[other]));
         found.extend(authored.filter(comparable));
     }
-    if !node.links.series.is_empty() && node.links.position > 0 && !node.links.compilation {
+    if !node.links.series.is_empty() && node.links.position > 0 && !node.links.compilation
+    {
         let key = (node.links.series.clone(), node.links.position);
         let volumes = indexes.series.get(&key).into_iter().flatten().copied();
         let authored = volumes.filter(|&other| same_author(node, &nodes[other]));
@@ -344,16 +336,12 @@ struct LibraryIndexes<'a> {
 }
 
 fn library_merges(nodes: &[Node], clusters: &mut Clusters, stats: &mut Stats) {
-    let targets: Vec<bool> = (0..nodes.len())
-        .map(|node| clusters.has_open_library(nodes, node))
-        .collect();
+    let targets: Vec<bool> =
+        (0..nodes.len()).map(|node| clusters.has_open_library(nodes, node)).collect();
     let target = |position: usize| targets[position];
     let indexes = LibraryIndexes {
         items: index_by(nodes, target, |node| {
-            [node.links.wikidata]
-                .into_iter()
-                .filter(|&item| item != 0)
-                .collect()
+            [node.links.wikidata].into_iter().filter(|&item| item != 0).collect()
         }),
         titles: index_by(nodes, target, |node| {
             node.titles.iter().map(String::as_str).collect()
@@ -374,7 +362,9 @@ fn library_merges(nodes: &[Node], clusters: &mut Clusters, stats: &mut Stats) {
         let members = clusters.members[clusters.of[position]].clone();
         let found: Vec<usize> = members
             .iter()
-            .flat_map(|&member| library_evidence(nodes, clusters, member, &indexes, stats))
+            .flat_map(|&member| {
+                library_evidence(nodes, clusters, member, &indexes, stats)
+            })
             .collect();
         match distinct_clusters(clusters, found.iter().copied()).len() {
             0 => match clusters.wikidata(nodes, position) {
@@ -402,7 +392,8 @@ struct Volumes<'a> {
 /// Numbered volumes per (language, series key, first author key); positions held by two
 /// works are dropped.
 fn series_volumes(nodes: &[Node]) -> Vec<Volumes<'_>> {
-    let mut grouped: BTreeMap<(usize, &str, &str), BTreeMap<u16, Vec<usize>>> = BTreeMap::new();
+    let mut grouped: BTreeMap<(usize, &str, &str), BTreeMap<u16, Vec<usize>>> =
+        BTreeMap::new();
     for (position, node) in nodes.iter().enumerate() {
         let Some((_, author)) = node.authors.first() else {
             continue;
@@ -434,10 +425,7 @@ fn aligned_series(clusters: &Clusters, series: &[Volumes]) -> Vec<(usize, usize)
     let mut by_cluster: HashMap<usize, Vec<(usize, u16)>> = HashMap::new();
     for (index, volumes) in series.iter().enumerate() {
         for (&volume, &node) in &volumes.by_position {
-            by_cluster
-                .entry(clusters.of[node])
-                .or_default()
-                .push((index, volume));
+            by_cluster.entry(clusters.of[node]).or_default().push((index, volume));
         }
     }
     let mut counts: BTreeMap<(usize, usize), (u32, u32)> = BTreeMap::new();
@@ -466,7 +454,8 @@ fn aligned_series(clusters: &Clusters, series: &[Volumes]) -> Vec<(usize, usize)
         *partners.entry((left, series[right].language)).or_default() += 1;
         *partners.entry((right, series[left].language)).or_default() += 1;
     }
-    let unique = |index: usize, other: usize| partners[&(index, series[other].language)] == 1;
+    let unique =
+        |index: usize, other: usize| partners[&(index, series[other].language)] == 1;
     aligned
         .into_iter()
         .filter(|&(left, right)| unique(left, right) && unique(right, left))
@@ -511,11 +500,7 @@ fn author_aliases(nodes: &[Node], clusters: &Clusters) -> Vec<(u32, u32)> {
         }
         number
     }
-    for members in clusters
-        .members
-        .iter()
-        .filter(|members| !members.is_empty())
-    {
+    for members in clusters.members.iter().filter(|members| !members.is_empty()) {
         let mut named: HashMap<&str, u32> = HashMap::new();
         let credits = members.iter().flat_map(|&node| &nodes[node].authors);
         for (number, key) in credits.filter(|(_, key)| !key.is_empty()) {
@@ -536,7 +521,8 @@ fn author_aliases(nodes: &[Node], clusters: &Clusters) -> Vec<(u32, u32)> {
         .into_values()
         .filter(|group| group.len() <= MAX_AUTHOR_GROUP)
         .flat_map(|group| {
-            let open_library = group.iter().copied().filter(|&n| is_open_library(n)).min();
+            let open_library =
+                group.iter().copied().filter(|&n| is_open_library(n)).min();
             let canonical = open_library.or(group.iter().copied().min()).expect("group");
             group
                 .into_iter()
@@ -551,7 +537,8 @@ fn author_aliases(nodes: &[Node], clusters: &Clusters) -> Vec<(u32, u32)> {
 fn assert_invariant(nodes: &[Node], clusters: &Clusters) {
     let mut placed = 0;
     for members in &clusters.members {
-        let languages: HashSet<usize> = members.iter().map(|&node| nodes[node].language).collect();
+        let languages: HashSet<usize> =
+            members.iter().map(|&node| nodes[node].language).collect();
         assert_eq!(
             languages.len(),
             members.len(),
@@ -571,13 +558,9 @@ fn assert_invariant(nodes: &[Node], clusters: &Clusters) {
 fn unified_id(nodes: &[Node], members: &[usize], before: &[HashSet<u32>; 2]) -> u32 {
     let works = || members.iter().map(|&node| nodes[node].work);
     let open_library = works().filter(|&work| is_open_library(work)).min();
-    let oldest = before
-        .iter()
-        .find_map(|known| works().filter(|work| known.contains(work)).min());
-    open_library
-        .or(oldest)
-        .or_else(|| works().min())
-        .expect("members")
+    let oldest =
+        before.iter().find_map(|known| works().filter(|work| known.contains(work)).min());
+    open_library.or(oldest).or_else(|| works().min()).expect("members")
 }
 
 struct Current<'a> {
@@ -617,7 +600,9 @@ fn aliases(previous: &Works, current: &Current) -> Vec<(u32, u32)> {
             let new = moved.get(&to).copied().or_else(|| current.id_of(to))?;
             Some((from, new))
         }))
-        .filter(|&(from, to)| from != to && !current.unified.values().any(|&id| id == from))
+        .filter(|&(from, to)| {
+            from != to && !current.unified.values().any(|&id| id == from)
+        })
         .collect();
     aliases.sort_unstable();
     aliases.dedup_by_key(|&mut (from, _)| from);
@@ -630,10 +615,7 @@ pub fn unify(
     previous: Option<&Works>,
     language_aliases: &HashMap<u32, u32>,
 ) -> (Works, Stats) {
-    let mut stats = Stats {
-        nodes: nodes.len(),
-        ..Stats::default()
-    };
+    let mut stats = Stats { nodes: nodes.len(), ..Stats::default() };
     let mut clusters = Clusters::new(nodes);
     same_ids(nodes, &mut clusters, &mut stats);
     wikidata_merges(nodes, &mut clusters, &mut stats);
@@ -645,9 +627,7 @@ pub fn unify(
     let listed = previous.into_iter().flat_map(|works| &works.works);
     let before = [
         listed.clone().map(|(unified, _)| *unified).collect(),
-        listed
-            .flat_map(|(_, members)| members.iter().map(|&(_, local)| local))
-            .collect(),
+        listed.flat_map(|(_, members)| members.iter().map(|&(_, local)| local)).collect(),
     ];
     let mut works: Vec<(u32, Vec<(u8, u32)>)> = clusters
         .members
@@ -668,19 +648,11 @@ pub fn unify(
         .flat_map(|(id, members)| members.iter().map(move |&(_, local)| (local, *id)))
         .collect();
     let ids: HashSet<u32> = nodes.iter().map(|node| node.work).collect();
-    let current = Current {
-        unified: &unified,
-        nodes: &ids,
-        aliases: language_aliases,
-    };
+    let current = Current { unified: &unified, nodes: &ids, aliases: language_aliases };
     let aliases = previous.map_or_else(Vec::new, |previous| aliases(previous, &current));
     let languages = LANGUAGES.iter().map(|code| code.to_string()).collect();
-    let works = Works {
-        languages,
-        works,
-        aliases,
-        authors: author_aliases(nodes, &clusters),
-    };
+    let works =
+        Works { languages, works, aliases, authors: author_aliases(nodes, &clusters) };
     (works, stats)
 }
 
@@ -694,16 +666,13 @@ fn manifest_languages(directory: &Path) -> Vec<usize> {
     let path = directory.join("manifest.json");
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-    let manifest: serde_json::Value = serde_json::from_str(&text).expect("parse manifest");
+    let manifest: serde_json::Value =
+        serde_json::from_str(&text).expect("parse manifest");
     let mut languages = Vec::new();
     for entry in manifest["segments"].as_array().into_iter().flatten() {
         let id = entry["id"].as_str().unwrap_or_default();
         let file = directory.join(format!("{id}.bin"));
-        assert!(
-            file.exists(),
-            "{} missing: download the whole chain",
-            file.display()
-        );
+        assert!(file.exists(), "{} missing: download the whole chain", file.display());
         let code = entry["language"].as_str().unwrap_or_default();
         languages.extend(LANGUAGES.iter().position(|&known| known == code));
     }
@@ -716,18 +685,15 @@ fn sidecar_links(directory: &Path) -> HashMap<(usize, u32), Links> {
     let mut links = HashMap::new();
     for entry in std::fs::read_dir(directory).expect("read release directory") {
         let path = entry.expect("directory entry").path();
-        let name = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or_default();
+        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
         if !name.starts_with("links") || !name.ends_with(".bin") {
             continue;
         }
         let bytes = std::fs::read(&path).expect("read links");
         let sidecar = Sidecar::parse(LINKS, bytes)
             .unwrap_or_else(|| panic!("{} is not a links file", path.display()));
-        for (code, _) in &sidecar.languages {
-            let Some(language) = LANGUAGES.iter().position(|known| known == code) else {
+        for code in sidecar.codes() {
+            let Some(language) = LANGUAGES.iter().position(|known| *known == code) else {
                 continue;
             };
             for found in sidecar.links(code).expect("decode links") {
@@ -786,11 +752,8 @@ pub fn load(directory: &Path) -> Release {
         let code = LANGUAGES[language];
         let catalogue = Catalogue::open(directory, code).expect("open catalogue");
         for (index, segment) in catalogue.segments.iter().enumerate() {
-            let mut shown = Shown {
-                segment,
-                authors: HashMap::new(),
-                series: HashMap::new(),
-            };
+            let mut shown =
+                Shown { segment, authors: HashMap::new(), series: HashMap::new() };
             for (local, heads) in segment.all_heads().into_iter().enumerate() {
                 if !catalogue.is_visible(index, local) {
                     continue;
@@ -808,19 +771,12 @@ pub fn load(directory: &Path) -> Release {
             }
         }
         aliases.extend(
-            catalogue
-                .ranks
-                .iter()
-                .flat_map(|ranks| ranks.aliases().iter().copied()),
+            catalogue.ranks.iter().flat_map(|ranks| ranks.aliases().iter().copied()),
         );
         eprintln!("{code}: {} works", catalogue.work_count());
         catalogues.push(catalogue);
     }
-    Release {
-        catalogues,
-        nodes,
-        aliases,
-    }
+    Release { catalogues, nodes, aliases }
 }
 
 pub fn summary(works: &Works, stats: &Stats) -> String {
@@ -828,14 +784,9 @@ pub fn summary(works: &Works, stats: &Stats) -> String {
     for (_, members) in &works.works {
         *sizes.entry(members.len()).or_default() += 1;
     }
-    let histogram: Vec<String> = sizes
-        .iter()
-        .map(|(languages, count)| format!("{languages}: {count}"))
-        .collect();
-    let linked: usize = sizes
-        .iter()
-        .map(|(languages, count)| languages * count)
-        .sum();
+    let histogram: Vec<String> =
+        sizes.iter().map(|(languages, count)| format!("{languages}: {count}")).collect();
+    let linked: usize = sizes.iter().map(|(languages, count)| languages * count).sum();
     let unified = stats.nodes - linked + works.works.len();
     format!(
         "| Unify | Count |\n|---|---|\n\
@@ -887,10 +838,8 @@ mod tests {
     }
 
     fn voted(mut node: Node, votes: &[(&str, u32)]) -> Node {
-        node.links.originals = votes
-            .iter()
-            .map(|&(key, count)| (key.to_string(), count))
-            .collect();
+        node.links.originals =
+            votes.iter().map(|&(key, count)| (key.to_string(), count)).collect();
         node.links.records = votes.iter().map(|(_, count)| count).sum();
         node
     }
@@ -937,10 +886,7 @@ mod tests {
         let nodes = [
             emma,
             persuasion,
-            voted(
-                node("de", LIBRARY + 1, "Emma"),
-                &[("emma", 2), ("persuasion", 1)],
-            ),
+            voted(node("de", LIBRARY + 1, "Emma"), &[("emma", 2), ("persuasion", 1)]),
             voted(node("fr", LIBRARY + 2, "Persuasion"), &[("persuasion", 1)]),
             voted(node("es", 12, "Emma"), &[("emma", 2), ("persuasion", 1)]),
             voted(
@@ -958,7 +904,8 @@ mod tests {
 
     #[test]
     fn compilations_never_link() {
-        let mut both = voted(node("fr", LIBRARY + 3, "Emma ; Persuasion"), &[("emma", 4)]);
+        let mut both =
+            voted(node("fr", LIBRARY + 3, "Emma ; Persuasion"), &[("emma", 4)]);
         both.links.compilation = true;
         let mut omnibus = voted(node("de", 13, "Emma / Persuasion"), &[("emma", 4)]);
         omnibus.links.compilation = true;
@@ -1039,19 +986,11 @@ mod tests {
             volume(node("en", 40, "The Night Garden"), "night garden", 1),
             volume(node("en", 41, "The Moon Gate"), "night garden", 2),
             volume(node("en", 42, "The Glass Tower"), "night garden", 3),
-            volume(
-                node("de", LIBRARY + 40, "Der Nachtgarten"),
-                "nachtgarten",
-                1,
-            ),
+            volume(node("de", LIBRARY + 40, "Der Nachtgarten"), "nachtgarten", 1),
             volume(node("de", 41, "Das Mondtor"), "nachtgarten", 2),
             volume(node("de", LIBRARY + 42, "Der Glasturm"), "nachtgarten", 3),
             volume(node("fr", 41, "La porte de lune"), "jardin de nuit", 1),
-            volume(
-                node("fr", LIBRARY + 62, "La tour de verre"),
-                "jardin de nuit",
-                2,
-            ),
+            volume(node("fr", LIBRARY + 62, "La tour de verre"), "jardin de nuit", 2),
         ];
         let (works, stats) = unify(&nodes, None, &HashMap::new());
         assert_eq!(group_of(&works, LIBRARY + 40), Some(40));
@@ -1075,16 +1014,14 @@ mod tests {
     #[test]
     fn one_work_proposing_from_several_languages_joins() {
         let mut nodes = vec![];
-        for (language, title) in [("en", "Stone Keeper"), ("fr", "Gardien"), ("de", "Hüterin")] {
+        for (language, title) in
+            [("en", "Stone Keeper"), ("fr", "Gardien"), ("de", "Hüterin")]
+        {
             nodes.push(volume(node(language, 80, title), "amulet", 1));
             nodes.push(volume(node(language, 81, title), "amulet", 2));
         }
         nodes.push(volume(node("sv", 81, "Molnsökarna"), "amulet", 2));
-        nodes.push(volume(
-            node("sv", LIBRARY + 80, "Stenväktaren"),
-            "amulet",
-            1,
-        ));
+        nodes.push(volume(node("sv", LIBRARY + 80, "Stenväktaren"), "amulet", 1));
         let (works, stats) = unify(&nodes, None, &HashMap::new());
         assert_eq!(group_of(&works, LIBRARY + 80), Some(80));
         assert_eq!(stats.occupied, 0);

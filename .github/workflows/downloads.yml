@@ -3,7 +3,7 @@ name: downloads
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: [Android, database]
+    workflows: [Android]
     types: [completed]
   release:
     types: [published]

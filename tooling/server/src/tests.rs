@@ -1,17 +1,18 @@
 use crate::images::{Images, key};
-use crate::library::{Library, isbn_key, shortened};
+use crate::library::{Library, WEB, isbn_key, shortened};
 use crate::{App, assets, router};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, Response, StatusCode, header};
 use builder::dumps::Authors;
 use builder::reader::isbn_of;
-use builder::release::{Published, Series, write_manifest};
+use builder::release::{Published, Series, merged_manifest, write_manifest};
 use builder::segment::{self, Meta, Popularity, Work};
 use builder::sidecar::{self, EXTRAS, Edition, Extras, Person};
 use builder::works::Works;
-use builder::{LANGUAGE_COUNT, LANGUAGES};
+use builder::{LANGUAGES, translations, web};
 use http_body_util::BodyExt;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -25,6 +26,8 @@ const SWEDISH_LATER: u32 = 2_000_020;
 const ROWLING_TWIN: u32 = 103;
 const COVER_URL: &str = "https://covers.openlibrary.org/b/id/300-L.jpg";
 const GERMAN_COVER_KEY: u32 = 355_155_167;
+const ENGLISH_BIO: &str = "British author of the Harry Potter books.";
+const GERMAN_BIO: &str = "Britische Autorin, die die Bücher über Harry Potter schrieb.";
 
 static SCRATCH: AtomicU32 = AtomicU32::new(0);
 
@@ -225,13 +228,14 @@ fn write_release(directory: &Path) {
         aliases: Vec::new(),
         extras: Vec::new(),
     };
-    let mut published = write_language(directory, &english, &authors);
-    published.extend(write_language(directory, &german, &authors));
-    published.extend(write_language(directory, &swedish, &authors));
-    let built = [true; LANGUAGE_COUNT];
-    let rebased = [false; LANGUAGE_COUNT];
-    let base = "https://example.invalid";
-    write_manifest(None, directory, RELEASE, &rebased, &published, base, &built);
+    let none = directory.join("none");
+    for language in [&english, &german, &swedish] {
+        let published = write_language(directory, language, &authors);
+        let index = builder::language_index(language.code);
+        write_manifest(&none, directory, index, true, &published);
+    }
+    let manifest = merged_manifest(directory, &["en", "de", "sv"]);
+    std::fs::write(directory.join("manifest.json"), manifest).unwrap();
     let merged = |kind: &str| -> Vec<PathBuf> {
         ["en", "de", "sv"]
             .iter()
@@ -242,7 +246,7 @@ fn write_release(directory: &Path) {
     std::fs::write(directory.join("extras.bin"), extras).unwrap();
     let rowling = Person {
         number: 100,
-        bio: "British author of the Harry Potter books.".to_string(),
+        bio: ENGLISH_BIO.to_string(),
         names: vec!["Joanne Rowling".to_string()],
         identifiers: vec!["viaf:116796842".to_string()],
         ..Person::default()
@@ -275,8 +279,24 @@ fn app_with(library: Option<Library>, images: &Path) -> Router {
     router(Arc::new(app))
 }
 
-fn app() -> Router {
+/// The website database of the fixture release, with a German bio for Rowling.
+fn database() -> &'static Path {
+    static FILE: OnceLock<PathBuf> = OnceLock::new();
+    FILE.get_or_init(|| {
+        let directory = scratch("web");
+        let bios = BTreeMap::from([(100, GERMAN_BIO.to_string())]);
+        std::fs::write(directory.join("bios-de.bin"), translations::file(&bios)).unwrap();
+        web::build(release(), &directory.join(WEB), &directory).unwrap();
+        directory.join(WEB)
+    })
+}
+
+fn release_app() -> Router {
     app_with(Some(Library::open(release()).expect("fixture")), &scratch("images"))
+}
+
+fn app() -> Router {
+    app_with(Some(Library::open(database()).expect("fixture")), &scratch("images"))
 }
 
 async fn send(app: &Router, request: Request<Body>) -> Response<Body> {
@@ -983,6 +1003,89 @@ async fn real_release_pages() {
         let body = text_of(response).await;
         eprintln!("{path}: {status} {:?} {} bytes", started.elapsed(), body.len());
     }
+}
+
+#[tokio::test]
+async fn website_database_answers_like_the_release() {
+    let (release, database) = (release_app(), app());
+    let uris = [
+        "/books",
+        "/books/sitemap.xml",
+        "/books/sitemap/en-0.xml",
+        "/s?q=harry+potter",
+        "/s?q=9780747532699",
+        "/b/10",
+        "/b/10/de",
+        "/b/5",
+        "/b/2000010/de",
+        "/a/100",
+        "/a/100/sv",
+        "/a/101/sv",
+        "/a/103",
+        "/series/10",
+        "/series/10/de",
+        "/l/de?p=1",
+        "/isbn/9780747532699",
+        "/api/v1/search?q=dune",
+        "/api/v1/suggest?q=har",
+        "/api/v1/works/10?language=de",
+        "/api/v1/similar/12",
+        "/api/v1/authors/100",
+        "/api/v1/authors/100/works",
+        "/api/v1/series/10",
+        "/api/v1/isbn/9780747532699",
+        "/api/v1/languages",
+        "/api/v1/tags?language=sv",
+        "/api/v1/catalogue/de",
+    ];
+    for uri in uris {
+        let ours = send(&database, get(uri)).await;
+        let theirs = send(&release, get(uri)).await;
+        assert_eq!(ours.status(), theirs.status(), "{uri}");
+        let moved =
+            |response: &Response<Body>| header_of(response, header::LOCATION).to_string();
+        assert_eq!(moved(&ours), moved(&theirs), "{uri}");
+        assert_eq!(text_of(ours).await, text_of(theirs).await, "{uri}");
+    }
+}
+
+#[tokio::test]
+async fn author_bios_show_translated_in_the_page_language() {
+    let app = app();
+    let german = page(&app, "/a/100/de").await;
+    assert!(german.contains(GERMAN_BIO) && german.contains("Translated biography."));
+    let english = page(&app, "/a/100/en").await;
+    assert!(english.contains(ENGLISH_BIO) && !english.contains("Translated biography."));
+    let swedish = page(&app, "/a/100/sv").await;
+    assert!(swedish.contains(ENGLISH_BIO) && !swedish.contains("Translated biography."));
+    let german = json(&app, "/api/v1/authors/100?language=de").await;
+    assert_eq!(
+        (&german["bio"], &german["translated"]),
+        (&GERMAN_BIO.into(), &true.into())
+    );
+    let english = json(&app, "/api/v1/authors/100").await;
+    assert_eq!(english["bio"], ENGLISH_BIO);
+    assert_eq!(english["translated"], serde_json::Value::Null);
+    let release = page(&release_app(), "/a/100/de").await;
+    assert!(release.contains(ENGLISH_BIO) && !release.contains("Translated biography."));
+}
+
+#[test]
+fn mirrored_directories_open_their_website_database() {
+    let mirrored = Library::open(database().parent().unwrap()).unwrap();
+    assert_eq!(mirrored.release, RELEASE);
+    assert_eq!(mirrored.version.len(), 64);
+    assert!(Library::open(release()).unwrap().version.is_empty());
+}
+
+#[tokio::test]
+async fn etags_change_with_the_website_database() {
+    let etag = |app: Router| async move {
+        let response = send(&app, get("/b/10")).await;
+        header_of(&response, header::ETAG).to_string()
+    };
+    assert_eq!(etag(app()).await, etag(app()).await);
+    assert_ne!(etag(app()).await, etag(release_app()).await);
 }
 
 fn ids(found: &serde_json::Value) -> Vec<u64> {

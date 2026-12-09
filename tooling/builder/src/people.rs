@@ -19,48 +19,39 @@ const ROLES: [(&str, &[&str]); 4] = [
     (
         "translator",
         &[
-            "trl", "tradu", "transl", "übers", "tõlk", "tłum", "přel", "kään", "tulk", "730",
+            "trl", "tradu", "transl", "übers", "tõlk", "tłum", "přel", "kään", "tulk",
+            "730",
         ],
     ),
     (
         "illustrator",
-        &[
-            "ill", "zeichn", "kuvit", "rysun", "dessin", "440", "ilustr", "teckn",
-        ],
+        &["ill", "zeichn", "kuvit", "rysun", "dessin", "440", "ilustr", "teckn"],
     ),
     (
         "editor",
         &[
-            "edt", "edit", "ed.", "eds.", "hrsg", "herausg", "éd", "redak", "toim", "340", "red.",
-            "edic",
+            "edt", "edit", "ed.", "eds.", "hrsg", "herausg", "éd", "redak", "toim",
+            "340", "red.", "edic",
         ],
     ),
     (
         "narrator",
         &[
-            "nrt", "narrat", "sprecher", "lect", "lukija", "uppläs", "lektor", "čte", "lector",
+            "nrt", "narrat", "sprecher", "lect", "lukija", "uppläs", "lektor", "čte",
+            "lector",
         ],
     ),
 ];
-const AUTHORITIES: [(&str, &str); 4] = [
-    ("wikidata", "wikidata"),
-    ("viaf", "viaf"),
-    ("isni", "isni"),
-    ("lc_naf", "lc"),
-];
+const AUTHORITIES: [(&str, &str); 4] =
+    [("wikidata", "wikidata"), ("viaf", "viaf"), ("isni", "isni"), ("lc_naf", "lc")];
 
 /// The role a relator term or code names: `ill`, `Illustrator`, `Übers.`, `traducción`.
 pub fn role_of(text: &str) -> Option<&'static str> {
     let composed: String = text.nfc().collect();
-    let text = composed
-        .trim()
-        .trim_matches(['(', ')', '[', ']', ',', ' '])
-        .to_lowercase();
+    let text =
+        composed.trim().trim_matches(['(', ')', '[', ']', ',', ' ']).to_lowercase();
     let starts = |prefixes: &[&str]| prefixes.iter().any(|known| text.starts_with(known));
-    ROLES
-        .iter()
-        .find(|(_, prefixes)| starts(prefixes))
-        .map(|(role, _)| *role)
+    ROLES.iter().find(|(_, prefixes)| starts(prefixes)).map(|(role, _)| *role)
 }
 
 pub fn same_name(left: &str, right: &str) -> bool {
@@ -150,9 +141,8 @@ fn first_sentence(text: &str) -> &str {
     &text[..sentence_end.unwrap_or(text.len())]
 }
 
-const NAME_PARTICLES: [&str; 12] = [
-    "von", "van", "der", "den", "de", "du", "da", "di", "la", "le", "zu", "ten",
-];
+const NAME_PARTICLES: [&str; 12] =
+    ["von", "van", "der", "den", "de", "du", "da", "di", "la", "le", "zu", "ten"];
 
 fn name_words(text: &str) -> String {
     let mut words = text.split_whitespace();
@@ -169,10 +159,7 @@ fn push_names(found: &mut Vec<Credit>, role: &'static str, text: &str) {
     }
     for name in names.into_iter().map(name_words) {
         let name = name.as_str();
-        let capitalized = name
-            .chars()
-            .next()
-            .is_some_and(|first| !first.is_lowercase());
+        let capitalized = name.chars().next().is_some_and(|first| !first.is_lowercase());
         if capitalized && name.split_whitespace().count() <= MAX_NAME_WORDS {
             push_unique(found, role, name);
         }
@@ -187,9 +174,8 @@ pub fn statement_credits(statement: &str) -> Vec<Credit> {
     for (role, cue) in CUES.iter() {
         for matched in cue.find_iter(statement) {
             let rest = &statement[matched.end()..];
-            let end = rest
-                .find([';', '[', ']', '/', ',', '(', '='])
-                .unwrap_or(rest.len());
+            let end =
+                rest.find([';', '[', ']', '/', ',', '(', '=']).unwrap_or(rest.len());
             push_names(&mut found, role, first_sentence(&rest[..end]));
         }
     }
@@ -214,7 +200,8 @@ pub fn edition_contributors(edition: &Value) -> Vec<(&'static str, String)> {
     let mut found = Vec::new();
     let listed = edition.get("contributors").and_then(Value::as_array);
     for entry in listed.into_iter().flatten() {
-        let field = |name: &str| entry.get(name).and_then(Value::as_str).unwrap_or_default();
+        let field =
+            |name: &str| entry.get(name).and_then(Value::as_str).unwrap_or_default();
         if let Some(role) = role_of(field("role")) {
             push_unique(&mut found, role, field("name"));
         }
@@ -242,8 +229,10 @@ pub fn edition_contributors(edition: &Value) -> Vec<(&'static str, String)> {
 static MARKDOWN_LINK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\[([^\]]*)\]\([^)]*\)").expect("link pattern"));
 static REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)\(\s*\[[^\]]*\]\[[^\]]*\]\s*\)|\[([^\]]*)\]\[[^\]]*\]|^\s*\[\d+\]:.*$")
-        .expect("reference pattern")
+    Regex::new(
+        r"(?m)\(\s*\[[^\]]*\]\[[^\]]*\]\s*\)|\[([^\]]*)\]\[[^\]]*\]|^\s*\[\d+\]:.*$",
+    )
+    .expect("reference pattern")
 });
 
 /// Bio text without Markdown links and source references, cut after a sentence.
@@ -361,10 +350,7 @@ mod tests {
         ] {
             assert_eq!(statement_credits(statement), expected, "{statement}");
         }
-        assert_eq!(
-            role_of("ka\u{308}a\u{308}nta\u{308}ja\u{308}"),
-            Some("translator")
-        );
+        assert_eq!(role_of("ka\u{308}a\u{308}nta\u{308}ja\u{308}"), Some("translator"));
     }
 
     #[test]

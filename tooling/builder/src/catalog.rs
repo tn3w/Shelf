@@ -4,17 +4,21 @@ use crate::dumps::{
 use crate::dumps::{Facts, Signal, TitleRecord, Titles};
 use crate::indic::indic_script;
 use crate::libraries::{self, is_open_library};
+use crate::parallel;
 use crate::release::State;
-use crate::search::{HANGUL, is_cyrillic, is_devanagari, is_telugu};
+use crate::search::{
+    HANGUL, is_arabic, is_cyrillic, is_devanagari, is_greek, is_hebrew, is_telugu,
+};
 pub use crate::search::{is_cjk, is_kana, tokenize};
 use crate::{LANGUAGE_COUNT, LANGUAGES};
 use std::collections::HashMap;
 use std::sync::LazyLock;
+use unicode_normalization::UnicodeNormalization;
 
 pub const DESCRIPTION_MIN_SCORE: f32 = 400.0;
 pub const MAX_SERIES_MEMBERS: usize = 40;
 pub const SUBTITLE_SEPARATOR: char = '\u{1f}';
-pub const OTHER_LANGUAGE: u32 = 1 << 31;
+pub const OTHER_LANGUAGE: u64 = 1 << 63;
 
 pub const MIN_SCORE: f32 = 150.0;
 const NATIVE_BONUS: f32 = 300.0;
@@ -38,18 +42,14 @@ const JUDGED_HEAD_BYTES: usize = 40;
 const MIN_PARAGRAPH_BYTES: usize = 60;
 const SHORT_LEAD_BYTES: usize = 200;
 const MAX_SHOUTED_SHARE: f32 = 0.7;
-const COVER_REACH_POINTS: [(u32, i32); 4] = [(20_000, 25), (5_000, 20), (1_000, 15), (100, 8)];
+const COVER_REACH_POINTS: [(u32, i32); 4] =
+    [(20_000, 25), (5_000, 20), (1_000, 15), (100, 8)];
 const MODERN_EDITION: u16 = 1975;
 const VOLUME_LABELS: [&str; 6] = ["Band", "Bd.", "Buch", "Teil", "Folge", "Book"];
 const EDITION_TAGS: [&str; 2] = ["(german edition)", "(deutsche ausgabe)"];
 const ABBREVIATIONS: [&str; 5] = ["etc", "ltd", "inc", "usw", "bzw"];
-const COVER_EDITION_POINTS: [(u16, i32); 5] = [
-    (2010, 15),
-    (2000, 10),
-    (1990, 5),
-    (MODERN_EDITION, 0),
-    (1, -30),
-];
+const COVER_EDITION_POINTS: [(u16, i32); 5] =
+    [(2010, 15), (2000, 10), (1990, 5), (MODERN_EDITION, 0), (1, -30)];
 const COVER_READER_POINTS: [(u16, i32); 4] = [(100, 25), (30, 18), (10, 12), (3, 6)];
 const COVER_CURATED_POINTS: i32 = 40;
 const COVER_TITLE_POINTS: i32 = 20;
@@ -80,14 +80,10 @@ const LOW_CONTENT_PREFIXES: &[&str] = &[
     "password log",
     "blank lined",
 ];
-const LOW_CONTENT_TITLES: &[&str] = &["notebook", "planner", "carnet", "cuaderno", "notizbuch"];
-const JUNK_TITLES: &[&str] = &[
-    "hardcover",
-    "paperback",
-    "special edition",
-    "edition",
-    "untitled",
-];
+const LOW_CONTENT_TITLES: &[&str] =
+    &["notebook", "planner", "carnet", "cuaderno", "notizbuch"];
+const JUNK_TITLES: &[&str] =
+    &["hardcover", "paperback", "special edition", "edition", "untitled"];
 const NOISE_WORDS: &[&str] = &[
     "imported",
     "paperback",
@@ -101,7 +97,8 @@ const NOISE_WORDS: &[&str] = &[
     "audiobook",
     "large print",
 ];
-const VOLUME_WORDS: &[&str] = &["book", "bk", "bk.", "vol", "vol.", "volume", "no.", "part"];
+const VOLUME_WORDS: &[&str] =
+    &["book", "bk", "bk.", "vol", "vol.", "volume", "no.", "part"];
 
 const TAIL_MARKERS: &[&str] = &[
     "-- back cover",
@@ -207,9 +204,10 @@ const JUDGED_WORDS: usize = 25;
 const MIN_STOP_WORD_SHARE: f32 = 0.05;
 const MAX_STOP_WORD_BYTES: usize = 16;
 
-pub const SOURCE_LANGUAGES: [&str; 21] = [
-    "en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv", "pt", "ru", "it", "te",
-    "hi", "zh", "nl", "lt", "da",
+pub const SOURCE_LANGUAGES: [&str; 33] = [
+    "en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv", "pt", "ru",
+    "it", "te", "hi", "zh", "nl", "da", "no", "hu", "ro", "tr", "hr", "ca", "el", "uk",
+    "bg", "sr", "ar", "he", "lt",
 ];
 
 const STOP_WORDS: [&str; SOURCE_LANGUAGES.len()] = [
@@ -248,13 +246,59 @@ const STOP_WORDS: [&str; SOURCE_LANGUAGES.len()] = [
     "",
     "het een van dat zijn niet wordt naar voor ook maar deze wij zij hun werd waren \
      heeft hebben geen door met bij uit over zich ik",
+    "og ikke til på ved når hvor også eller jeg hun fra af hendes havde bliver blev mod \
+     efter hvad noget nogle nogen uden mellem gennem været meget sig ud",
+    "og ikke til på ved når hvor også eller jeg hun fra av hennes hadde blir ble mot \
+     etter hva noe noen uten mellom gjennom vært mye seg deg å ikkje frå eit kva berre",
+    "és hogy nem egy az csak már vagy még azt aki amely után között \
+     szerint pedig mert majd minden lesz ezt olyan így úgy akkor hanem valamint ebben",
+    "și şi în din pentru sau sunt sînt este lui cu pe după despre fără între prin \
+     când să această acest foarte fost către dintre până decât numai",
+    "ve bir bu için ile olarak çok daha gibi kadar sonra olan değil ise veya ancak \
+     bütün tüm zaman önce göre kendi arasında tarafından üzerine karşı nasıl çünkü \
+     bile sadece artık hiç böyle oldu olduğu onun onlar",
+    "koji koja koje kao što ili bio bila biti će kada već samo još kako tako sve \
+     nakon između prema kroz tijekom također tko gdje uvijek vrijeme nije nisu zbog \
+     iako jer više godine njegov njegova njezin njihov ovaj",
+    "amb és són més aquest aquesta dels pel pels també molt quan després això \
+     seva seves perquè així només el les del per com",
+    "και το του της την τον των στο στη στην στον από για με που δεν είναι ένα μια οι \
+     τα σε ως θα να ένας αυτό πως μας",
+    "і й та що як це він вона вони його її або але якщо вже тільки коли ще навіть \
+     який яка які дуже потім тепер від між під було були буде також щоб",
+    "се са като към през това че който която които след във със той тя беше бяха още \
+     ако когато защото",
+    "и у је да се на за од са су као што или али који која које био била бити ће \
+     када већ само још како тако све након између према кроз gde vreme uvek takođe",
+    "في من على إلى عن أن هذا هذه التي الذي كان ما لا هو هي مع كل بين قد لم أو ثم بعد عند",
+    "של את על לא הוא היא זה אל עם כי גם או אם כל מה אני היה אבל רק עוד בין אחרי לפני",
     "yra kaip jis jie buvo bus apie prie nuo iki savo labai kuris kuri",
-    "og af ikke til på ved når hendes havde bliver mod ikkje frå eit jeg hvad hvor",
 ];
 
-const NOT_RUSSIAN: &str = "іїєґўђјљњћџІЇЄҐЎЂЈЉЊЋЏ";
+const CYRILLIC_LETTERS: [(&str, Option<&str>); 4] =
+    [("ўѓќѕ", None), ("ђјљњћџ", Some("sr")), ("іїєґ", Some("uk")), ("ыэё", Some("ru"))];
+const SOFT_VOWELS: &str = "еёюя";
+const GREEK_UNACCENTED_LETTERS: usize = 6;
+const OTHER_ARABIC_SCRIPT_LETTERS: &str = "پچژگکیٹڈڑےںھہەێۆڵڕټډړښ";
 
-const KINDRED_LANGUAGES: [(&str, &str); 1] = [("et", "fi")];
+type Script = fn(&str) -> bool;
+
+const OWN_SCRIPTS: [(&str, Script); 12] = [
+    ("ko", is_mostly_hangul),
+    ("ja", is_mostly_japanese),
+    ("ru", is_mostly_cyrillic),
+    ("te", is_mostly_telugu),
+    ("hi", is_mostly_devanagari),
+    ("zh", is_mostly_chinese),
+    ("el", is_mostly_greek),
+    ("uk", is_mostly_cyrillic),
+    ("bg", is_mostly_cyrillic),
+    ("sr", is_mostly_cyrillic),
+    ("ar", is_mostly_arabic),
+    ("he", is_mostly_hebrew),
+];
+
+const KINDRED_LANGUAGES: [(&str, &str); 3] = [("et", "fi"), ("da", "no"), ("hr", "sr")];
 
 const BAD_TITLE_PREFIXES: &[&str] = &[
     "annual report",
@@ -384,17 +428,21 @@ const PRINT_ON_DEMAND: &[&str] = &[
 ];
 
 pub const TARGET_CODES: [&str; LANGUAGE_COUNT] = [
-    "eng", "ger", "fre", "spa", "est", "swe", "pol", "cze", "kor", "fin", "jpn", "lav", "por",
-    "rus", "ita", "tel", "hin", "chi", "dut",
+    "eng", "ger", "fre", "spa", "est", "swe", "pol", "cze", "kor", "fin", "jpn", "lav",
+    "por", "rus", "ita", "tel", "hin", "chi", "dut", "dan", "nor", "hun", "rum", "tur",
+    "hrv", "cat", "gre", "ukr", "bul", "srp", "ara", "heb",
 ];
 
-const LANGUAGE_CODES: [&str; 29] = [
-    "eng", "ger", "fre", "spa", "ita", "rus", "por", "dut", "jpn", "chi", "pol", "swe", "ara",
-    "heb", "cze", "dan", "nor", "fin", "tur", "kor", "gre", "hun", "lat", "ind", "est", "lav",
-    "lit", "tel", "hin",
+const LANGUAGE_CODES: [&str; 35] = [
+    "eng", "ger", "fre", "spa", "ita", "rus", "por", "dut", "jpn", "chi", "pol", "swe",
+    "ara", "heb", "cze", "dan", "nor", "fin", "tur", "kor", "gre", "hun", "lat", "ind",
+    "est", "lav", "lit", "tel", "hin", "rum", "hrv", "cat", "ukr", "bul", "srp",
 ];
 
-const UDC_LANGUAGES: [(&str, &str); 20] = [
+const LANGUAGE_ALIASES: [(&str, &str); 4] =
+    [("nob", "nor"), ("nno", "nor"), ("scr", "hrv"), ("scc", "srp")];
+
+const UDC_LANGUAGES: [(&str, &str); 32] = [
     ("821.111", "eng"),
     ("821.112.2", "ger"),
     ("821.113.6", "swe"),
@@ -415,9 +463,21 @@ const UDC_LANGUAGES: [(&str, &str); 20] = [
     ("821.112.5", "dut"),
     ("821.113.4", "dan"),
     ("821.113.5", "nor"),
+    ("821.511.141", "hun"),
+    ("821.135.1", "rum"),
+    ("821.512.161", "tur"),
+    ("821.163.42", "hrv"),
+    ("821.134.1", "cat"),
+    ("821.163.6", "slv"),
+    ("821.14", "gre"),
+    ("821.161.2", "ukr"),
+    ("821.163.2", "bul"),
+    ("821.163.41", "srp"),
+    ("821.411.21", "ara"),
+    ("821.411.16", "heb"),
 ];
 
-const ISBN_GROUPS: [(&str, usize); 48] = [
+const ISBN_GROUPS: [(&str, usize); 66] = [
     ("9780", 0),
     ("9781", 0),
     ("9798", 0),
@@ -466,21 +526,42 @@ const ISBN_GROUPS: [(&str, usize); 48] = [
     ("978988", 17),
     ("97890", 18),
     ("97894", 18),
+    ("97887", 19),
+    ("97882", 20),
+    ("978963", 21),
+    ("978615", 21),
+    ("978973", 22),
+    ("978606", 22),
+    ("978630", 22),
+    ("978975", 23),
+    ("978605", 23),
+    ("978625", 23),
+    ("978953", 24),
+    ("978960", 26),
+    ("978618", 26),
+    ("978966", 27),
+    ("978617", 27),
+    ("978954", 28),
+    ("978619", 28),
+    ("978965", 31),
 ];
 
 const ISBN_BASE: u64 = 978_000_000_000;
 const ISBN_KEYS: u32 = 2_000_000_000;
 
 const FOREIGN_ISBN_GROUPS: [&str; 17] = [
-    "9784", "9785", "9786", "9787", "97880", "97881", "97882", "97883", "97885", "97886", "97887",
-    "97888", "97889", "9789", "97911", "97912", "97913",
+    "9784", "9785", "9786", "9787", "97880", "97881", "97882", "97883", "97885", "97886",
+    "97887", "97888", "97889", "9789", "97911", "97912", "97913",
 ];
 
-static STOP_WORD_LANGUAGE: LazyLock<HashMap<&'static str, usize>> = LazyLock::new(|| {
-    let lists = STOP_WORDS.iter().enumerate();
-    lists
-        .flat_map(|(language, list)| list.split_whitespace().map(move |word| (word, language)))
-        .collect()
+static STOP_WORD_LANGUAGES: LazyLock<HashMap<&'static str, u64>> = LazyLock::new(|| {
+    let mut languages = HashMap::new();
+    for (language, list) in STOP_WORDS.iter().enumerate() {
+        for word in list.split_whitespace() {
+            *languages.entry(word).or_default() |= 1 << language;
+        }
+    }
+    languages
 });
 
 pub struct Traits {
@@ -492,7 +573,12 @@ pub struct Traits {
     pub has_cover: bool,
 }
 
-pub fn is_eligible(traits: &Traits, facts: &Facts, signal: &Signal, language: usize) -> bool {
+pub fn is_eligible(
+    traits: &Traits,
+    facts: &Facts,
+    signal: &Signal,
+    language: usize,
+) -> bool {
     let readers = signal.readers();
     let named = traits.has_author && traits.good_title;
     let scanned = NATIVE_FIRST.contains(&LANGUAGES[language]) && facts.has(FLAG_SCAN);
@@ -500,15 +586,19 @@ pub fn is_eligible(traits: &Traits, facts: &Facts, signal: &Signal, language: us
         && facts.has(FLAG_READABLE)
         && (facts.has(FLAG_ISBN) || readers > 0 || scanned);
     let described = traits.has_subjects || readers > 0 || scanned;
-    let wanted =
-        readers > 0 || facts.has(FLAG_COVER) || traits.has_cover || facts.editions >= 2 || scanned;
+    let wanted = readers > 0
+        || facts.has(FLAG_COVER)
+        || traits.has_cover
+        || facts.editions >= 2
+        || scanned;
     let junk = traits.bad_subject && readers < 3;
     let popular = score(traits, facts, signal, language) >= MIN_SCORE;
     named && published && described && wanted && !junk && popular
 }
 
 pub fn score(traits: &Traits, facts: &Facts, signal: &Signal, language: usize) -> f32 {
-    let attention = 3.0 * signal.finished as f32 + 2.0 * signal.reading as f32 + signal.want as f32;
+    let attention =
+        3.0 * signal.finished as f32 + 2.0 * signal.reading as f32 + signal.want as f32;
     let language_editions = facts.language_editions[language] as f32;
     let mut score = 100.0 * attention.ln_1p()
         + 60.0 * (signal.ratings as f32).ln_1p()
@@ -538,7 +628,9 @@ pub fn score(traits: &Traits, facts: &Facts, signal: &Signal, language: usize) -
 }
 
 fn language_code(key: &str) -> &str {
-    key.rsplit('/').next().unwrap_or(key)
+    let code = key.rsplit('/').next().unwrap_or(key);
+    let alias = LANGUAGE_ALIASES.iter().find(|(alias, _)| *alias == code);
+    alias.map_or(code, |&(_, known)| known)
 }
 
 fn is_native_only(facts: &Facts, language: usize) -> bool {
@@ -546,7 +638,7 @@ fn is_native_only(facts: &Facts, language: usize) -> bool {
         && facts.languages == language_bit(TARGET_CODES[language])
 }
 
-pub fn language_bit(key: &str) -> u32 {
+pub fn language_bit(key: &str) -> u64 {
     LANGUAGE_CODES
         .iter()
         .position(|&known| known == language_code(key))
@@ -554,16 +646,12 @@ pub fn language_bit(key: &str) -> u32 {
 }
 
 pub fn target_language(key: &str) -> Option<usize> {
-    TARGET_CODES
-        .iter()
-        .position(|&known| known == language_code(key))
+    TARGET_CODES.iter().position(|&known| known == language_code(key))
 }
 
 pub fn edition_title(title: &str, subtitle: &str) -> String {
-    let (title, subtitle) = (
-        &libraries::sanitized(title),
-        &libraries::sanitized(subtitle),
-    );
+    let (title, subtitle) =
+        (&libraries::sanitized(title), &libraries::sanitized(subtitle));
     if title.len() > MAX_TITLE_BYTES {
         return String::new();
     }
@@ -578,39 +666,24 @@ pub fn edition_title(title: &str, subtitle: &str) -> String {
 pub fn publisher_name(text: &str) -> String {
     let name = text.trim().trim_end_matches([',', ':', ';', '/', ' ']);
     let unknown = name.starts_with('[') || name.eq_ignore_ascii_case("s.n.");
-    if unknown {
-        String::new()
-    } else {
-        name.to_string()
-    }
+    if unknown { String::new() } else { name.to_string() }
 }
 
 pub fn is_reprinter(publisher: &str) -> bool {
     let lowered = publisher.to_ascii_lowercase();
-    PRINT_ON_DEMAND
-        .iter()
-        .any(|reprinter| lowered.contains(reprinter))
+    PRINT_ON_DEMAND.iter().any(|reprinter| lowered.contains(reprinter))
 }
 
 fn normalized_isbn(isbn: &str) -> Option<String> {
     let digits: String = isbn.chars().filter(char::is_ascii_digit).collect();
-    let normalized = if digits.len() == 10 {
-        format!("978{digits}")
-    } else {
-        digits
-    };
+    let normalized = if digits.len() == 10 { format!("978{digits}") } else { digits };
     (normalized.len() == 13).then_some(normalized)
 }
 
 fn has_valid_check_digit(isbn13: &str) -> bool {
     let weights = [1, 3].into_iter().cycle();
-    let digits = isbn13
-        .bytes()
-        .map(|byte| u32::from(byte.wrapping_sub(b'0')));
-    let sum: u32 = digits
-        .zip(weights)
-        .map(|(digit, weight)| digit * weight)
-        .sum();
+    let digits = isbn13.bytes().map(|byte| u32::from(byte.wrapping_sub(b'0')));
+    let sum: u32 = digits.zip(weights).map(|(digit, weight)| digit * weight).sum();
     isbn13.bytes().all(|byte| byte.is_ascii_digit()) && sum.is_multiple_of(10)
 }
 
@@ -618,10 +691,7 @@ pub fn isbn13(key: u32) -> String {
     let twelve = (ISBN_BASE + u64::from(key)).to_string();
     let weights = [1, 3].into_iter().cycle();
     let digits = twelve.bytes().map(|byte| u32::from(byte - b'0'));
-    let sum: u32 = digits
-        .zip(weights)
-        .map(|(digit, weight)| digit * weight)
-        .sum();
+    let sum: u32 = digits.zip(weights).map(|(digit, weight)| digit * weight).sum();
     format!("{twelve}{}", (10 - sum % 10) % 10)
 }
 
@@ -646,39 +716,32 @@ pub fn isbn_language(isbn: &str) -> Option<usize> {
 
 pub fn is_foreign_isbn(isbn: &str) -> bool {
     normalized_isbn(isbn).is_some_and(|normalized| {
-        FOREIGN_ISBN_GROUPS
-            .iter()
-            .any(|prefix| normalized.starts_with(prefix))
+        FOREIGN_ISBN_GROUPS.iter().any(|prefix| normalized.starts_with(prefix))
     })
 }
 
 fn is_address_or_number(title: &str) -> bool {
     let digits = title.chars().filter(char::is_ascii_digit).count();
-    let numeric = title
-        .chars()
-        .all(|c| c.is_ascii_digit() || "- xX".contains(c));
+    let numeric = title.chars().all(|c| c.is_ascii_digit() || "- xX".contains(c));
     title.starts_with("www.") || title.starts_with("http") || numeric && digits >= 9
 }
 
 pub fn is_bad_title(title: &str) -> bool {
     let lowered = title.trim().to_ascii_lowercase();
     let low_content = LOW_CONTENT_TITLES.contains(&lowered.as_str())
-        || LOW_CONTENT_PREFIXES
-            .iter()
-            .any(|prefix| lowered.starts_with(prefix));
-    if JUNK_TITLES.contains(&lowered.as_str()) || low_content || is_address_or_number(&lowered) {
+        || LOW_CONTENT_PREFIXES.iter().any(|prefix| lowered.starts_with(prefix));
+    if JUNK_TITLES.contains(&lowered.as_str())
+        || low_content
+        || is_address_or_number(&lowered)
+    {
         return true;
     }
-    let listed = BAD_TITLE_PREFIXES
-        .iter()
-        .any(|prefix| lowered.starts_with(prefix));
+    let listed = BAD_TITLE_PREFIXES.iter().any(|prefix| lowered.starts_with(prefix));
     listed || is_collection_title(&lowered)
 }
 
 fn is_collection_title(lowered: &str) -> bool {
-    COLLECTION_MARKERS
-        .iter()
-        .any(|marker| lowered.contains(marker))
+    COLLECTION_MARKERS.iter().any(|marker| lowered.contains(marker))
         || has_volume_range(lowered)
 }
 
@@ -768,11 +831,7 @@ fn without_links(text: &str) -> String {
         let label_end = rest[start..].find(']').map(|end| start + end);
         let Some(label_end) = label_end else { break };
         let target = rest[label_end + 1..].starts_with(['(', '[']);
-        let closing = if rest[label_end + 1..].starts_with('(') {
-            ')'
-        } else {
-            ']'
-        };
+        let closing = if rest[label_end + 1..].starts_with('(') { ')' } else { ']' };
         let end = target
             .then(|| rest[label_end..].find(closing))
             .flatten()
@@ -795,23 +854,18 @@ fn without_links(text: &str) -> String {
 fn without_urls(text: &str) -> String {
     let words = text.split(' ').filter(|word| {
         let bare = word.trim_start_matches(['(', '<']);
-        !bare.starts_with("http://") && !bare.starts_with("https://") && !bare.starts_with("www.")
+        !bare.starts_with("http://")
+            && !bare.starts_with("https://")
+            && !bare.starts_with("www.")
     });
     words.collect::<Vec<&str>>().join(" ")
 }
 
 fn tidy(text: &str) -> String {
-    let lines = text
-        .lines()
-        .filter(|line| !is_link_definition(line))
-        .map(|line| {
-            let words: Vec<&str> = line.split_whitespace().collect();
-            words
-                .join(" ")
-                .trim_matches(['*', '_', '#', '>'])
-                .trim()
-                .to_string()
-        });
+    let lines = text.lines().filter(|line| !is_link_definition(line)).map(|line| {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        words.join(" ").trim_matches(['*', '_', '#', '>']).trim().to_string()
+    });
     let mut cleaned = String::new();
     for line in lines {
         let blank = line.is_empty();
@@ -833,12 +887,11 @@ fn is_junk_paragraph(paragraph: &str) -> bool {
     if JUNK_MARKERS.iter().any(|marker| head.contains(marker)) {
         return true;
     }
-    if paragraph.len() < MIN_PARAGRAPH_BYTES && !paragraph.ends_with(['.', '!', '?', '…']) {
+    if paragraph.len() < MIN_PARAGRAPH_BYTES && !paragraph.ends_with(['.', '!', '?', '…'])
+    {
         return true;
     }
-    let letters = paragraph
-        .chars()
-        .filter(|character| character.is_alphabetic());
+    let letters = paragraph.chars().filter(|character| character.is_alphabetic());
     let (shouted, total) = letters.fold((0, 0), |(shouted, total), character| {
         (shouted + usize::from(character.is_uppercase()), total + 1)
     });
@@ -851,18 +904,14 @@ fn readable_paragraphs(text: &str) -> Vec<&str> {
         .map(str::trim)
         .filter(|paragraph| !paragraph.is_empty())
         .collect();
-    let readable: Vec<&str> = split
-        .iter()
-        .copied()
-        .filter(|paragraph| !is_junk_paragraph(paragraph))
-        .collect();
+    let readable: Vec<&str> =
+        split.iter().copied().filter(|paragraph| !is_junk_paragraph(paragraph)).collect();
     let mut paragraphs = if readable.is_empty() { split } else { readable };
     let Some(&lead) = paragraphs.first() else {
         return paragraphs;
     };
-    let overshadowed = paragraphs[1..]
-        .iter()
-        .any(|paragraph| paragraph.len() >= 2 * lead.len());
+    let overshadowed =
+        paragraphs[1..].iter().any(|paragraph| paragraph.len() >= 2 * lead.len());
     if lead.len() < SHORT_LEAD_BYTES && overshadowed {
         paragraphs.remove(0);
     }
@@ -875,10 +924,7 @@ fn without_wrapping_quotes(text: &str) -> &str {
     let Some(first) = text.chars().next().filter(|c| opens.contains(c)) else {
         return text;
     };
-    let quotes = text
-        .chars()
-        .filter(|c| opens.contains(c) || closes.contains(c))
-        .count();
+    let quotes = text.chars().filter(|c| opens.contains(c) || closes.contains(c)).count();
     let wrapped = quotes == 2 && text.ends_with(closes);
     if quotes.is_multiple_of(2) && !wrapped {
         return text;
@@ -902,15 +948,9 @@ fn truncate(text: String) -> String {
 
 fn without_tail(text: String) -> String {
     let lowered = text.to_lowercase();
-    let cut = TAIL_MARKERS
-        .iter()
-        .filter_map(|marker| lowered.find(marker))
-        .min();
+    let cut = TAIL_MARKERS.iter().filter_map(|marker| lowered.find(marker)).min();
     match cut {
-        Some(cut) => text[..cut]
-            .trim_end()
-            .trim_end_matches(['-', ' '])
-            .to_string(),
+        Some(cut) => text[..cut].trim_end().trim_end_matches(['-', ' ']).to_string(),
         None => text,
     }
 }
@@ -919,11 +959,7 @@ fn without_lead_marker(paragraph: &str) -> &str {
     let bare = paragraph.trim_start_matches(['•', '·', '-', '*', ' ']);
     let digits = bare.trim_start_matches(|c: char| c.is_ascii_digit());
     let numbered = digits.len() < bare.len() && digits.starts_with(". ");
-    if numbered {
-        digits[2..].trim_start()
-    } else {
-        bare
-    }
+    if numbered { digits[2..].trim_start() } else { bare }
 }
 
 fn has_repeated_phrase(text: &str) -> bool {
@@ -939,10 +975,7 @@ fn has_repeated_phrase(text: &str) -> bool {
 fn ends_cleanly(text: &str) -> String {
     let closers = ['.', '!', '?', '…', '"', ')', '»', '”', '“', '’', '。'];
     let unfinished = text.ends_with("...") || !text.ends_with(closers);
-    let stop = [". ", "! ", "? "]
-        .iter()
-        .filter_map(|mark| text.rfind(mark))
-        .max();
+    let stop = [". ", "! ", "? "].iter().filter_map(|mark| text.rfind(mark)).max();
     match stop.filter(|&at| unfinished && at + 1 >= MIN_SENTENCE_KEPT_BYTES) {
         Some(at) => text[..=at].to_string(),
         None => text.to_string(),
@@ -952,9 +985,7 @@ fn ends_cleanly(text: &str) -> String {
 fn is_placeholder(text: &str) -> bool {
     let lowered = text.to_lowercase();
     text.len() < MIN_DESCRIPTION_BYTES
-        || PLACEHOLDER_DESCRIPTIONS
-            .iter()
-            .any(|marker| lowered.starts_with(marker))
+        || PLACEHOLDER_DESCRIPTIONS.iter().any(|marker| lowered.starts_with(marker))
 }
 
 pub fn description_score(text: &str, title: &str) -> Option<i64> {
@@ -971,7 +1002,8 @@ pub fn description_score(text: &str, title: &str) -> Option<i64> {
     if separators >= CONTENTS_SEPARATORS {
         score -= CONTENTS_PENALTY;
     }
-    if length >= UNFINISHED_BYTES && !text.ends_with(['.', '!', '?', '…', '"', '»', '。']) {
+    if length >= UNFINISHED_BYTES && !text.ends_with(['.', '!', '?', '…', '"', '»', '。'])
+    {
         score -= UNFINISHED_PENALTY;
     }
     Some(score)
@@ -998,6 +1030,9 @@ pub fn clean_description(text: &str) -> String {
         is_mostly_cyrillic,
         is_mostly_telugu,
         is_mostly_devanagari,
+        is_mostly_greek,
+        is_mostly_arabic,
+        is_mostly_hebrew,
     ];
     let readable = scripts.iter().any(|script| script(&text));
     if is_subject_list(&text) || !readable {
@@ -1057,45 +1092,33 @@ fn is_reader_comment(text: &str) -> bool {
     let opens = |phrases: &[&str]| phrases.iter().any(|phrase| words.starts_with(phrase));
     let lowercase_i = without_quotations(text).contains(" i ");
     let noise = ["!!", "??", "...."].iter().any(|mark| text.contains(mark));
-    let verdict_points = if text.len() < SHORT_COMMENT_BYTES {
-        2
-    } else {
-        1
-    };
+    let verdict_points = if text.len() < SHORT_COMMENT_BYTES { 2 } else { 1 };
     let points = [
         (first.is_lowercase(), 2),
         (has(READER_VERDICTS), verdict_points),
         (lowercase_i, 2),
         (opens(READER_OPENINGS), 1),
-        (
-            noise || has(&[" u ", " ur ", " lol ", " lmao ", " idk "]),
-            1,
-        ),
+        (noise || has(&[" u ", " ur ", " lol ", " lmao ", " idk "]), 1),
         (text.len() < TERSE_COMMENT_BYTES, 1),
     ];
-    let total: u8 = points
-        .iter()
-        .filter(|(earned, _)| *earned)
-        .map(|(_, points)| points)
-        .sum();
+    let total: u8 =
+        points.iter().filter(|(earned, _)| *earned).map(|(_, points)| points).sum();
     total >= 2
 }
 
-fn stop_word_language(word: &str) -> Option<usize> {
+fn stop_word_languages(word: &str) -> u64 {
+    let languages = |word: &str| STOP_WORD_LANGUAGES.get(word).copied().unwrap_or(0);
     if word.len() > MAX_STOP_WORD_BYTES {
-        return None;
+        return 0;
     }
     if !word.is_ascii() {
-        return STOP_WORD_LANGUAGE
-            .get(word.to_lowercase().as_str())
-            .copied();
+        return languages(&word.to_lowercase());
     }
     let mut lowered = [0u8; MAX_STOP_WORD_BYTES];
     let bytes = &mut lowered[..word.len()];
     bytes.copy_from_slice(word.as_bytes());
     bytes.make_ascii_lowercase();
-    let lowered = str::from_utf8(bytes).expect("ascii stays utf-8");
-    STOP_WORD_LANGUAGE.get(lowered).copied()
+    languages(str::from_utf8(bytes).expect("ascii stays utf-8"))
 }
 
 fn stop_word_hits(text: &str) -> ([usize; SOURCE_LANGUAGES.len()], usize) {
@@ -1106,8 +1129,9 @@ fn stop_word_hits(text: &str) -> ([usize; SOURCE_LANGUAGES.len()], usize) {
     let mut count = 0;
     for word in words {
         count += 1;
-        if let Some(language) = stop_word_language(word) {
-            hits[language] += 1;
+        let languages = stop_word_languages(word);
+        for (language, hit) in hits.iter_mut().enumerate() {
+            *hit += (languages >> language & 1) as usize;
         }
     }
     (hits, count)
@@ -1120,28 +1144,25 @@ fn is_kindred(left: usize, right: usize) -> bool {
 
 pub fn is_foreign_title(title: &str, language: usize) -> bool {
     let (hits, words) = stop_word_hits(title);
-    let foreign = hits
-        .iter()
-        .enumerate()
-        .any(|(other, &count)| other != language && count > 0 && !is_kindred(other, language));
+    let foreign = hits.iter().enumerate().any(|(other, &count)| {
+        other != language && count > 0 && !is_kindred(other, language)
+    });
     words >= FOREIGN_TITLE_WORDS && hits[language] == 0 && foreign
 }
 
-/// A Wikidata label in the catalogue's language for a title that is still English:
-/// `The Hobbit` → `Le Hobbit`, without a trailing `(…)` disambiguation.
+/// A Wikidata label in the catalogue's language for a title that is still English
+/// (`The Hobbit` → `Le Hobbit`) or, where the language has a script of its own, still
+/// in another script (`ha-Aḥim Ḳaramazov` → `האחים קרמזוב`), without a trailing `(…)`.
 pub fn localized_title(title: &str, label: &str, language: usize) -> Option<String> {
     let english = crate::language_index("en");
-    if language == english || detect_language(title) != Some(english) {
-        return None;
-    }
-    let disambiguated = label
-        .ends_with(')')
-        .then(|| label.rsplit_once(" ("))
-        .flatten();
+    let disambiguated = label.ends_with(')').then(|| label.rsplit_once(" (")).flatten();
     let label = disambiguated.map_or(label, |(head, _)| head).trim();
-    let english_label = detect_language(label) == Some(english);
+    let translated = language != english
+        && detect_language(title) == Some(english)
+        && detect_language(label) != Some(english);
+    let written = lacks_own_script(title, language) && !lacks_own_script(label, language);
     let same = title_key(label, &[]) == title_key(title, &[]);
-    (!label.is_empty() && !english_label && !same).then(|| label.to_string())
+    (!label.is_empty() && (translated || written) && !same).then(|| label.to_string())
 }
 
 pub fn detect_language(text: &str) -> Option<usize> {
@@ -1151,23 +1172,25 @@ pub fn detect_language(text: &str) -> Option<usize> {
     if text.chars().any(is_kana) {
         return Some(crate::language_index("ja"));
     }
-    if is_russian(text) {
-        return Some(crate::language_index("ru"));
+    if is_mostly_cyrillic(text) {
+        return cyrillic_language(text);
     }
-    if is_mostly_telugu(text) {
-        return Some(crate::language_index("te"));
-    }
-    if is_mostly_devanagari(text) {
-        return Some(crate::language_index("hi"));
+    let scripts: [(Script, &str); 5] = [
+        (is_mostly_telugu, "te"),
+        (is_mostly_devanagari, "hi"),
+        (is_mostly_greek, "el"),
+        (is_arabic_language, "ar"),
+        (is_mostly_hebrew, "he"),
+    ];
+    if let Some((_, code)) = scripts.iter().find(|(script, _)| script(text)) {
+        return Some(crate::language_index(code));
     }
     let (hits, words) = stop_word_hits(text);
     let best = (0..hits.len()).max_by_key(|&language| hits[language])?;
-    let others = hits
-        .iter()
-        .enumerate()
-        .filter(|&(language, _)| language != best);
+    let others = hits.iter().enumerate().filter(|&(language, _)| language != best);
     let runner_up = others.map(|(_, &count)| count).max().unwrap_or(0);
-    let thin = words >= JUDGED_WORDS && (hits[best] as f32) < MIN_STOP_WORD_SHARE * words as f32;
+    let thin =
+        words >= JUDGED_WORDS && (hits[best] as f32) < MIN_STOP_WORD_SHARE * words as f32;
     (hits[best] > runner_up && !thin).then_some(best)
 }
 
@@ -1192,11 +1215,57 @@ pub fn is_mostly_cyrillic(text: &str) -> bool {
     text.chars().any(char::is_alphabetic) && is_mostly(text, is_cyrillic)
 }
 
-pub fn is_russian(text: &str) -> bool {
-    is_mostly_cyrillic(text)
-        && !text
-            .chars()
-            .any(|character| NOT_RUSSIAN.contains(character))
+fn is_bulgarian(lowered: &str) -> bool {
+    let voiced = |rest: &str| {
+        rest.starts_with(|next: char| next.is_alphabetic() && !SOFT_VOWELS.contains(next))
+    };
+    let (hits, _) = stop_word_hits(lowered);
+    let (bulgarian, russian) = (crate::language_index("bg"), crate::language_index("ru"));
+    lowered.split('ъ').skip(1).any(voiced) || hits[bulgarian] > hits[russian]
+}
+
+/// The language of a Cyrillic text: its own letters decide (Serbian `ј љ њ`, Ukrainian
+/// `і ї є ґ`, Russian `ы э ё`), then Bulgarian `ъ` as a vowel or stop words, else
+/// Russian. Macedonian and Belarusian have no catalogue.
+pub fn cyrillic_language(text: &str) -> Option<usize> {
+    let lowered = text.to_lowercase();
+    let shown = |letters: &str| lowered.contains(|letter| letters.contains(letter));
+    let lettered = CYRILLIC_LETTERS.iter().find(|(letters, _)| shown(letters));
+    let code = match lettered {
+        Some(&(_, code)) => code?,
+        None if is_bulgarian(&lowered) => "bg",
+        None => "ru",
+    };
+    Some(crate::language_index(code))
+}
+
+pub fn is_mostly_greek(text: &str) -> bool {
+    text.chars().any(char::is_alphabetic) && is_mostly(text, is_greek)
+}
+
+/// Arabic script without the letters only Persian, Urdu, Pashto and Kurdish use.
+fn is_arabic_language(text: &str) -> bool {
+    is_mostly_arabic(text)
+        && !text.contains(|letter| OTHER_ARABIC_SCRIPT_LETTERS.contains(letter))
+}
+
+pub fn is_mostly_arabic(text: &str) -> bool {
+    text.chars().any(char::is_alphabetic) && is_mostly(text, is_arabic)
+}
+
+pub fn is_mostly_hebrew(text: &str) -> bool {
+    text.chars().any(char::is_alphabetic) && is_mostly(text, is_hebrew)
+}
+
+/// Modern Greek as a publisher prints it: every longer word carries an accent, which
+/// machine-made original-script fields lack.
+pub fn is_accented_greek(text: &str) -> bool {
+    let letters = text.chars().filter(|letter| letter.is_alphabetic()).count();
+    let accented = text.nfd().any(|mark| ('\u{300}'..='\u{36f}').contains(&mark));
+    let misplaced = text.nfc().any(|mark| ('\u{300}'..='\u{36f}').contains(&mark));
+    let shouted = !text.chars().any(char::is_lowercase);
+    let marked = accented || shouted || letters <= GREEK_UNACCENTED_LETTERS;
+    is_mostly_greek(text) && marked && !misplaced
 }
 
 pub fn is_mostly_telugu(text: &str) -> bool {
@@ -1227,16 +1296,24 @@ pub fn is_romanised_korean(text: &str) -> bool {
     text.contains(['ŭ', 'ŏ', 'Ŭ', 'Ŏ', 'ʻ'])
 }
 
+pub fn has_own_script(language: usize) -> bool {
+    OWN_SCRIPTS.iter().any(|(code, _)| *code == LANGUAGES[language])
+}
+
+pub fn is_own_script(text: &str, language: usize) -> bool {
+    let own = OWN_SCRIPTS.iter().find(|(code, _)| *code == LANGUAGES[language]);
+    own.is_some_and(|(_, script)| script(text))
+}
+
+/// Whether `text` lacks the script of a language that has one; Serbian takes Latin too.
+fn lacks_own_script(text: &str, language: usize) -> bool {
+    has_own_script(language)
+        && LANGUAGES[language] != "sr"
+        && !is_own_script(text, language)
+}
+
 pub fn is_native_script(text: &str, language: usize) -> bool {
-    match LANGUAGES[language] {
-        "ko" => is_mostly_hangul(text) || is_mostly_latin(text),
-        "ja" => is_mostly_japanese(text) || is_mostly_latin(text),
-        "ru" => is_mostly_cyrillic(text) || is_mostly_latin(text),
-        "te" => is_mostly_telugu(text) || is_mostly_latin(text),
-        "hi" => is_mostly_devanagari(text) || is_mostly_latin(text),
-        "zh" => is_mostly_chinese(text) || is_mostly_latin(text),
-        _ => is_mostly_latin(text),
-    }
+    is_own_script(text, language) || is_mostly_latin(text)
 }
 
 fn without_article(tokens: &[String]) -> String {
@@ -1247,22 +1324,15 @@ fn without_article(tokens: &[String]) -> String {
 fn possessive_length(tokens: &[String], author_name: &str) -> Option<usize> {
     let name = tokenize(author_name);
     let possessive = format!("{}s", name.last()?);
-    let position = tokens
-        .iter()
-        .take(4)
-        .position(|token| *token == possessive)?;
-    tokens[..position]
-        .iter()
-        .all(|token| name.contains(token))
-        .then_some(position + 1)
+    let position = tokens.iter().take(4).position(|token| *token == possessive)?;
+    tokens[..position].iter().all(|token| name.contains(token)).then_some(position + 1)
 }
 
 pub fn title_key(title: &str, author_names: &[&str]) -> String {
     let main = title.split([':', ';', '(', '/']).next().unwrap_or(title);
     let mut tokens = tokenize(main);
-    let possessive = author_names
-        .iter()
-        .find_map(|name| possessive_length(&tokens, name));
+    let possessive =
+        author_names.iter().find_map(|name| possessive_length(&tokens, name));
     if let Some(length) = possessive.filter(|&length| length < tokens.len()) {
         tokens.drain(..length);
     }
@@ -1285,18 +1355,11 @@ fn tally<'a>(mut ballots: Vec<(String, &'a str, u16)>) -> Option<Vote<'a>> {
     let groups = ballots.chunk_by(|a, b| a.0 == b.0);
     let best = groups.max_by(|a, b| a.len().cmp(&b.len()).then(b[0].0.cmp(&a[0].0)))?;
     let spellings = best.chunk_by(|a, b| a.1 == b.1);
-    let spelling = spellings
-        .max_by_key(|same| same.len())
-        .map_or("", |same| same[0].1);
-    let mut positions: Vec<u16> = best
-        .iter()
-        .map(|ballot| ballot.2)
-        .filter(|&position| position > 0)
-        .collect();
+    let spelling = spellings.max_by_key(|same| same.len()).map_or("", |same| same[0].1);
+    let mut positions: Vec<u16> =
+        best.iter().map(|ballot| ballot.2).filter(|&position| position > 0).collect();
     positions.sort_unstable();
-    let position = positions
-        .chunk_by(|a, b| a == b)
-        .max_by_key(|same| same.len());
+    let position = positions.chunk_by(|a, b| a == b).max_by_key(|same| same.len());
     Some(Vote {
         key: best[0].0.clone(),
         count: best.len(),
@@ -1314,18 +1377,13 @@ fn is_series_label(title: &str, series: &str) -> bool {
     let series = tokenize(series);
     !named.is_empty()
         && series.len() > named.len()
-        && named
-            .iter()
-            .zip(&series)
-            .all(|(label, name)| *label == name)
+        && named.iter().zip(&series).all(|(label, name)| *label == name)
 }
 
 fn without_volume_prefix(title: &str, series: &str) -> Option<(String, u16)> {
     let labels = std::iter::once(series).chain(VOLUME_LABELS);
     labels.filter(|label| !label.is_empty()).find_map(|label| {
-        let number = title
-            .get(label.len()..)?
-            .trim_start_matches([' ', '.', ',']);
+        let number = title.get(label.len()..)?.trim_start_matches([' ', '.', ',']);
         let after = number.trim_start_matches(|digit: char| digit.is_ascii_digit());
         let volume = number[..number.len() - after.len()].parse().ok()?;
         let separated = after.trim_start().starts_with(['.', ':', '-', '–']);
@@ -1351,9 +1409,7 @@ fn adopt_series(entries: &mut [Entry], writers: &[String]) {
         }
     }
     for (entry, writer) in entries.iter_mut().zip(writers) {
-        let names = known
-            .get(writer.as_str())
-            .filter(|_| entry.series.is_empty());
+        let names = known.get(writer.as_str()).filter(|_| entry.series.is_empty());
         let found = names.and_then(|names| named_volume(&entry.title, names));
         let Some((title, series, volume)) = found.filter(|_| !writer.is_empty()) else {
             continue;
@@ -1376,22 +1432,21 @@ fn is_volume_number(label: &str) -> bool {
 
 fn is_noise(inner: &str) -> bool {
     let lowered = inner.trim().to_lowercase();
-    let numbered = lowered
-        .rsplit_once('#')
-        .is_some_and(|(name, number)| !name.trim().is_empty() && number.parse::<u16>().is_ok());
+    let numbered = lowered.rsplit_once('#').is_some_and(|(name, number)| {
+        !name.trim().is_empty() && number.parse::<u16>().is_ok()
+    });
     let counted = lowered.contains(' ') && is_volume_number(&lowered);
-    lowered.ends_with("edition") || NOISE_WORDS.contains(&lowered.as_str()) || numbered || counted
+    lowered.ends_with("edition")
+        || NOISE_WORDS.contains(&lowered.as_str())
+        || numbered
+        || counted
 }
 
 fn without_noise(title: &str) -> String {
     let mut kept = String::with_capacity(title.len());
     let mut rest = title;
     while let Some(start) = rest.find(['(', '[']) {
-        let closer = if rest[start..].starts_with('(') {
-            ')'
-        } else {
-            ']'
-        };
+        let closer = if rest[start..].starts_with('(') { ')' } else { ']' };
         let end = rest[start..].find(closer).map(|end| start + end);
         kept.push_str(&rest[..start]);
         let Some(end) = end else {
@@ -1443,26 +1498,18 @@ fn without_series_prefix<'a>(title: &'a str, series: &str) -> &'a str {
         .iter()
         .find_map(|separator| rest.strip_prefix(separator))
         .unwrap_or_default();
-    let first = remainder
-        .split(' ')
-        .next()
-        .unwrap_or_default()
-        .to_lowercase();
+    let first = remainder.split(' ').next().unwrap_or_default().to_lowercase();
     let labelled =
         VOLUME_WORDS.contains(&first.as_str()) || remainder.starts_with(char::is_numeric);
-    if remainder.is_empty() || labelled {
-        title
-    } else {
-        remainder
-    }
+    if remainder.is_empty() || labelled { title } else { remainder }
 }
 
 fn without_series_tail<'a>(title: &'a str, series: &str) -> &'a str {
-    let bracketed = title
-        .strip_suffix(')')
-        .and_then(|head| head.rsplit_once(" ("));
+    let bracketed = title.strip_suffix(')').and_then(|head| head.rsplit_once(" ("));
     match bracketed {
-        Some((head, inner)) if !series.is_empty() && series_key(inner) == series_key(series) => {
+        Some((head, inner))
+            if !series.is_empty() && series_key(inner) == series_key(series) =>
+        {
             head
         }
         _ => title,
@@ -1470,9 +1517,7 @@ fn without_series_tail<'a>(title: &'a str, series: &str) -> &'a str {
 }
 
 fn tail_series(title: &str) -> Option<(String, u16)> {
-    let bracketed = title
-        .strip_suffix(')')
-        .and_then(|head| head.rsplit_once(" ("));
+    let bracketed = title.strip_suffix(')').and_then(|head| head.rsplit_once(" ("));
     let inner = bracketed.map_or(title, |(_, inner)| inner);
     let (name, number) = match inner.rsplit_once(" #") {
         Some(numbered) => numbered,
@@ -1511,7 +1556,9 @@ fn tidy_title(title: &str) -> String {
     }
     let title = without_noise(without_responsibility(&title));
     let title = match title.rsplit_once(" - ") {
-        Some((head, tail)) if tail.to_lowercase().ends_with("edition") => head.to_string(),
+        Some((head, tail)) if tail.to_lowercase().ends_with("edition") => {
+            head.to_string()
+        }
         _ => title,
     };
     let title = without_volume_tail(title.trim());
@@ -1526,11 +1573,7 @@ fn tidy_title(title: &str) -> String {
     let abbreviated = ABBREVIATIONS.contains(&word.to_lowercase().as_str());
     let worded = word.chars().count() > 2 && word.chars().any(char::is_lowercase);
     let dotted = worded && !abbreviated && word.chars().all(char::is_alphabetic);
-    title
-        .strip_suffix('.')
-        .filter(|_| dotted)
-        .unwrap_or(title)
-        .to_string()
+    title.strip_suffix('.').filter(|_| dotted).unwrap_or(title).to_string()
 }
 
 fn is_shouted(title: &str) -> bool {
@@ -1541,9 +1584,9 @@ fn is_shouted(title: &str) -> bool {
 fn sentence_case(title: &str) -> String {
     let lowered = title.to_lowercase();
     let mut letters = lowered.chars();
-    letters.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(letters).collect()
-    })
+    letters
+        .next()
+        .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
 fn without_accession_number(title: &str) -> String {
@@ -1565,20 +1608,13 @@ fn award(earned: bool, points: i32) -> i32 {
 }
 
 fn banded<T: PartialOrd>(value: T, points: &[(T, i32)]) -> i32 {
-    points
-        .iter()
-        .find(|(start, _)| value >= *start)
-        .map_or(0, |(_, points)| *points)
+    points.iter().find(|(start, _)| value >= *start).map_or(0, |(_, points)| *points)
 }
 
 type RankedCover = (i32, u16, u32);
 
 fn curated_points(book: &Book, cover: u32, edition_year: u16) -> i32 {
-    let year = if edition_year > 0 {
-        edition_year
-    } else {
-        book.year
-    };
+    let year = if edition_year > 0 { edition_year } else { book.year };
     if year < MODERN_EDITION {
         return 0;
     }
@@ -1637,19 +1673,14 @@ impl<'a> Resolver<'a> {
             .iter()
             .map(|record| self.spelling(record, series))
             .filter(|title| is_native_script(title, self.language))
-            .filter(|title| LANGUAGES[self.language] != "ko" || !is_romanised_korean(title))
+            .filter(|title| {
+                LANGUAGES[self.language] != "ko" || !is_romanised_korean(title)
+            })
             .map(|title| (title_key(title, &[]), title, 0))
             .filter(|ballot| !ballot.0.is_empty())
             .collect();
-        let native = |ballot: &(String, &str, u16)| match LANGUAGES[self.language] {
-            "ko" => is_mostly_hangul(ballot.1),
-            "ja" => is_mostly_japanese(ballot.1),
-            "ru" => is_mostly_cyrillic(ballot.1),
-            "te" => is_mostly_telugu(ballot.1),
-            "hi" => is_mostly_devanagari(ballot.1),
-            "zh" => is_mostly_chinese(ballot.1),
-            _ => false,
-        };
+        let native =
+            |ballot: &(String, &str, u16)| is_own_script(ballot.1, self.language);
         if ballots.iter().any(native) {
             ballots.retain(native);
         }
@@ -1663,11 +1694,15 @@ impl<'a> Resolver<'a> {
         if best.key == own_key {
             return keep;
         }
-        let foreign = |title: &str| is_foreign_title(title, self.language);
+        let foreign = |title: &str| {
+            is_foreign_title(title, self.language)
+                || lacks_own_script(title, self.language)
+        };
         if foreign(best.spelling) && !work_title.is_empty() && !foreign(work_title) {
             return keep;
         }
-        if own == 0 || own_key.is_empty() || !is_native_script(work_title, self.language) {
+        if own == 0 || own_key.is_empty() || !is_native_script(work_title, self.language)
+        {
             return retitle;
         }
         let common = best.count >= 2 && best.count > own * 2;
@@ -1691,9 +1726,8 @@ impl<'a> Resolver<'a> {
             .filter(|(name, _)| !name.is_empty())
             .map(|(name, position)| (series_key(name), name, position))
             .collect();
-        tally(ballots).map_or((String::new(), 0), |vote| {
-            (vote.spelling.to_string(), vote.position)
-        })
+        tally(ballots)
+            .map_or((String::new(), 0), |vote| (vote.spelling.to_string(), vote.position))
     }
 
     fn cover_score(&self, record: &TitleRecord, title: &str, book: &Book) -> i32 {
@@ -1722,23 +1756,21 @@ impl<'a> Resolver<'a> {
             .filter(|record| !is_foreign_title(self.title(record), language));
         usable
             .map(|record| {
-                (
-                    self.cover_score(record, title, book),
-                    record.year,
-                    record.cover,
-                )
+                (self.cover_score(record, title, book), record.year, record.cover)
             })
             .max()
     }
 
-    fn unclaimed_cover(&self, records: &[&TitleRecord], book: &Book) -> Option<RankedCover> {
+    fn unclaimed_cover(
+        &self,
+        records: &[&TitleRecord],
+        book: &Book,
+    ) -> Option<RankedCover> {
         let usable = book.covers.iter().filter(|&&cover| {
             let held = records.iter().any(|record| record.cover == cover);
             cover > 0 && !held && !self.titles.is_claimed_cover(cover)
         });
-        usable
-            .map(|&cover| (curated_points(book, cover, 0), 0, cover))
-            .max()
+        usable.map(|&cover| (curated_points(book, cover, 0), 0, cover)).max()
     }
 
     fn resolve(&self, index: usize, book: &Book) -> Entry {
@@ -1748,11 +1780,8 @@ impl<'a> Resolver<'a> {
             .iter()
             .filter(|record| !is_bad_title(self.title(record)))
             .collect();
-        let local: Vec<&TitleRecord> = records
-            .iter()
-            .copied()
-            .filter(|record| self.is_local(record))
-            .collect();
+        let local: Vec<&TitleRecord> =
+            records.iter().copied().filter(|record| self.is_local(record)).collect();
         let (series, series_position) = self.choose_series(&local);
         let (franchise, franchise_position) = self.choose_series(&records);
         let voters = if local.is_empty() { &records } else { &local };
@@ -1766,7 +1795,8 @@ impl<'a> Resolver<'a> {
         let raw = libraries::sanitized(&title);
         let tail = tail_series(&raw);
         let tidied = tidy_title(&title);
-        let bare = |(name, _): &(String, u16)| title_key(name, &[]) == title_key(&tidied, &[]);
+        let bare =
+            |(name, _): &(String, u16)| title_key(name, &[]) == title_key(&tidied, &[]);
         let title = if tail.as_ref().is_some_and(bare) && !raw.ends_with(')') {
             raw
         } else {
@@ -1786,7 +1816,8 @@ impl<'a> Resolver<'a> {
             }
         }
         let words = |text: &str| format!(" {text} ");
-        let named = words(&title_key(&title, &[])).contains(&words(&series_key(&franchise)));
+        let named =
+            words(&title_key(&title, &[])).contains(&words(&series_key(&franchise)));
         if series.is_empty() && !franchise.is_empty() && named {
             (series, series_position) = (franchise, franchise_position);
         }
@@ -1794,11 +1825,10 @@ impl<'a> Resolver<'a> {
         let bare = |candidate: &str| series_key(candidate) == series_key(&series);
         if !series.is_empty() && bare(&title) {
             let serial = |record: &&&TitleRecord| bare(self.titles.series(record));
-            let titles = voters
-                .iter()
-                .filter(serial)
-                .map(|record| tidy_title(self.title(record)));
-            let named = titles.filter(|candidate| !candidate.is_empty() && !bare(candidate));
+            let titles =
+                voters.iter().filter(serial).map(|record| tidy_title(self.title(record)));
+            let named =
+                titles.filter(|candidate| !candidate.is_empty() && !bare(candidate));
             if let Some(named) = libraries::most_common(named) {
                 alternate = std::mem::replace(&mut title, named);
             }
@@ -1807,13 +1837,14 @@ impl<'a> Resolver<'a> {
             alternate.clear();
         }
         let key = title_key(&title, &[]);
-        if title_key(&alternate, &[]) == key || alternate.to_lowercase() == title.to_lowercase() {
+        if title_key(&alternate, &[]) == key
+            || alternate.to_lowercase() == title.to_lowercase()
+        {
             alternate.clear();
         }
         let unnamed = !key.contains(&series_key(&series));
-        let touched = book
-            .library_cover
-            .is_some_and(|cover| cover.language == self.language);
+        let touched =
+            book.library_cover.is_some_and(|cover| cover.language == self.language);
         if touched && alternate.is_empty() && series_position > 0 && unnamed {
             alternate = format!("{series} {series_position}. {title}");
         }
@@ -1826,10 +1857,7 @@ impl<'a> Resolver<'a> {
         let weak = native.is_some_and(|(_, year, _)| (1..MODERN_EDITION).contains(&year));
         let preferred = if weak { native.max(english) } else { native };
         let fallback = book.covers.iter().copied().find(|&cover| cover > 0);
-        let cover = preferred
-            .or(english)
-            .map(|(_, _, cover)| cover)
-            .or(fallback);
+        let cover = preferred.or(english).map(|(_, _, cover)| cover).or(fallback);
         let code = LANGUAGES[self.language];
         let title = if NATIVE_FIRST.contains(&code) && is_shouted(&title) {
             sentence_case(&title)
@@ -1863,35 +1891,29 @@ pub fn candidates(
     previous: Option<&State>,
 ) -> Vec<Entry> {
     let resolver = Resolver { titles, language };
-    let mut entries: Vec<Entry> = books
-        .iter()
-        .enumerate()
-        .filter_map(|(index, book)| {
-            let sticky = previous.and_then(|state| state.pack_of(book.work));
-            if !book.eligible[language] && sticky.is_none() {
-                return None;
-            }
-            let entry = resolver.resolve(index, book);
-            if is_bad_title(&entry.title) {
-                return None;
-            }
-            (entry.local_title || sticky.is_some()).then_some(Entry { sticky, ..entry })
-        })
-        .collect();
+    let indexes: Vec<usize> = (0..books.len()).collect();
+    let resolved = parallel::map(&indexes, |&index| {
+        let book = &books[index];
+        let sticky = previous.and_then(|state| state.pack_of(book.work));
+        if !book.eligible[language] && sticky.is_none() {
+            return None;
+        }
+        let entry = resolver.resolve(index, book);
+        if is_bad_title(&entry.title) {
+            return None;
+        }
+        (entry.local_title || sticky.is_some()).then_some(Entry { sticky, ..entry })
+    });
+    let mut entries: Vec<Entry> = resolved.into_iter().flatten().collect();
     let writer = |entry: &Entry| {
-        let author = books[entry.book]
-            .authors
-            .first()
-            .and_then(|&id| authors.get(id));
+        let author = books[entry.book].authors.first().and_then(|&id| authors.get(id));
         author.map_or(String::new(), |author| libraries::writer_key(author.name))
     };
     let writers: Vec<String> = entries.iter().map(writer).collect();
     adopt_series(&mut entries, &writers);
     entries.sort_by(|a, b| {
         let stickiness = b.sticky.is_some().cmp(&a.sticky.is_some());
-        stickiness
-            .then(b.score.total_cmp(&a.score))
-            .then(a.book.cmp(&b.book))
+        stickiness.then(b.score.total_cmp(&a.score)).then(a.book.cmp(&b.book))
     });
     let mut seen: HashMap<_, Vec<u16>> = HashMap::new();
     let touched = |entry: &Entry| {
@@ -1909,21 +1931,19 @@ pub fn candidates(
             .map(|author| author.name)
             .collect();
         let writer = names.first().map(|name| libraries::writer_key(name));
-        let author = writer
-            .clone()
-            .or_else(|| book.authors.first().map(u32::to_string));
+        let author = writer.clone().or_else(|| book.authors.first().map(u32::to_string));
         let position = entry.series_position;
-        let positions = seen
-            .entry((title_key(&entry.title, &names), author))
-            .or_default();
-        let volume = position > 0 && !positions.contains(&position) && !positions.contains(&0);
+        let positions =
+            seen.entry((title_key(&entry.title, &names), author)).or_default();
+        let volume =
+            position > 0 && !positions.contains(&position) && !positions.contains(&0);
         let fresh = positions.is_empty() || volume;
         positions.push(position);
         let writer = writer.filter(|_| guarded);
         let title = || libraries::match_key(&entry.title);
         let library_key = writer.map(|writer| (title(), writer, position));
-        let library_key =
-            library_key.filter(|(title, writer, _)| !title.is_empty() && !writer.is_empty());
+        let library_key = library_key
+            .filter(|(title, writer, _)| !title.is_empty() && !writer.is_empty());
         let repeated = library_key.is_some_and(|library_key| {
             let earlier = matched.get(&library_key).copied();
             matched.insert(library_key, earlier.unwrap_or(false) || touched(entry));
@@ -1943,9 +1963,7 @@ pub fn candidates(
     };
     entries.sort_by(|a, b| {
         let by_rank = rank(b).total_cmp(&rank(a));
-        by_rank
-            .then(is_library(a).cmp(&is_library(b)))
-            .then(a.book.cmp(&b.book))
+        by_rank.then(is_library(a).cmp(&is_library(b))).then(a.book.cmp(&b.book))
     });
     entries
 }
@@ -1968,12 +1986,57 @@ mod tests {
             localized("The years", "Lata (powieść Virginii Woolf)", polish).as_deref(),
             Some("Lata")
         );
-        assert_eq!(
-            localized("The Danish Girl", "The Danish Girl", french),
-            None
-        );
+        assert_eq!(localized("The Danish Girl", "The Danish Girl", french), None);
         assert_eq!(localized("Le Hobbit", "Bilbo le Hobbit", french), None);
         assert_eq!(localized("The Hobbit", "Le Hobbit", english), None);
+    }
+
+    #[test]
+    fn romanised_titles_take_the_label_in_the_catalogues_script() {
+        let code = |code: &str| crate::language_index(code);
+        let localized = |title, label, language| localized_title(title, label, language);
+        let cases = [
+            ("ha-Aḥim Ḳaramazov", "האחים קרמזוב", "he"),
+            ("I ha-maṭmon", "אי המטמון", "he"),
+            ("Hari Butor Wa Sajin Azkaban", "هاري بوتر وسجين أزكابان", "ar"),
+            ("I farma ton zoon", "Η Φάρμα των Ζώων", "el"),
+            ("Alisa v kraïni chudes", "Аліса у Дивокраї", "uk"),
+            ("Khamlet", "Хамлет", "bg"),
+            ("Garri Potter i filosofskii kamen'", "Гарри Поттер", "ru"),
+            ("Animal Farm", "動物農場", "ja"),
+            ("Tongmul nongjang", "동물 농장", "ko"),
+            ("Jin yin dao", "金銀島", "zh"),
+            ("Rica daida, puara daida", "रिच डैड पुअर डैड", "hi"),
+            ("Macbeth", "మక్బెత్", "te"),
+        ];
+        for (title, label, language) in cases {
+            assert_eq!(localized(title, label, code(language)).as_deref(), Some(label));
+        }
+        assert_eq!(localized("Остров сокровищ", "Остров Сокровищ", code("ru")), None);
+        assert_eq!(localized("Гарри Поттер", "Harry Potter", code("ru")), None);
+        assert_eq!(localized("Ostrvo s blagom", "Острво са благом", code("sr")), None);
+    }
+
+    #[test]
+    fn romanised_edition_titles_never_replace_one_in_the_catalogues_script() {
+        let cases = [
+            ("he", "האחים קרמזוב", "ha-Aḥim Ḳaramazov"),
+            ("ru", "Братья Карамазовы", "Bratʹi︠a︡ Karamazovy"),
+            ("ja", "カラマーゾフの兄弟", "Karamāzofu no kyōdai"),
+        ];
+        for (code, native, romanised) in cases {
+            let language = crate::language_index(code);
+            let mut titles = Titles::default();
+            for year in [1956, 1971] {
+                titles.add((7, language as u8), romanised, ("", 0), year);
+            }
+            titles.sort();
+            let resolver = Resolver { titles: &titles, language };
+            let records: Vec<&TitleRecord> = titles.of(7).iter().collect();
+            let chosen = |title| resolver.choose_title(title, "", &records).0;
+            assert_eq!(chosen(native), native);
+            assert_eq!(chosen("Brothers Karamazov"), romanised);
+        }
     }
 
     #[test]
@@ -1986,20 +2049,15 @@ mod tests {
     #[test]
     fn new_scripts_tokenized_like_the_app() {
         assert_eq!(tokenize("Żółw příliš"), ["zolw", "prilis"]);
+        assert_eq!(
+            tokenize("Hjælp Őszi Științe Işık Đurđica"),
+            ["hjalp", "oszi", "stiinte", "isik", "durdica"]
+        );
         assert_eq!(tokenize("채식주의자 - 한강"), ["채식주의자", "한강"]);
         assert_eq!(tokenize(&"a".repeat(30)), ["a".repeat(24), "a".repeat(6)]);
-        assert_eq!(
-            detect_language("채식주의자"),
-            Some(crate::language_index("ko"))
-        );
-        assert_eq!(
-            isbn_language("9788327154491"),
-            Some(crate::language_index("pl"))
-        );
-        assert_eq!(
-            isbn_language("9789510396358"),
-            Some(crate::language_index("fi"))
-        );
+        assert_eq!(detect_language("채식주의자"), Some(crate::language_index("ko")));
+        assert_eq!(isbn_language("9788327154491"), Some(crate::language_index("pl")));
+        assert_eq!(isbn_language("9789510396358"), Some(crate::language_index("fi")));
     }
 
     #[test]
@@ -2011,7 +2069,8 @@ mod tests {
         assert_eq!(
             tokenize("ハリー・ポッターと賢者の石"),
             [
-                "ハリ", "リー", "ポッ", "ッタ", "ター", "ーと", "と賢", "賢者", "者の", "の石"
+                "ハリ", "リー", "ポッ", "ッタ", "ター", "ーと", "と賢", "賢者", "者の",
+                "の石"
             ]
         );
         assert_eq!(tokenize("1Q84 村上春樹"), ["1q84", "村上", "上春", "春樹"]);
@@ -2019,19 +2078,34 @@ mod tests {
         assert_eq!(tokenize("Dvēseļu putenis"), ["dveselu", "putenis"]);
         assert_eq!(tokenize("Žalgirio mūšis"), ["zalgirio", "musis"]);
         assert_eq!(tokenize("채식주의자"), ["채식주의자"]);
-        assert_eq!(
-            detect_language("海辺のカフカ"),
-            Some(crate::language_index("ja"))
-        );
-        assert_eq!(
-            isbn_language("9784101001616"),
-            Some(crate::language_index("ja"))
-        );
-        assert_eq!(
-            isbn_language("9789934151005"),
-            Some(crate::language_index("lv"))
-        );
+        assert_eq!(detect_language("海辺のカフカ"), Some(crate::language_index("ja")));
+        assert_eq!(isbn_language("9784101001616"), Some(crate::language_index("ja")));
+        assert_eq!(isbn_language("9789934151005"), Some(crate::language_index("lv")));
         assert_eq!(isbn_language("9786094661234"), None);
+        for (isbn, language) in [
+            ("9788702311143", "da"),
+            ("9788205142015", "no"),
+            ("9789634798279", "hu"),
+            ("9786155783715", "hu"),
+            ("9789734600007", "ro"),
+            ("9786060000006", "ro"),
+            ("9789750800009", "tr"),
+            ("9786050000009", "tr"),
+            ("9786250000007", "tr"),
+            ("9789530000001", "hr"),
+        ] {
+            assert_eq!(isbn_language(isbn), Some(crate::language_index(language)));
+        }
+        assert_eq!(isbn_language("9788475888989"), Some(crate::language_index("es")));
+        let (danish, norwegian) =
+            (crate::language_index("da"), crate::language_index("no"));
+        assert_eq!(target_language("/languages/nob"), Some(norwegian));
+        assert_eq!(target_language("scr"), Some(crate::language_index("hr")));
+        assert_eq!(language_bit("nno"), language_bit("nor"));
+        assert_ne!(language_bit("cat"), OTHER_LANGUAGE);
+        assert!(!is_foreign_title("Hvad nu, lille mand", norwegian));
+        assert!(is_foreign_title("Och sen då", danish));
+        assert_eq!(detect_language("Jeg ved ikke hvor hun er"), None);
     }
 
     #[test]
@@ -2041,26 +2115,20 @@ mod tests {
         let lithuanian = lithuanian.expect("lt");
         for (language, list) in STOP_WORDS.iter().enumerate() {
             for word in list.split_whitespace() {
-                let owner = stop_word_language(word);
-                let baltic = [language, owner.unwrap_or(language)];
-                if baltic.contains(&latvian) || baltic.contains(&lithuanian) {
-                    assert_eq!(owner, Some(language), "{word}");
+                let owners = stop_word_languages(word);
+                if owners & (1 << latvian | 1 << lithuanian) != 0 {
+                    assert_eq!(owners, 1 << language, "{word}");
                 }
             }
         }
-        assert!(!is_foreign_title(
-            "Un nouvel ami",
-            crate::language_index("fr")
-        ));
+        assert!(!is_foreign_title("Un nouvel ami", crate::language_index("fr")));
     }
 
     #[test]
     fn source_languages_start_with_catalogue_languages() {
-        assert_eq!(
-            &SOURCE_LANGUAGES[..crate::LANGUAGE_COUNT],
-            &crate::LANGUAGES[..]
-        );
-        let portuguese = detect_language("não uma os com dos são foi ele ela").expect("pt");
+        assert_eq!(&SOURCE_LANGUAGES[..crate::LANGUAGE_COUNT], &crate::LANGUAGES[..]);
+        let portuguese =
+            detect_language("não uma os com dos são foi ele ela").expect("pt");
         assert_eq!(SOURCE_LANGUAGES[portuguese], "pt");
     }
 
@@ -2114,25 +2182,10 @@ mod tests {
                 2,
             ),
             ("Beast Quest 52 - Silver", "Beast Quest", "Silver", 52),
-            (
-                "Star Trek Voyager. 16. Gestrandet",
-                "Star Trek Voyager",
-                "Gestrandet",
-                16,
-            ),
-            (
-                "Band 2: Das Geheimnis im Finsterbau",
-                "",
-                "Das Geheimnis im Finsterbau",
-                2,
-            ),
+            ("Star Trek Voyager. 16. Gestrandet", "Star Trek Voyager", "Gestrandet", 16),
+            ("Band 2: Das Geheimnis im Finsterbau", "", "Das Geheimnis im Finsterbau", 2),
             ("Buch 1: Verpestet", "The Extinction Cycle", "Verpestet", 1),
-            (
-                "Warriors 3: Forest of Secrets",
-                "warriors",
-                "Forest of Secrets",
-                3,
-            ),
+            ("Warriors 3: Forest of Secrets", "warriors", "Forest of Secrets", 3),
         ] {
             let stripped = without_volume_prefix(title, series);
             assert_eq!(stripped, Some((expected.to_string(), volume)), "{title}");
@@ -2248,26 +2301,11 @@ mod tests {
     #[test]
     fn source_languages_detected() {
         for (language, text) in [
-            (
-                "en",
-                "The story of a girl who was lost and found by her father.",
-            ),
-            (
-                "es",
-                "La historia de una niña que fue encontrada por su padre.",
-            ),
-            (
-                "pt",
-                "A história de uma menina que não foi encontrada pelo seu pai.",
-            ),
-            (
-                "it",
-                "La storia di una ragazza che non è stata trovata dal suo papà.",
-            ),
-            (
-                "nl",
-                "Het verhaal van een meisje dat niet werd gevonden door haar vader.",
-            ),
+            ("en", "The story of a girl who was lost and found by her father."),
+            ("es", "La historia de una niña que fue encontrada por su padre."),
+            ("pt", "A história de uma menina que não foi encontrada pelo seu pai."),
+            ("it", "La storia di una ragazza che non è stata trovata dal suo papà."),
+            ("nl", "Het verhaal van een meisje dat niet werd gevonden door haar vader."),
             (
                 "sv",
                 "Två väninnor är ute och vandrar när en av dem inte kommer hem till byn.",
@@ -2275,7 +2313,29 @@ mod tests {
             (
                 "da",
                 "Hans Thomas og faren rejser til Grækenland, \
-                 og han har ikke fortalt hvor.",
+                 og han har ikke fortalt hvad de skal efter.",
+            ),
+            (
+                "no",
+                "Hans Thomas og faren reiser til Hellas, \
+                 og han har ikke fortalt hva de skal etter.",
+            ),
+            ("hu", "Egy fiú és az apja története, akik nem találják már az utat."),
+            (
+                "ro",
+                "Povestea unui băiat și a tatălui său, care pleacă în Grecia pentru o vară.",
+            ),
+            (
+                "tr",
+                "Bir çocuk ve babası için Yunanistan yolculuğu çok uzun bir yaz gibi geçer.",
+            ),
+            (
+                "hr",
+                "Priča o dječaku koji je s ocem otputovao u Grčku, ali još nije našao majku.",
+            ),
+            (
+                "ca",
+                "La història d'un noi que viatja amb el seu pare i també troba la seva mare.",
             ),
         ] {
             let detected = detect_language(text).map(|index| SOURCE_LANGUAGES[index]);
@@ -2287,10 +2347,7 @@ mod tests {
     fn titles_stripped_of_catalogue_noise() {
         for (title, expected) in [
             ("\u{98}Le \u{9c}petit sapin", "Le petit sapin"),
-            (
-                "Rozkosz / Gabriele d'Annunzio ; z włoskiego przełożył",
-                "Rozkosz",
-            ),
+            ("Rozkosz / Gabriele d'Annunzio ; z włoskiego przełożył", "Rozkosz"),
             ("Byłem--", "Byłem"),
             ("Framgångens pris ;", "Framgångens pris"),
             ("Just kids [Imported] [Paperback]", "Just kids"),
@@ -2311,12 +2368,7 @@ mod tests {
 
     #[test]
     fn junk_titles_rejected() {
-        for title in [
-            "Hardcover",
-            "www.laska.cz",
-            "9788375780123",
-            "Box Books Bundle",
-        ] {
+        for title in ["Hardcover", "www.laska.cz", "9788375780123", "Box Books Bundle"] {
             assert!(is_bad_title(title), "{title}");
         }
         assert!(!is_bad_title("Der Hobbit"));
@@ -2324,7 +2376,8 @@ mod tests {
 
     #[test]
     fn description_placeholders_dropped() {
-        let sentence = "Eine lange Geschichte über zwei Schwestern, die ihr Dorf verlassen. ";
+        let sentence =
+            "Eine lange Geschichte über zwei Schwestern, die ihr Dorf verlassen. ";
         let truncated = format!("{sentence}{sentence}Und dann kam der Winter mit...");
         let placeholders = [
             "This is a duplicate. Please update your lists. See",
@@ -2348,7 +2401,8 @@ mod tests {
     fn series_listed_in_alternate_title_adopted() {
         let found = listed_series("Pendragon 1. Taliesin", "Taliesin");
         assert_eq!(found, Some(("Pendragon".to_string(), 1)));
-        let publisher = listed_series("Heyne Reihe 8449; Sprawl 1. Neuromancer", "Neuromancer");
+        let publisher =
+            listed_series("Heyne Reihe 8449; Sprawl 1. Neuromancer", "Neuromancer");
         assert_eq!(publisher, Some(("Sprawl".to_string(), 1)));
         assert_eq!(listed_series("Pendragon 1. Taliesin", "Merlin"), None);
     }
@@ -2372,22 +2426,17 @@ mod tests {
 
     #[test]
     fn eponymous_opener_loses_bracketed_volume() {
-        let title = "The Mysterious Benedict Society (The Mysterious Benedict Society #1)";
+        let title =
+            "The Mysterious Benedict Society (The Mysterious Benedict Society #1)";
         let tail = tail_series(title);
-        assert_eq!(
-            tail,
-            Some(("The Mysterious Benedict Society".to_string(), 1))
-        );
+        assert_eq!(tail, Some(("The Mysterious Benedict Society".to_string(), 1)));
         assert_eq!(tidy_title(title), "The Mysterious Benedict Society");
     }
 
     #[test]
     fn series_name_tail_dropped_once_known() {
         let title = "The Lightning Thief (Percy Jackson)";
-        assert_eq!(
-            without_series_tail(title, "Percy Jackson"),
-            "The Lightning Thief"
-        );
+        assert_eq!(without_series_tail(title, "Percy Jackson"), "The Lightning Thief");
         assert_eq!(without_series_tail(title, "Redwall"), title);
     }
 
@@ -2410,12 +2459,7 @@ mod tests {
         for title in ["Diary", "Tagebuch", "Journal", "Cuaderno gris"] {
             assert!(!is_bad_title(title), "{title}");
         }
-        for title in [
-            "Notebook",
-            "Cuaderno",
-            "Carnet de Notes",
-            "Diabetes Tagebuch",
-        ] {
+        for title in ["Notebook", "Cuaderno", "Carnet de Notes", "Diabetes Tagebuch"] {
             assert!(is_bad_title(title), "{title}");
         }
     }
@@ -2432,10 +2476,7 @@ mod tests {
     fn finnish_titles_with_shared_estonian_words_stay_local() {
         let finnish = crate::language_index("fi");
         assert!(!is_foreign_title("Harry Potter ja viisasten kivi", finnish));
-        assert!(is_foreign_title(
-            "Harry Potter and the Philosopher's Stone",
-            finnish
-        ));
+        assert!(is_foreign_title("Harry Potter and the Philosopher's Stone", finnish));
     }
 
     #[test]
@@ -2469,15 +2510,11 @@ mod tests {
             has_description: false,
             has_cover: false,
         };
-        let facts = |code: &str, language: usize, languages: u32| {
+        let facts = |code: &str, language: usize, languages: u64| {
             let mut language_editions = [0; LANGUAGE_COUNT];
             language_editions[language] = 1;
             let languages = languages | language_bit(code);
-            Facts {
-                languages,
-                language_editions,
-                ..Facts::default()
-            }
+            Facts { languages, language_editions, ..Facts::default() }
         };
         let signal = Signal::default();
         let native = score(&traits, &facts("tel", telugu, 0), &signal, telugu);
@@ -2532,19 +2569,13 @@ mod tests {
         assert!(is_shouted("ANDHRA MAHABHARATAMU (VOL-1)"));
         assert!(!is_shouted("NATO"));
         assert!(!is_shouted("Telugu Bhārati"));
-        assert_eq!(
-            sentence_case("ANDHRA MAHABHARATAMU"),
-            "Andhra mahabharatamu"
-        );
+        assert_eq!(sentence_case("ANDHRA MAHABHARATAMU"), "Andhra mahabharatamu");
     }
 
     #[test]
     fn scan_accession_numbers_stripped_from_titles() {
         assert_eq!(tidy_title("10041 vin'ta padyamulu"), "Vin'ta padyamulu");
-        assert_eq!(
-            tidy_title("1984 Nineteen eighty-four"),
-            "1984 Nineteen eighty-four"
-        );
+        assert_eq!(tidy_title("1984 Nineteen eighty-four"), "1984 Nineteen eighty-four");
         assert_eq!(tidy_title("2001 a space odyssey"), "2001 a space odyssey");
         assert_eq!(tidy_title("101 dalmatians"), "101 dalmatians");
     }
@@ -2564,5 +2595,115 @@ mod tests {
     fn slashes_inside_brackets_kept() {
         let title = "A Little Fate (Winter Rose / Witching Hour)";
         assert_eq!(tidy_title(title), title);
+    }
+
+    #[test]
+    fn cyrillic_languages_told_apart_by_letters_and_words() {
+        let detected =
+            |text: &str| cyrillic_language(text).map(|language| LANGUAGES[language]);
+        assert_eq!(detected("Тіні забутих предків"), Some("uk"));
+        assert_eq!(detected("Є люди"), Some("uk"));
+        assert_eq!(detected("Българи от старо време"), Some("bg"));
+        assert_eq!(detected("Път през годините"), Some("bg"));
+        assert_eq!(detected("Човекът, който се смее"), Some("bg"));
+        assert_eq!(detected("Тютюн и други разкази"), Some("ru"));
+        assert_eq!(detected("Объяснение в любви"), Some("ru"));
+        assert_eq!(detected("Подъезд"), Some("ru"));
+        assert_eq!(detected("На Дрини ћуприја"), Some("sr"));
+        assert_eq!(detected("Проклета авлија"), Some("sr"));
+        assert_eq!(detected("Мастер и Маргарита"), Some("ru"));
+        assert_eq!(detected("Мёртвые души"), Some("ru"));
+        assert_eq!(detected("Бели мугри, ќе дојдат"), None);
+        assert_eq!(detected("Шчодры вечар, ўсім"), None);
+        let index = |code| Some(crate::language_index(code));
+        assert_eq!(detect_language("Тіні забутих предків"), index("uk"));
+        assert_eq!(detect_language("На Дрини ћуприја"), index("sr"));
+        assert_eq!(detect_language("Ο τελευταίος πειρασμός"), index("el"));
+        assert_eq!(detect_language("أولاد حارتنا"), index("ar"));
+        assert_eq!(detect_language("بوف کور"), None);
+        assert_eq!(detect_language("آگ کا دریا"), None);
+        assert_eq!(detect_language("סיפור על אהבה וחושך"), index("he"));
+        assert_eq!(detect_language("Na Drini ćuprija"), None);
+    }
+
+    #[test]
+    fn own_scripts_known_for_the_new_languages() {
+        let own =
+            |text: &str, code: &str| is_own_script(text, crate::language_index(code));
+        let native =
+            |text: &str, code: &str| is_native_script(text, crate::language_index(code));
+        assert!(
+            own("Кобзар", "uk")
+                && own("Под игото", "bg")
+                && own("На Дрини ћуприја", "sr")
+        );
+        assert!(own("Ο τελευταίος πειρασμός", "el") && own("أولاد حارتنا", "ar"));
+        assert!(own("סיפור על אהבה וחושך", "he"));
+        assert!(!own("Kobzar", "uk") && !own("Ho teleutaios peirasmos", "el"));
+        assert!(
+            !own("Awlād ḥāratinā", "ar") && !own("Кобзар", "el") && !own("Кобзар", "he")
+        );
+        assert!(!own("Den afrikanske farm", "da"));
+        assert!(native("Na Drini ćuprija", "sr") && native("На Дрини ћуприја", "sr"));
+        assert!(!native("Кобзар", "ar"));
+        for code in ["el", "uk", "bg", "sr", "ar", "he"] {
+            assert!(has_own_script(crate::language_index(code)), "{code}");
+        }
+        assert!(!has_own_script(crate::language_index("hr")));
+    }
+
+    #[test]
+    fn machine_made_greek_without_accents_recognised() {
+        assert!(is_accented_greek("Ο τελευταίος πειρασμός"));
+        assert!(is_accented_greek("Ὀδύσσεια"));
+        assert!(is_accented_greek("Η ΦΟΝΙΣΣΑ"));
+        assert!(is_accented_greek("Το φως"));
+        assert!(!is_accented_greek("Ο τελευταιος πειρασμος"));
+        assert!(!is_accented_greek("Φ\u{301}ιδια στο σκορπίο"));
+        assert!(!is_accented_greek("Ho teleutaios peirasmos"));
+    }
+
+    #[test]
+    fn registration_groups_and_codes_of_the_new_languages() {
+        let language =
+            |isbn: &str| isbn_language(isbn).map(|language| LANGUAGES[language]);
+        assert_eq!(language("9789600312348"), Some("el"));
+        assert_eq!(language("9786181234564"), Some("el"));
+        assert_eq!(language("9789660312340"), Some("uk"));
+        assert_eq!(language("9786171234567"), Some("uk"));
+        assert_eq!(language("9789540901237"), Some("bg"));
+        assert_eq!(language("9786191234561"), Some("bg"));
+        assert_eq!(language("9789651312342"), Some("he"));
+        assert_eq!(language("9788673461236"), None);
+        assert_eq!(language("9789770912348"), None);
+        assert_eq!(language_bit("scc"), language_bit("srp"));
+        assert_ne!(language_bit("srp"), language_bit("hrv"));
+        for code in ["gre", "ukr", "bul", "srp", "ara", "heb"] {
+            assert!(TARGET_CODES.contains(&code) && language_bit(code) != 0, "{code}");
+        }
+    }
+
+    #[test]
+    fn stop_words_tell_the_new_languages_from_their_neighbours() {
+        let foreign = |title: &str, code: &str| {
+            is_foreign_title(title, crate::language_index(code))
+        };
+        assert!(foreign("Война и мир для всех", "uk"));
+        assert!(!foreign("Тіні забутих предків та інші твори", "uk"));
+        assert!(foreign("The old man and the sea", "el"));
+        assert!(!foreign("Ο γέρος και η θάλασσα", "el"));
+        assert!(!foreign("Na Drini ćuprija i druge pripovetke", "sr"));
+    }
+
+    #[test]
+    fn greek_arabic_hebrew_and_ukrainian_tokens_folded() {
+        assert_eq!(tokenize("Ο Τελευταίος Πειρασμός"), ["ο", "τελευταιοσ", "πειρασμοσ"]);
+        assert_eq!(tokenize("Ὀδύσσεια· ᾠδή"), ["οδυσσεια", "ωδη"]);
+        assert_eq!(tokenize("أَوْلَاد حَارَتِنَا"), ["اولاد", "حارتنا"]);
+        assert_eq!(tokenize("مدينة مصطفى، إلى"), ["مدينه", "مصطفي", "الي"]);
+        assert_eq!(tokenize("كتـــاب"), ["كتاب"]);
+        assert_eq!(tokenize("בְּרֵאשִׁית: סיפור"), ["בראשית", "סיפור"]);
+        assert_eq!(tokenize("Її Тіні, ґанок"), ["її", "тіні", "ґанок"]);
+        assert_eq!(tokenize("На Дрини ћуприја"), ["на", "дрини", "ћуприја"]);
     }
 }

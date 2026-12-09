@@ -1,28 +1,63 @@
 use crate::catalog::{self, Traits};
 use crate::libraries::{self, Library};
+use crate::parallel;
 use crate::people;
 use crate::release;
 use crate::sidecar::Person;
 use crate::tags::{self, Classes};
 use crate::{Built, LANGUAGE_COUNT};
-use flate2::read::{DeflateDecoder, MultiGzDecoder};
+use flate2::read::MultiGzDecoder;
+use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, MapAccess, Visitor};
 use serde_json::Value;
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Write};
 use std::path::Path;
+use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::mpsc::{self, SyncSender};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
-const BLOCK_BYTES: usize = 8 << 20;
-const MAX_RETRIES: u32 = 12;
+const BLOCK_BYTES: usize = 4 << 20;
 const MAX_AUTHORS: usize = 4;
 const MIN_COVER_WIDTH: u16 = 250;
 const BOOK_SHAPES: std::ops::RangeInclusive<f32> = 0.58..=0.72;
 const MAX_WORK_COVERS: usize = 8;
+const WORK_FIELDS: [&str; 7] = [
+    "authors",
+    "covers",
+    "description",
+    "first_publish_date",
+    "subjects",
+    "subtitle",
+    "title",
+];
+const EDITION_FIELDS: [&str; 21] = [
+    "by_statement",
+    "contributions",
+    "contributors",
+    "covers",
+    "dewey_decimal_class",
+    "edition_name",
+    "isbn_10",
+    "isbn_13",
+    "key",
+    "languages",
+    "lc_classifications",
+    "ocaid",
+    "physical_format",
+    "publish_date",
+    "publishers",
+    "series",
+    "subjects",
+    "subtitle",
+    "title",
+    "translated_by",
+    "works",
+];
 
 const SPECIAL_EDITIONS: &[&str] = &[
     "illustrated",
@@ -110,59 +145,25 @@ pub const FLAG_PUBLISHER: u8 = 4;
 pub const FLAG_READABLE: u8 = 8;
 pub const FLAG_SCAN: u8 = 16;
 
-struct Download {
-    url: String,
-    offset: u64,
-    failures: u32,
-    body: Option<ureq::BodyReader<'static>>,
+struct Named<R> {
+    name: String,
+    reader: R,
 }
 
-impl Download {
-    fn connect(&self) -> io::Result<ureq::BodyReader<'static>> {
-        let response = ureq::get(&self.url)
-            .header("Range", format!("bytes={}-", self.offset))
-            .call()
-            .map_err(io::Error::other)?;
-        if self.offset > 0 && response.status() != 206 {
-            return Err(io::Error::other("server ignored range request"));
-        }
-        Ok(response.into_body().into_reader())
-    }
-
-    fn try_read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        if self.body.is_none() {
-            self.body = Some(self.connect()?);
-        }
-        self.body.as_mut().expect("connected").read(buffer)
-    }
-}
-
-impl Read for Download {
+impl<R: Read> Read for Named<R> {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        loop {
-            match self.try_read(buffer) {
-                Ok(count) => {
-                    self.offset += count as u64;
-                    self.failures = 0;
-                    return Ok(count);
-                }
-                Err(error) if self.failures < MAX_RETRIES => {
-                    eprintln!("{} at byte {}: {error}; retrying", self.url, self.offset);
-                    self.failures += 1;
-                    self.body = None;
-                    thread::sleep(Duration::from_secs(2u64.pow(self.failures.min(6))));
-                }
-                Err(error) => return Err(error),
-            }
-        }
+        let read = self.reader.read(buffer);
+        read.map_err(|error| io::Error::other(format!("{}: {error}", self.name)))
     }
 }
 
-fn buffered(reader: impl Read + Send + 'static) -> Box<dyn Read + Send> {
-    Box::new(MultiGzDecoder::new(BufReader::with_capacity(
-        1 << 20,
-        reader,
-    )))
+fn unzipped(path: &Path) -> Box<dyn Read + Send> {
+    let file = File::open(path)
+        .unwrap_or_else(|error| panic!("open {}: {error}", path.display()));
+    Box::new(Named {
+        name: path.display().to_string(),
+        reader: MultiGzDecoder::new(BufReader::with_capacity(1 << 20, file)),
+    })
 }
 
 fn local_dump(source: &str, name: &str) -> Option<std::path::PathBuf> {
@@ -184,54 +185,54 @@ fn local_dump(source: &str, name: &str) -> Option<std::path::PathBuf> {
     Some(Path::new(source).join(newest))
 }
 
-fn is_url(location: &str) -> bool {
-    location.starts_with("http://") || location.starts_with("https://")
-}
-
-fn download(url: String) -> Box<dyn Read + Send> {
-    buffered(Download {
-        url,
-        offset: 0,
-        failures: 0,
-        body: None,
-    })
-}
-
 fn open(source: &str, name: &str) -> Box<dyn Read + Send> {
-    if is_url(source) {
-        let base = source.trim_end_matches('/');
-        return download(format!("{base}/ol_dump_{name}_latest.txt.gz"));
-    }
-    let path = local_dump(source, name).unwrap_or_else(|| panic!("no {name} dump in {source}"));
-    buffered(File::open(path).expect("open dump"))
+    let path =
+        local_dump(source, name).unwrap_or_else(|| panic!("no {name} dump in {source}"));
+    unzipped(&path)
 }
 
-fn unzipped(mut reader: impl Read + Send + 'static) -> Box<dyn Read + Send> {
-    let mut header = [0u8; 30];
-    reader.read_exact(&mut header).expect("zip header");
-    assert!(
-        header.starts_with(b"PK\x03\x04") && header[8] == 8,
-        "deflated zip entry"
-    );
-    let names = u16::from_le_bytes([header[26], header[27]]);
-    let extra = u16::from_le_bytes([header[28], header[29]]);
-    let mut skipped = reader.by_ref().take(u64::from(names) + u64::from(extra));
-    io::copy(&mut skipped, &mut io::sink()).expect("zip header");
-    Box::new(DeflateDecoder::new(BufReader::with_capacity(
-        1 << 20,
-        reader,
-    )))
+struct Unpacked {
+    child: Child,
+    output: ChildStdout,
+}
+
+impl Read for Unpacked {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let count = self.output.read(buffer)?;
+        if count == 0 && !buffer.is_empty() && !self.child.wait()?.success() {
+            return Err(io::Error::other("zstd failed"));
+        }
+        Ok(count)
+    }
+}
+
+/// `<name>.zst.part00` and its following parts, joined and decompressed by `zstd`.
+fn zstd_parts(first: &str) -> Box<dyn Read + Send> {
+    let stem = first.trim_end_matches(|character: char| character.is_ascii_digit());
+    let parts = (0..).map(|part| format!("{stem}{part:02}"));
+    let parts: Vec<String> = parts.take_while(|part| Path::new(part).exists()).collect();
+    assert!(!parts.is_empty(), "no {first}");
+    let mut child = Command::new("sh")
+        .args(["-c", "cat \"$@\" | zstd -dc", "sh"])
+        .args(parts)
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("run zstd");
+    let output = child.stdout.take().expect("zstd output");
+    let unpacked = Unpacked { child, output };
+    Box::new(BufReader::with_capacity(1 << 20, unpacked))
 }
 
 fn zip_entries(location: &str, separator: &'static [u8]) -> Box<dyn Read + Send> {
-    let file = File::open(location).unwrap_or_else(|error| panic!("open {location}: {error}"));
+    let file =
+        File::open(location).unwrap_or_else(|error| panic!("open {location}: {error}"));
     let mut archive = zip::ZipArchive::new(file).expect("read zip directory");
     let (reader, mut writer) = io::pipe().expect("pipe");
     thread::spawn(move || {
         for index in 0..archive.len() {
             let mut entry = archive.by_index(index).expect("zip entry");
-            let copied =
-                io::copy(&mut entry, &mut writer).and_then(|_| writer.write_all(separator));
+            let copied = io::copy(&mut entry, &mut writer)
+                .and_then(|_| writer.write_all(separator));
             if copied.is_err() {
                 return;
             }
@@ -241,24 +242,18 @@ fn zip_entries(location: &str, separator: &'static [u8]) -> Box<dyn Read + Send>
 }
 
 pub fn open_location(location: &str, separator: &'static [u8]) -> Box<dyn Read + Send> {
-    let zipped = location.ends_with(".zip");
-    if is_url(location) {
-        let raw = Download {
-            url: location.to_string(),
-            offset: 0,
-            failures: 0,
-            body: None,
-        };
-        return if zipped { unzipped(raw) } else { buffered(raw) };
-    }
-    if zipped {
+    if location.ends_with(".zip") {
         return zip_entries(location, separator);
     }
-    let file = File::open(location).unwrap_or_else(|error| panic!("open {location}: {error}"));
-    match location.ends_with(".gz") {
-        true => buffered(file),
-        false => Box::new(BufReader::with_capacity(1 << 20, file)),
+    if location.contains(".zst.part") {
+        return zstd_parts(location);
     }
+    if location.ends_with(".gz") {
+        return unzipped(Path::new(location));
+    }
+    let file =
+        File::open(location).unwrap_or_else(|error| panic!("open {location}: {error}"));
+    Box::new(BufReader::with_capacity(1 << 20, file))
 }
 
 fn fill(reader: &mut impl Read, buffer: &mut [u8]) -> usize {
@@ -298,8 +293,13 @@ fn records<'a>(block: &'a [u8], separator: &'a [u8]) -> impl Iterator<Item = &'a
     })
 }
 
-fn read_blocks(mut reader: impl Read, separator: &[u8], sender: SyncSender<Vec<u8>>) {
+fn read_blocks(
+    mut reader: impl Read,
+    separator: &[u8],
+    sender: SyncSender<(usize, Vec<u8>)>,
+) {
     let mut carry = Vec::new();
+    let mut sequence = 0;
     loop {
         let mut block = std::mem::take(&mut carry);
         let start = block.len();
@@ -308,26 +308,35 @@ fn read_blocks(mut reader: impl Read, separator: &[u8], sender: SyncSender<Vec<u
         block.truncate(filled);
         if filled == start {
             if !block.is_empty() {
-                let _ = sender.send(block);
+                let _ = sender.send((sequence, block));
             }
             return;
         }
-        let last = block
-            .windows(separator.len())
-            .rposition(|window| window == separator);
+        let last = block.windows(separator.len()).rposition(|window| window == separator);
         let Some(last) = last else {
             carry = block;
             continue;
         };
         carry = block.split_off(last + separator.len());
-        if sender.send(block).is_err() {
+        if sender.send((sequence, block)).is_err() {
             return;
         }
+        sequence += 1;
     }
 }
 
-fn worker_count() -> usize {
-    thread::available_parallelism().map_or(4, |count| count.get())
+pub fn each_record(
+    reader: Box<dyn Read + Send>,
+    separator: &[u8],
+    mut each: impl FnMut(&[u8]),
+) {
+    let (sender, receiver) = mpsc::sync_channel::<(usize, Vec<u8>)>(2);
+    thread::scope(|scope| {
+        scope.spawn(|| read_blocks(reader, separator, sender));
+        for (_, block) in receiver {
+            records(&block, separator).for_each(&mut each);
+        }
+    });
 }
 
 fn scan<T: Send>(
@@ -341,15 +350,17 @@ fn scan<T: Send>(
     eprintln!("scanned {name} in {:.0?}", started.elapsed());
 }
 
+/// Parses the reader's records on all threads and absorbs them in file order, so the
+/// result does not depend on the thread count.
 pub fn scan_records<T: Send>(
     reader: Box<dyn Read + Send>,
     separator: &[u8],
     parse: impl Fn(&[u8]) -> Option<T> + Sync,
     mut absorb: impl FnMut(T),
 ) {
-    let workers = worker_count();
-    let (block_sender, block_receiver) = mpsc::sync_channel::<Vec<u8>>(workers);
-    let (item_sender, item_receiver) = mpsc::sync_channel::<Vec<T>>(workers);
+    let workers = parallel::threads();
+    let (block_sender, block_receiver) = mpsc::sync_channel::<(usize, Vec<u8>)>(1);
+    let (item_sender, item_receiver) = mpsc::sync_channel::<(usize, Vec<T>)>(workers);
     let blocks = Mutex::new(block_receiver);
     thread::scope(|scope| {
         scope.spawn(|| read_blocks(reader, separator, block_sender));
@@ -359,42 +370,81 @@ pub fn scan_records<T: Send>(
             scope.spawn(move || {
                 loop {
                     let next = blocks.lock().expect("block queue").recv();
-                    let Ok(block) = next else { return };
+                    let Ok((sequence, block)) = next else { return };
                     let lines = records(&block, separator);
                     let items = lines.filter(|line| !line.is_empty()).filter_map(parse);
-                    if item_sender.send(items.collect()).is_err() {
+                    if item_sender.send((sequence, items.collect())).is_err() {
                         return;
                     }
                 }
             });
         }
         drop(item_sender);
-        for items in item_receiver {
-            items.into_iter().for_each(&mut absorb);
+        let mut waiting = BTreeMap::new();
+        let mut wanted = 0;
+        for (sequence, items) in item_receiver {
+            waiting.insert(sequence, items);
+            while let Some(items) = waiting.remove(&wanted) {
+                items.into_iter().for_each(&mut absorb);
+                wanted += 1;
+            }
         }
     });
 }
 
 fn field(line: &[u8], index: usize) -> &[u8] {
-    line.split(|&byte| byte == b'\t')
-        .nth(index)
-        .unwrap_or_default()
+    line.split(|&byte| byte == b'\t').nth(index).unwrap_or_default()
 }
 
 fn json(line: &[u8]) -> Option<Value> {
     serde_json::from_slice(line.rsplit(|&byte| byte == b'\t').next()?).ok()
 }
 
+/// Reads only the named fields of a JSON object; the others are skipped unparsed.
+struct Fields<'a>(&'a [&'a str]);
+
+impl<'de> DeserializeSeed<'de> for Fields<'_> {
+    type Value = Value;
+
+    fn deserialize<D: Deserializer<'de>>(self, input: D) -> Result<Value, D::Error> {
+        input.deserialize_map(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Fields<'_> {
+    type Value = Value;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("a JSON object")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut entries: A) -> Result<Value, A::Error> {
+        let mut object = serde_json::Map::new();
+        while let Some(name) = entries.next_key::<String>()? {
+            if self.0.contains(&name.as_str()) {
+                object.insert(name, entries.next_value()?);
+            } else {
+                entries.next_value::<IgnoredAny>()?;
+            }
+        }
+        Ok(Value::Object(object))
+    }
+}
+
+/// The JSON object of a dump line with only its `wanted` fields, which is far faster to
+/// parse than all of it.
+fn json_fields(line: &[u8], wanted: &[&str]) -> Option<Value> {
+    let text = line.rsplit(|&byte| byte == b'\t').next()?;
+    let mut input = serde_json::Deserializer::from_slice(text);
+    let object = Fields(wanted).deserialize(&mut input).ok()?;
+    input.end().ok()?;
+    Some(object)
+}
+
 pub fn ol_id(key: &[u8]) -> Option<u32> {
     let start = key.windows(2).position(|pair| pair == b"OL")? + 2;
-    let digits = key[start..]
-        .iter()
-        .take_while(|byte| byte.is_ascii_digit())
-        .count();
-    std::str::from_utf8(&key[start..start + digits])
-        .ok()?
-        .parse()
-        .ok()
+    let digits = key[start..].iter().take_while(|byte| byte.is_ascii_digit()).count();
+    std::str::from_utf8(&key[start..start + digits]).ok()?.parse().ok()
 }
 
 fn slot<T: Clone + Default>(values: &mut Vec<T>, id: u32) -> &mut T {
@@ -407,19 +457,11 @@ fn slot<T: Clone + Default>(values: &mut Vec<T>, id: u32) -> &mut T {
 }
 
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
-    value
-        .get(name)
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .trim()
+    value.get(name).and_then(Value::as_str).unwrap_or_default().trim()
 }
 
 fn array<'a>(value: &'a Value, name: &str) -> impl Iterator<Item = &'a Value> {
-    value
-        .get(name)
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
+    value.get(name).and_then(Value::as_array).into_iter().flatten()
 }
 
 fn strings<'a>(value: &'a Value, name: &str) -> impl Iterator<Item = &'a str> {
@@ -453,7 +495,9 @@ pub fn year_of(text: &str) -> u16 {
     text.split(|character: char| !character.is_ascii_digit())
         .filter(|digits| digits.len() == 4)
         .filter_map(|digits| digits.parse().ok())
-        .find(|year| (1450..=*LATEST_YEAR).contains(year) && !PLACEHOLDER_YEARS.contains(year))
+        .find(|year| {
+            (1450..=*LATEST_YEAR).contains(year) && !PLACEHOLDER_YEARS.contains(year)
+        })
         .unwrap_or(0)
 }
 
@@ -476,11 +520,11 @@ impl Signal {
     }
 }
 
-pub fn signals(source: &str) -> Vec<Signal> {
-    let mut signals: Vec<Signal> = Vec::new();
+pub fn signals(source: &str) -> HashMap<u32, Signal> {
+    let mut signals: HashMap<u32, Signal> = HashMap::new();
     let shelf = |line: &[u8]| Some((ol_id(field(line, 0))?, *field(line, 2).first()?));
     scan(source, "reading-log", shelf, |(work, shelf)| {
-        let signal = slot(&mut signals, work);
+        let signal = signals.entry(work).or_default();
         let counter = match shelf {
             b'W' => &mut signal.want,
             b'C' => &mut signal.reading,
@@ -492,12 +536,10 @@ pub fn signals(source: &str) -> Vec<Signal> {
     let rating = |line: &[u8]| {
         let digits = std::str::from_utf8(field(line, 2)).ok()?.trim();
         let score: u32 = digits.parse().ok()?;
-        (1..=5)
-            .contains(&score)
-            .then_some((ol_id(field(line, 0))?, score))
+        (1..=5).contains(&score).then_some((ol_id(field(line, 0))?, score))
     };
     scan(source, "ratings", rating, |(work, score)| {
-        let signal = slot(&mut signals, work);
+        let signal = signals.entry(work).or_default();
         if signal.ratings < u16::MAX {
             signal.ratings += 1;
             signal.rating_total += score;
@@ -514,11 +556,25 @@ struct AuthorEntry {
 }
 
 #[derive(Default)]
-pub struct Authors {
-    names: String,
+struct Names {
+    text: String,
     entries: Vec<AuthorEntry>,
     library: HashMap<u32, AuthorEntry>,
     twins: HashMap<u32, u32>,
+}
+
+impl Names {
+    fn entry(&mut self, name: &str, birth: u16) -> AuthorEntry {
+        let start = u32::try_from(self.text.len()).expect("author names under 4 GB");
+        self.text.push_str(name);
+        AuthorEntry { start, length: name.len() as u8, birth }
+    }
+}
+
+/// Author names, shared between the views `localized` makes for each catalogue language.
+#[derive(Default)]
+pub struct Authors {
+    names: Arc<Names>,
     local: HashMap<u32, String>,
 }
 
@@ -529,43 +585,33 @@ pub struct Author<'a> {
 
 impl Authors {
     pub fn get(&self, id: u32) -> Option<Author<'_>> {
-        let entry = self
+        let names = &self.names;
+        let entry = names
             .entries
             .get(id as usize)
-            .or_else(|| self.library.get(&id))
+            .or_else(|| names.library.get(&id))
             .filter(|entry| entry.length > 0)?;
         let start = entry.start as usize;
-        let stored = &self.names[start..start + entry.length as usize];
+        let stored = &names.text[start..start + entry.length as usize];
         let name = self.local.get(&id).map_or(stored, String::as_str);
-        Some(Author {
-            name,
-            birth: entry.birth,
-        })
+        Some(Author { name, birth: entry.birth })
     }
 
-    pub fn localize(&mut self, names: HashMap<u32, String>) {
-        self.local = names;
+    pub fn localized(&self, names: HashMap<u32, String>) -> Authors {
+        Authors { names: self.names.clone(), local: names }
     }
 
     pub fn canonical(&self, mut id: u32) -> u32 {
-        while let Some(&next) = self.twins.get(&id) {
+        while let Some(&next) = self.names.twins.get(&id) {
             id = next;
         }
         id
     }
 
     pub fn add(&mut self, id: u32, name: &str) {
-        let start = u32::try_from(self.names.len()).expect("author names under 4 GB");
-        self.names.push_str(name);
-        let length = name.len() as u8;
-        self.library.insert(
-            id,
-            AuthorEntry {
-                start,
-                length,
-                birth: 0,
-            },
-        );
+        let names = Arc::get_mut(&mut self.names).expect("no localized views");
+        let entry = names.entry(name, 0);
+        names.library.insert(id, entry);
     }
 }
 
@@ -599,7 +645,7 @@ pub fn people(source: &str, wanted: &HashSet<u32>) -> HashMap<u32, Person> {
 }
 
 pub fn authors(source: &str) -> Authors {
-    let mut authors = Authors::default();
+    let mut names = Names::default();
     let parse = |line: &[u8]| {
         let author = json(line)?;
         if text(&author, "entity_type") == "org" {
@@ -611,44 +657,71 @@ pub fn authors(source: &str) -> Authors {
         }
         let birth = year_of(text(&author, "birth_date"));
         let key = libraries::name_key(&name);
-        let identity =
-            (!key.is_empty()).then(|| libraries::hash(&[key.as_bytes(), &birth.to_le_bytes()]));
+        let identity = (!key.is_empty())
+            .then(|| libraries::hash(&[key.as_bytes(), &birth.to_le_bytes()]));
         let quality = libraries::spelling_quality(&name);
         Some((ol_id(field(line, 1))?, name, birth, identity, quality))
     };
     let mut firsts: HashMap<u64, (u32, libraries::SpellingQuality)> = HashMap::new();
-    scan(
-        source,
-        "authors",
-        parse,
-        |(id, name, birth, identity, quality)| {
-            if let Some(identity) = identity {
-                let (first, known) = *firsts.entry(identity).or_insert((id, quality));
-                let better = (quality, Reverse(id)) > (known, Reverse(first));
-                let (representative, twin) = if better { (id, first) } else { (first, id) };
-                if twin != representative {
-                    authors.twins.insert(twin, representative);
-                    firsts.insert(identity, (representative, quality.max(known)));
-                }
+    scan(source, "authors", parse, |(id, name, birth, identity, quality)| {
+        if let Some(identity) = identity {
+            let (first, known) = *firsts.entry(identity).or_insert((id, quality));
+            let better = (quality, Reverse(id)) > (known, Reverse(first));
+            let (representative, twin) = if better { (id, first) } else { (first, id) };
+            if twin != representative {
+                names.twins.insert(twin, representative);
+                firsts.insert(identity, (representative, quality.max(known)));
             }
-            let start = u32::try_from(authors.names.len()).expect("author names under 4 GB");
-            authors.names.push_str(&name);
-            let length = name.len() as u8;
-            *slot(&mut authors.entries, id) = AuthorEntry {
-                start,
-                length,
-                birth,
-            };
-        },
-    );
-    authors
+        }
+        let entry = names.entry(&name, birth);
+        *slot(&mut names.entries, id) = entry;
+    });
+    Authors { names: Arc::new(names), local: HashMap::new() }
 }
 
-#[derive(Clone, Copy, Default)]
+const MERGED: u32 = u32::MAX;
+
+/// Edition facts per work. Most works have one edition and share its facts with many
+/// others, so those are stored once; only works of several editions own their facts.
+#[derive(Default)]
+pub struct WorkFacts {
+    rows: Vec<u32>,
+    shared: Vec<Facts>,
+    known: HashMap<Facts, u32>,
+    merged: HashMap<u32, Facts>,
+}
+
+impl WorkFacts {
+    pub fn of(&self, work: u32) -> Facts {
+        match self.rows.get(work as usize).copied().unwrap_or(0) {
+            0 => Facts::default(),
+            MERGED => self.merged[&work],
+            row => self.shared[row as usize - 1],
+        }
+    }
+
+    pub fn absorb(&mut self, work: u32, edition: &Facts) {
+        let mut facts = self.of(work);
+        facts.absorb(edition);
+        if *slot(&mut self.rows, work) != 0 {
+            self.merged.insert(work, facts);
+            *slot(&mut self.rows, work) = MERGED;
+            return;
+        }
+        let next = self.shared.len() as u32 + 1;
+        let row = *self.known.entry(facts).or_insert(next);
+        if row == next {
+            self.shared.push(facts);
+        }
+        *slot(&mut self.rows, work) = row;
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Facts {
     pub editions: u16,
     pub language_editions: [u16; LANGUAGE_COUNT],
-    pub languages: u32,
+    pub languages: u64,
     pub first_year: u16,
     pub flags: u8,
     pub classes: Classes,
@@ -726,8 +799,7 @@ impl Titles {
     fn full_title(&self, record: &TitleRecord) -> (&str, &str) {
         let start = record.start as usize;
         let text = &self.text[start..start + record.title_length as usize];
-        text.split_once(catalog::SUBTITLE_SEPARATOR)
-            .unwrap_or((text, ""))
+        text.split_once(catalog::SUBTITLE_SEPARATOR).unwrap_or((text, ""))
     }
 
     pub fn title(&self, record: &TitleRecord) -> &str {
@@ -739,17 +811,11 @@ impl Titles {
     }
 
     pub fn publisher_editions(&self, record: &TitleRecord) -> u32 {
-        self.publisher_editions
-            .get(&record.publisher)
-            .copied()
-            .unwrap_or(0)
+        self.publisher_editions.get(&record.publisher).copied().unwrap_or(0)
     }
 
     pub fn is_claimed_cover(&self, cover: u32) -> bool {
-        self.claimed_covers
-            .get(cover as usize)
-            .copied()
-            .unwrap_or(false)
+        self.claimed_covers.get(cover as usize).copied().unwrap_or(false)
     }
 
     pub fn series(&self, record: &TitleRecord) -> &str {
@@ -779,16 +845,13 @@ impl Titles {
     }
 
     pub fn sort(&mut self) {
-        self.records
-            .sort_unstable_by_key(|record| (record.work, record.language));
+        self.records.sort_unstable_by_key(|record| (record.work, record.language));
     }
 
     fn push(&mut self, edition: &Edition, language: u8) {
         let start = u32::try_from(self.text.len()).expect("edition titles under 4 GB");
-        let (series, position) = edition
-            .series
-            .as_ref()
-            .map_or(("", 0), |(name, at)| (name.as_str(), *at));
+        let (series, position) =
+            edition.series.as_ref().map_or(("", 0), |(name, at)| (name.as_str(), *at));
         self.text.push_str(&edition.title);
         self.text.push_str(series);
         self.records.push(TitleRecord {
@@ -869,40 +932,26 @@ impl Imprints {
             edition: edition.key,
             ..Imprint::default()
         };
-        let rows = edition
-            .isbns
-            .iter()
-            .map(|&isbn| Imprint { isbn, ..imprint });
+        let rows = edition.isbns.iter().map(|&isbn| Imprint { isbn, ..imprint });
         self.rows.extend(rows);
     }
 
     fn into_isbns(mut self, isbns: Isbns) -> Isbns {
         let rank = |row: &Imprint| {
-            let missing = [
-                row.publisher == 0,
-                row.year == 0,
-                row.format == 0,
-                row.cover == 0,
-            ];
+            let missing =
+                [row.publisher == 0, row.year == 0, row.format == 0, row.cover == 0];
             (row.isbn, missing.iter().filter(|&&gap| gap).count())
         };
         self.rows.sort_unstable_by_key(rank);
         self.rows.dedup_by_key(|row| row.isbn);
         self.rows.shrink_to_fit();
-        Isbns {
-            imprints: self.rows,
-            publishers: self.publishers,
-            ..isbns
-        }
+        Isbns { imprints: self.rows, publishers: self.publishers, ..isbns }
     }
 }
 
 impl Isbns {
     pub fn imprint(&self, isbn: u32) -> Option<Printing<'_>> {
-        let found = self
-            .imprints
-            .binary_search_by_key(&isbn, |row| row.isbn)
-            .ok()?;
+        let found = self.imprints.binary_search_by_key(&isbn, |row| row.isbn).ok()?;
         let row = self.imprints[found];
         let language = usize::from(row.language);
         Some(Printing {
@@ -919,20 +968,14 @@ impl Isbns {
         rows.sort_unstable();
         rows.dedup();
         Isbns {
-            keys: rows
-                .iter()
-                .map(|&(work, language, _)| (work, language))
-                .collect(),
+            keys: rows.iter().map(|&(work, language, _)| (work, language)).collect(),
             codes: rows.iter().map(|&(.., isbn)| isbn).collect(),
             ..Isbns::default()
         }
     }
 
     pub fn entries(&self) -> impl Iterator<Item = (u32, u32)> {
-        self.keys
-            .iter()
-            .zip(&self.codes)
-            .map(|(&(work, _), &isbn)| (work, isbn))
+        self.keys.iter().zip(&self.codes).map(|(&(work, _), &isbn)| (work, isbn))
     }
 
     pub fn extend(&mut self, rows: Vec<(u32, u8, u32)>) {
@@ -1049,13 +1092,7 @@ fn work_covers(work: &Value, shapes: &Shapes) -> Vec<u32> {
     covers
         .take(MAX_WORK_COVERS)
         .map(|id| u32::try_from(id).unwrap_or(0))
-        .map(|cover| {
-            if is_usable(shapes.of(cover)) {
-                cover
-            } else {
-                0
-            }
-        })
+        .map(|cover| if is_usable(shapes.of(cover)) { cover } else { 0 })
         .collect()
 }
 
@@ -1091,11 +1128,17 @@ fn implied_language(edition: &Value, isbn_language: Option<usize>) -> Option<usi
     if title.chars().any(catalog::is_kana) {
         return Some(crate::language_index("ja"));
     }
-    if catalog::is_russian(&title) {
-        return Some(crate::language_index("ru"));
+    if catalog::is_mostly_cyrillic(&title) {
+        return catalog::cyrillic_language(&title);
     }
     if catalog::is_mostly_telugu(&title) {
         return Some(crate::language_index("te"));
+    }
+    if catalog::is_mostly_greek(&title) {
+        return Some(crate::language_index("el"));
+    }
+    if catalog::is_mostly_hebrew(&title) {
+        return Some(crate::language_index("he"));
     }
     if !catalog::is_mostly_latin(&title) {
         return None;
@@ -1108,19 +1151,13 @@ fn implied_language(edition: &Value, isbn_language: Option<usize>) -> Option<usi
 fn edition_flags(edition: &Value) -> u8 {
     let readable = !tags::is_unreadable(text(edition, "physical_format"));
     let flags = [
-        (
-            has_items(edition, "isbn_13") || has_items(edition, "isbn_10"),
-            FLAG_ISBN,
-        ),
+        (has_items(edition, "isbn_13") || has_items(edition, "isbn_10"), FLAG_ISBN),
         (first_cover(edition) > 0, FLAG_COVER),
         (has_items(edition, "publishers"), FLAG_PUBLISHER),
         (readable, FLAG_READABLE),
         (!text(edition, "ocaid").is_empty(), FLAG_SCAN),
     ];
-    flags
-        .iter()
-        .filter(|(set, _)| *set)
-        .fold(0, |all, (_, flag)| all | flag)
+    flags.iter().filter(|(set, _)| *set).fold(0, |all, (_, flag)| all | flag)
 }
 
 fn first_language(counts: &[u16; LANGUAGE_COUNT]) -> u8 {
@@ -1128,12 +1165,13 @@ fn first_language(counts: &[u16; LANGUAGE_COUNT]) -> u8 {
     found.map_or(u8::MAX, |language| language as u8)
 }
 
-fn edition_from(edition: &Value, shapes: &Shapes, readers: &HashMap<u32, u16>) -> Option<Edition> {
+fn edition_from(
+    edition: &Value,
+    shapes: &Shapes,
+    readers: &HashMap<u32, u16>,
+) -> Option<Edition> {
     let work = ol_id(keys(edition, "works").next()?.as_bytes())?;
-    let mut facts = Facts {
-        editions: 1,
-        ..Facts::default()
-    };
+    let mut facts = Facts { editions: 1, ..Facts::default() };
     for key in keys(edition, "languages") {
         facts.languages |= catalog::language_bit(key);
         if let Some(target) = catalog::target_language(key) {
@@ -1165,10 +1203,7 @@ fn edition_from(edition: &Value, shapes: &Shapes, readers: &HashMap<u32, u16>) -
         title: catalog::edition_title(text(edition, "title"), text(edition, "subtitle")),
         series: release::parse_series(&strings(edition, "series").collect::<Vec<_>>()),
         publisher: publisher_key(edition),
-        imprint: strings(edition, "publishers")
-            .next()
-            .unwrap_or_default()
-            .to_string(),
+        imprint: strings(edition, "publishers").next().unwrap_or_default().to_string(),
         format: libraries::format_of(text(edition, "physical_format")),
         language: first_language(&facts.language_editions),
         first_cover: first_cover(edition),
@@ -1185,72 +1220,97 @@ fn edition_from(edition: &Value, shapes: &Shapes, readers: &HashMap<u32, u16>) -
     })
 }
 
-pub fn editions(source: &str, built: &Built) -> (Vec<Facts>, Titles, Shapes, Isbns) {
-    let mut facts: Vec<Facts> = Vec::new();
-    let mut titles = Titles::default();
-    let mut isbns: Vec<(u32, u8, u32)> = Vec::new();
-    let mut imprints = Imprints::default();
+/// Titles, ISBNs and printings of the editions in one group of languages.
+#[derive(Default)]
+struct Collected {
+    built: Built,
+    titles: Titles,
+    isbns: Vec<(u32, u8, u32)>,
+    imprints: Imprints,
+}
+
+impl Collected {
+    fn absorb(&mut self, edition: &Edition) {
+        let titles = &mut self.titles;
+        if edition.publisher > 0 {
+            *titles.publisher_editions.entry(edition.publisher).or_default() += 1;
+        }
+        for &cover in &edition.covers {
+            *slot(&mut titles.claimed_covers, cover) = true;
+        }
+        let counts = edition.facts.language_editions.iter().enumerate();
+        let wanted =
+            counts.filter(|(language, count)| **count > 0 && self.built[*language]);
+        let languages: Vec<usize> = wanted.map(|(language, _)| language).collect();
+        if !languages.is_empty() {
+            self.imprints.add(edition);
+        }
+        for &language in &languages {
+            let rows = edition.isbns.iter();
+            self.isbns.extend(rows.map(|&isbn| (edition.work, language as u8, isbn)));
+            if !edition.title.is_empty() {
+                titles.push(edition, language as u8);
+            }
+        }
+        if edition.contributors.is_empty() {
+            return;
+        }
+        for language in languages {
+            let known = titles.contributors.entry(edition.work).or_default();
+            for (role, name) in &edition.contributors {
+                let same = |(at, (_, seen)): &&(usize, people::Credit)| {
+                    *at == language && people::same_name(seen, name)
+                };
+                let used = known.iter().filter(|(at, _)| *at == language).count();
+                if !known.iter().any(|credit| same(&credit))
+                    && used < people::MAX_CONTRIBUTORS
+                {
+                    known.push((language, (role, name.clone())));
+                }
+            }
+        }
+    }
+
+    fn finish(mut self) -> (Titles, Isbns) {
+        self.titles.sort();
+        self.titles.records.shrink_to_fit();
+        self.titles.text.shrink_to_fit();
+        let isbns = Isbns::from_rows(self.isbns);
+        (self.titles, self.imprints.into_isbns(isbns))
+    }
+}
+
+/// One pass over the editions dump: the facts of every work, and for each group of
+/// languages the titles and ISBNs of its editions.
+pub fn editions(
+    source: &str,
+    groups: &[Built],
+) -> (WorkFacts, Shapes, Vec<(Titles, Isbns)>) {
+    let mut facts = WorkFacts::default();
+    let collected = |built: &Built| Collected { built: *built, ..Collected::default() };
+    let mut collected: Vec<Collected> = groups.iter().map(collected).collect();
     let shapes = Shapes::load(source);
     let readers = edition_readers(source);
     scan(
         source,
         "editions",
-        |line| edition_from(&json(line)?, &shapes, &readers),
+        |line| edition_from(&json_fields(line, &EDITION_FIELDS)?, &shapes, &readers),
         |edition| {
-            slot(&mut facts, edition.work).absorb(&edition.facts);
-            if edition.publisher > 0 {
-                *titles
-                    .publisher_editions
-                    .entry(edition.publisher)
-                    .or_default() += 1;
-            }
-            for &cover in &edition.covers {
-                *slot(&mut titles.claimed_covers, cover) = true;
-            }
-            let languages = edition.facts.language_editions.iter().enumerate();
-            let wanted = |(language, count): &(usize, &u16)| **count > 0 && built[*language];
-            if languages.clone().any(|entry| wanted(&entry)) {
-                imprints.add(&edition);
-            }
-            for (language, _) in languages.filter(wanted) {
-                let language = language as u8;
-                isbns.extend(
-                    edition
-                        .isbns
-                        .iter()
-                        .map(|&isbn| (edition.work, language, isbn)),
-                );
-                if !edition.title.is_empty() {
-                    titles.push(&edition, language);
-                }
-            }
-            let languages = edition.facts.language_editions.iter().enumerate();
-            for (language, _) in languages.filter(wanted) {
-                let known = titles.contributors.entry(edition.work).or_default();
-                for (role, name) in &edition.contributors {
-                    let same = |(at, (_, seen)): &&(usize, people::Credit)| {
-                        *at == language && people::same_name(seen, name)
-                    };
-                    let used = known.iter().filter(|(at, _)| *at == language).count();
-                    if !known.iter().any(|credit| same(&credit)) && used < people::MAX_CONTRIBUTORS
-                    {
-                        known.push((language, (role, name.clone())));
-                    }
-                }
-            }
+            facts.absorb(edition.work, &edition.facts);
+            collected.iter_mut().for_each(|group| group.absorb(&edition));
         },
     );
-    titles
-        .records
-        .sort_unstable_by_key(|record| (record.work, record.language));
-    titles.records.shrink_to_fit();
-    titles.text.shrink_to_fit();
-    (
-        facts,
-        titles,
-        shapes,
-        imprints.into_isbns(Isbns::from_rows(isbns)),
-    )
+    facts.known = HashMap::new();
+    let collected: Vec<(Titles, Isbns)> =
+        collected.into_iter().map(Collected::finish).collect();
+    for (titles, _) in &collected {
+        eprintln!(
+            "editions: {} titles, {} bytes",
+            titles.records.len(),
+            titles.text.len()
+        );
+    }
+    (facts, shapes, collected)
 }
 
 #[derive(Default)]
@@ -1291,8 +1351,8 @@ pub struct Claim {
 }
 
 pub struct Context<'a> {
-    pub signals: &'a [Signal],
-    pub facts: &'a [Facts],
+    pub signals: &'a HashMap<u32, Signal>,
+    pub facts: &'a WorkFacts,
     pub authors: &'a Authors,
     pub shapes: &'a Shapes,
     pub sticky: &'a [bool],
@@ -1323,9 +1383,7 @@ fn description_of(work: &Value) -> &str {
     let Some(description) = work.get("description") else {
         return "";
     };
-    let text = description
-        .as_str()
-        .or_else(|| description.get("value")?.as_str());
+    let text = description.as_str().or_else(|| description.get("value")?.as_str());
     text.unwrap_or_default().trim()
 }
 
@@ -1349,11 +1407,7 @@ fn claim(id: u32, book: &Draft, context: &Context) -> Option<Box<Claim>> {
         return None;
     }
     let author = book.authors.first().and_then(|&id| context.authors.get(id));
-    let local = context
-        .titles
-        .of(id)
-        .iter()
-        .filter(|record| record.language > 0);
+    let local = context.titles.of(id).iter().filter(|record| record.language > 0);
     let local = local.map(|record| context.titles.title(record));
     let titles: Vec<&str> = std::iter::once(book.title).chain(local).collect();
     let writer = author.map(|author| libraries::Writer {
@@ -1391,12 +1445,8 @@ struct Draft<'a> {
 }
 
 fn book_from(id: u32, work: &Value, context: &Context) -> Option<Book> {
-    let facts = context.facts.get(id as usize).copied().unwrap_or_default();
-    let signal = context
-        .signals
-        .get(id as usize)
-        .copied()
-        .unwrap_or_default();
+    let facts = context.facts.of(id);
+    let signal = context.signals.get(&id).copied().unwrap_or_default();
     let sticky = context.sticky.get(id as usize).copied().unwrap_or(false);
     let title = libraries::sanitized(text(work, "title"));
     let title = title.as_str();
@@ -1412,24 +1462,14 @@ fn book_from(id: u32, work: &Value, context: &Context) -> Option<Book> {
         has_cover: first_cover(work) > 0,
     };
     let (scores, eligible) = judged(&traits, &facts, &signal, context.built);
-    let draft = Draft {
-        title,
-        authors: &authors,
-        subjects: &subjects,
-        traits,
-        facts,
-        signal,
-    };
+    let draft =
+        Draft { title, authors: &authors, subjects: &subjects, traits, facts, signal };
     let claim = claim(id, &draft, context);
-    let claimable = claim
-        .as_ref()
-        .is_some_and(|claim| claim.eligible.contains(&true));
+    let claimable = claim.as_ref().is_some_and(|claim| claim.eligible.contains(&true));
     if !sticky && !eligible.contains(&true) && !claimable {
         return None;
     }
-    let claimed = claim
-        .as_ref()
-        .map_or([0.0; LANGUAGE_COUNT], |claim| claim.scores);
+    let claimed = claim.as_ref().map_or([0.0; LANGUAGE_COUNT], |claim| claim.scores);
     let described = scores
         .iter()
         .chain(&claimed)
@@ -1445,11 +1485,7 @@ fn book_from(id: u32, work: &Value, context: &Context) -> Option<Book> {
         themes: tags::theme_support(subjects.iter().copied(), &[]),
         tags: tags::confident_tags(subjects.into_iter(), &facts.classes, facts.editions),
         description_language: catalog::detect_language(&description),
-        description: if described {
-            description
-        } else {
-            String::new()
-        },
+        description: if described { description } else { String::new() },
         authors,
         covers: work_covers(work, context.shapes),
         year,
@@ -1464,26 +1500,34 @@ fn book_from(id: u32, work: &Value, context: &Context) -> Option<Book> {
 }
 
 fn main_language(facts: &Facts) -> Option<usize> {
-    let counted = (0..LANGUAGE_COUNT).filter(|&language| facts.language_editions[language] > 0);
+    let counted =
+        (0..LANGUAGE_COUNT).filter(|&language| facts.language_editions[language] > 0);
     counted.max_by_key(|&language| (facts.language_editions[language], Reverse(language)))
 }
 
-fn work_line(line: &[u8], context: &Context) -> Option<(String, Option<Book>)> {
+type WorkLine = (Option<String>, String, Option<Book>);
+
+/// The book of a works line and, when `kept`, the line again with only its wanted fields.
+fn work_line(line: &[u8], context: &Context, kept: bool) -> Option<WorkLine> {
     if field(line, 0) != b"/type/work" {
         return None;
     }
     let id = ol_id(field(line, 1))?;
     let month = String::from_utf8_lossy(field(line, 3).get(..10)?).into_owned();
-    let has_editions = context
-        .facts
-        .get(id as usize)
-        .is_some_and(|facts| facts.editions > 0);
+    let has_editions = context.facts.of(id).editions > 0;
     let sticky = context.sticky.get(id as usize).copied().unwrap_or(false);
-    let book = match has_editions || sticky {
-        true => book_from(id, &json(line)?, context),
-        false => None,
-    };
-    Some((month, book))
+    let listed = has_editions || sticky;
+    let work = (listed || kept).then(|| json_fields(line, &WORK_FIELDS));
+    if listed && work == Some(None) {
+        return None;
+    }
+    let work = work.flatten();
+    let replayed = work.as_ref().filter(|_| kept);
+    let replayed =
+        replayed.map(|work| format!("/type/work\t/works/OL{id}W\t\t{month}\t{work}\n"));
+    let book = work.filter(|_| listed);
+    let book = book.and_then(|work| book_from(id, &work, context));
+    Some((replayed, month, book))
 }
 
 pub struct Works {
@@ -1491,18 +1535,36 @@ pub struct Works {
     pub month: String,
 }
 
-pub fn works(source: &str, context: &Context) -> Works {
-    let mut works = Works {
-        books: Vec::new(),
-        month: String::new(),
+/// The books of the works dump. The first pass keeps the wanted fields of every line in
+/// `replay`, which later passes read instead: nothing to unpack and far less to parse.
+pub fn works(source: &str, replay: &Path, context: &Context) -> Works {
+    let started = std::time::Instant::now();
+    let mut works = Works { books: Vec::new(), month: String::new() };
+    let partial = replay.with_extension("partial");
+    let mut kept = (!replay.exists()).then(|| {
+        let file = File::create(&partial).expect("create works replay");
+        io::BufWriter::with_capacity(1 << 20, file)
+    });
+    let reader = match kept {
+        Some(_) => open(source, "works"),
+        None => open_location(&replay.to_string_lossy(), b"\n"),
     };
-    let absorb = |(month, book): (String, Option<Book>)| {
+    let keeps = kept.is_some();
+    let absorb = |(replayed, month, book): WorkLine| {
+        if let (Some(file), Some(line)) = (&mut kept, replayed) {
+            file.write_all(line.as_bytes()).expect("write works replay");
+        }
         if month > works.month {
             works.month = month;
         }
         works.books.extend(book);
     };
-    scan(source, "works", |line| work_line(line, context), absorb);
+    scan_records(reader, b"\n", |line| work_line(line, context, keeps), absorb);
+    if let Some(mut file) = kept {
+        file.flush().expect("write works replay");
+        std::fs::rename(&partial, replay).expect("keep works replay");
+    }
+    eprintln!("scanned works in {:.0?}", started.elapsed());
     works.books.sort_unstable_by_key(|book| book.work);
     works
 }
@@ -1514,13 +1576,128 @@ mod tests {
     fn printed(isbns: &[u32], year: u16, publisher: &str) -> Edition {
         Edition {
             isbns: isbns.to_vec(),
-            facts: Facts {
-                first_year: year,
-                ..Facts::default()
-            },
+            facts: Facts { first_year: year, ..Facts::default() },
             imprint: publisher.to_string(),
             ..Edition::default()
         }
+    }
+
+    #[test]
+    fn work_facts_add_up_like_one_table_row_per_work() {
+        let edition = |year: u16, language: usize| {
+            let mut facts = Facts {
+                editions: 1,
+                first_year: year,
+                flags: FLAG_ISBN,
+                ..Facts::default()
+            };
+            facts.language_editions[language] = 1;
+            facts
+        };
+        let editions = [
+            (7, edition(1990, 0)),
+            (3, edition(2001, 1)),
+            (9, edition(1990, 0)),
+            (7, edition(1985, 1)),
+            (7, edition(2010, 0)),
+        ];
+        let mut facts = WorkFacts::default();
+        let mut table = vec![Facts::default(); 10];
+        for (work, edition) in &editions {
+            facts.absorb(*work, edition);
+            table[*work as usize].absorb(edition);
+        }
+        assert!((0..12).all(|work| {
+            let expected = table.get(work as usize).copied().unwrap_or_default();
+            facts.of(work) == expected
+        }));
+        assert_eq!(facts.of(7).first_year, 1985);
+        assert_eq!(facts.of(7).language_editions[..2], [2, 1]);
+        assert_eq!((facts.shared.len(), facts.merged.len()), (2, 1));
+    }
+
+    #[test]
+    fn works_replay_gives_the_books_of_the_dump() {
+        let directory =
+            std::env::temp_dir().join(format!("works-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let line = |id: u32, body: &str| {
+            format!("/type/work\t/works/OL{id}W\t2\t2026-01-0{id}T00:00:00\t{body}\n")
+        };
+        let work = |title: &str| {
+            format!(r#"{{"title": "{title}", "type": {{"key": "/type/work"}}}}"#)
+        };
+        let lines = [
+            line(1, &work("Emma")),
+            "/type/redirect\t/works/OL2W\t1\t2026-02-01T00:00:00\t{}\n".to_string(),
+            line(3, &work("Persuasion")),
+            line(4, "{broken"),
+        ];
+        let dump = directory.join("ol_dump_works_2026-01-31.txt.gz");
+        let mut packed = flate2::write::GzEncoder::new(Vec::new(), Default::default());
+        packed.write_all(lines.concat().as_bytes()).unwrap();
+        std::fs::write(&dump, packed.finish().unwrap()).unwrap();
+
+        let (facts, authors, shapes) = Default::default();
+        let (titles, library, signals) = Default::default();
+        let context = Context {
+            signals: &signals,
+            facts: &facts,
+            authors: &authors,
+            shapes: &shapes,
+            sticky: &[false, true, false, true, true],
+            titles: &titles,
+            library: &library,
+            built: &[true; LANGUAGE_COUNT],
+        };
+        let replay = directory.join("works.jsonl");
+        let source = directory.to_str().unwrap();
+        let listed = |works: Works| {
+            let books = works.books.into_iter();
+            let titles: Vec<(u32, String)> =
+                books.map(|book| (book.work, book.title)).collect();
+            (works.month, titles)
+        };
+        let first = listed(works(source, &replay, &context));
+        std::fs::remove_file(dump).unwrap();
+        let second = listed(works(source, &replay, &context));
+        let books = vec![(1, "Emma".to_string()), (3, "Persuasion".to_string())];
+        assert_eq!(first, ("2026-01-03".to_string(), books));
+        assert_eq!(first, second);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn wanted_fields_parse_like_the_whole_line() {
+        let line = concat!(
+            "/type/work\t/works/OL1W\t3\t2026-01-01\t",
+            r#"{"title": "Emma", "links": [{"url": "x", "title": "y"}], "#,
+            r#""covers": [12, -1], "type": {"key": "/type/work"}, "#,
+            r#""description": {"type": "/type/text", "value": "A \"novel\"."}}"#,
+        )
+        .as_bytes();
+        let whole = json(line).unwrap();
+        let wanted = json_fields(line, &WORK_FIELDS).unwrap();
+        let fields: Vec<&String> = wanted.as_object().unwrap().keys().collect();
+        assert_eq!(fields, ["covers", "description", "title"]);
+        assert!(fields.iter().all(|name| wanted[name.as_str()] == whole[name.as_str()]));
+        let broken = [&b"key\t{\"title\": \"Emma\"} trailing"[..], b"key\t[1]"];
+        assert!(broken.iter().all(|line| json_fields(line, &WORK_FIELDS).is_none()));
+    }
+
+    #[test]
+    fn scan_absorbs_records_in_file_order_for_any_thread_count() {
+        let count = 3 * BLOCK_BYTES / 8;
+        let text: String = (0..count).map(|number| format!("{number:07}\n")).collect();
+        let parse = |line: &[u8]| std::str::from_utf8(line).ok()?.parse::<usize>().ok();
+        for threads in [1, 2, 16] {
+            parallel::set_threads(threads);
+            let reader = Box::new(io::Cursor::new(text.clone().into_bytes()));
+            let mut absorbed = Vec::new();
+            scan_records(reader, b"\n", parse, |number| absorbed.push(number));
+            assert!(absorbed.iter().copied().eq(0..count), "{threads} threads");
+        }
+        parallel::set_threads(0);
     }
 
     #[test]
@@ -1531,11 +1708,7 @@ mod tests {
         imprints.add(&printed(&[9], 0, "[s.n.]"));
         let mut isbns = imprints.into_isbns(Isbns::from_rows(vec![(1, 0, 7)]));
         isbns.extend(vec![(2, 0, 8)]);
-        let found = |isbn| {
-            isbns
-                .imprint(isbn)
-                .map(|found| (found.year, found.publisher))
-        };
+        let found = |isbn| isbns.imprint(isbn).map(|found| (found.year, found.publisher));
         assert_eq!(found(7), Some((1999, "Carlsen")));
         assert_eq!(found(8), Some((1999, "Carlsen")));
         assert_eq!(found(9), None);

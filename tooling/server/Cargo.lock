@@ -380,6 +380,7 @@ dependencies = [
  "flate2",
  "memmap2",
  "regex",
+ "rustc-hash",
  "rustls",
  "serde",
  "serde_json",

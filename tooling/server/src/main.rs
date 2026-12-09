@@ -41,6 +41,7 @@ pub mod assets {
 }
 
 const REFRESH: Duration = Duration::from_secs(1800);
+const LOCAL_REFRESH: Duration = Duration::from_secs(60);
 const CONCURRENT_QUERIES: usize = 16;
 const FOUND: &str = "public, max-age=31536000, immutable";
 const MISSING: &str = "public, max-age=86400, s-maxage=604800";
@@ -84,10 +85,11 @@ impl App {
     }
 
     pub fn etag(&self, uri: &Uri) -> Option<String> {
-        let release = self.library()?.release.clone();
+        let library = self.library()?;
+        let (release, built) = (&library.release, &library.version);
         let path = uri.path_and_query().map_or("", |path| path.as_str());
         let lab = &self.lab().version;
-        let version = short_hash(&format!("{}{release}{lab}", assets::BUILD));
+        let version = short_hash(&format!("{}{release}{built}{lab}", assets::BUILD));
         Some(format!("\"{version}{}\"", short_hash(path)))
     }
 }
@@ -234,15 +236,17 @@ pub fn router(app: Arc<App>) -> Router {
     content.merge(open).with_state(app).merge(gate::routes()).layer(from_fn(http::harden))
 }
 
-async fn open(directory: PathBuf) -> Result<Library, String> {
-    let opened = tokio::task::spawn_blocking(move || Library::open(&directory)).await;
+async fn open(path: PathBuf) -> Result<Library, String> {
+    let opened = tokio::task::spawn_blocking(move || Library::open(&path)).await;
     opened.map_err(|error| error.to_string())?
 }
 
 async fn refresh(app: &App, data: &FilePath) -> Result<(), String> {
     let client = release::client()?;
-    let current = app.library().map(|library| library.release.clone());
-    let Some(published) = release::newer(&client, current.as_deref()).await? else {
+    let library = app.library();
+    let current = library.as_ref().map(|library| library.release.as_str());
+    let web = library.as_ref().is_some_and(|library| !library.version.is_empty());
+    let Some(published) = release::newer(&client, current, web).await? else {
         return Ok(());
     };
     let (installed, next) = (data.join("catalogue"), data.join("next"));
@@ -254,22 +258,53 @@ async fn refresh(app: &App, data: &FilePath) -> Result<(), String> {
     Ok(())
 }
 
-async fn keep_current(app: Arc<App>, data: PathBuf) {
+/// Serves the release the mirror installed earlier, when there is one.
+async fn serve_installed(app: &App, data: &FilePath) {
     let installed = data.join("catalogue");
-    if installed.join("manifest.json").exists() {
-        match open(installed).await {
-            Ok(library) => {
-                eprintln!("serving installed catalogue {}", library.release);
-                app.replace(library);
-            }
-            Err(error) => eprintln!("installed catalogue unusable: {error}"),
-        }
+    let usable = ["manifest.json", library::WEB];
+    if !usable.iter().any(|name| installed.join(name).exists()) {
+        return;
     }
+    match open(installed).await {
+        Ok(library) => {
+            eprintln!("serving installed catalogue {}", library.release);
+            app.replace(library);
+        }
+        Err(error) => eprintln!("installed catalogue unusable: {error}"),
+    }
+}
+
+async fn keep_current(app: Arc<App>, data: PathBuf) {
+    serve_installed(&app, &data).await;
     loop {
         if let Err(error) = refresh(&app, &data).await {
             eprintln!("release check failed: {error}");
         }
         tokio::time::sleep(REFRESH).await;
+    }
+}
+
+/// Serves the website database at `path`, read again when its modification time
+/// changes; a file that does not open keeps the loaded one, and until the first one
+/// opens the installed release is served.
+async fn keep_local(app: Arc<App>, data: PathBuf, path: PathBuf) {
+    let mut loaded = None;
+    loop {
+        let modified = std::fs::metadata(&path).and_then(|meta| meta.modified()).ok();
+        if modified.is_some() && modified != loaded {
+            loaded = modified;
+            match open(path.clone()).await {
+                Ok(library) => {
+                    eprintln!("serving {} {}", path.display(), library.release);
+                    app.replace(library);
+                }
+                Err(error) => eprintln!("website database unusable: {error}"),
+            }
+        }
+        if app.library().is_none() {
+            serve_installed(&app, &data).await;
+        }
+        tokio::time::sleep(LOCAL_REFRESH).await;
     }
 }
 
@@ -297,7 +332,10 @@ async fn main() {
     if let Some(path) = lab::path(&data) {
         tokio::spawn(lab::keep_current(app.clone(), path));
     }
-    tokio::spawn(keep_current(app.clone(), data));
+    match std::env::var("SHELF_WEB").ok().filter(|path| !path.is_empty()) {
+        Some(path) => tokio::spawn(keep_local(app.clone(), data, PathBuf::from(path))),
+        None => tokio::spawn(keep_current(app.clone(), data)),
+    };
     let router = router(app);
     if let Ok(address) = std::env::var("SHELF_LISTEN") {
         let listener = tokio::net::TcpListener::bind(&address).await.expect("bind");

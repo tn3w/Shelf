@@ -276,10 +276,7 @@ mod tests {
             ("Sundara Vālmīkamu", "సుందర వాల్మీకము"),
             ("Kāṅgresu caritra", "కాంగ్రెసు చరిత్ర"),
             ("Janmabhūmi", "జన్మభూమి"),
-            (
-                "Amr̥tahr̥daya, lēka, Praḷayāntakarāju",
-                "అమృతహృదయ, లేక, ప్రళయాంతకరాజు",
-            ),
+            ("Amr̥tahr̥daya, lēka, Praḷayāntakarāju", "అమృతహృదయ, లేక, ప్రళయాంతకరాజు"),
             ("Raṣyā viplavamu", "రష్యా విప్లవము"),
         ] {
             assert_eq!(
@@ -312,12 +309,9 @@ mod tests {
 
     #[test]
     fn english_and_unmarked_titles_left_alone() {
-        for title in [
-            "Macbeth",
-            "Tolstoy kathalu",
-            "Sir Walter Scott's Kenilworth",
-            "Kēnilworth",
-        ] {
+        for title in
+            ["Macbeth", "Tolstoy kathalu", "Sir Walter Scott's Kenilworth", "Kēnilworth"]
+        {
             assert_eq!(indic_script(title, "te"), None, "{title}");
         }
         assert_eq!(indic_script("Bhārati 2", "te").as_deref(), Some("భారతి 2"));

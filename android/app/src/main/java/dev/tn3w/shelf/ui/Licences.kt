@@ -8,6 +8,9 @@ import dev.tn3w.shelf.R
 
 private const val CC0 = "CC0"
 private const val PUBLIC_DOMAIN = "Public domain"
+private val SHARED_LANGUAGES =
+    setOf("da", "no", "hu", "ro", "tr", "hr", "ca", "el", "uk", "bg", "sr", "ar", "he")
+private val UNION_LANGUAGES = SHARED_LANGUAGES + "it"
 
 private class CatalogueSource(
     val name: String,
@@ -109,7 +112,7 @@ private val SOURCES = listOf(
         R.string.provides_editions,
         PUBLIC_DOMAIN,
         "https://www.loc.gov/cds/products/MDSConnect-books_all.html",
-        setOf("pt", "ru", "it", "zh"),
+        setOf("pt", "ru", "it", "zh") + SHARED_LANGUAGES,
     ),
     CatalogueSource(
         "National Central Library Taiwan (NCL)",
@@ -124,6 +127,20 @@ private val SOURCES = listOf(
         "ODC-By 1.0",
         "https://data.bibliotheken.nl/id/dataset/nbt",
         setOf("nl"),
+    ),
+    CatalogueSource(
+        "B3Kat (Bavarian Library Network and KOBV)",
+        R.string.provides_editions,
+        CC0,
+        "https://www.bib-bvb.de/web/b3kat/open-data",
+        UNION_LANGUAGES,
+    ),
+    CatalogueSource(
+        "K10plus (GBV and SWB library networks)",
+        R.string.provides_editions,
+        CC0,
+        "https://wiki.k10plus.de/display/K10PLUS/Open+Data",
+        UNION_LANGUAGES,
     ),
 )
 

@@ -24,6 +24,7 @@ type Block = Arc<Vec<u8>>;
 pub enum Data {
     Owned(Vec<u8>),
     Mapped(memmap2::Mmap),
+    Shared(Arc<memmap2::Mmap>, Range<usize>),
 }
 
 impl Data {
@@ -43,7 +44,26 @@ impl std::ops::Deref for Data {
         match self {
             Data::Owned(bytes) => bytes,
             Data::Mapped(mapped) => mapped,
+            Data::Shared(mapped, range) => &mapped[range.clone()],
         }
+    }
+}
+
+impl Default for Data {
+    fn default() -> Data {
+        Data::Owned(Vec::new())
+    }
+}
+
+impl PartialEq for Data {
+    fn eq(&self, other: &Data) -> bool {
+        **self == **other
+    }
+}
+
+impl std::fmt::Debug for Data {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(formatter, "{} bytes", self.len())
     }
 }
 
@@ -132,9 +152,7 @@ pub fn postings(bytes: &[u8]) -> Vec<u32> {
 pub fn inflate(compressed: &[u8], dictionary: &[u8]) -> Vec<u8> {
     let mut decompress = Decompress::new(false);
     if !dictionary.is_empty() {
-        decompress
-            .set_dictionary(dictionary)
-            .expect("set dictionary");
+        decompress.set_dictionary(dictionary).expect("set dictionary");
     }
     let mut output = Vec::with_capacity(compressed.len() * 4 + 64);
     loop {
@@ -197,7 +215,7 @@ fn sections(bytes: &[u8]) -> Option<HashMap<String, Range<usize>>> {
         .collect()
 }
 
-fn meta(section: &[u8]) -> HashMap<String, String> {
+pub(crate) fn meta(section: &[u8]) -> HashMap<String, String> {
     String::from_utf8_lossy(section)
         .lines()
         .filter_map(|line| line.split_once('='))
@@ -210,7 +228,9 @@ pub fn isbn_of(key: u32) -> String {
     let sum: u32 = twelve
         .bytes()
         .enumerate()
-        .map(|(index, digit)| u32::from(digit - b'0') * if index % 2 == 0 { 1 } else { 3 })
+        .map(|(index, digit)| {
+            u32::from(digit - b'0') * if index % 2 == 0 { 1 } else { 3 }
+        })
         .sum();
     format!("{twelve}{}", (10 - sum % 10) % 10)
 }
@@ -273,12 +293,7 @@ fn tag_list(table: &[u8]) -> Vec<Tag> {
         .map(|id| {
             let mut reader = Reader::new(table_entry(table, id));
             let (slug, label, category) = (reader.text(), reader.text(), reader.text());
-            Tag {
-                id,
-                slug,
-                label,
-                category,
-            }
+            Tag { id, slug, label, category }
         })
         .collect()
 }
@@ -317,51 +332,75 @@ struct TermBlocks {
     with_postings: bool,
 }
 
+/// Walks one block of front coded terms: shared prefix bytes, suffix, counts, postings.
+struct TermReader<'a> {
+    reader: Reader<'a>,
+    text: String,
+    with_postings: bool,
+}
+
+impl<'a> TermReader<'a> {
+    fn next(&mut self) -> Option<(u32, u32, &'a [u8], &'a [u8])> {
+        if !self.reader.has_more() {
+            return None;
+        }
+        let shared = self.reader.varint() as usize;
+        let length = self.reader.varint() as usize;
+        self.text.truncate(shared);
+        self.text.push_str(&String::from_utf8_lossy(self.reader.take(length)));
+        let (title_count, author_count) = (self.reader.varint(), self.reader.varint());
+        if !self.with_postings {
+            return Some((title_count, author_count, &[], &[]));
+        }
+        let (titles, authors) = (self.reader.varint(), self.reader.varint());
+        let titles = self.reader.take(titles as usize);
+        Some((title_count, author_count, titles, self.reader.take(authors as usize)))
+    }
+
+    fn term(&self, (title_count, author_count, titles, authors): TermParts) -> Term {
+        Term {
+            text: self.text.clone(),
+            title_count,
+            author_count,
+            titles: titles.to_vec(),
+            authors: authors.to_vec(),
+        }
+    }
+}
+
+type TermParts<'a> = (u32, u32, &'a [u8], &'a [u8]);
+
 impl TermBlocks {
     fn new(bytes: &[u8], range: Range<usize>, with_postings: bool) -> TermBlocks {
         let table = &bytes[range.clone()];
-        let firsts = (0..table_count(table))
-            .map(|index| leading_text(table, index, 1))
-            .collect();
-        TermBlocks {
-            range,
-            firsts,
-            with_postings,
-        }
+        let firsts =
+            (0..table_count(table)).map(|index| leading_text(table, index, 1)).collect();
+        TermBlocks { range, firsts, with_postings }
+    }
+
+    fn reader<'a>(&self, bytes: &'a [u8], index: usize) -> TermReader<'a> {
+        let reader = Reader::new(table_entry(&bytes[self.range.clone()], index));
+        TermReader { reader, text: String::new(), with_postings: self.with_postings }
     }
 
     fn block(&self, bytes: &[u8], index: usize) -> Vec<Term> {
-        let mut reader = Reader::new(table_entry(&bytes[self.range.clone()], index));
-        let mut previous = String::new();
+        let mut reader = self.reader(bytes, index);
         let mut terms = Vec::new();
-        while reader.has_more() {
-            let shared = reader.varint() as usize;
-            let text = format!("{}{}", &previous[..shared], reader.text());
-            let title_count = reader.varint();
-            let author_count = reader.varint();
-            let (mut titles, mut authors) = (Vec::new(), Vec::new());
-            if self.with_postings {
-                let (title_length, author_length) = (reader.varint(), reader.varint());
-                titles = reader.take(title_length as usize).to_vec();
-                authors = reader.take(author_length as usize).to_vec();
-            }
-            previous.clone_from(&text);
-            terms.push(Term {
-                text,
-                title_count,
-                author_count,
-                titles,
-                authors,
-            });
+        while let Some(parts) = reader.next() {
+            terms.push(reader.term(parts));
         }
         terms
     }
 
     fn find(&self, bytes: &[u8], text: &str) -> Option<Term> {
-        let index = last_at_most(&self.firsts, &text.to_string())?;
-        self.block(bytes, index)
-            .into_iter()
-            .find(|term| term.text == text)
+        let index = self.firsts.partition_point(|first| first.as_str() <= text);
+        let mut reader = self.reader(bytes, index.checked_sub(1)?);
+        while let Some(parts) = reader.next() {
+            if reader.text == text {
+                return Some(reader.term(parts));
+            }
+        }
+        None
     }
 
     fn scan(&self, bytes: &[u8], prefix: &str) -> Vec<Term> {
@@ -378,25 +417,30 @@ impl TermBlocks {
     }
 }
 
-struct Blocks {
-    firsts: Vec<u32>,
+/// A block index: u32 block count, the first key of each block, a table of blocks.
+pub(crate) struct Blocks {
+    pub(crate) firsts: Vec<u32>,
     table: Range<usize>,
 }
 
 impl Blocks {
-    fn new(bytes: &[u8], range: Range<usize>) -> Blocks {
+    pub(crate) fn new(bytes: &[u8], range: Range<usize>) -> Blocks {
         let section = &bytes[range.clone()];
         let count = u32_at(section, 0) as usize;
-        let firsts = (0..count)
-            .map(|index| u32_at(section, 4 + 4 * index))
-            .collect();
-        Blocks {
-            firsts,
-            table: range.start + 4 + 4 * count..range.end,
-        }
+        let firsts = (0..count).map(|index| u32_at(section, 4 + 4 * index)).collect();
+        Blocks { firsts, table: range.start + 4 + 4 * count..range.end }
     }
 
-    fn inflated(&self, bytes: &[u8], block: usize, dictionary: &[u8]) -> Vec<u8> {
+    pub(crate) fn find(&self, key: u32) -> Option<usize> {
+        last_at_most(&self.firsts, &key)
+    }
+
+    pub(crate) fn inflated(
+        &self,
+        bytes: &[u8],
+        block: usize,
+        dictionary: &[u8],
+    ) -> Vec<u8> {
         inflate(table_entry(&bytes[self.table.clone()], block), dictionary)
     }
 }
@@ -411,6 +455,7 @@ pub struct Segment {
     pub author_count: usize,
     records_per_block: usize,
     terms_per_block: usize,
+    works: Range<usize>,
     pub tombstones: Vec<u32>,
     pub tags: Vec<Tag>,
     pub themes: Vec<Tag>,
@@ -443,16 +488,12 @@ impl Segment {
             .unwrap_or_default();
         let keys = |name: &str| {
             let table = &bytes[sections[name].clone()];
-            (0..table_count(table))
-                .map(|index| leading_text(table, index, 0))
-                .collect()
+            (0..table_count(table)).map(|index| leading_text(table, index, 0)).collect()
         };
         sections.get("completions")?;
         sections.get("grams")?;
         let blocks = |name: &str| {
-            sections
-                .get(name)
-                .map(|range| Blocks::new(&bytes, range.clone()))
+            sections.get(name).map(|range| Blocks::new(&bytes, range.clone()))
         };
         Some(Segment {
             language: meta.get("language")?.clone(),
@@ -464,6 +505,7 @@ impl Segment {
                 .unwrap_or(0),
             records_per_block: meta.get("records_per_block")?.parse().ok()?,
             terms_per_block: meta.get("terms_per_block")?.parse().ok()?,
+            works: sections.get("works")?.clone(),
             tombstones,
             tags,
             themes,
@@ -486,6 +528,10 @@ impl Segment {
 
     pub fn map(path: &Path) -> Option<Segment> {
         Segment::parse(Data::map(path)?)
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
     }
 
     fn section(&self, name: &str) -> &[u8] {
@@ -512,15 +558,15 @@ impl Segment {
     }
 
     pub fn work_count(&self) -> usize {
-        self.section("works").len() / 4
+        self.works.len() / 4
     }
 
     pub fn work(&self, local: usize) -> u32 {
-        u32_at(self.section("works"), 4 * local)
+        u32_at(&self.bytes[self.works.clone()], 4 * local)
     }
 
     pub fn local_of(&self, work: u32) -> Option<usize> {
-        let works = self.section("works");
+        let works = &self.bytes[self.works.clone()];
         let (mut low, mut high) = (0, self.work_count());
         while low < high {
             let middle = (low + high) / 2;
@@ -559,15 +605,18 @@ impl Segment {
         self.cached(key, || index.inflated(&self.bytes, block, dictionary))
     }
 
-    fn record(&self, table: &str, index: usize) -> Vec<u8> {
+    fn record<T>(&self, table: &str, index: usize, read: impl FnOnce(Reader) -> T) -> T {
         let block = index / self.records_per_block;
         let raw = self.cached((self.sections[table].start, block), || {
-            inflate(
-                table_entry(self.section(table), block),
-                self.dictionary(table),
-            )
+            inflate(table_entry(self.section(table), block), self.dictionary(table))
         });
-        length_prefixed(&raw)[index % self.records_per_block].to_vec()
+        let mut reader = Reader::new(&raw);
+        for _ in 0..index % self.records_per_block {
+            let length = reader.varint() as usize;
+            reader.take(length);
+        }
+        let length = reader.varint() as usize;
+        read(Reader::new(reader.take(length)))
     }
 
     fn records(&self, table: &str) -> Vec<Vec<u8>> {
@@ -575,68 +624,46 @@ impl Segment {
         (0..table_count(section))
             .flat_map(|block| {
                 let raw = inflate(table_entry(section, block), self.dictionary(table));
-                length_prefixed(&raw)
-                    .into_iter()
-                    .map(<[u8]>::to_vec)
-                    .collect::<Vec<_>>()
+                length_prefixed(&raw).into_iter().map(<[u8]>::to_vec).collect::<Vec<_>>()
             })
             .collect()
     }
 
     pub fn facts(&self, local: usize) -> Facts {
-        let raw = self.record("facts", local);
-        let mut reader = Reader::new(&raw);
-        let authors = (0..reader.varint()).map(|_| reader.varint()).collect();
-        let year = match reader.varint() {
-            0 => 0,
-            offset => offset + YEAR_EPOCH,
-        };
-        let cover = reader.varint();
-        let tags = (0..reader.varint()).map(|_| reader.byte()).collect();
-        let series = (reader.varint() as usize).checked_sub(1);
-        let position = if reader.has_more() {
-            reader.varint()
-        } else {
-            0
-        };
-        let themes = if reader.has_more() {
-            (0..reader.varint())
-                .map(|_| reader.varint() as u16)
-                .collect()
-        } else {
-            Vec::new()
-        };
-        Facts {
-            authors,
-            year,
-            cover,
-            tags,
-            series,
-            position,
-            themes,
-        }
+        self.record("facts", local, |mut reader| {
+            let authors = (0..reader.varint()).map(|_| reader.varint()).collect();
+            let year = match reader.varint() {
+                0 => 0,
+                offset => offset + YEAR_EPOCH,
+            };
+            let cover = reader.varint();
+            let tags = (0..reader.varint()).map(|_| reader.byte()).collect();
+            let series = (reader.varint() as usize).checked_sub(1);
+            let position = if reader.has_more() { reader.varint() } else { 0 };
+            let themes = if reader.has_more() {
+                (0..reader.varint()).map(|_| reader.varint() as u16).collect()
+            } else {
+                Vec::new()
+            };
+            Facts { authors, year, cover, tags, series, position, themes }
+        })
     }
 
     pub fn heads(&self, local: usize) -> Heads {
-        Heads::parse(&self.record("heads", local))
+        self.record("heads", local, |mut reader| Heads::parse(reader.rest()))
     }
 
     pub fn all_heads(&self) -> Vec<Heads> {
-        self.records("heads")
-            .iter()
-            .map(|raw| Heads::parse(raw))
-            .collect()
+        self.records("heads").iter().map(|raw| Heads::parse(raw)).collect()
     }
 
     pub fn author(&self, slot: u32) -> AuthorRecord {
-        let raw = self.record("authors", slot as usize);
-        let mut reader = Reader::new(&raw);
-        AuthorRecord {
+        self.record("authors", slot as usize, |mut reader| AuthorRecord {
             number: reader.varint(),
             born: reader.varint(),
             name: reader.text(),
             works: postings(reader.rest()),
-        }
+        })
     }
 
     pub fn series(&self, slot: usize) -> Series {
@@ -659,22 +686,13 @@ impl Segment {
         Some(reader)
     }
 
-    pub fn tag_works(&self, tag: usize) -> Vec<u32> {
-        let Some(mut reader) = self.after_tag_labels(tag) else {
-            return Vec::new();
-        };
-        reader.varint();
-        postings(reader.rest())
-    }
-
     pub fn tag_count(&self, tag: usize) -> u32 {
-        self.after_tag_labels(tag)
-            .map_or(0, |mut reader| reader.varint())
+        self.after_tag_labels(tag).map_or(0, |mut reader| reader.varint())
     }
 
     pub fn description(&self, local: usize) -> Option<Description> {
         let index = &self.descriptions;
-        let block = last_at_most(&index.firsts, &(local as u32))?;
+        let block = index.find(local as u32)?;
         let raw = self.indexed(index, block, self.section("text_dictionary"));
         let mut reader = Reader::new(&raw);
         while reader.has_more() {
@@ -703,33 +721,18 @@ impl Segment {
 
     pub fn isbn_owners(&self) -> Vec<(u32, usize)> {
         let blocks = self.isbns.as_ref().map_or(0, |index| index.firsts.len());
-        (0..blocks)
-            .flat_map(|block| self.isbn_rows(block))
-            .collect()
+        (0..blocks).flat_map(|block| self.isbn_rows(block)).collect()
     }
 
     pub fn local_of_isbn(&self, key: u32) -> Option<usize> {
-        let block = last_at_most(&self.isbns.as_ref()?.firsts, &key)?;
+        let block = self.isbns.as_ref()?.find(key)?;
         let rows = self.isbn_rows(block);
-        rows.into_iter()
-            .find(|&(isbn, _)| isbn == key)
-            .map(|(_, local)| local)
-    }
-
-    pub fn isbns_of(&self, local: usize) -> Vec<u32> {
-        let Some(index) = &self.isbns else {
-            return Vec::new();
-        };
-        (0..index.firsts.len())
-            .flat_map(|block| self.isbn_rows(block))
-            .filter(|&(_, owner)| owner == local)
-            .map(|(isbn, _)| isbn)
-            .collect()
+        rows.into_iter().find(|&(isbn, _)| isbn == key).map(|(_, local)| local)
     }
 
     pub fn library_cover(&self, local: usize) -> Option<LibraryCover> {
         let index = self.library_covers.as_ref()?;
-        let block = last_at_most(&index.firsts, &(local as u32))?;
+        let block = index.find(local as u32)?;
         let raw = self.indexed(index, block, &[]);
         let mut reader = Reader::new(&raw);
         let mut covered = index.firsts[block];
@@ -738,11 +741,7 @@ impl Segment {
             let source = reader.byte();
             let key = reader.varint();
             if covered == local as u32 {
-                let key = if source == DIGAR {
-                    key.to_string()
-                } else {
-                    isbn_of(key)
-                };
+                let key = if source == DIGAR { key.to_string() } else { isbn_of(key) };
                 return Some(LibraryCover { source, key });
             }
         }
@@ -762,7 +761,9 @@ impl Segment {
     pub fn completions(&self, prefix: &str, limit: usize) -> Vec<Term> {
         let stored = COMPLETION_LENGTHS.contains(&prefix.encode_utf16().count());
         let position = stored
-            .then(|| self.completion_keys.binary_search(&prefix.to_string()).ok())
+            .then(|| {
+                self.completion_keys.binary_search_by(|key| key.as_str().cmp(prefix)).ok()
+            })
             .flatten();
         let Some(position) = position else {
             return self.scan(prefix, limit);
@@ -770,9 +771,7 @@ impl Segment {
         let mut reader = Reader::new(table_entry(self.section("completions"), position));
         reader.text();
         let count = (reader.varint() as usize).min(limit);
-        (0..count)
-            .map(|_| self.term_by_id(reader.varint()))
-            .collect()
+        (0..count).map(|_| self.term_by_id(reader.varint())).collect()
     }
 
     fn scan(&self, prefix: &str, limit: usize) -> Vec<Term> {
@@ -783,7 +782,8 @@ impl Segment {
     }
 
     pub fn gram_terms(&self, gram: &str) -> Vec<u32> {
-        let Ok(position) = self.gram_keys.binary_search(&gram.to_string()) else {
+        let Ok(position) = self.gram_keys.binary_search_by(|key| key.as_str().cmp(gram))
+        else {
             return Vec::new();
         };
         let mut reader = Reader::new(table_entry(self.section("grams"), position));
@@ -792,7 +792,7 @@ impl Segment {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Popularity {
     pub score: f64,
     pub readers: u32,
@@ -815,9 +815,8 @@ impl Ranks {
         let bytes = bytes.into();
         let sections = sections(&bytes)?;
         let meta = meta(&bytes[sections.get("meta")?.clone()]);
-        let pairs = sections
-            .get("aliases")
-            .map_or(&[][..], |range| &bytes[range.clone()]);
+        let pairs =
+            sections.get("aliases").map_or(&[][..], |range| &bytes[range.clone()]);
         let aliases = pairs
             .as_chunks::<8>()
             .0
@@ -842,17 +841,16 @@ impl Ranks {
         Ranks::parse(Data::map(path)?)
     }
 
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
     pub fn frequency(&self, text: &str) -> u32 {
-        self.terms
-            .find(&self.bytes, text)
-            .map_or(0, |term| term.frequency())
+        self.terms.find(&self.bytes, text).map_or(0, |term| term.frequency())
     }
 
     pub fn alias(&self, work: u32) -> Option<u32> {
-        let index = self
-            .aliases
-            .binary_search_by_key(&work, |&(from, _)| from)
-            .ok()?;
+        let index = self.aliases.binary_search_by_key(&work, |&(from, _)| from).ok()?;
         Some(self.aliases[index].1)
     }
 
@@ -872,39 +870,25 @@ impl Ranks {
             let ratings = reader.varint();
             let rating = f64::from(reader.byte()) / 20.0;
             let editions = u32::from(reader.byte());
-            rows.push((
-                work,
-                Popularity {
-                    score,
-                    readers,
-                    ratings,
-                    rating,
-                    editions,
-                },
-            ));
+            rows.push((work, Popularity { score, readers, ratings, rating, editions }));
         }
         rows
     }
 
     pub fn popularity(&self, work: u32) -> Option<Popularity> {
-        let index = last_at_most(&self.popularity.firsts, &work)?;
+        let index = self.popularity.find(work)?;
         let rows = self.block(index);
         let position = rows.binary_search_by_key(&work, |&(known, _)| known).ok()?;
         Some(rows[position].1.clone())
     }
 
     pub fn rows(&self) -> Vec<(u32, Popularity)> {
-        (0..self.popularity.firsts.len())
-            .flat_map(|index| self.block(index))
-            .collect()
+        (0..self.popularity.firsts.len()).flat_map(|index| self.block(index)).collect()
     }
 }
 
 fn label_parts(label: &str) -> Vec<u32> {
-    label
-        .split(['-', '.'])
-        .map(|part| part.parse().unwrap_or(0))
-        .collect()
+    label.split(['-', '.']).map(|part| part.parse().unwrap_or(0)).collect()
 }
 
 pub fn release_order(left: &str, right: &str) -> Ordering {
@@ -913,9 +897,8 @@ pub fn release_order(left: &str, right: &str) -> Ordering {
 
 fn current_chain(chain: Vec<Segment>) -> Vec<Segment> {
     let bases = chain.iter().filter(|segment| segment.is_base());
-    let Some(base) = bases
-        .map(|segment| segment.month.clone())
-        .max_by(|a, b| release_order(a, b))
+    let Some(base) =
+        bases.map(|segment| segment.month.clone()).max_by(|a, b| release_order(a, b))
     else {
         return Vec::new();
     };
@@ -933,11 +916,10 @@ pub fn current_segments(segments: Vec<Segment>) -> Vec<Segment> {
             None => chains.push((segment.pack.clone(), vec![segment])),
         }
     }
-    let mut current: Vec<Segment> = chains
-        .into_iter()
-        .flat_map(|(_, chain)| current_chain(chain))
-        .collect();
-    let pack_order = |segment: &Segment| PACKS.iter().position(|&pack| pack == segment.pack);
+    let mut current: Vec<Segment> =
+        chains.into_iter().flat_map(|(_, chain)| current_chain(chain)).collect();
+    let pack_order =
+        |segment: &Segment| PACKS.iter().position(|&pack| pack == segment.pack);
     current.sort_by(|a, b| {
         release_order(&a.month, &b.month)
             .then(a.is_base().cmp(&b.is_base()).reverse())
@@ -981,7 +963,8 @@ pub struct Book {
 
 impl Book {
     pub fn is_companion(&self) -> bool {
-        is_companion(&format!("{} {}", self.title, self.subtitle)) || is_omnibus(&self.title)
+        is_companion(&format!("{} {}", self.title, self.subtitle))
+            || is_omnibus(&self.title)
     }
 }
 
@@ -998,15 +981,15 @@ pub struct Catalogue {
 fn visibility(segments: &[Segment]) -> Vec<Vec<bool>> {
     let mut entries: Vec<(u32, usize, usize)> = Vec::new();
     for (index, segment) in segments.iter().enumerate() {
-        entries
-            .extend((0..segment.work_count()).map(|local| (segment.work(local), index, local + 1)));
+        entries.extend(
+            (0..segment.work_count())
+                .map(|local| (segment.work(local), index, local + 1)),
+        );
         entries.extend(segment.tombstones.iter().map(|&work| (work, index, 0)));
     }
     entries.sort_unstable();
-    let mut visible: Vec<Vec<bool>> = segments
-        .iter()
-        .map(|segment| vec![false; segment.work_count()])
-        .collect();
+    let mut visible: Vec<Vec<bool>> =
+        segments.iter().map(|segment| vec![false; segment.work_count()]).collect();
     for same in entries.chunk_by(|a, b| a.0 == b.0) {
         let &(_, segment, local) = same.last().expect("entry");
         if local > 0 {
@@ -1017,16 +1000,18 @@ fn visibility(segments: &[Segment]) -> Vec<Vec<bool>> {
 }
 
 impl Catalogue {
-    pub fn new(language: &str, segments: Vec<Segment>, ranks: Option<Ranks>) -> Catalogue {
+    pub fn new(
+        language: &str,
+        segments: Vec<Segment>,
+        ranks: Option<Ranks>,
+    ) -> Catalogue {
         let visible = visibility(&segments);
         let mut works: Vec<u32> = segments
             .iter()
             .zip(&visible)
             .flat_map(|(segment, bits)| {
                 let shown = bits.iter().enumerate().filter(|(_, shown)| **shown);
-                shown
-                    .map(|(local, _)| segment.work(local))
-                    .collect::<Vec<_>>()
+                shown.map(|(local, _)| segment.work(local)).collect::<Vec<_>>()
             })
             .collect();
         works.sort_unstable();
@@ -1036,6 +1021,18 @@ impl Catalogue {
                 scores[index] = popularity.score as f32;
             }
         }
+        Catalogue::restore(language, segments, ranks, visible, (works, scores))
+    }
+
+    /// A catalogue whose visible works per segment and sorted works with their scores
+    /// are known already, as `new` finds them.
+    pub fn restore(
+        language: &str,
+        segments: Vec<Segment>,
+        ranks: Option<Ranks>,
+        visible: Vec<Vec<bool>>,
+        (works, scores): (Vec<u32>, Vec<f32>),
+    ) -> Catalogue {
         let best = scores.iter().copied().fold(0.0f32, f32::max);
         let max_score = if best > 0.0 { f64::from(best) } else { 1.0 };
         Catalogue {
@@ -1055,10 +1052,8 @@ impl Catalogue {
         let mut ranks: Vec<(String, std::path::PathBuf)> = Vec::new();
         for entry in std::fs::read_dir(directory)? {
             let path = entry?.path();
-            let name = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .unwrap_or_default();
+            let name =
+                path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
             let Some((code, pack, release)) = parse_name(name) else {
                 continue;
             };
@@ -1082,6 +1077,14 @@ impl Catalogue {
 
     pub fn works(&self) -> &[u32] {
         &self.works
+    }
+
+    pub fn scores(&self) -> &[f32] {
+        &self.scores
+    }
+
+    pub fn visible(&self) -> &[Vec<bool>] {
+        &self.visible
     }
 
     pub fn is_visible(&self, segment: usize, local: usize) -> bool {
@@ -1109,9 +1112,7 @@ impl Catalogue {
     }
 
     pub fn score(&self, work: u32) -> f64 {
-        self.works
-            .binary_search(&work)
-            .map_or(0.0, |index| f64::from(self.scores[index]))
+        self.works.binary_search(&work).map_or(0.0, |index| f64::from(self.scores[index]))
     }
 
     pub fn popularity(&self, work: u32) -> f64 {
@@ -1126,10 +1127,7 @@ impl Catalogue {
             .authors
             .iter()
             .map(|&slot| source.author(slot))
-            .map(|record| Author {
-                number: record.number,
-                name: record.name,
-            })
+            .map(|record| Author { number: record.number, name: record.name })
             .collect();
         Book {
             work: source.work(local),
@@ -1177,8 +1175,6 @@ impl Catalogue {
     pub fn visible_works(&self, segment: usize, locals: &[u32]) -> Vec<u32> {
         let bits = &self.visible[segment];
         let shown = locals.iter().filter(|&&local| bits[local as usize]);
-        shown
-            .map(|&local| self.segments[segment].work(local as usize))
-            .collect()
+        shown.map(|&local| self.segments[segment].work(local as usize)).collect()
     }
 }

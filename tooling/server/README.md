@@ -8,7 +8,7 @@ Swagger UI at `/docs`, spec at `/openapi.json` (`openapi.json`).
 | --- | --- |
 | `src/main.rs` | State, router, image routes, refresh loop, listener |
 | `src/library.rs` | Loaded release: unified works, author index, similar books |
-| `src/release.rs` | Mirrors the newest `catalogue-*` release into `SHELF_DATA` |
+| `src/release.rs` | Mirrors the newest `catalogue-*` release's website database into `SHELF_DATA` |
 | `src/lab.rs` | Research export: work and author facts merged into pages and API |
 | `src/pages.rs`, `templates/` | HTML pages (askama) |
 | `src/v1.rs` | JSON API |
@@ -16,15 +16,65 @@ Swagger UI at `/docs`, spec at `/openapi.json` (`openapi.json`).
 | `src/images.rs` | Cover fetch, trim, AVIF encode, disk cache |
 | `src/gate.rs` | Retired `/api/pow`, answered for old apps |
 | `src/docs.rs` | `/docs` (Swagger UI) and `/openapi.json` |
-| `../builder` | Readers (segments, ranks, `works.bin`, sidecars), unified search |
+| `../builder` | Website database (`src/web.rs`), readers (segments, ranks, `works.bin`, sidecars), unified search |
 
 ## Data
 
-Every 30 min: newest release with `manifest.json` → `SHELF_DATA/next` (segments of every
-chain, ranks, `works.bin`, `extras.bin`, `people.bin`; unchanged files hard-linked, new ones
-SHA-256 checked) → atomic swap → `SHELF_DATA/catalogue`. Broken download keeps the old
-release. Before the first load everything but `/health` answers 503. The sidecars are
-optional: without them works stand alone and pages drop extras.
+The site reads one file, the website database `books.bin`, memory-mapped. `builder web
+<release dir> books.bin` writes it and `books.json` from a finished release directory, in
+the same run that builds the app files; the app files stay as they are.
+
+With `SHELF_WEB=/path/to/books.bin` the server reads that file and reads it again when
+its modification time changes (checked every minute); `builder web` replaces it in one
+rename. A file that does not open keeps the loaded one.
+
+Without `SHELF_WEB`, every 30 min: newest release with `books.json` → its `parts` joined
+into `SHELF_DATA/next/books.bin`, checked against its `sha256` → loaded → atomic swap →
+`SHELF_DATA/catalogue`. A broken download keeps the old data. Before the first load
+everything but `/health` answers 503.
+
+Until a release carries `books.json`, the newest release with `manifest.json` is mirrored
+as before (segments of every chain, ranks, `works.bin`, `extras.bin`, `people.bin`;
+unchanged files hard-linked, new ones SHA-256 checked) and the indexes below are derived
+at load. Once one does, releases without it are passed over. The sidecars are optional:
+without them works stand alone and pages drop extras.
+
+### `books.bin`
+
+Little endian: `SHWB`, u32 version (2), u32 section count, per section a 24 byte NUL
+padded name, u64 offset, u64 length; then the sections. A reader rejects other versions;
+a new section needs no new version, a changed one does.
+
+| Section | Holds |
+| --- | --- |
+| `meta` | `key=value` lines: `format`, `month` (release label), `languages` (codes in catalogue order), `digest` (SHA-256 over the other sections, part of every ETag) |
+| `works` | `works.bin` (`SHWK`): unified works, old ids, author aliases |
+| `extras` | `extras.bin` (`SHEX`), a section per language |
+| `people` | `SHPE` file with one section `all`: each author's records of all catalogues and alias numbers merged under the author's own number |
+| `bios` | `SHBI` file, a section per language: machine translated bio by author number |
+| `authors` | Every author record of every segment, by author number, then language: u32 author number, u32 language index << 16 \| segment index, u32 slot |
+| `xx.0`, `xx.1`, … | Language `xx`: the segments (`SHLF`) of its current chains in reading order |
+| `xx.ranks` | Its ranks segment |
+| `xx.works`, `xx.scores` | u32 ids of its visible works, ascending, and their f32 rank scores |
+| `xx.stats` | Per visible work, in `xx.works` order, 10 bytes: u32 readers, u32 ratings, u8 rating × 20, u8 editions |
+| `xx.visible` | One byte per work of every segment in order: 1 when that segment shows it |
+| `xx.isbns` | u32 work, u32 ISBN key, by work, at most three per work (cover lookups) |
+| `xx.popular` | The 2,500 most read works, most read first: varint work, varint tag count, tag bytes |
+| `xx.weights` | f64 weight per tag id (similar books) |
+
+Same input, same bytes. `books.json`: `format`, `release`, `size`, `sha256` of the whole
+file and `parts`, the release asset names to join in order: `["books.bin"]`, or
+`books.bin.0`, `books.bin.1`, … of at most 1.9 GB each when the file is larger (GitHub
+caps an asset at 2 GB).
+
+Author bios come from Open Library author records, most of them English. The translations stage of
+`builder run` writes
+`bios-<language>.jsonl` for `tooling/translate.py`: per catalogue the authors it credits
+whose bio is written in another language, most read first, without those
+`bios-<language>.bin` already holds. Bios whose language cannot be told are left as they
+are. `builder web` stores a translation only for such a bio and only when it reads as the
+catalogue's language. `/a/{author}/{language}` and `/api/v1/authors/{id}?language=` show
+it in place of the bio, marked "Translated biography." and `"translated": true`.
 
 Research export: `SHELF_LAB` (JSON lines, one fact per line: `kind`, `id`, `field`, `value`,
 `detail`, `year`, `language`, `confirmed`, `sources`), read at start and again when its
@@ -108,6 +158,7 @@ Junk URLs (leading zeros, trailing slashes, `p=0`, query keys the page ignores: 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `SHELF_DATA` | `data` | Release mirror and AVIF cache |
+| `SHELF_WEB` | unset | Website database file to serve instead of the release mirror |
 | `SHELF_LISTEN` | unset | TCP `host:port`; unset → systemd socket fd 3 |
 | `SHELF_LAB` | `SHELF_DATA/lab/extended.jsonl` | Research export; empty → off |
 
@@ -116,5 +167,7 @@ cargo test
 SHELF_LISTEN=127.0.0.1:8080 target/release/server
 ```
 
-First start downloads the release (≈ 270 MB, RSS ≈ 1 GB); pages answer in 0.2–36 ms.
+`books.bin` for 19 languages is ≈ 840 MB and loads in ≈ 0.15 s on 16 cores (the release
+layout: ≈ 0.7 s); RSS ≈ 0.6 GB after loading, ≈ 1.2 GB once block caches fill. Pages
+answer in 0.2–36 ms.
 Deployment: `deploy/deploy-shelf-books.sh [purge]` in the server repository.

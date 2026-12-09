@@ -199,6 +199,7 @@ struct AuthorPage {
     dates: String,
     names: String,
     bio: String,
+    translated: bool,
     photo: String,
     links: Vec<Link>,
     rows: Vec<Row>,
@@ -1232,7 +1233,7 @@ async fn author_page(
             .works
             .iter()
             .map(|&member| {
-                let year = library.book(member).map_or(0, |book| book.year);
+                let year = library.facts(member).map_or(0, |facts| facts.year);
                 (if year == 0 { u32::MAX } else { year }, member)
             })
             .collect();
@@ -1261,9 +1262,10 @@ async fn author_page(
         let link = paged(base.clone(), page);
         let facts = lab.author(number);
         let lab_bio = lab::text_in(facts, "bio", page_code);
-        let bio = match author.person.bio.is_empty() {
+        let stored = library.bio(number, &author.person.bio, page_code);
+        let bio = match stored.text.is_empty() {
             true => lab_bio.clone().unwrap_or_default(),
-            false => author.person.bio.clone(),
+            false => stored.text,
         };
         let bio = bio.replace("**", "");
         let pseudonyms = lab::values(facts, "pseudonym");
@@ -1292,6 +1294,7 @@ async fn author_page(
             dates,
             names,
             bio,
+            translated: stored.translated,
             details: author_details(library, facts),
             missing: missing_works(facts),
             awards: author_awards(facts),
