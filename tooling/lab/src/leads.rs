@@ -377,4 +377,3 @@ mod tests {
         assert!(!facts.iter().any(|fact| fact.field == "occupation"));
     }
 }
-
