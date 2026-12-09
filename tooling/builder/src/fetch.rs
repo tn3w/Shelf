@@ -179,6 +179,29 @@ const FRANCE: Locate = Locate::Tool(&[
     "BNF-Livres_2025",
     "BNF-Livres_2025_Unimarc_UTF8",
 ]);
+const SWISS_BOOK: Locate = Locate::Tool(&[
+    "python3",
+    "{tooling}/oai.py",
+    "https://helveticat.nb.admin.ch/view/oai/41SNL_51_INST/request",
+    "marc21",
+    "{output}",
+    "--set",
+    "swissbook",
+]);
+const HUNGARIAN_MUSEUM: Locate = Locate::Tool(&[
+    "python3",
+    "{tooling}/oai.py",
+    "http://client.asp.hunteka.hu/mnm-oai/repositories/mnmkvt-bib",
+    "MARC21",
+    "{output}",
+]);
+const QUEBEC: Locate = Locate::Index {
+    page: "https://www.donneesquebec.ca/recherche/dataset/documents_publies_quebec",
+    pattern: r"extract_notice_scp_\d{8}\.csv",
+    base: "https://www.donneesquebec.ca/recherche/dataset/\
+           9724834a-d6c5-4838-af8d-7b006f92f128/resource/\
+           0fab8d3e-7b40-4eb9-a212-286e5c404a24/download/",
+};
 const TAIWAN: Locate = Locate::Tool(&["python3", "{tooling}/ncl.py", "{output}"]);
 const WIKIDATA: Locate = Locate::Tool(&["{tooling}/wikidata.sh", "{output}"]);
 
@@ -188,7 +211,7 @@ const ESTONIA: &[(&str, &str)] =
     &[("ERB_eestikeelne_raamat.zip", "https://data.digar.ee/erb/")];
 const CZECHIA: &[(&str, &str)] = &[("nkc.xml.gz", "https://aleph.nkp.cz/data/")];
 
-pub static SOURCES: [Source; 23] = [
+pub static SOURCES: [Source; 26] = [
     finished(source("sources", MIRROR, Locate::Release("sources-")), Finish::Checksums),
     source("previous", "previous", Locate::Release("catalogue-")),
     source("openlibrary", "dumps", Locate::Fixed(OPEN_LIBRARY)),
@@ -204,6 +227,9 @@ pub static SOURCES: [Source; 23] = [
     source("b3kat", "dumps/b3kat", B3KAT),
     source("k10plus", "dumps/k10plus", K10PLUS),
     source("columbia", "dumps/columbia", COLUMBIA),
+    source("swissbook", "dumps/swissbook.xml.gz", SWISS_BOOK),
+    source("hnm", "dumps/hnm.xml.gz", HUNGARIAN_MUSEUM),
+    source("banq", "dumps/banq", QUEBEC),
     source("bnf", "dumps/bnf", FRANCE),
     source("ncl", "dumps/ncl.jsonl", TAIWAN),
     mirrored(
@@ -234,10 +260,11 @@ const UNIONS: [(&str, &str); 4] = [
     ("harvard", r"dumps/sources/harvard-\d{8}_\d{3}\.bib\.xml\.gz"),
     ("columbia", r"dumps/columbia/extract-\d+\.xml\.gz"),
 ];
+const SWISS: &str = r"dumps/swissbook\.xml\.gz";
 const SWEDISH: &[&str] =
     &[r"dumps/libris-instances\.ndjsonld\.gz", r"dumps/libris-persons\.ndjsonld\.gz"];
 
-const LIBRARIES: [(&str, &str, &[&str]); 24] = [
+const LIBRARIES: [(&str, &str, &[&str]); 29] = [
     ("en", "bnb", &[r"dumps/sources/BNBLODBooks_201805_nt\.zip"]),
     ("de", "dnb", &[r"dumps/dnb-all_lds\.rdf\.gz"]),
     ("fr", "bnf", &[r"dumps/bnf/.+\.zip"]),
@@ -252,6 +279,11 @@ const LIBRARIES: [(&str, &str, &[&str]); 24] = [
     ("fi", "fennica", &[r"dumps/(Fennica-bib-\d+)\.zip"]),
     ("ja", "cinii", &[r"dumps/cinii\.jsonl"]),
     ("ja", "ndl", &[r"dumps/sources/ndl\.jsonl\.gz"]),
+    ("de", "swiss_de", &[SWISS]),
+    ("fr", "swiss_fr", &[SWISS]),
+    ("it", "swiss_it", &[SWISS]),
+    ("hu", "hnm", &[r"dumps/hnm\.xml\.gz"]),
+    ("fr", "banq", &[r"dumps/banq/extract_notice_scp_\d{8}\.csv"]),
     ("lv", "lnb_lv", &[LATVIAN]),
     ("pt", "bn_pt", &[r"dumps/catalogo\.marcxchange\.zip"]),
     ("pt", "loc_pt", &[CONGRESS]),

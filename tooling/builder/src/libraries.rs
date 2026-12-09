@@ -271,6 +271,11 @@ pub enum Source {
     Harvard,
     Columbia,
     Ndl,
+    SwissDe,
+    SwissFr,
+    SwissIt,
+    Hnm,
+    Banq,
 }
 
 pub const DNB_COVER: u8 = 1;
@@ -278,7 +283,7 @@ const DIGAR_COVER: u8 = 2;
 const ISBN_COVER: u8 = 3;
 const BOOKBITES_COVER: u8 = 4;
 
-const NAMES: [(&str, Source); 27] = [
+const NAMES: [(&str, Source); 32] = [
     ("dnb", Source::Dnb),
     ("erb", Source::Erb),
     ("libris", Source::Libris),
@@ -306,9 +311,14 @@ const NAMES: [(&str, Source); 27] = [
     ("harvard", Source::Harvard),
     ("columbia", Source::Columbia),
     ("ndl", Source::Ndl),
+    ("swiss_de", Source::SwissDe),
+    ("swiss_fr", Source::SwissFr),
+    ("swiss_it", Source::SwissIt),
+    ("hnm", Source::Hnm),
+    ("banq", Source::Banq),
 ];
 
-pub const ID_RANGES: [(Source, u32, u32); 27] = [
+pub const ID_RANGES: [(Source, u32, u32); 32] = [
     (Source::Dnb, 0, MAX_DNB_ID),
     (Source::Libris, 200_000_000, LOCAL_IDS),
     (Source::Bnp, 300_000_000, LOCAL_IDS),
@@ -320,6 +330,11 @@ pub const ID_RANGES: [(Source, u32, u32); 27] = [
     (Source::Harvard, 810_000_000, 20_000_000),
     (Source::Columbia, 830_000_000, 15_000_000),
     (Source::Ndl, 845_000_000, 30_000_000),
+    (Source::SwissDe, 875_000_000, 4_000_000),
+    (Source::SwissFr, 879_000_000, 4_000_000),
+    (Source::SwissIt, 883_000_000, 2_000_000),
+    (Source::Hnm, 885_000_000, 1_000_000),
+    (Source::Banq, 886_000_000, 5_000_000),
     (Source::Bne, 900_000_000, LOCAL_IDS),
     (Source::Erb, 1_000_000_000, ERB_IDS),
     (Source::Cinii, 1_020_000_000, CINII_IDS),
@@ -364,24 +379,25 @@ impl Source {
 
     pub fn language(self) -> usize {
         let code = match self {
-            Source::Dnb => "de",
+            Source::Dnb | Source::SwissDe => "de",
             Source::Erb => "et",
             Source::Libris => "sv",
             Source::Bnp => "pl",
             Source::Nkp => "cs",
             Source::Nlk => "ko",
             Source::Fennica => "fi",
-            Source::Bnf => "fr",
+            Source::Bnf | Source::SwissFr | Source::Banq => "fr",
             Source::Bnb => "en",
             Source::Bne => "es",
             Source::Cinii | Source::Ndl => "ja",
             Source::LnbLv => "lv",
             Source::BnPt | Source::LocPt => "pt",
             Source::LnbRu | Source::LocRu => "ru",
-            Source::LocIt => "it",
+            Source::LocIt | Source::SwissIt => "it",
             Source::LocHi => "hi",
             Source::LocZh | Source::Ncl => "zh",
             Source::Nbt => "nl",
+            Source::Hnm => "hu",
             Source::B3kat | Source::K10plus => "de",
             Source::Loc | Source::Harvard | Source::Columbia => "en",
         };
@@ -434,7 +450,8 @@ impl Source {
             Source::Dnb => b"\n</rdf:Description>\n",
             Source::Erb | Source::Fennica => b"</marc:record>",
             Source::B3kat | Source::K10plus => b"</marc:record>",
-            Source::Harvard | Source::Columbia => b"</record>",
+            Source::Harvard | Source::Columbia | Source::Hnm => b"</record>",
+            Source::SwissDe | Source::SwissFr | Source::SwissIt => b"</record>",
             Source::Nkp | Source::LnbLv | Source::LnbRu => b"</record>",
             Source::BnPt => b"</mx:record>",
             Source::Bnp | Source::Bnf | Source::Bne => b"\x1d",
@@ -442,7 +459,7 @@ impl Source {
             Source::LocZh | Source::Loc => b"\x1d",
             Source::Nlk => linked::NLK_SEPARATOR,
             Source::Libris | Source::Bnb | Source::Nbt => b"\n",
-            Source::Cinii | Source::Ncl | Source::Ndl => b"\n",
+            Source::Cinii | Source::Ncl | Source::Ndl | Source::Banq => b"\n",
         }
     }
 
@@ -481,6 +498,11 @@ impl Source {
             Source::Cinii => linked::cinii_record(text()?),
             Source::Ncl => linked::ncl_record(text()?),
             Source::Ndl => linked::ndl_record(text()?),
+            Source::SwissDe | Source::SwissFr | Source::SwissIt => {
+                marc::marc21_record(&Marc::xml(text()?), self, &marc::UNION)
+            }
+            Source::Hnm => marc::marc21_record(&Marc::xml(text()?), self, &marc::PLAIN),
+            Source::Banq => linked::banq_record(&windows_1252(bytes)),
             Source::Libris | Source::Bnb | Source::Nbt => None,
         }
     }
@@ -729,6 +751,12 @@ const INVISIBLE: [char; 8] = [
     '\u{200b}', '\u{200c}', '\u{200d}', '\u{200e}', '\u{200f}', '\u{2060}', '\u{feff}',
     '\u{ad}',
 ];
+
+pub fn windows_1252(bytes: &[u8]) -> String {
+    let special = |byte: u8| WINDOWS_1252.iter().find(|pair| pair.1 == byte);
+    let character = |&byte: &u8| special(byte).map_or(char::from(byte), |pair| pair.0);
+    bytes.iter().map(character).collect()
+}
 
 pub fn unmojibaked(text: &str) -> String {
     if !text.contains(MOJIBAKE_LEADS) {
@@ -2931,6 +2959,55 @@ mod tests {
         assert_eq!(record.subjects, ["fiction"]);
         let authors = SYNTHETIC..SYNTHETIC + ERB_AUTHOR_IDS as u32;
         assert!(authors.contains(&record.author));
+    }
+
+    #[test]
+    fn swiss_book_feeds_the_catalogue_of_its_language() {
+        let fixed = |code| format!("221208s2022    sz            000 1 {code} d");
+        let fields: &[(&str, &[(char, &str)])] = &[
+            ("020", &[('a', "9783257072235")]),
+            ("100", &[('a', "Suter, Martin")]),
+            ("245", &[('a', "Allmen und die Libellen :"), ('b', "Roman")]),
+            ("655", &[('a', "Fiktionale Darstellung")]),
+        ];
+        let parsed = |source: Source, code| {
+            source.parse(marc("991018990055703976", &fixed(code), fields).as_bytes())
+        };
+        let record = parsed(Source::SwissDe, "ger").expect("record");
+        assert_eq!(record.title, "Allmen und die Libellen");
+        assert_eq!(record.language, crate::language_index("de"));
+        assert!((875_000_000..879_000_000).contains(&record.id) && !record.joins_only);
+        assert!(parsed(Source::SwissFr, "ger").is_none());
+        assert!(parsed(Source::SwissIt, "ita").is_some());
+    }
+
+    fn banq_row(genre: &str, dewey: &str, language: &str) -> Vec<u8> {
+        let row = format!(
+            "3278267,\"9782896330287\",\"Pas de vacances pour l'amour ; \",\
+             \"Desrosiers\",\" Danièle\",\"\",\"\",\"\",\"\",\"\",\
+             \"Éditions Pierre Tisseyre\",\"PUBLIÉ\",\
+             \"2011\",\"12-APR-07\",\"15-AUG-19\",\"{genre}\",\"{dewey}\",\"194\",\
+             \"18 cm\",\"{language}\",\"https://cap.banq.qc.ca/notice\"\n"
+        );
+        row.chars()
+            .map(|letter| u8::try_from(u32::from(letter)).expect("latin-1"))
+            .collect()
+    }
+
+    #[test]
+    fn banq_rows_decoded_and_literature_kept() {
+        let quebec = "Littérature canadienne et québécoise";
+        let record = Source::Banq.parse(&banq_row("Romans", quebec, "français"));
+        let record = record.expect("record");
+        assert_eq!(record.title, "Pas de vacances pour l'amour");
+        assert_eq!((record.name.as_str(), record.year), ("Danièle Desrosiers", 2011));
+        assert_eq!(record.publisher, "Éditions Pierre Tisseyre");
+        assert_eq!(record.identifier, "banq:3278267");
+        assert_eq!(record.subjects, ["fiction"]);
+        assert!(!record.joins_only);
+        assert!(Source::Banq.parse(&banq_row("Romans", quebec, "anglais")).is_none());
+        let essay = Source::Banq.parse(&banq_row("", "Psychologie", "français"));
+        assert!(essay.expect("record").joins_only);
     }
 
     #[test]
