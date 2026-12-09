@@ -84,7 +84,15 @@ fn extras(work: u32, publisher: &str) -> Extras {
         identifiers: ["ol:OL82563W", "wikidata:Q43361", "pg:1342"]
             .map(String::from)
             .to_vec(),
-        titles: vec![("ja".to_string(), "ハリー・ポッターと賢者の石".to_string())],
+        titles: [
+            ("ja", "ハリー・ポッターと賢者の石"),
+            ("de", "harry potter und der stein der weisen"),
+            ("fr", "Harry Potter à l'école des sorciers"),
+            ("fr", "Harry Potter and the Philosopher's Stone"),
+            ("it", "Harry Potter and the Philosopher's Stone"),
+        ]
+        .map(|(code, title)| (code.to_string(), title.to_string()))
+        .to_vec(),
         translators: vec!["Klaus Fritz".to_string()],
         original_title: "Harry Potter and the Philosopher's Stone".to_string(),
         editions: vec![Edition {
@@ -595,9 +603,15 @@ async fn pages_render_the_catalogue() {
     assert!(stone.contains("<a href=/a/100/en>J. K. Rowling</a>"));
     let stats = "★ 4.5 from 1,500 ratings · 12,345 readers · 34 editions";
     assert!(stone.contains(&format!("<p class=stats>{stats}</p>")));
-    let german_link =
-        "<b><a href=/b/10/de>German</a></b> Harry Potter und der Stein der Weisen";
-    assert!(stone.contains(german_link) && stone.contains("<b>French</b><br>Un garçon"));
+    let german =
+        "<b><a href=/b/10/de>German</a></b>: harry potter und der stein der weisen";
+    let french = "<b>French</b>: Harry Potter à l&#39;école des sorciers<br>Un garçon";
+    assert!(stone.contains(german) && stone.contains(french));
+    assert!(!stone.contains("Weisen / ") && !stone.contains("Also titled"));
+    let titled = "<p><b><a href=/b/10/sv>Swedish</a></b>: Harry Potter och de vises sten · \
+                  <b>Japanese</b>: ハリー・ポッターと賢者の石 · <b>Italian</b>: \
+                  Harry Potter and the Philosopher&#39;s Stone</p>";
+    assert!(stone.contains(titled));
     assert!(
         stone.contains("Un garçon apprend la magie.") && stone.contains("Klaus Fritz")
     );
@@ -1435,7 +1449,7 @@ async fn lab_facts_merge_into_page_sections_escaped() {
     assert!(key.contains("<dt>Comparable books<dd>"));
     assert!(key.contains("<dt>Audience<dd>Adult<"));
     let details = dune.split("Other languages and details").nth(1).unwrap();
-    assert!(details.contains("Der Wüstenplanet (German, 1967)"));
+    assert!(details.contains("<b>German</b>: Der Wüstenplanet"));
     assert!(details.contains("<dt>Translated by<dd>Hans Schmid (German)"));
     assert!(dune.contains("rel=\"nofollow noopener\">Goodreads</a>"));
     assert!(!dune.contains("Credited to") && !dune.contains("Sources:"));
