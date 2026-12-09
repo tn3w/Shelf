@@ -433,3 +433,29 @@ fn keeps_whole_lead_sentences_of_a_wikipedia_extract() {
     assert!(text.starts_with(first.trim()) && text.ends_with('.') && text.len() <= 600);
     assert_eq!(lead("Too short."), None);
 }
+
+#[test]
+fn forgets_runeberg_occupations_once_and_requeues_their_authors() {
+    let db = Db::open(":memory:");
+    db.connection()
+        .execute_batch(
+            "INSERT INTO queue (kind, id, label, priority, done)
+                 VALUES ('author', '7', 'A', 1, 5);
+             INSERT INTO facts VALUES ('author', '7', 'occupation', 'English', '',
+                 NULL, '', 1, '[\"https://runeberg.org/authors/someone.html\"]', 5);
+             INSERT INTO facts VALUES ('author', '7', 'occupation', 'writer', '',
+                 NULL, '', 1, '[\"https://example.org/writer\"]', 5);
+             INSERT INTO pages VALUES
+                 ('Runeberg:8:https://runeberg.org/authors/someone.html', '[]', 5);
+             DELETE FROM state;",
+        )
+        .unwrap();
+    db.forget_runeberg_occupations();
+    let connection = db.connection();
+    let count =
+        |sql: &str| connection.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
+    assert_eq!(count("SELECT count(*) FROM facts WHERE value = 'English'"), 0);
+    assert_eq!(count("SELECT count(*) FROM facts WHERE value = 'writer'"), 1);
+    assert_eq!(count("SELECT count(*) FROM pages"), 0);
+    assert_eq!(count("SELECT count(*) FROM queue WHERE done IS NULL"), 1);
+}

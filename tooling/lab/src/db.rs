@@ -38,6 +38,15 @@ DELETE FROM facts WHERE rowid NOT IN (
     GROUP BY kind, id, field, language, lower(trim(value)), detail);
 ";
 
+const RUNEBERG_FIX: &str = "runeberg_occupations_fixed";
+const RUNEBERG_RESET: &str = "
+UPDATE queue SET done = NULL, attempts = 0, claimed = NULL
+    WHERE kind = 'author' AND id IN (SELECT id FROM facts
+        WHERE kind = 'author' AND evidence LIKE '%runeberg.org/authors/%');
+DELETE FROM facts WHERE field = 'occupation' AND evidence LIKE '%runeberg.org/authors/%';
+DELETE FROM pages WHERE url LIKE '%runeberg.org/authors/%';
+";
+
 const RERUN_AFTER: i64 = 90 * 86400;
 
 pub struct Listing {
@@ -106,7 +115,16 @@ impl Db {
         connection.execute_batch(CLEANUP).expect("cleanup");
         let db = Db(Mutex::new(connection));
         crate::wikidata::schema(&db);
+        db.forget_runeberg_occupations();
         db
+    }
+
+    pub(crate) fn forget_runeberg_occupations(&self) {
+        if self.state(RUNEBERG_FIX) > 0 {
+            return;
+        }
+        self.connection().execute_batch(RUNEBERG_RESET).expect("runeberg reset");
+        self.set_state(RUNEBERG_FIX, now());
     }
 
     pub(crate) fn connection(&self) -> std::sync::MutexGuard<'_, Connection> {

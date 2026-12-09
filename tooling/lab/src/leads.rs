@@ -248,14 +248,41 @@ fn storygraph_book(root: ElementRef) -> Vec<Raw> {
 
 fn runeberg_author(root: ElementRef) -> Vec<Raw> {
     let text = clean(&root.text().collect::<String>());
-    let Some((_, rest)) = text.split_once("),").or(text.split_once(") ,")) else {
+    let Some(line) = runeberg_line(&text) else {
         return Vec::new();
     };
-    let occupations = rest.split(" Project Runeberg").next().unwrap_or_default();
-    let parts: Vec<&str> = occupations.trim_end_matches('.').split(", ").collect();
+    let parts: Vec<&str> = line.trim().trim_end_matches('.').split(',').collect();
     let jobs = &parts[..parts.len().saturating_sub(1)];
-    let jobs = jobs.iter().map(|job| job.trim()).filter(|job| !job.is_empty());
+    let jobs = jobs.iter().map(|job| job.trim()).filter(|job| is_occupation(job));
     jobs.map(|job| Raw::new("occupation", job, "", None)).collect()
+}
+
+fn runeberg_line(text: &str) -> Option<&str> {
+    let markers = ["Project Runeberg has published", "Project Runeberg maintains"];
+    let end = markers.iter().filter_map(|marker| text.find(marker)).min()?;
+    let head = &text[..end];
+    if let Some(rest) = after_life_dates(head) {
+        return Some(rest);
+    }
+    let life = head.rfind(", died ").or(head.rfind(",born "))?;
+    let (_, rest) = head[life + 2..].split_once(',')?;
+    Some(rest)
+}
+
+fn after_life_dates(head: &str) -> Option<&str> {
+    let open = head.rfind('(')?;
+    let (inside, rest) = head[open + 1..].split_once(')')?;
+    let dated = inside.chars().any(|character| character.is_ascii_digit())
+        && inside.chars().all(|character| "0123456789–-?. ca".contains(character));
+    let rest = rest.trim_start().strip_prefix(',')?;
+    dated.then_some(rest)
+}
+
+fn is_occupation(text: &str) -> bool {
+    let words = text.split_whitespace().count();
+    let odd = text.contains(|character: char| "()[];:.".contains(character));
+    let numbered = text.contains(|character: char| character.is_ascii_digit());
+    (1..=4).contains(&words) && !odd && !numbered
 }
 
 #[cfg(test)]
@@ -325,4 +352,29 @@ mod tests {
         assert!(has(&facts, "occupation", "writer") && has(&facts, "occupation", "poet"));
         assert!(!has(&facts, "occupation", "USA"));
     }
+
+    #[test]
+    fn runeberg_reads_pages_without_a_presentation() {
+        let body = "<p>Comments?</p><p>Adolf Hitler,born 1889, died 1945, politician, \
+            dictator, Germany</p><p>Project Runeberg maintains a database of Nordic \
+            Authors (<a>search</a>), including their names, years of birth and death, \
+            profession, nationality, and short presentations.</p>";
+        let facts = parse("Runeberg", body);
+        let jobs: Vec<&str> = facts
+            .iter()
+            .filter(|fact| fact.field == "occupation")
+            .map(|fact| fact.value.as_str())
+            .collect();
+        assert_eq!(jobs, ["politician", "dictator"]);
+    }
+
+    #[test]
+    fn runeberg_ignores_pages_without_a_life_line() {
+        let body = "<p>Links: Kansalliskirjasto (catalog, digi, metadata), Hathi Trust, \
+            Internet Archive.</p><p>Project Runeberg has published the following \
+            works</p>";
+        let facts = parse("Runeberg", body);
+        assert!(!facts.iter().any(|fact| fact.field == "occupation"));
+    }
 }
+
