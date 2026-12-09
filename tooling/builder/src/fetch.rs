@@ -178,22 +178,6 @@ const FRANCE: Locate = Locate::Tool(&[
     "BNF-Livres_2025",
     "BNF-Livres_2025_Unimarc_UTF8",
 ]);
-const SWISS_BOOK: Locate = Locate::Tool(&[
-    "python3",
-    "{tooling}/oai.py",
-    "https://helveticat.nb.admin.ch/view/oai/41SNL_51_INST/request",
-    "marc21",
-    "{output}",
-    "--set",
-    "swissbook",
-]);
-const HUNGARIAN_MUSEUM: Locate = Locate::Tool(&[
-    "python3",
-    "{tooling}/oai.py",
-    "http://client.asp.hunteka.hu/mnm-oai/repositories/mnmkvt-bib",
-    "MARC21",
-    "{output}",
-]);
 const QUEBEC: Locate = Locate::Index {
     page: "https://www.donneesquebec.ca/recherche/dataset/documents_publies_quebec",
     pattern: r"extract_notice_scp_\d{8}\.csv",
@@ -210,7 +194,7 @@ const ESTONIA: &[(&str, &str)] =
     &[("ERB_eestikeelne_raamat.zip", "https://data.digar.ee/erb/")];
 const CZECHIA: &[(&str, &str)] = &[("nkc.xml.gz", "https://aleph.nkp.cz/data/")];
 
-pub static SOURCES: [Source; 25] = [
+pub static SOURCES: [Source; 23] = [
     source("previous", "previous", Locate::Release("catalogue-")),
     source("openlibrary", "dumps", Locate::Fixed(OPEN_LIBRARY)),
     source("model", MODEL_PATH, Locate::Fixed(MODEL)),
@@ -225,8 +209,6 @@ pub static SOURCES: [Source; 25] = [
     source("b3kat", "dumps/b3kat", B3KAT),
     source("k10plus", "dumps/k10plus", K10PLUS),
     source("columbia", "dumps/columbia", COLUMBIA),
-    source("swissbook", "dumps/swissbook.xml.gz", SWISS_BOOK),
-    source("hnm", "dumps/hnm.xml.gz", HUNGARIAN_MUSEUM),
     source("banq", "dumps/banq", QUEBEC),
     source("bnf", "dumps/bnf", FRANCE),
     source("ncl", "dumps/ncl.jsonl", TAIWAN),
@@ -258,7 +240,7 @@ const UNIONS: [(&str, &str); 4] = [
     ("harvard", r"static/harvard/\d{8}_\d{3}\.bib\.xml\.gz"),
     ("columbia", r"dumps/columbia/extract-\d+\.xml\.gz"),
 ];
-const SWISS: &str = r"dumps/swissbook\.xml\.gz";
+const SWISS: &str = r"static/swissbook\.xml\.gz";
 const SWEDISH: &[&str] =
     &[r"dumps/libris-instances\.ndjsonld\.gz", r"dumps/libris-persons\.ndjsonld\.gz"];
 
@@ -280,7 +262,7 @@ const LIBRARIES: [(&str, &str, &[&str]); 29] = [
     ("de", "swiss_de", &[SWISS]),
     ("fr", "swiss_fr", &[SWISS]),
     ("it", "swiss_it", &[SWISS]),
-    ("hu", "hnm", &[r"dumps/hnm\.xml\.gz"]),
+    ("hu", "hnm", &[r"static/hnm\.xml\.gz"]),
     ("fr", "banq", &[r"dumps/banq/extract_notice_scp_\d{8}\.csv"]),
     ("lv", "lnb_lv", &[LATVIAN]),
     ("pt", "bn_pt", &[r"dumps/catalogo\.marcxchange\.zip"]),

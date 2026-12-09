@@ -485,8 +485,7 @@ Both resume after a kill or reboot.
 
 `fetch` downloads every source into `<data dir>` (`SOURCES` in `src/fetch.rs`): Open
 Library dumps, the national library dumps, the B3Kat, K10plus, Columbia and BAnQ dumps
-(newest set from their index pages), Swiss Book and HNM harvested over OAI-PMH by
-`tooling/oai.py`, the NLLB model and the previous `catalogue-*` release into
+(newest set from their index pages), the NLLB model and the previous `catalogue-*` release into
 `previous/`. Files download in parallel
 (`--files`), each in several ranges (`--connections`, `--host-connections` per host) into
 `<file>.part` with a `.part.json` of its URL, size and validators, so a restarted fetch
@@ -505,7 +504,7 @@ every input (`fetch::layout`); `--dry-run` only reports what would change.
 | `dumps/` | Open Library dumps, national library dumps, `wikidata/` (TSVs), `gutenberg.rdf.gz` |
 | `dumps/b3kat/`, `dumps/k10plus/`, `dumps/columbia/` | the union catalogue dumps `builder union` filters (Harvard comes from `static/harvard/`) |
 | `dumps/sources/` | kept on disk, never refreshed: BNB 2018, Library of Congress 2016, BNE and CiNii parts, fallback copies |
-| `static/` | dumps placed by hand: `harvard/*.bib.xml.gz`, `ndl.jsonl.gz` |
+| `static/` | dumps placed by hand: `harvard/*.bib.xml.gz`, `ndl.jsonl.gz`, `swissbook.xml.gz`, `hnm.xml.gz` |
 | `previous/` | the release before: `state-*.bin`, `translations-*.bin`, `works.bin`, `manifest.json` and every segment that manifest lists |
 | `venv/`, `models/nllb-200-3.3B/` | Python with `ctranslate2`, `transformers` and `cloudflare-skip`, the int8 model; without them translation is skipped |
 | `<work>/union/` | the union extracts and their parts |
@@ -542,7 +541,12 @@ BNE and CiNii parts into `dumps/`. Two dumps are placed by hand in `static/`: Ha
 (`HARVARD_NAME=… HARVARD_EMAIL=… python3 tooling/harvard.py <data dir>/static/harvard`
 answers the Dataverse guestbook and downloads the 67 files in parallel) and NDL
 (`python3 tooling/ndl.py <data dir>/static/ndl.jsonl.gz` streams the 113 GB, 26 k file
-dump once and keeps ~0.4 M literary books). Refresh both by hand.
+dump once and keeps ~0.4 M literary books). Swiss Book and HNM answer OAI-PMH slowly
+(1–35 s a page, hours in all), so they are harvested apart from the build:
+`python3 tooling/oai.py <base> <prefix> <data dir>/static/<name>.xml.gz [--set <set>]`
+(Swiss Book: `https://helveticat.nb.admin.ch/view/oai/41SNL_51_INST/request marc21 …
+--set swissbook`; HNM: `http://client.asp.hunteka.hu/mnm-oai/repositories/mnmkvt-bib
+MARC21 …`). Refresh all four by hand.
 
 Flavors, set in `distributions` (`app/build.gradle.kts`):
 
