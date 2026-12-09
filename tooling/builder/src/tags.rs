@@ -84,14 +84,8 @@ const MEMO_LIMIT: usize = 200_000;
 const AUTHOR_FILL_SHARE: f32 = 0.7;
 const AUTHOR_FILL_MINIMUM: usize = 2;
 
-const STORY_TAGS: [&str; 6] = [
-    "fiction",
-    "short-stories",
-    "graphic-novel",
-    "drama",
-    "poetry",
-    "picture-book",
-];
+const STORY_TAGS: [&str; 6] =
+    ["fiction", "short-stories", "graphic-novel", "drama", "poetry", "picture-book"];
 
 const ADULT_ONLY_TAGS: [&str; 3] = ["horror", "thriller", "true-crime"];
 const YOUNG_TAGS: [&str; 2] = ["picture-book", "middle-grade"];
@@ -123,14 +117,8 @@ const BAD_SUBJECTS: &[&str] = &[
     "tables",
 ];
 
-const UNREADABLE_FORMATS: &[&str] = &[
-    "microform",
-    "microfilm",
-    "microfiche",
-    "thesis",
-    "manuscript",
-    "cd-rom",
-];
+const UNREADABLE_FORMATS: &[&str] =
+    &["microform", "microfilm", "microfiche", "thesis", "manuscript", "cd-rom"];
 
 const IGNORED_PREFIXES: &[&str] = &[
     "nyt:",
@@ -145,12 +133,8 @@ const IGNORED_PREFIXES: &[&str] = &[
     "long now manual",
     "/tags/",
 ];
-const IGNORED_PHRASES: &[&str] = &[
-    "adaptations",
-    "study guides",
-    "study and teaching",
-    "examinations",
-];
+const IGNORED_PHRASES: &[&str] =
+    &["adaptations", "study guides", "study and teaching", "examinations"];
 
 const SPECIFIC: &[&str] = &[
     "contemporary-romance",
@@ -211,11 +195,7 @@ static THEME_TERMS: LazyLock<HashMap<String, Vec<Term>>> = LazyLock::new(|| {
             let Some(first) = words.first() else {
                 continue;
             };
-            let term = Term {
-                theme: theme as u16,
-                words: words.clone(),
-                excluding,
-            };
+            let term = Term { theme: theme as u16, words: words.clone(), excluding };
             index.entry(first.clone()).or_default().push(term);
         }
     }
@@ -236,10 +216,7 @@ pub fn themes() -> &'static [Rule] {
 }
 
 pub fn tag(slug: &str) -> u8 {
-    rules()
-        .iter()
-        .position(|rule| rule.slug == slug)
-        .expect("known slug") as u8
+    rules().iter().position(|rule| rule.slug == slug).expect("known slug") as u8
 }
 
 pub fn slug(tag: u8) -> &'static str {
@@ -320,26 +297,21 @@ pub fn fill_author_tags(books: &mut [Book]) {
     let fiction = tag("fiction");
     let nonfiction = tag("nonfiction");
     let is_shelved = |book: &Book| book.tags.iter().any(|&tag| is_genre_like(tag));
-    let mut order: Vec<usize> = (0..books.len())
-        .filter(|&index| !books[index].authors.is_empty())
-        .collect();
+    let mut order: Vec<usize> =
+        (0..books.len()).filter(|&index| !books[index].authors.is_empty()).collect();
     order.sort_by_key(|&index| books[index].authors[0]);
     let mut fills: Vec<(usize, Vec<u8>)> = Vec::new();
     for group in order.chunk_by(|&a, &b| books[a].authors[0] == books[b].authors[0]) {
-        let shelved: Vec<usize> = group
-            .iter()
-            .copied()
-            .filter(|&i| is_shelved(&books[i]))
-            .collect();
+        let shelved: Vec<usize> =
+            group.iter().copied().filter(|&i| is_shelved(&books[i])).collect();
         if shelved.len() < AUTHOR_FILL_MINIMUM || shelved.len() == group.len() {
             continue;
         }
         let mut counts: HashMap<u8, usize> = HashMap::new();
         for &index in &shelved {
-            let borrowable = books[index]
-                .tags
-                .iter()
-                .filter(|&&tag| is_genre_like(tag) && category(tag) != Form || tag == fiction);
+            let borrowable = books[index].tags.iter().filter(|&&tag| {
+                is_genre_like(tag) && category(tag) != Form || tag == fiction
+            });
             borrowable.for_each(|&tag| *counts.entry(tag).or_default() += 1);
         }
         let needed = AUTHOR_FILL_SHARE * shelved.len() as f32;
@@ -351,10 +323,8 @@ pub fn fill_author_tags(books: &mut [Book]) {
         shared.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
         for &index in group {
             let book = &books[index];
-            let decided = book
-                .tags
-                .iter()
-                .any(|&tag| tag == fiction || tag == nonfiction);
+            let decided =
+                book.tags.iter().any(|&tag| tag == fiction || tag == nonfiction);
             if decided || is_shelved(book) {
                 continue;
             }
@@ -374,7 +344,9 @@ pub fn fill_author_tags(books: &mut [Book]) {
     }
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(
+    Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct Classes {
     pub classified: u16,
     pub picture: u16,
@@ -405,7 +377,10 @@ impl Classes {
     }
 }
 
-fn lowercase_strings<'a>(edition: &'a Value, field: &str) -> impl Iterator<Item = String> + 'a {
+fn lowercase_strings<'a>(
+    edition: &'a Value,
+    field: &str,
+) -> impl Iterator<Item = String> + 'a {
     edition
         .get(field)
         .and_then(Value::as_array)
@@ -417,9 +392,8 @@ fn lowercase_strings<'a>(edition: &'a Value, field: &str) -> impl Iterator<Item 
 
 fn class_number(code: &str, prefix: &str) -> Option<u32> {
     let rest = code.strip_prefix(prefix)?.trim_start();
-    let digits = rest
-        .find(|character: char| !character.is_ascii_digit())
-        .unwrap_or(rest.len());
+    let digits =
+        rest.find(|character: char| !character.is_ascii_digit()).unwrap_or(rest.len());
     rest[..digits].parse().ok()
 }
 
@@ -435,15 +409,15 @@ pub fn classes_of(edition: &Value) -> Classes {
     }
     for code in lowercase_strings(edition, "lc_classifications") {
         classes.classified += 1;
-        classes.juvenile += u16::from(class_number(&code, "pz").is_some_and(|number| number >= 5));
-        let comics = class_number(&code, "pn").is_some_and(|number| (6700..6800).contains(&number));
+        classes.juvenile +=
+            u16::from(class_number(&code, "pz").is_some_and(|number| number >= 5));
+        let comics = class_number(&code, "pn")
+            .is_some_and(|number| (6700..6800).contains(&number));
         classes.comics += u16::from(comics);
     }
     let bands: Vec<String> = lowercase_strings(edition, "subjects").collect();
     let has_band = |markers: &[&str]| {
-        bands
-            .iter()
-            .any(|band| markers.iter().any(|marker| band.contains(marker)))
+        bands.iter().any(|band| markers.iter().any(|marker| band.contains(marker)))
     };
     classes.teen = u16::from(has_band(TEEN_BANDS));
     classes.kid = u16::from(classes.teen == 0 && has_band(KID_BANDS));
@@ -476,15 +450,13 @@ impl Rule {
     }
 
     fn matches(&self, subject: &str) -> bool {
-        !self.is_excluded(subject) && self.include.iter().any(|good| contains_word(subject, good))
+        !self.is_excluded(subject)
+            && self.include.iter().any(|good| contains_word(subject, good))
     }
 
     fn matches_motif(&self, subject: &str) -> bool {
         !self.is_excluded(subject)
-            && self
-                .motifs
-                .iter()
-                .any(|motif| contains_word(subject, motif))
+            && self.motifs.iter().any(|motif| contains_word(subject, motif))
     }
 }
 
@@ -516,12 +488,8 @@ fn rule_tags(subject: &str) -> Vec<u8> {
 }
 
 fn is_ignored(subject: &str) -> bool {
-    IGNORED_PREFIXES
-        .iter()
-        .any(|prefix| subject.starts_with(prefix))
-        || IGNORED_PHRASES
-            .iter()
-            .any(|phrase| subject.contains(phrase))
+    IGNORED_PREFIXES.iter().any(|prefix| subject.starts_with(prefix))
+        || IGNORED_PHRASES.iter().any(|phrase| subject.contains(phrase))
 }
 
 fn is_teen_reading_level(subject: &str) -> bool {
@@ -533,24 +501,12 @@ fn is_teen_reading_level(subject: &str) -> bool {
 
 fn bisac_path(subject: &str) -> Option<String> {
     if subject.contains(" / ") {
-        return Some(
-            subject
-                .split('/')
-                .map(str::trim)
-                .collect::<Vec<_>>()
-                .join(", "),
-        );
+        return Some(subject.split('/').map(str::trim).collect::<Vec<_>>().join(", "));
     }
     let prefixed = ["fiction, ", "juvenile fiction, ", "young adult fiction, "]
         .iter()
         .any(|prefix| subject.starts_with(prefix));
-    prefixed.then(|| {
-        subject
-            .split(',')
-            .map(str::trim)
-            .collect::<Vec<_>>()
-            .join(", ")
-    })
+    prefixed.then(|| subject.split(',').map(str::trim).collect::<Vec<_>>().join(", "))
 }
 
 fn bisac_tags(path: &str) -> Vec<u8> {
@@ -558,7 +514,8 @@ fn bisac_tags(path: &str) -> Vec<u8> {
         .bisac
         .iter()
         .filter(|(prefix, _)| {
-            path == *prefix || path.starts_with(*prefix) && path[prefix.len()..].starts_with(", ")
+            path == *prefix
+                || path.starts_with(*prefix) && path[prefix.len()..].starts_with(", ")
         })
         .flat_map(|(_, slugs)| slugs.iter().map(|slug| tag(slug)))
         .collect();
@@ -580,29 +537,18 @@ impl Support {
 
     fn of(&self, slug: &str) -> u16 {
         let wanted = tag(slug);
-        self.0
-            .iter()
-            .find(|(known, _)| *known == wanted)
-            .map_or(0, |entry| entry.1)
+        self.0.iter().find(|(known, _)| *known == wanted).map_or(0, |entry| entry.1)
     }
 
     fn add_subject(&mut self, subject: &str) {
-        let bisac = bisac_path(subject)
-            .map(|path| bisac_tags(&path))
-            .unwrap_or_default();
+        let bisac = bisac_path(subject).map(|path| bisac_tags(&path)).unwrap_or_default();
         if !bisac.is_empty() {
-            bisac
-                .into_iter()
-                .for_each(|found| self.add(found, BISAC_WEIGHT));
+            bisac.into_iter().for_each(|found| self.add(found, BISAC_WEIGHT));
             return;
         }
         let teen = tag("young-adult");
         for found in rule_tags(subject) {
-            let weight = if found == teen {
-                TEEN_SUBJECT_WEIGHT
-            } else {
-                1
-            };
+            let weight = if found == teen { TEEN_SUBJECT_WEIGHT } else { 1 };
             self.add(found, weight);
         }
     }
@@ -618,7 +564,8 @@ enum Reader {
 
 fn reader_of(classes: &Classes, editions: u16) -> Reader {
     let juvenile_share = classes.share(classes.juvenile);
-    if classes.classified >= ADULT_MIN_CLASSIFIED && juvenile_share < ADULT_JUVENILE_SHARE {
+    if classes.classified >= ADULT_MIN_CLASSIFIED && juvenile_share < ADULT_JUVENILE_SHARE
+    {
         return Reader::Adult;
     }
     if classes.classified > 0 && juvenile_share < YOUNG_JUVENILE_SHARE {
@@ -667,10 +614,8 @@ fn resolve_reader(chosen: Vec<u8>, reader: &Reader, evidence: &Support) -> Vec<u
         Reader::Unknown if teen_evidence => &["childrens", "picture-book"],
         Reader::Unknown => &[],
     };
-    let mut kept: Vec<u8> = chosen
-        .into_iter()
-        .filter(|&found| !dropped.contains(&slug(found)))
-        .collect();
+    let mut kept: Vec<u8> =
+        chosen.into_iter().filter(|&found| !dropped.contains(&slug(found))).collect();
     let teen = tag("young-adult");
     if *reader == Reader::Unknown && teen_evidence && !kept.contains(&teen) {
         kept.push(teen);
@@ -680,9 +625,7 @@ fn resolve_reader(chosen: Vec<u8>, reader: &Reader, evidence: &Support) -> Vec<u
 
 fn with_nonfiction(mut chosen: Vec<u8>) -> Vec<u8> {
     let storytelling = ["fiction", "nonfiction", "poetry", "drama", "graphic-novel"];
-    let has_story = chosen
-        .iter()
-        .any(|&found| storytelling.contains(&slug(found)));
+    let has_story = chosen.iter().any(|&found| storytelling.contains(&slug(found)));
     let has_topic = chosen.iter().any(|&found| category(found) == Topic);
     if has_topic && !has_story {
         chosen.push(tag("nonfiction"));
@@ -749,18 +692,18 @@ pub fn confident_tags<'a>(
         || YOUNG_SUBJECT_TAGS.iter().any(|slug| support.of(slug) > 0);
     if support.of("fiction") > 0 {
         let motifs = seen.iter().flat_map(|subject| motif_tags(subject));
-        let fitting = motifs.filter(|&found| !young || !ADULT_ONLY_TAGS.contains(&slug(found)));
+        let fitting =
+            motifs.filter(|&found| !young || !ADULT_ONLY_TAGS.contains(&slug(found)));
         fitting.for_each(|found| support.add(found, MOTIF_WEIGHT));
     }
-    class_tags(classes)
-        .into_iter()
-        .for_each(|found| support.add(found, CLASS_WEIGHT));
+    class_tags(classes).into_iter().for_each(|found| support.add(found, CLASS_WEIGHT));
     for found in reader_tags(classes, &reader) {
         support.add(found, BAND_WEIGHT);
     }
     support.0.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     let fiction = support.of("fiction");
-    let chosen = select_supported(support.0.clone(), fiction, seen.len() >= RICH_SUBJECTS);
+    let chosen =
+        select_supported(support.0.clone(), fiction, seen.len() >= RICH_SUBJECTS);
     let chosen = with_nonfiction(resolve_reader(chosen, &reader, &support));
     exclusive(chosen, &support)
 }
@@ -775,10 +718,7 @@ fn exclusive(chosen: Vec<u8>, support: &Support) -> Vec<u8> {
         let fictional = support.of("fiction") >= support.of("nonfiction");
         dropped.push(if fictional { "nonfiction" } else { "fiction" });
     }
-    chosen
-        .into_iter()
-        .filter(|&found| !dropped.contains(&slug(found)))
-        .collect()
+    chosen.into_iter().filter(|&found| !dropped.contains(&slug(found))).collect()
 }
 
 pub fn words(text: &str) -> Vec<String> {
@@ -786,13 +726,7 @@ pub fn words(text: &str) -> Vec<String> {
         .nfkd()
         .filter(|character| !is_combining_mark(*character))
         .flat_map(char::to_lowercase)
-        .map(|character| {
-            if character.is_alphanumeric() {
-                character
-            } else {
-                ' '
-            }
-        })
+        .map(|character| if character.is_alphanumeric() { character } else { ' ' })
         .collect();
     folded.split_whitespace().map(str::to_string).collect()
 }
@@ -804,7 +738,8 @@ fn starts_with_term(heading: &[String], term: &[String]) -> bool {
     let Some(word) = heading.get(head.len()) else {
         return false;
     };
-    heading[..head.len()] == *head && (word == last || word.strip_suffix('s') == Some(last))
+    heading[..head.len()] == *head
+        && (word == last || word.strip_suffix('s') == Some(last))
 }
 
 pub fn heading_themes(heading: &str) -> Vec<u16> {
@@ -817,7 +752,8 @@ pub fn heading_themes(heading: &str) -> Vec<u16> {
         let word = words[start].as_str();
         for key in [Some(word), word.strip_suffix('s')].into_iter().flatten() {
             let terms = THEME_TERMS.get(key).into_iter().flatten();
-            let matching = terms.filter(|term| starts_with_term(&words[start..], &term.words));
+            let matching =
+                terms.filter(|term| starts_with_term(&words[start..], &term.words));
             found.extend(matching.map(|term| (term.theme, term.excluding)));
         }
     }
@@ -847,9 +783,8 @@ pub fn theme_support<'a>(
     subjects: impl Iterator<Item = &'a str>,
     records: &[u16],
 ) -> Vec<(u16, u8)> {
-    let mut headings: Vec<String> = subjects
-        .map(|subject| subject.trim().to_lowercase())
-        .collect();
+    let mut headings: Vec<String> =
+        subjects.map(|subject| subject.trim().to_lowercase()).collect();
     headings.sort_unstable();
     headings.dedup();
     let mut support: Vec<(u16, u8)> = Vec::new();
@@ -869,14 +804,14 @@ pub fn rank_themes(books: &mut [Book]) {
     let found = books.iter().flat_map(|book| book.themes.iter());
     found.for_each(|&(theme, _)| counts[theme as usize] += 1);
     for book in books.iter_mut() {
-        book.themes
-            .sort_by_key(|&(theme, support)| (Reverse(support), counts[theme as usize], theme));
+        book.themes.sort_by_key(|&(theme, support)| {
+            (Reverse(support), counts[theme as usize], theme)
+        });
     }
 }
 
 fn is_story(tags: &[u8]) -> bool {
-    tags.iter()
-        .any(|&tag| category(tag) == Genre || STORY_TAGS.contains(&slug(tag)))
+    tags.iter().any(|&tag| category(tag) == Genre || STORY_TAGS.contains(&slug(tag)))
 }
 
 /// The themes a book shows: the strongest few, story-only themes only on stories.
@@ -898,22 +833,15 @@ mod tests {
     fn every_tag_labelled_in_every_catalogue_language() {
         for rule in rules().iter().chain(themes()) {
             for language in crate::LANGUAGES {
-                assert!(
-                    rule.labels.contains_key(language),
-                    "{} {language}",
-                    rule.slug
-                );
+                assert!(rule.labels.contains_key(language), "{} {language}", rule.slug);
             }
         }
     }
 
     #[test]
     fn every_slug_names_one_tag() {
-        let mut slugs: Vec<&str> = rules()
-            .iter()
-            .chain(themes())
-            .map(|rule| rule.slug.as_str())
-            .collect();
+        let mut slugs: Vec<&str> =
+            rules().iter().chain(themes()).map(|rule| rule.slug.as_str()).collect();
         let count = slugs.len();
         slugs.sort_unstable();
         slugs.dedup();
@@ -941,10 +869,7 @@ mod tests {
             assert_eq!(heading_themes(heading), [theme("werewolves")], "{heading}");
         }
         let shifters = [theme("shapeshifters")];
-        assert_eq!(
-            heading_themes("Fiction / Romance / Paranormal / Shifters"),
-            shifters
-        );
+        assert_eq!(heading_themes("Fiction / Romance / Paranormal / Shifters"), shifters);
         assert_eq!(heading_themes("Gestaltwandler"), shifters);
     }
 
@@ -983,10 +908,7 @@ mod tests {
         let dragons = theme("dragons");
         let subjects = ["Dragons", "dragons ", "Dragons -- Fiction", "Filler"];
         assert_eq!(theme_support(subjects.into_iter(), &[]), [(dragons, 2)]);
-        assert_eq!(
-            theme_support(["Drache"].into_iter(), &[dragons]),
-            [(dragons, 2)]
-        );
+        assert_eq!(theme_support(["Drache"].into_iter(), &[dragons]), [(dragons, 2)]);
         let film = theme_support(["Film adaptations", "Depressions"].into_iter(), &[]);
         assert!(film.is_empty());
     }
@@ -997,7 +919,8 @@ mod tests {
         let horror = tag("horror");
         let young = confident_tags(subjects.into_iter(), &Classes::default(), 1);
         assert!(!young.contains(&horror));
-        let grown = confident_tags(["Monsters -- Fiction"].into_iter(), &Classes::default(), 1);
+        let grown =
+            confident_tags(["Monsters -- Fiction"].into_iter(), &Classes::default(), 1);
         assert!(grown.contains(&horror));
     }
 
@@ -1005,7 +928,8 @@ mod tests {
     fn story_themes_need_a_story_and_few_themes_show() {
         let school = theme("school");
         let slugs = ["school", "dragons", "witches", "pirates", "ghosts"];
-        let candidates: Vec<(u16, u8)> = slugs.iter().map(|slug| (theme(slug), 1)).collect();
+        let candidates: Vec<(u16, u8)> =
+            slugs.iter().map(|slug| (theme(slug), 1)).collect();
         assert!(!chosen_themes(&[tag("nonfiction")], &candidates).contains(&school));
         let story = chosen_themes(&[tag("fantasy")], &candidates);
         assert_eq!(story.len(), MAX_THEMES);

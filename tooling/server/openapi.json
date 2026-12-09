@@ -643,7 +643,7 @@
           "Authors"
         ],
         "summary": "Get an author",
-        "description": "Name (in `language` where that catalogue has it), dates, other names, bio, authority ids, photo and all work ids, most read first. Alias numbers join one author. Facts from Shelf's own research fill gaps: pseudonyms join `names` marked `(pseudonym)`, a bio in the requested language, `bios` in other languages, and `birth_date`, `birthplace`, `death_date`, `deathplace`, `nationality`, `occupations`, `education`, `influences`, `movements`, `awards` and `links` when known.",
+        "description": "Name (in `language` where that catalogue has it), dates, other names, bio, authority ids, photo and all work ids, most read first. A bio written in another language is machine translated into `language` (default `en`) where a translation exists, with `translated` true. Alias numbers join one author. Facts from Shelf's own research fill gaps: pseudonyms join `names` marked `(pseudonym)`, a bio in the requested language, `bios` in other languages, and `birth_date`, `birthplace`, `death_date`, `deathplace`, `nationality`, `occupations`, `education`, `influences`, `movements`, `awards` and `links` when known.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"

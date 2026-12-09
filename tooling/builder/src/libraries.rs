@@ -1,15 +1,23 @@
 use crate::catalog::{self, MIN_SCORE, TARGET_CODES, tokenize};
-use crate::dumps::{self, Authors, Book, FLAG_ISBN, FLAG_PUBLISHER, FLAG_READABLE, LibraryCover};
+use crate::dumps::{
+    self, Authors, Book, FLAG_ISBN, FLAG_PUBLISHER, FLAG_READABLE, LibraryCover,
+};
 use crate::dumps::{Facts, Isbns, Signal, Titles};
 use crate::linked;
 use crate::marc::{self, Marc};
+use crate::parallel;
 use crate::people;
 use crate::release;
 use crate::sidecar::{EDITION_CAP, Edition};
 use crate::tags::{self, Classes};
 use crate::{LANGUAGE_COUNT, LANGUAGES};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::fs::File;
+use std::io::{BufWriter, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::Instant;
 use unicode_normalization::UnicodeNormalization;
 
@@ -20,12 +28,14 @@ pub const MAX_VOLUME: u16 = 40;
 const MAX_NAME_BYTES: usize = 120;
 const RECENT_YEARS: f32 = 10.0;
 const MAX_ALIAS_HOPS: usize = 8;
+const LOADS: usize = 4;
+const CACHE_CHUNK: usize = 1 << 16;
 const KID_AUDIENCE: &str = "4030550-8";
 const TEEN_AUDIENCE: &str = "4028859-6";
 const DROPPED_TYPES: [&str; 3] = ["/bibo/Collection", "/bibo/Periodical", "/bibo/Series"];
 const ARTICLES: [&str; 21] = [
-    "the", "a", "an", "der", "die", "das", "den", "dem", "des", "ein", "eine", "le", "la", "les",
-    "l", "un", "une", "el", "los", "las", "lo",
+    "the", "a", "an", "der", "die", "das", "den", "dem", "des", "ein", "eine", "le",
+    "la", "les", "l", "un", "une", "el", "los", "las", "lo",
 ];
 const APOSTROPHES: [char; 5] = ['\'', '’', '‘', '`', 'ʼ'];
 const NAME_CUTS: [&str; 6] = [" und ", " en ", " & ", ", ", "/", " ("];
@@ -96,26 +106,10 @@ const FORMAT_WORDS: [(u8, &[&str]); 6] = [
             "verkkoaineisto",
         ],
     ),
-    (
-        COMIC,
-        &[
-            "comic",
-            "comics",
-            "manga",
-            "graphic novel",
-            "bande dessinée",
-        ],
-    ),
+    (COMIC, &["comic", "comics", "manga", "graphic novel", "bande dessinée"]),
     (
         MASS_MARKET,
-        &[
-            "mass market",
-            "mass-market",
-            "pocket",
-            "pocket book",
-            "bunko",
-            "poche",
-        ],
+        &["mass market", "mass-market", "pocket", "pocket book", "bunko", "poche"],
     ),
     (
         HARDCOVER,
@@ -198,57 +192,29 @@ const RARE_SUBTITLE_RECORDS: u32 = 2;
 const RARE_TITLE_RECORDS: u32 = 3;
 const ORIGINAL_PAIR_RECORDS: u32 = 2;
 const COMPILATION_HALF_RECORDS: u32 = 3;
-const COMPILATION_JOINS: [&str; 9] = [
-    " and ", " & ", " und ", " y ", " et ", " i ", " ja ", " un ", " ir ",
-];
+const COMPILATION_JOINS: [&str; 9] =
+    [" and ", " & ", " und ", " y ", " et ", " i ", " ja ", " un ", " ir "];
 const SUBTITLE_SEPARATORS: [&str; 3] = [": ", " - ", " – "];
 const MAX_TRANSLATORS: usize = 12;
+const SURVEY_SAMPLES: usize = 30;
 
 const THEMA: [(&str, &str, &str); 24] = [
     ("FBC", "fiction / classics", "fiction / classics"),
     ("FB", "fiction / literary", "fiction / literary"),
-    (
-        "FDB",
-        "fiction / dystopian",
-        "young adult fiction / dystopian",
-    ),
-    (
-        "FF",
-        "fiction / mystery & detective",
-        "fiction / mystery & detective",
-    ),
+    ("FDB", "fiction / dystopian", "young adult fiction / dystopian"),
+    ("FF", "fiction / mystery & detective", "fiction / mystery & detective"),
     ("FH", "fiction / thrillers", "fiction / thrillers"),
-    (
-        "FJ",
-        "fiction / action & adventure",
-        "fiction / action & adventure",
-    ),
+    ("FJ", "fiction / action & adventure", "fiction / action & adventure"),
     ("FK", "fiction / horror", "fiction / horror"),
-    (
-        "FL",
-        "fiction / science fiction",
-        "young adult fiction / science fiction",
-    ),
-    (
-        "FMB",
-        "fiction / fantasy / epic",
-        "young adult fiction / fantasy",
-    ),
+    ("FL", "fiction / science fiction", "young adult fiction / science fiction"),
+    ("FMB", "fiction / fantasy / epic", "young adult fiction / fantasy"),
     ("FM", "fiction / fantasy", "young adult fiction / fantasy"),
-    (
-        "FRH",
-        "fiction / romance / historical",
-        "young adult fiction / romance",
-    ),
+    ("FRH", "fiction / romance / historical", "young adult fiction / romance"),
     ("FR", "fiction / romance", "young adult fiction / romance"),
     ("FU", "fiction / humorous", "fiction / humorous"),
     ("FV", "fiction / historical", "fiction / historical"),
     ("FYB", "fiction / short stories", "fiction / short stories"),
-    (
-        "YFH",
-        "juvenile fiction / fantasy & magic",
-        "young adult fiction / fantasy",
-    ),
+    ("YFH", "juvenile fiction / fantasy & magic", "young adult fiction / fantasy"),
     (
         "YFG",
         "juvenile fiction / science fiction",
@@ -263,7 +229,19 @@ const THEMA: [(&str, &str, &str); 24] = [
     ("DD", "drama", "drama"),
 ];
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+)]
 pub enum Source {
     #[default]
     Dnb,
@@ -287,6 +265,9 @@ pub enum Source {
     LocZh,
     Ncl,
     Nbt,
+    B3kat,
+    K10plus,
+    Loc,
 }
 
 pub const DNB_COVER: u8 = 1;
@@ -294,7 +275,7 @@ const DIGAR_COVER: u8 = 2;
 const ISBN_COVER: u8 = 3;
 const BOOKBITES_COVER: u8 = 4;
 
-const NAMES: [(&str, Source); 21] = [
+const NAMES: [(&str, Source); 24] = [
     ("dnb", Source::Dnb),
     ("erb", Source::Erb),
     ("libris", Source::Libris),
@@ -316,9 +297,12 @@ const NAMES: [(&str, Source); 21] = [
     ("loc_zh", Source::LocZh),
     ("ncl", Source::Ncl),
     ("nbt", Source::Nbt),
+    ("b3kat", Source::B3kat),
+    ("k10plus", Source::K10plus),
+    ("loc", Source::Loc),
 ];
 
-pub const ID_RANGES: [(Source, u32, u32); 21] = [
+pub const ID_RANGES: [(Source, u32, u32); 24] = [
     (Source::Dnb, 0, MAX_DNB_ID),
     (Source::Libris, 200_000_000, LOCAL_IDS),
     (Source::Bnp, 300_000_000, LOCAL_IDS),
@@ -340,7 +324,14 @@ pub const ID_RANGES: [(Source, u32, u32); 21] = [
     (Source::LocZh, EXTENDED_IDS, 100_000_000),
     (Source::Ncl, EXTENDED_IDS + 100_000_000, 100_000_000),
     (Source::Nbt, EXTENDED_IDS + 200_000_000, LOCAL_IDS),
+    (Source::B3kat, EXTENDED_IDS + 300_000_000, LOCAL_IDS),
+    (Source::K10plus, EXTENDED_IDS + 400_000_000, 40_000_000),
+    (Source::Loc, EXTENDED_IDS + 440_000_000, 10_000_000),
 ];
+
+pub const SHARED_LANGUAGES: [&str; 14] =
+    ["da", "no", "hu", "ro", "tr", "hr", "ca", "el", "uk", "bg", "sr", "ar", "he", "it"];
+const LANGUAGE_SLOTS: u32 = 40;
 
 impl Source {
     pub fn named(name: &str) -> Option<Source> {
@@ -382,19 +373,48 @@ impl Source {
             Source::LocHi => "hi",
             Source::LocZh | Source::Ncl => "zh",
             Source::Nbt => "nl",
+            Source::B3kat | Source::K10plus => "de",
+            Source::Loc => "en",
         };
         crate::language_index(code)
+    }
+
+    pub fn is_shared(self) -> bool {
+        matches!(self, Source::B3kat | Source::K10plus | Source::Loc)
+    }
+
+    pub fn feeds(self, language: usize) -> bool {
+        let shared = SHARED_LANGUAGES.contains(&LANGUAGES[language]);
+        match self {
+            Source::B3kat | Source::K10plus => shared,
+            Source::Loc => shared && language != Source::LocIt.language(),
+            _ => language == self.language(),
+        }
+    }
+
+    fn is_cached(self) -> bool {
+        let congress = [
+            Source::LocRu,
+            Source::LocIt,
+            Source::LocPt,
+            Source::LocHi,
+            Source::LocZh,
+            Source::Loc,
+        ];
+        let union = [Source::Bnb, Source::B3kat, Source::K10plus];
+        congress.contains(&self) || union.contains(&self)
     }
 
     fn separator(self) -> &'static [u8] {
         match self {
             Source::Dnb => b"\n</rdf:Description>\n",
             Source::Erb | Source::Fennica => b"</marc:record>",
+            Source::B3kat | Source::K10plus => b"</marc:record>",
             Source::Nkp | Source::LnbLv | Source::LnbRu => b"</record>",
             Source::BnPt => b"</mx:record>",
             Source::Bnp | Source::Bnf | Source::Bne => b"\x1d",
             Source::LocRu | Source::LocIt | Source::LocPt | Source::LocHi => b"\x1d",
-            Source::LocZh => b"\x1d",
+            Source::LocZh | Source::Loc => b"\x1d",
             Source::Nlk => linked::NLK_SEPARATOR,
             Source::Libris | Source::Bnb | Source::Nbt => b"\n",
             Source::Cinii | Source::Ncl => b"\n",
@@ -407,16 +427,24 @@ impl Source {
             Source::Dnb => dnb_record(text()?),
             Source::Erb => marc::marc21_record(&Marc::xml(text()?), self, &marc::ERB),
             Source::Nkp => marc::marc21_record(&Marc::xml(text()?), self, &marc::NKP),
-            Source::Fennica => marc::marc21_record(&Marc::xml(text()?), self, &marc::FENNICA),
-            Source::LnbLv => marc::marc21_record(&Marc::xml(text()?), self, &marc::LNB_LV),
-            Source::LnbRu => marc::marc21_record(&Marc::xml(text()?), self, &marc::LNB_RU),
-            Source::LocRu => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC_RU),
-            Source::LocIt => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC_IT),
-            Source::LocPt => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC_PT),
-            Source::LocHi => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC_HI),
-            Source::LocZh => {
-                marc::marc21_record(&Marc::binary(bytes)?.vernacular(), self, &marc::LOC_ZH)
+            Source::Fennica => {
+                marc::marc21_record(&Marc::xml(text()?), self, &marc::FENNICA)
             }
+            Source::LnbLv | Source::LnbRu => {
+                marc::marc21_record(&Marc::xml(text()?), self, &marc::LNB_LV)
+            }
+            Source::B3kat | Source::K10plus => {
+                marc::shared_record(Marc::xml(text()?), self, &marc::UNION)
+            }
+            Source::LocRu | Source::LocIt | Source::LocPt | Source::LocHi => {
+                marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC)
+            }
+            Source::Loc => marc::shared_record(Marc::binary(bytes)?, self, &marc::LOC),
+            Source::LocZh => marc::marc21_record(
+                &Marc::binary(bytes)?.vernacular(),
+                self,
+                &marc::LOC_ZH,
+            ),
             Source::Bnp => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::BNP),
             Source::Bne => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::BNE),
             Source::Bnf => marc::unimarc_record(&Marc::binary(bytes)?, &marc::BNF),
@@ -430,19 +458,21 @@ impl Source {
 
     fn id_range(self) -> (u32, u32) {
         let found = ID_RANGES.iter().find(|(source, ..)| *source == self);
-        found
-            .map(|&(_, base, size)| (base, size))
-            .expect("id range")
+        found.map(|&(_, base, size)| (base, size)).expect("id range")
     }
 
     pub fn local_id(self, raw: &str) -> u32 {
         let (base, size) = self.id_range();
-        let number = raw
-            .parse()
-            .ok()
-            .filter(|&number| number > 0 && number < size);
+        let number = raw.parse().ok().filter(|&number| number > 0 && number < size);
         let hashed = || (hash(&[raw.as_bytes()]) % u64::from(size)) as u32;
         base + number.unwrap_or_else(hashed)
+    }
+
+    pub fn slot_id(self, raw: &str, language: usize) -> u32 {
+        let (base, size) = self.id_range();
+        let slot = size / LANGUAGE_SLOTS;
+        let hashed = (hash(&[raw.as_bytes()]) % u64::from(slot)) as u32;
+        base + language as u32 * slot + hashed
     }
 
     pub fn author_id(self, name: &str) -> u32 {
@@ -459,7 +489,7 @@ impl Source {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub struct Record {
     pub source: Source,
     pub id: u32,
@@ -477,6 +507,7 @@ pub struct Record {
     pub authorities: Vec<String>,
     pub name: String,
     pub translators: Vec<String>,
+    #[serde(deserialize_with = "interned_credits")]
     pub contributors: Vec<(&'static str, String)>,
     pub publisher: String,
     pub description: String,
@@ -484,6 +515,7 @@ pub struct Record {
     pub format: u8,
     pub price: String,
     pub classes: Classes,
+    #[serde(deserialize_with = "interned_texts")]
     pub subjects: Vec<&'static str>,
     pub themes: Vec<u16>,
     pub digar: u32,
@@ -522,12 +554,10 @@ impl Record {
         let writer = writer_key(&self.name);
         let usable = !writer.is_empty() && !self.compilation;
         let head = rarity.rare_subtitle_head(self, &writer);
-        let originals = rarity
-            .allows_original(self, &writer)
-            .then(|| variants(&self.original));
-        let titles = variants(&self.title)
-            .chain(head)
-            .chain(originals.into_iter().flatten());
+        let originals =
+            rarity.allows_original(self, &writer).then(|| variants(&self.original));
+        let titles =
+            variants(&self.title).chain(head).chain(originals.into_iter().flatten());
         titles.filter(move |_| usable)
     }
 
@@ -581,9 +611,7 @@ struct Line<'a> {
 impl<'a> Line<'a> {
     fn parse(raw: &'a str) -> Option<Line<'a>> {
         let content = raw.trim_start_matches('\t');
-        let body = content
-            .strip_prefix('<')
-            .filter(|body| !body.starts_with('/'))?;
+        let body = content.strip_prefix('<').filter(|body| !body.starts_with('/'))?;
         let tag = &body[..body.find([' ', '>', '/']).unwrap_or(body.len())];
         let resource = attribute(body, "rdf:resource=\"")
             .or_else(|| attribute(body, "rdf:about=\""))
@@ -592,12 +620,7 @@ impl<'a> Line<'a> {
             .split_once('>')
             .and_then(|(_, rest)| rest.split_once("</"))
             .map_or("", |(text, _)| text);
-        Some(Line {
-            depth: raw.len() - content.len(),
-            tag,
-            resource,
-            text,
-        })
+        Some(Line { depth: raw.len() - content.len(), tag, resource, text })
     }
 }
 
@@ -615,16 +638,10 @@ pub fn format_of(text: &str) -> u8 {
     let words = lowered.split(|letter: char| !letter.is_alphanumeric() && letter != '-');
     let spaced = format!(
         " {} ",
-        words
-            .filter(|word| !word.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ")
+        words.filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
     );
-    let stated = |words: &&[&str]| {
-        words
-            .iter()
-            .any(|word| spaced.contains(&format!(" {word} ")))
-    };
+    let stated =
+        |words: &&[&str]| words.iter().any(|word| spaced.contains(&format!(" {word} ")));
     let found = FORMAT_WORDS.iter().find(|(_, words)| stated(words));
     found.map_or(0, |(format, _)| *format)
 }
@@ -632,9 +649,7 @@ pub fn format_of(text: &str) -> u8 {
 pub fn price_of(text: &str) -> String {
     let price = text.split(" : ").nth(1).unwrap_or(text);
     let price = price.split([',', '(']).next().unwrap_or_default().trim();
-    let price = price
-        .trim_start_matches("ca. ")
-        .trim_end_matches([';', '.', ' ']);
+    let price = price.trim_start_matches("ca. ").trim_end_matches([';', '.', ' ']);
     match price.chars().any(|letter| letter.is_ascii_digit()) {
         true => price.to_string(),
         false => String::new(),
@@ -642,11 +657,7 @@ pub fn price_of(text: &str) -> String {
 }
 
 pub fn language_code(language: usize) -> String {
-    crate::LANGUAGES
-        .get(language)
-        .copied()
-        .unwrap_or_default()
-        .to_string()
+    crate::LANGUAGES.get(language).copied().unwrap_or_default().to_string()
 }
 
 fn record_id(identifier: &str) -> Option<u32> {
@@ -685,8 +696,9 @@ const WINDOWS_1252: [(char, u8); 27] = [
     ('Ÿ', 0x9f),
 ];
 const MOJIBAKE_LEADS: [char; 4] = ['Ã', 'Â', 'Å', 'â'];
-const INVISIBLE: [char; 6] = [
-    '\u{200b}', '\u{200c}', '\u{200d}', '\u{2060}', '\u{feff}', '\u{ad}',
+const INVISIBLE: [char; 8] = [
+    '\u{200b}', '\u{200c}', '\u{200d}', '\u{200e}', '\u{200f}', '\u{2060}', '\u{feff}',
+    '\u{ad}',
 ];
 
 pub fn unmojibaked(text: &str) -> String {
@@ -695,12 +707,8 @@ pub fn unmojibaked(text: &str) -> String {
     }
     let byte = |character: char| {
         let latin = u8::try_from(u32::from(character)).ok();
-        latin.or_else(|| {
-            WINDOWS_1252
-                .iter()
-                .find(|pair| pair.0 == character)
-                .map(|p| p.1)
-        })
+        latin
+            .or_else(|| WINDOWS_1252.iter().find(|pair| pair.0 == character).map(|p| p.1))
     };
     let bytes: Option<Vec<u8>> = text.chars().map(byte).collect();
     let decoded = bytes.and_then(|bytes| String::from_utf8(bytes).ok());
@@ -764,7 +772,9 @@ pub fn without_series(title: &str, series: &str) -> String {
         return title.to_string();
     }
     let separators = |character: char| {
-        character.is_ascii_digit() || character.is_whitespace() || ".-–:,".contains(character)
+        character.is_ascii_digit()
+            || character.is_whitespace()
+            || ".-–:,".contains(character)
     };
     match rest.trim_start_matches(separators) {
         "" => title.to_string(),
@@ -793,9 +803,7 @@ fn heads(title: &str) -> impl Iterator<Item = &str> {
 fn volume_label(title: &str) -> Option<(&str, u16)> {
     let (rest, number) = title.rsplit_once(' ')?;
     let number = number.parse().ok()?;
-    let head = VOLUME_WORDS
-        .iter()
-        .find_map(|word| rest.strip_suffix(word))?;
+    let head = VOLUME_WORDS.iter().find_map(|word| rest.strip_suffix(word))?;
     Some((head.trim_end_matches([' ', ',', '-', '–', ':']), number))
 }
 
@@ -825,26 +833,19 @@ pub fn first_number(text: &str) -> Option<u16> {
 fn sentence_end(text: &str) -> usize {
     let ends_word = |at: usize| {
         let letters = text[..at].chars().rev().take(2);
-        letters
-            .filter(|character| character.is_alphabetic())
-            .count()
-            == 2
+        letters.filter(|character| character.is_alphabetic()).count() == 2
     };
     let mut ends = text.match_indices(". ").map(|(at, _)| at);
     ends.find(|&at| ends_word(at)).unwrap_or(text.len())
 }
 
 fn with_shared_surname(names: &str) -> String {
-    let pair = names
-        .split_once(" und ")
-        .or_else(|| names.split_once(" & "));
+    let pair = names.split_once(" und ").or_else(|| names.split_once(" & "));
     let Some((given, partner)) = pair.filter(|(given, _)| !given.contains(' ')) else {
         return names.to_string();
     };
     let partner: Vec<&str> = partner.split_whitespace().collect();
-    let named = partner
-        .iter()
-        .all(|word| word.starts_with(char::is_uppercase));
+    let named = partner.iter().all(|word| word.starts_with(char::is_uppercase));
     match partner.last() {
         Some(surname) if partner.len() > 1 && named => format!("{given} {surname}"),
         _ => names.to_string(),
@@ -861,20 +862,17 @@ pub fn author_name(statement: &str) -> String {
     let first = first.split('[').next().unwrap_or_default();
     let first = first.rsplit(": ").next().unwrap_or_default();
     let first = with_shared_surname(&first[..sentence_end(first)]);
-    let first = NAME_CUTS.iter().fold(first.as_str(), |name, cut| {
-        name.split(cut).next().unwrap_or(name)
-    });
-    let first = NAME_PREFIXES.iter().fold(first, |name, prefix| {
-        name.strip_prefix(prefix).unwrap_or(name)
-    });
+    let first = NAME_CUTS
+        .iter()
+        .fold(first.as_str(), |name, cut| name.split(cut).next().unwrap_or(name));
+    let first = NAME_PREFIXES
+        .iter()
+        .fold(first, |name, prefix| name.strip_prefix(prefix).unwrap_or(name));
     let name = clean(first.trim_matches(['[', ']', ' ', '.']));
     let role = ROLES.contains(&name.to_lowercase().as_str());
-    let usable = name.starts_with(char::is_uppercase) && name.len() <= MAX_NAME_BYTES && !role;
-    if usable {
-        normalized_name(&name)
-    } else {
-        String::new()
-    }
+    let usable =
+        name.starts_with(char::is_uppercase) && name.len() <= MAX_NAME_BYTES && !role;
+    if usable { normalized_name(&name) } else { String::new() }
 }
 
 const AUTHOR_ROLES: [&str; 8] = [
@@ -890,7 +888,8 @@ const AUTHOR_ROLES: [&str; 8] = [
 const LEGAL_SUFFIXES: [&str; 6] = ["ltd", "ltd.", "inc", "inc.", "s.a.", "gmbh"];
 const NAME_SUFFIXES: [&str; 7] = ["jr", "sr", "ii", "iii", "iv", "esq", "phd"];
 const NAME_PARTICLES: [&str; 14] = [
-    "von", "van", "de", "der", "den", "da", "di", "du", "la", "le", "del", "zu", "af", "bin",
+    "von", "van", "de", "der", "den", "da", "di", "du", "la", "le", "del", "zu", "af",
+    "bin",
 ];
 const NOT_PEOPLE: [&str; 13] = [
     "books",
@@ -927,7 +926,8 @@ const NOT_NAMES: [&str; 17] = [
     "czech republic",
 ];
 const ADDRESS_MARKS: [&str; 6] = ["www.", "http", ".com", ".org", ".net", "@"];
-const TRANSLITERATION_MARKS: [char; 5] = ['\u{2b9}', '\u{2ba}', '\u{360}', '\u{361}', '\u{362}'];
+const TRANSLITERATION_MARKS: [char; 5] =
+    ['\u{2b9}', '\u{2ba}', '\u{360}', '\u{361}', '\u{362}'];
 
 fn without_brackets(text: &str) -> String {
     let mut depth = 0usize;
@@ -952,7 +952,8 @@ fn without_et_al(words: Vec<&str>) -> Vec<&str> {
     let mut index = 0;
     while index < words.len() {
         let word = words[index];
-        let pair = is_word(word, "et") && words.get(index + 1).is_some_and(|w| is_word(w, "al"));
+        let pair =
+            is_word(word, "et") && words.get(index + 1).is_some_and(|w| is_word(w, "al"));
         index += if pair { 2 } else { 1 };
         if !pair && !is_word(word, "m.fl") {
             kept.push(word);
@@ -970,19 +971,17 @@ fn cased(word: &str, all_shouted: bool) -> String {
     if !all_shouted && first_upper {
         return word.to_string();
     }
-    lowered
-        .split('-')
-        .map(capitalized)
-        .collect::<Vec<_>>()
-        .join("-")
+    lowered.split('-').map(capitalized).collect::<Vec<_>>().join("-")
 }
 
 fn inverted(name: &str) -> String {
     let Some((last, first)) = name.split_once(", ") else {
         return name.to_string();
     };
-    let suffix = NAME_SUFFIXES.contains(&first.trim_end_matches('.').to_lowercase().as_str());
-    let plausible = last.split_whitespace().count() <= 3 && first.split_whitespace().count() <= 4;
+    let suffix =
+        NAME_SUFFIXES.contains(&first.trim_end_matches('.').to_lowercase().as_str());
+    let plausible =
+        last.split_whitespace().count() <= 3 && first.split_whitespace().count() <= 4;
     if first.contains(',') || suffix || !plausible {
         return name.to_string();
     }
@@ -1000,10 +999,8 @@ pub fn spelling_quality(name: &str) -> SpellingQuality {
             if second.is_uppercase() && third.is_lowercase());
         shouted || doubled || letters.len() > 2 && word.ends_with('.')
     });
-    let accented = name
-        .chars()
-        .filter(|c| c.is_alphabetic() && !c.is_ascii() || *c == '\'')
-        .count();
+    let accented =
+        name.chars().filter(|c| c.is_alphabetic() && !c.is_ascii() || *c == '\'').count();
     (Reverse(flaws.count()), accented)
 }
 
@@ -1026,7 +1023,8 @@ pub fn normalized_name(raw: &str) -> String {
     let mut words = without_et_al(words);
     while let Some(last) = words.last() {
         let lowered = last.trim_end_matches(',').to_lowercase();
-        if !AUTHOR_ROLES.contains(&lowered.as_str()) && !LEGAL_SUFFIXES.contains(&lowered.as_str())
+        if !AUTHOR_ROLES.contains(&lowered.as_str())
+            && !LEGAL_SUFFIXES.contains(&lowered.as_str())
         {
             break;
         }
@@ -1037,11 +1035,7 @@ pub fn normalized_name(raw: &str) -> String {
     let last_word = name.rsplit(' ').next().unwrap_or_default();
     let abbreviated =
         last_word.len() <= 3 || NAME_SUFFIXES.contains(&last_word.trim_end_matches('.'));
-    let name = if abbreviated {
-        name
-    } else {
-        name.trim_end_matches('.')
-    };
+    let name = if abbreviated { name } else { name.trim_end_matches('.') };
     let name = inverted(name);
     let letters = name.chars().filter(|character| character.is_alphabetic());
     let (total, shouted) = letters.fold((0, 0), |(total, shouted), character| {
@@ -1053,9 +1047,7 @@ pub fn normalized_name(raw: &str) -> String {
     let rejected = total < minimum
         || NOT_NAMES.contains(&lowered)
         || ADDRESS_MARKS.iter().any(|mark| lowered.contains(mark))
-        || lowered
-            .split_whitespace()
-            .any(|word| NOT_PEOPLE.contains(&word))
+        || lowered.split_whitespace().any(|word| NOT_PEOPLE.contains(&word))
         || name.len() > MAX_NAME_BYTES;
     if rejected {
         return String::new();
@@ -1064,10 +1056,8 @@ pub fn normalized_name(raw: &str) -> String {
     if !uniform {
         return name;
     }
-    let words: Vec<String> = name
-        .split(' ')
-        .map(|word| cased(word, shouted == total))
-        .collect();
+    let words: Vec<String> =
+        name.split(' ').map(|word| cased(word, shouted == total)).collect();
     words.join(" ")
 }
 
@@ -1079,7 +1069,8 @@ pub fn hash(parts: &[&[u8]]) -> u64 {
 }
 
 fn folded(text: &str) -> String {
-    let marks = |character: &char| !unicode_normalization::char::is_combining_mark(*character);
+    let marks =
+        |character: &char| !unicode_normalization::char::is_combining_mark(*character);
     let quotes = |character: &char| !APOSTROPHES.contains(character);
     text.nfkd().filter(marks).filter(quotes).nfc().collect()
 }
@@ -1118,7 +1109,8 @@ fn title_hash(writer: &str, title: &str) -> u64 {
 }
 
 fn thema_subject(code: &str, teen: bool) -> Option<&'static str> {
-    let (_, general, teenage) = THEMA.iter().find(|(prefix, ..)| code.starts_with(prefix))?;
+    let (_, general, teenage) =
+        THEMA.iter().find(|(prefix, ..)| code.starts_with(prefix))?;
     Some(if teen { teenage } else { general })
 }
 
@@ -1180,7 +1172,9 @@ impl<'a> Fields<'a> {
             }
             ("rdau:P60521", _) => self.binding = text,
             ("dcterms:isFormatOf", _) => self.links.push(last_segment(resource)),
-            ("schema:genre", "skos:notation") => self.genres.extend(text.parse::<u16>().ok()),
+            ("schema:genre", "skos:notation") => {
+                self.genres.extend(text.parse::<u16>().ok())
+            }
             ("dc:subject", _) => self.categories.push(text),
             ("dcterms:subject", _) if resource.contains("/thema/") => {
                 self.thema.push(last_segment(resource));
@@ -1199,21 +1193,21 @@ impl<'a> Fields<'a> {
     }
 
     fn has_thema(&self, prefixes: &[&str]) -> bool {
-        let matches = |code: &&str| prefixes.iter().any(|prefix| code.starts_with(prefix));
+        let matches =
+            |code: &&str| prefixes.iter().any(|prefix| code.starts_with(prefix));
         self.thema.iter().any(matches)
     }
 
     fn is_literature(&self) -> bool {
         self.has_genre(100..300)
-            || self
-                .categories
-                .iter()
-                .any(|category| matches!(*category, "B" | "K"))
+            || self.categories.iter().any(|category| matches!(*category, "B" | "K"))
             || self.has_thema(&["F", "Y", "X", "DC", "DD"])
     }
 
     fn is_fiction(&self) -> bool {
-        self.has_genre(100..200) || self.categories.contains(&"B") || self.has_thema(&["F"])
+        self.has_genre(100..200)
+            || self.categories.contains(&"B")
+            || self.has_thema(&["F"])
     }
 
     fn reader(&self) -> Reader {
@@ -1222,10 +1216,12 @@ impl<'a> Fields<'a> {
             .iter()
             .filter_map(|code| code.strip_prefix("5A")?.chars().next())
             .collect();
-        let aged =
-            |range: std::ops::RangeInclusive<char>| ages.iter().any(|age| range.contains(age));
-        let kid =
-            aged('B'..='M') || self.has_genre(250..260) || self.audiences.contains(&KID_AUDIENCE);
+        let aged = |range: std::ops::RangeInclusive<char>| {
+            ages.iter().any(|age| range.contains(age))
+        };
+        let kid = aged('B'..='M')
+            || self.has_genre(250..260)
+            || self.audiences.contains(&KID_AUDIENCE);
         let teen = aged('N'..='T')
             || self.has_genre(220..230)
             || self.has_genre(260..270)
@@ -1260,10 +1256,8 @@ impl<'a> Fields<'a> {
     }
 
     fn subjects(&self, reader: &Reader) -> Vec<&'static str> {
-        let mapped = self
-            .thema
-            .iter()
-            .filter_map(|code| thema_subject(code, reader.teen));
+        let mapped =
+            self.thema.iter().filter_map(|code| thema_subject(code, reader.teen));
         let mut subjects: Vec<&str> = mapped.collect();
         let base = match () {
             _ if self.has_genre(280..290) => Some("juvenile nonfiction"),
@@ -1285,7 +1279,8 @@ impl<'a> Fields<'a> {
         let parsed = self.citations.iter().find_map(|citation| {
             let cleaned = clean(citation);
             let (name, rest) = cleaned.split_once(" ; ")?;
-            let volume = first_number(rest).filter(|volume| (1..=MAX_VOLUME).contains(volume))?;
+            let volume =
+                first_number(rest).filter(|volume| (1..=MAX_VOLUME).contains(volume))?;
             let (name, _) = release::parse_series(&[name])?;
             Some((name, volume))
         });
@@ -1323,10 +1318,7 @@ impl<'a> Fields<'a> {
             return None;
         }
         let mut isbns: Vec<u32> = Vec::new();
-        let native = self
-            .isbns
-            .iter()
-            .filter(|isbn| !catalog::is_foreign_isbn(isbn));
+        let native = self.isbns.iter().filter(|isbn| !catalog::is_foreign_isbn(isbn));
         for key in native.filter_map(|isbn| catalog::isbn_key(isbn)) {
             if !isbns.contains(&key) {
                 isbns.push(key);
@@ -1337,10 +1329,8 @@ impl<'a> Fields<'a> {
         }
         let (title, series, volume) = self.titled()?;
         let title_text = clean(self.title);
-        let gnd = self
-            .authors
-            .first()
-            .map(|author| format!("gnd:{}", last_segment(author)));
+        let gnd =
+            self.authors.first().map(|author| format!("gnd:{}", last_segment(author)));
         let reader = self.reader();
         let format = self.format();
         let contributors = people::statement_credits(self.statement);
@@ -1360,11 +1350,7 @@ impl<'a> Fields<'a> {
             id: record_id(last_segment(self.about))?,
             language,
             isbns,
-            links: self
-                .links
-                .iter()
-                .filter_map(|link| record_id(link))
-                .collect(),
+            links: self.links.iter().filter_map(|link| record_id(link)).collect(),
             title,
             original: clean(self.original),
             series,
@@ -1422,12 +1408,9 @@ fn union(parents: &mut [u32], left: u32, right: u32) {
 type Generic = HashSet<(u64, usize)>;
 
 fn subtitled(title: &str) -> Option<&str> {
-    let split = SUBTITLE_SEPARATORS
-        .iter()
-        .find_map(|separator| title.split_once(separator));
-    split
-        .map(|(head, _)| head)
-        .filter(|head| !head.trim().is_empty())
+    let split =
+        SUBTITLE_SEPARATORS.iter().find_map(|separator| title.split_once(separator));
+    split.map(|(head, _)| head).filter(|head| !head.trim().is_empty())
 }
 
 pub fn is_compilation_title(title: &str) -> bool {
@@ -1463,9 +1446,14 @@ impl Rarity {
         self.titles.get(&key).copied().unwrap_or(0)
     }
 
-    fn rare_subtitle_head<'a>(&self, record: &'a Record, writer: &str) -> Option<&'a str> {
+    fn rare_subtitle_head<'a>(
+        &self,
+        record: &'a Record,
+        writer: &str,
+    ) -> Option<&'a str> {
         let head = subtitled(&record.title)?;
-        let rare = self.records(writer, &record.title, record.language) < RARE_SUBTITLE_RECORDS;
+        let rare =
+            self.records(writer, &record.title, record.language) < RARE_SUBTITLE_RECORDS;
         rare.then_some(head)
     }
 
@@ -1474,24 +1462,18 @@ impl Rarity {
             return false;
         }
         let title = title_hash(writer, &record.title);
-        let pair = hash(&[
-            &title.to_le_bytes(),
-            &original_key(&record.original).to_le_bytes(),
-        ]);
-        let paired = self
-            .pairs
-            .get(&(pair, record.language))
-            .copied()
-            .unwrap_or(0);
-        let rare = self.records(writer, &record.title, record.language) < RARE_TITLE_RECORDS;
+        let pair =
+            hash(&[&title.to_le_bytes(), &original_key(&record.original).to_le_bytes()]);
+        let paired = self.pairs.get(&(pair, record.language)).copied().unwrap_or(0);
+        let rare =
+            self.records(writer, &record.title, record.language) < RARE_TITLE_RECORDS;
         rare || paired >= ORIGINAL_PAIR_RECORDS
     }
 
     fn is_compilation(&self, record: &Record) -> bool {
         let writer = writer_key(&record.name);
-        let halves = COMPILATION_JOINS
-            .iter()
-            .find_map(|join| record.title.split_once(join));
+        let halves =
+            COMPILATION_JOINS.iter().find_map(|join| record.title.split_once(join));
         halves.is_some_and(|(left, right)| {
             let known = |half: &str| {
                 self.records(&writer, half, record.language) >= COMPILATION_HALF_RECORDS
@@ -1516,20 +1498,16 @@ fn generic_titles(records: &[Record]) -> Generic {
         for variant in variants(&record.title).skip(1) {
             add((title_hash(&writer, variant), language), full);
         }
-        for variant in variants(&record.original).filter(|_| !record.original.is_empty()) {
+        for variant in variants(&record.original).filter(|_| !record.original.is_empty())
+        {
             add((title_hash(&writer, variant), language), full);
         }
         if record.volume > 0 {
-            add(
-                (full, language),
-                hash(&[b"volume", &record.volume.to_le_bytes()]),
-            );
+            add((full, language), hash(&[b"volume", &record.volume.to_le_bytes()]));
             add((record.volume_key(&writer), language), full);
         }
     }
-    let generic = sources
-        .into_iter()
-        .filter(|(_, known)| known.len() >= GENERIC_TITLES);
+    let generic = sources.into_iter().filter(|(_, known)| known.len() >= GENERIC_TITLES);
     generic.map(|(key, _)| key).collect()
 }
 
@@ -1540,10 +1518,7 @@ fn grouped(records: &[Record], generic: &Generic, rarity: &Rarity) -> Vec<Vec<u3
         .map(|index| (records[index as usize].id, index))
         .collect();
     for (index, record) in (0..records.len() as u32).zip(records) {
-        let linked = record
-            .links
-            .iter()
-            .filter_map(|link| positions.get(link).copied());
+        let linked = record.links.iter().filter_map(|link| positions.get(link).copied());
         let mut others: Vec<u32> = linked.collect();
         let (isbns, titles) = record.keys(generic, rarity);
         for key in isbns {
@@ -1555,9 +1530,7 @@ fn grouped(records: &[Record], generic: &Generic, rarity: &Rarity) -> Vec<Vec<u3
                 others.push(owner);
             }
         }
-        others
-            .into_iter()
-            .for_each(|other| union(&mut parents, index, other));
+        others.into_iter().for_each(|other| union(&mut parents, index, other));
     }
     let mut slots = vec![u32::MAX; records.len()];
     let mut groups: Vec<Vec<u32>> = Vec::new();
@@ -1588,7 +1561,8 @@ fn shared_isbns(records: &[Record]) -> HashSet<u32> {
 }
 
 fn drop_publisher_series(records: &mut [Record]) {
-    let series_of = |record: &Record| (catalog::series_key(&record.series), record.language);
+    let series_of =
+        |record: &Record| (catalog::series_key(&record.series), record.language);
     let mut writers: HashMap<(String, usize), HashSet<String>> = HashMap::new();
     for record in records.iter().filter(|record| record.volume > 0) {
         if match_key(&record.title).contains(&match_key(&record.series)) {
@@ -1614,7 +1588,11 @@ pub fn most_common<T: Ord + Clone>(values: impl Iterator<Item = T>) -> Option<T>
     Some(best[0].clone())
 }
 
-pub fn aliases(previous: &[(u32, u32)], fresh: &[(u32, u32)], books: &[Book]) -> Vec<(u32, u32)> {
+pub fn aliases(
+    previous: &[(u32, u32)],
+    fresh: &[(u32, u32)],
+    books: &[Book],
+) -> Vec<(u32, u32)> {
     let known: BTreeMap<u32, u32> = previous.iter().chain(fresh).copied().collect();
     let is_live = |work: u32| books.binary_search_by_key(&work, |book| book.work).is_ok();
     let resolve = |mut target: u32| {
@@ -1633,20 +1611,23 @@ pub fn aliases(previous: &[(u32, u32)], fresh: &[(u32, u32)], books: &[Book]) ->
         .collect()
 }
 
-fn load_source(source: Source, location: &str) -> Vec<Record> {
+fn load_source(sources: &[Source], location: &str) -> Vec<Record> {
     let started = Instant::now();
-    let records = match source {
+    let records = match sources[0] {
         Source::Libris => linked::libris_records(location),
         Source::Bnb => linked::bnb_records(location),
         Source::Nbt => linked::nbt_records(location),
         Source::Bne => marc::bne_records(location),
-        _ => {
+        source => {
             let mut records = Vec::new();
+            let parse = |bytes: &[u8]| {
+                let parsed = sources.iter().filter_map(|source| source.parse(bytes));
+                Some(parsed.collect::<Vec<Record>>())
+            };
             for file in location.split(',') {
                 let reader = dumps::open_location(file, source.separator());
-                let parse = |bytes: &[u8]| source.parse(bytes);
-                dumps::scan_records(reader, source.separator(), parse, |record| {
-                    records.push(record)
+                dumps::scan_records(reader, source.separator(), parse, |parsed| {
+                    records.extend(parsed)
                 });
             }
             records
@@ -1654,6 +1635,161 @@ fn load_source(source: Source, location: &str) -> Vec<Record> {
     };
     let elapsed = started.elapsed();
     eprintln!("{location}: {} records in {elapsed:.0?}", records.len());
+    records
+}
+
+fn survey_line(record: &Record) -> String {
+    let Record { title, name, series, volume, year, identifier, .. } = record;
+    format!("  {title} | {name} | {series} {volume} | {year} | {identifier}")
+}
+
+fn shared_counts(records: &[Record]) -> BTreeMap<(usize, String), usize> {
+    let mut owners: HashMap<(usize, u32), Vec<&'static str>> = HashMap::new();
+    for record in records {
+        for &isbn in &record.isbns {
+            owners.entry((record.language, isbn)).or_default().push(record.source.name());
+        }
+    }
+    let mut counts = BTreeMap::new();
+    for ((language, _), mut names) in owners {
+        names.sort_unstable();
+        names.dedup();
+        *counts.entry((language, names.join("+"))).or_default() += 1;
+    }
+    counts
+}
+
+/// Prints what each source holds per language, how their ISBNs overlap and sample lines.
+pub fn survey(sources: &[(Source, String)]) {
+    let loaded = sources.iter();
+    let records: Vec<Record> =
+        loaded.flat_map(|(source, location)| load_source(&[*source], location)).collect();
+    let mut shelves: BTreeMap<(usize, Source), Vec<&Record>> = BTreeMap::new();
+    for record in &records {
+        let shelf = shelves.entry((record.language, record.source)).or_default();
+        shelf.push(record);
+    }
+    for ((language, source), mut shelf) in shelves {
+        let isbns: HashSet<u32> =
+            shelf.iter().flat_map(|record| &record.isbns).copied().collect();
+        let (code, name, count) = (LANGUAGES[language], source.name(), shelf.len());
+        shelf.retain(|record| !record.joins_only);
+        let literary = shelf.len();
+        println!(
+            "{code} {name}: {count} records, {literary} literary, {} ISBNs",
+            isbns.len()
+        );
+        shelf.sort_by_key(|record| hash(&[record.identifier.as_bytes()]));
+        let samples = shelf.iter().take(SURVEY_SAMPLES);
+        samples.for_each(|record| println!("{}", survey_line(record)));
+    }
+    for ((language, names), count) in shared_counts(&records) {
+        println!("{} ISBNs only in {names}: {count}", LANGUAGES[language]);
+    }
+    let library = Library::from_records(records);
+    let mut works = [(0, 0); LANGUAGE_COUNT];
+    for (group, &language) in library.languages.iter().enumerate() {
+        works[language].0 += 1;
+        works[language].1 +=
+            usize::from(library.members(group).any(|record| !record.joins_only));
+    }
+    for (language, (all, literary)) in
+        works.into_iter().enumerate().filter(|row| row.1.0 > 0)
+    {
+        println!("{} works: {all}, literary {literary}", LANGUAGES[language]);
+    }
+}
+
+fn interned(text: String) -> &'static str {
+    static KNOWN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    let mut known = KNOWN.lock().expect("interned texts");
+    if let Some(found) = known.get(text.as_str()) {
+        return found;
+    }
+    let leaked: &'static str = text.leak();
+    known.insert(leaked);
+    leaked
+}
+
+fn interned_texts<'a, D: Deserializer<'a>>(
+    input: D,
+) -> Result<Vec<&'static str>, D::Error> {
+    let texts = Vec::<String>::deserialize(input)?;
+    Ok(texts.into_iter().map(interned).collect())
+}
+
+fn interned_credits<'a, D: Deserializer<'a>>(
+    input: D,
+) -> Result<Vec<people::Credit>, D::Error> {
+    let credits = Vec::<(String, String)>::deserialize(input)?;
+    let interned = credits.into_iter().map(|(role, name)| (interned(role), name));
+    Ok(interned.collect())
+}
+
+/// Cache file of the records parsed from `location`, named after the size and
+/// modification time of its files: a changed dump gets a new name.
+fn cache_file(sources: &[Source], location: &str, cache: &Path) -> PathBuf {
+    let names: Vec<&str> = sources.iter().map(|source| source.name()).collect();
+    let stamps: Vec<String> = location
+        .split(',')
+        .map(|file| {
+            let stamp = std::fs::metadata(file)
+                .and_then(|found| Ok((found.len(), found.modified()?)));
+            format!("{file} {stamp:?}")
+        })
+        .collect();
+    let stamp = hash(&[stamps.join("\n").as_bytes()]);
+    cache.join(format!("{}-{stamp:016x}.jsonl", names.join("+")))
+}
+
+fn write_cache(file: &Path, records: &[Record]) {
+    let partial = file.with_extension("partial");
+    let mut writer =
+        BufWriter::new(File::create(&partial).expect("create library cache"));
+    for chunk in records.chunks(CACHE_CHUNK) {
+        let lines = parallel::map(chunk, |record| {
+            serde_json::to_string(record).expect("record json") + "\n"
+        });
+        let written = lines.iter().try_for_each(|line| writer.write_all(line.as_bytes()));
+        written.expect("write library cache");
+    }
+    writer.flush().expect("write library cache");
+    std::fs::rename(&partial, file).expect("keep library cache");
+}
+
+/// Removes the cache files `sources` wrote for dumps that have changed since.
+fn remove_stale_caches(sources: &[Source], kept: &Path, cache: &Path) {
+    let names: Vec<&str> = sources.iter().map(|source| source.name()).collect();
+    let prefix = format!("{}-", names.join("+"));
+    let entries = std::fs::read_dir(cache).into_iter().flatten().flatten();
+    let paths = entries.map(|entry| entry.path());
+    let named = |path: &PathBuf| {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let hashed = name.strip_prefix(&prefix).and_then(|rest| rest.split_once('.'));
+        hashed.is_some_and(|(stamp, _)| stamp.len() == 16)
+    };
+    let stale = paths.filter(|path| path != kept && named(path));
+    stale.for_each(|path| std::fs::remove_file(path).expect("remove stale cache"));
+}
+
+/// The records of `location`, parsed once for dumps that change rarely or never.
+fn cached_source(sources: &[Source], location: &str, cache: &Path) -> Vec<Record> {
+    if !sources[0].is_cached() {
+        return load_source(sources, location);
+    }
+    let file = cache_file(sources, location, cache);
+    if !file.exists() {
+        let records = load_source(sources, location);
+        std::fs::create_dir_all(cache).expect("create cache directory");
+        write_cache(&file, &records);
+        remove_stale_caches(sources, &file, cache);
+        return records;
+    }
+    let mut records = Vec::new();
+    let reader = dumps::open_location(&file.to_string_lossy(), b"\n");
+    let parse = |line: &[u8]| serde_json::from_slice::<Record>(line).ok();
+    dumps::scan_records(reader, b"\n", parse, |record| records.push(record));
+    eprintln!("{}: {} cached records", file.display(), records.len());
     records
 }
 
@@ -1680,9 +1816,7 @@ pub struct Writer<'a> {
 fn disagrees(known: &[String], found: &[String]) -> bool {
     let scheme = |id: &String| id.split(':').next().unwrap_or_default().to_string();
     let shared = found.iter().any(|id| known.contains(id));
-    let clash = found
-        .iter()
-        .any(|id| known.iter().any(|own| scheme(own) == scheme(id)));
+    let clash = found.iter().any(|id| known.iter().any(|own| scheme(own) == scheme(id)));
     clash && !shared
 }
 
@@ -1746,10 +1880,7 @@ fn per_language<T: PartialEq>(
 ) -> Vec<(usize, T)> {
     let mut kept: Vec<(usize, T)> = Vec::new();
     for value in values {
-        let used = kept
-            .iter()
-            .filter(|(language, _)| *language == value.0)
-            .count();
+        let used = kept.iter().filter(|(language, _)| *language == value.0).count();
         if used < cap && !kept.contains(&value) {
             kept.push(value);
         }
@@ -1760,10 +1891,9 @@ fn per_language<T: PartialEq>(
 impl Details {
     fn of(records: &[&Record]) -> Details {
         let numbered = records.iter().filter(|record| record.volume > 0);
-        let (series, volume) = most_common(numbered.map(|record| (&record.series, record.volume)))
-            .map_or((String::new(), 0), |(series, volume)| {
-                (series.clone(), volume)
-            });
+        let (series, volume) =
+            most_common(numbered.map(|record| (&record.series, record.volume)))
+                .map_or((String::new(), 0), |(series, volume)| (series.clone(), volume));
         let writer = records.iter().find(|record| !record.authorities.is_empty());
         let translators = records.iter().flat_map(|record| {
             let names = record.translators.iter();
@@ -1795,10 +1925,13 @@ impl Details {
         let compilations = records.iter().filter(|record| record.compilation).count();
         Details {
             original: common(translated.map(|record| record.original.clone())),
-            original_language: common(records.iter().map(|r| r.original_language.clone())),
+            original_language: common(
+                records.iter().map(|r| r.original_language.clone()),
+            ),
             series,
             volume,
-            authorities: writer.map_or_else(Vec::new, |record| record.authorities.clone()),
+            authorities: writer
+                .map_or_else(Vec::new, |record| record.authorities.clone()),
             translators: per_language(translators, MAX_TRANSLATORS),
             contributors: per_language(contributors, people::MAX_CONTRIBUTORS),
             editions: per_language(editions, EDITION_CAP),
@@ -1857,29 +1990,26 @@ fn named_authors(books: &[Book], authors: &Authors) -> HashMap<String, u32> {
         let Some(known) = authors.get(author) else {
             continue;
         };
-        let entry = best
-            .entry(name_key(known.name))
-            .or_insert((count, Reverse(author)));
+        let entry = best.entry(name_key(known.name)).or_insert((count, Reverse(author)));
         *entry = (*entry).max((count, Reverse(author)));
     }
-    best.into_iter()
-        .map(|(name, (_, Reverse(author)))| (name, author))
-        .collect()
+    best.into_iter().map(|(name, (_, Reverse(author)))| (name, author)).collect()
 }
 
 impl Library {
-    pub fn load(sources: &[(Source, String)]) -> Library {
-        let records = std::thread::scope(|scope| {
-            let loads: Vec<_> = sources
-                .iter()
-                .map(|(source, location)| scope.spawn(|| load_source(*source, location)))
-                .collect();
-            let loaded = loads
-                .into_iter()
-                .map(|load| load.join().expect("library load"));
-            loaded.flatten().collect()
+    /// Loads at most `LOADS` dumps at a time; sources reading the same files share a scan.
+    pub fn load(sources: &[(Source, String)], cache: &Path) -> Library {
+        let mut dumps: Vec<(Vec<Source>, &str)> = Vec::new();
+        for (source, location) in sources {
+            match dumps.iter_mut().find(|(_, known)| known == location) {
+                Some((sharing, _)) => sharing.push(*source),
+                None => dumps.push((vec![*source], location)),
+            }
+        }
+        let loaded = parallel::run(&dumps, LOADS, |(sources, location)| {
+            cached_source(sources, location, cache)
         });
-        Library::from_records(records)
+        Library::from_records(loaded.into_iter().flatten().collect())
     }
 
     fn from_records(mut records: Vec<Record>) -> Library {
@@ -1911,17 +2041,14 @@ impl Library {
             .collect();
         let mut originals: HashMap<u64, u32> = HashMap::new();
         for group in &groups {
-            let named = each(&records, group).filter(|record| !record.original.is_empty());
-            let keys: HashSet<u64> = named.map(|record| original_key(&record.original)).collect();
-            keys.into_iter()
-                .for_each(|key| *originals.entry(key).or_default() += 1);
+            let named =
+                each(&records, group).filter(|record| !record.original.is_empty());
+            let keys: HashSet<u64> =
+                named.map(|record| original_key(&record.original)).collect();
+            keys.into_iter().for_each(|key| *originals.entry(key).or_default() += 1);
         }
         let newest = records.iter().map(|record| record.year).max().unwrap_or(0);
-        eprintln!(
-            "libraries: {} records, {} works",
-            records.len(),
-            groups.len()
-        );
+        eprintln!("libraries: {} records, {} works", records.len(), groups.len());
         Library {
             records,
             groups,
@@ -1959,7 +2086,9 @@ impl Library {
             }
         }
         let mut ranked: Vec<((u32, u32), u32)> = votes.into_iter().collect();
-        ranked.sort_unstable_by_key(|&((group, work), count)| (group, Reverse(count), work));
+        ranked.sort_unstable_by_key(|&((group, work), count)| {
+            (group, Reverse(count), work)
+        });
         for best in ranked.chunk_by(|left, right| left.0.0 == right.0.0) {
             let ((group, work), _) = best[0];
             self.by_work.entry(work).or_default().push(group);
@@ -1971,7 +2100,8 @@ impl Library {
                 let titles = record.joinable_titles(&self.rarity);
                 let hashed = titles.map(|title| title_hash(&writer, title));
                 let language = record.language;
-                let specific = hashed.filter(|&key| !self.generic.contains(&(key, language)));
+                let specific =
+                    hashed.filter(|&key| !self.generic.contains(&(key, language)));
                 keys.extend(specific.map(|key| (key, group as u32)));
             }
         }
@@ -2003,20 +2133,13 @@ impl Library {
     }
 
     fn title_claims(&self, titles: &[&str], writer: &Writer) -> Vec<u32> {
-        let known = self
-            .authorities
-            .get(&writer.id)
-            .map_or(&[][..], Vec::as_slice);
+        let known = self.authorities.get(&writer.id).map_or(&[][..], Vec::as_slice);
         let weak = known.is_empty() && writer.birth == 0;
         let key = writer_key(writer.name);
         let usable = titles.iter().filter(|title| !is_compilation_title(title));
-        let keys = usable
-            .flat_map(|title| heads(title))
-            .map(|title| title_hash(&key, title));
-        let found = keys
-            .filter_map(|key| self.by_title.get(&key))
-            .flatten()
-            .copied();
+        let keys =
+            usable.flat_map(|title| heads(title)).map(|title| title_hash(&key, title));
+        let found = keys.filter_map(|key| self.by_title.get(&key)).flatten().copied();
         let fits = |&group: &u32| self.fits(group as usize, writer, known, weak);
         found.filter(fits).collect()
     }
@@ -2032,29 +2155,20 @@ impl Library {
 
     pub fn facts(&self, groups: &[u32]) -> Facts {
         let mut facts = Facts::default();
-        let records = groups
-            .iter()
-            .flat_map(|&group| self.members(group as usize));
+        let records = groups.iter().flat_map(|&group| self.members(group as usize));
         records.for_each(|record| facts.absorb(&record.facts()));
         facts
     }
 
     pub fn themes(&self, groups: &[u32]) -> Vec<u16> {
-        let records = groups
-            .iter()
-            .flat_map(|&group| self.members(group as usize));
-        records
-            .flat_map(|record| record.themes.iter().copied())
-            .collect()
+        let records = groups.iter().flat_map(|&group| self.members(group as usize));
+        records.flat_map(|record| record.themes.iter().copied()).collect()
     }
 
     pub fn subjects(&self, groups: &[u32]) -> Vec<&'static str> {
-        let records = groups
-            .iter()
-            .flat_map(|&group| self.members(group as usize));
-        let mut subjects: Vec<&str> = records
-            .flat_map(|record| record.subjects.iter().copied())
-            .collect();
+        let records = groups.iter().flat_map(|&group| self.members(group as usize));
+        let mut subjects: Vec<&str> =
+            records.flat_map(|record| record.subjects.iter().copied()).collect();
         subjects.sort_unstable();
         subjects.dedup();
         subjects
@@ -2066,9 +2180,7 @@ impl Library {
     }
 
     fn any_series(&self, group: usize) -> &str {
-        let named = self
-            .members(group)
-            .filter(|record| !record.series.is_empty());
+        let named = self.members(group).filter(|record| !record.series.is_empty());
         let numbered = Some(self.series(group)).filter(|series| !series.is_empty());
         numbered
             .or_else(|| most_common(named.map(|record| record.series.as_str())))
@@ -2090,10 +2202,8 @@ impl Library {
     fn cover(&self, group: usize) -> Option<LibraryCover> {
         let printed = |record: &&Record| record.format & (EBOOK | AUDIO | COMIC) == 0;
         let newest = |record: &&Record| (record.year, Reverse(record.id));
-        let covered: Vec<&Record> = self
-            .members(group)
-            .filter(|record| record.cover_key().is_some())
-            .collect();
+        let covered: Vec<&Record> =
+            self.members(group).filter(|record| record.cover_key().is_some()).collect();
         let best = covered.iter().copied().filter(printed).max_by_key(newest);
         let record = best.or_else(|| covered.into_iter().max_by_key(newest))?;
         Some(LibraryCover {
@@ -2112,13 +2222,7 @@ impl Library {
     fn score(&self, group: usize) -> f32 {
         let formats = self
             .members(group)
-            .map(|record| {
-                if record.format == 0 {
-                    PAPERBACK
-                } else {
-                    record.format
-                }
-            })
+            .map(|record| if record.format == 0 { PAPERBACK } else { record.format })
             .fold(0, |all, format| all | format);
         let editions = self.groups[group].len() as f32;
         let translations = self
@@ -2146,16 +2250,8 @@ impl Library {
             let book = &books[index];
             let by_isbn = self.by_work.get(&book.work);
             let by_isbn = by_isbn.is_some_and(|groups| groups.contains(&group));
-            let claimed = book
-                .claim
-                .as_ref()
-                .map_or(0.0, |claim| claim.scores[language]);
-            (
-                book.eligible[language],
-                by_isbn,
-                claimed,
-                Reverse(book.work),
-            )
+            let claimed = book.claim.as_ref().map_or(0.0, |claim| claim.scores[language]);
+            (book.eligible[language], by_isbn, claimed, Reverse(book.work))
         };
         for (index, book) in books.iter().enumerate() {
             let Some(claim) = &book.claim else { continue };
@@ -2163,8 +2259,8 @@ impl Library {
                 let language = self.languages[group as usize];
                 let slot = &mut winners[group as usize];
                 let better = slot.is_none_or(|known| {
-                    let order =
-                        rank(index, group, language).partial_cmp(&rank(known, group, language));
+                    let order = rank(index, group, language)
+                        .partial_cmp(&rank(known, group, language));
                     order.is_some_and(|order| order.is_gt())
                 });
                 if better && claim.eligible[language] {
@@ -2223,9 +2319,8 @@ impl Library {
         book.library_cover = groups.iter().find_map(|&group| self.cover(group));
         let mut canonical: Vec<u32> = Vec::new();
         for &author in &book.authors {
-            let named = authors
-                .get(author)
-                .and_then(|known| names.get(&name_key(known.name)));
+            let named =
+                authors.get(author).and_then(|known| names.get(&name_key(known.name)));
             let id = named.copied().unwrap_or(author);
             if !canonical.contains(&id) {
                 canonical.push(id);
@@ -2278,8 +2373,15 @@ impl Library {
             title,
             subtitle: String::new(),
             authors: vec![author],
-            tags: tags::confident_tags(subjects.into_iter(), &facts.classes, facts.editions),
-            themes: tags::theme_support(std::iter::empty(), &self.themes(&[group as u32])),
+            tags: tags::confident_tags(
+                subjects.into_iter(),
+                &facts.classes,
+                facts.editions,
+            ),
+            themes: tags::theme_support(
+                std::iter::empty(),
+                &self.themes(&[group as u32]),
+            ),
             description: String::new(),
             description_language: None,
             covers: Vec::new(),
@@ -2354,7 +2456,9 @@ impl Library {
             placed.push(Placed { work, group });
         }
         books.extend(orphans);
-        books.retain(|book| !claimed.contains(&book.work) || book.eligible.contains(&true));
+        books.retain(|book| {
+            !claimed.contains(&book.work) || book.eligible.contains(&true)
+        });
         books.sort_unstable_by_key(|book| book.work);
         for &Placed { work, group } in &placed {
             let renamed = self.members(group).map(Record::work);
@@ -2372,22 +2476,18 @@ impl Library {
             members.entry(work).or_default().extend(self.members(group));
         }
         let details = members.into_iter();
-        details
-            .map(|(work, records)| (work, Details::of(&records)))
-            .collect()
+        details.map(|(work, records)| (work, Details::of(&records))).collect()
     }
 
     fn index(&self, placed: &[Placed], titles: &mut Titles, isbns: &mut Isbns) {
         let named: HashSet<(u32, usize)> = placed
             .iter()
             .map(|placed| {
-                (
-                    placed.work,
-                    self.languages[placed.group],
-                    self.any_series(placed.group),
-                )
+                (placed.work, self.languages[placed.group], self.any_series(placed.group))
             })
-            .filter(|&(work, language, series)| titles.has_local_title(work, language, series))
+            .filter(|&(work, language, series)| {
+                titles.has_local_title(work, language, series)
+            })
             .map(|(work, language, _)| (work, language))
             .collect();
         let mut rows = Vec::new();
@@ -2471,7 +2571,8 @@ mod tests {
             description: description.to_string(),
             ..Record::default()
         };
-        let contents = record("Chapitre 1 ; Chapitre 2 ; Chapitre 3 ; Chapitre 4 ; Chapitre 5");
+        let contents =
+            record("Chapitre 1 ; Chapitre 2 ; Chapitre 3 ; Chapitre 4 ; Chapitre 5");
         let blurb = record(
             "Le Petit Prince raconte la rencontre d'un aviateur perdu dans le désert avec un \
              enfant venu d'une autre planète, et ce que cet enfant lui apprend de l'amitié.",
@@ -2481,8 +2582,10 @@ mod tests {
              a king, a businessman and a fox who teaches him what it means to be friends.",
         );
         let descriptions = best_descriptions(&[&contents, &english, &blurb]);
-        let languages: Vec<usize> = descriptions.iter().map(|(language, _)| *language).collect();
-        let (french, english_index) = (crate::language_index("fr"), crate::language_index("en"));
+        let languages: Vec<usize> =
+            descriptions.iter().map(|(language, _)| *language).collect();
+        let (french, english_index) =
+            (crate::language_index("fr"), crate::language_index("en"));
         assert_eq!(languages, [french, english_index]);
         assert!(descriptions[0].1.starts_with("Le Petit Prince raconte"));
     }
@@ -2617,9 +2720,7 @@ mod tests {
         assert!(Source::Dnb.parse(untitled.as_bytes()).is_none());
         let puzzles = rdf(&STRAW).replace(">250<", ">290<");
         assert!(Source::Dnb.parse(puzzles.as_bytes()).is_none());
-        let parsed = Source::Dnb
-            .parse(rdf(&STRAW).as_bytes())
-            .expect("straw parses");
+        let parsed = Source::Dnb.parse(rdf(&STRAW).as_bytes()).expect("straw parses");
         assert_eq!(parsed.publisher, "Carlsen");
     }
 
@@ -2636,10 +2737,7 @@ mod tests {
         assert_eq!(record.author, 13395351);
         assert_eq!(record.original, "Diary of a wimpy kid - The last straw");
         assert_eq!(record.year, 2024);
-        assert_eq!(
-            record.isbns,
-            vec![catalog::isbn_key(STRAW.isbn).expect("isbn")]
-        );
+        assert_eq!(record.isbns, vec![catalog::isbn_key(STRAW.isbn).expect("isbn")]);
         assert_eq!(record.classes.kid, 1);
         assert!(record.subjects.contains(&"juvenile fiction"));
         assert!(record.subjects.contains(&"middle grade"));
@@ -2684,29 +2782,17 @@ mod tests {
     #[test]
     fn statements_named() {
         for (statement, name) in [
-            (
-                "Siegfried Lenz. [Ill. von Helmut Hellmessen",
-                "Siegfried Lenz",
-            ),
+            ("Siegfried Lenz. [Ill. von Helmut Hellmessen", "Siegfried Lenz"),
             ("J. K. Rowling ; aus dem Englischen", "J. K. Rowling"),
-            (
-                "Charles Dickens. Übers. von Trude Geissler",
-                "Charles Dickens",
-            ),
+            ("Charles Dickens. Übers. von Trude Geissler", "Charles Dickens"),
             ("Text und Illustrationen: Franz Hohler", "Franz Hohler"),
             ("von Erich Ka\u{308}stner", "Erich Kästner"),
             ("mit vielen Bildern von Walter Trier", ""),
             ("Autorinnen und Autoren: Kollektiv", "Kollektiv"),
             ("Autorinnen und Autoren", ""),
-            (
-                "Hörspielfassung: Theresia Singer ; Besetzung: Greg: Marco Eßer",
-                "",
-            ),
+            ("Hörspielfassung: Theresia Singer ; Besetzung: Greg: Marco Eßer", ""),
             ("Erzählerin Laura Maire", ""),
-            (
-                "Douglas Preston &amp; Lincoln Child. Aus dem Amerikan.",
-                "Douglas Preston",
-            ),
+            ("Douglas Preston &amp; Lincoln Child. Aus dem Amerikan.", "Douglas Preston"),
             ("Douglas Preston/Lincoln Child", "Douglas Preston"),
             ("Werner Schlummer (Hrsg.)", "Werner Schlummer"),
             ("Autorin Nina Wilkening", "Nina Wilkening"),
@@ -2737,14 +2823,8 @@ mod tests {
             match_key("Darth Vader: Schatten und Geheimnisse"),
             match_key("Darth Vader - Schatten und Geheimnisse")
         );
-        assert_eq!(
-            match_key("Novelle / Das Märchen"),
-            match_key("Novelle, Das Märchen")
-        );
-        assert_ne!(
-            match_key("Darth Vader: Der Auserwählte"),
-            match_key("Darth Vader")
-        );
+        assert_eq!(match_key("Novelle / Das Märchen"), match_key("Novelle, Das Märchen"));
+        assert_ne!(match_key("Darth Vader: Der Auserwählte"), match_key("Darth Vader"));
         let parenthesized = match_key("Millionäre küsst man (nicht)");
         assert_eq!(parenthesized, match_key("Millionäre küsst man nicht"));
     }
@@ -2752,11 +2832,7 @@ mod tests {
     #[test]
     fn volume_labels_become_series_titles() {
         let parsed = |title: &str, citation: &str| {
-            let edition = Edition {
-                title,
-                citation,
-                ..STRAW
-            };
+            let edition = Edition { title, citation, ..STRAW };
             Source::Dnb
                 .parse(rdf(&edition).as_bytes())
                 .map(|record| (record.title, record.series, record.volume))
@@ -2786,10 +2862,8 @@ mod tests {
     }
 
     fn marc(control: &str, fixed: &str, fields: &[(&str, &[(char, &str)])]) -> String {
-        let data: String = fields
-            .iter()
-            .map(|(tag, subfields)| datafield(tag, subfields))
-            .collect();
+        let data: String =
+            fields.iter().map(|(tag, subfields)| datafield(tag, subfields)).collect();
         format!(
             "<marc:record>\n  <leader>02673nam a22006972i 4500</leader>\n\
              <marc:controlfield tag=\"001\">{control}</marc:controlfield>\n\
@@ -2809,17 +2883,11 @@ mod tests {
             ("020", &[('a', "9789916142257"), ('q', "(köites)")]),
             ("041", &[('a', "est"), ('h', "eng")]),
             ("100", &[('a', "Schwab, V. E.,"), ('e', "autor.")]),
-            (
-                "245",
-                &[('a', "Addie LaRue nähtamatu elu /"), ('c', "V. E. Schwab")],
-            ),
+            ("245", &[('a', "Addie LaRue nähtamatu elu /"), ('c', "V. E. Schwab")]),
             ("246", &[('a', "The invisible life of Addie LaRue.")]),
             ("490", &[('a', "Põnevikud ;"), ('v', "3.")]),
             ("655", &[('a', "romaanid (vormimärksõna)")]),
-            (
-                "856",
-                &[('u', "https://www.digar.ee/arhiiv/nlib-digar:882325")],
-            ),
+            ("856", &[('u', "https://www.digar.ee/arhiiv/nlib-digar:882325")]),
         ])
         .expect("record");
         assert_eq!(record.id, SYNTHETIC + 5536158);
@@ -2847,10 +2915,7 @@ mod tests {
         ])
         .expect("record");
         assert_eq!(record.title, "Tõde ja õigus 1");
-        assert_eq!(
-            (record.series.as_str(), record.volume),
-            ("Tõde ja õigus", 1)
-        );
+        assert_eq!((record.series.as_str(), record.volume), ("Tõde ja õigus", 1));
         assert_eq!(record.name, "A. H. Tammsaare");
         assert_eq!((record.format, record.cover_key()), (EBOOK, None));
         assert_eq!((record.classes.kid, record.classes.picture), (1, 1));
@@ -2861,10 +2926,7 @@ mod tests {
     fn erb_year_parts_are_not_volumes() {
         let record = erb(&[
             ("020", &[('a', "9985303601")]),
-            (
-                "245",
-                &[('a', "Harry Potter ja tarkade kivi."), ('n', "[1. aasta")],
-            ),
+            ("245", &[('a', "Harry Potter ja tarkade kivi."), ('n', "[1. aasta")]),
         ])
         .expect("record");
         assert_eq!(
@@ -2903,10 +2965,7 @@ mod tests {
         let mut names = HashMap::new();
         let id = Library::author(&writer, &HashMap::new(), &mut names, &mut authors);
         assert_eq!(id, 2 * SYNTHETIC + 8);
-        let renamed = Record {
-            name: "Tamm, Mari".to_string(),
-            ..writer
-        };
+        let renamed = Record { name: "Tamm, Mari".to_string(), ..writer };
         let again = Library::author(&renamed, &HashMap::new(), &mut names, &mut authors);
         assert_eq!(again, id);
     }
@@ -2926,11 +2985,9 @@ mod tests {
         ] {
             assert!(parsed(title).is_none(), "{title}");
         }
-        for title in [
-            "Atlan 183: Der Mutantenjäger",
-            "Roman eines Schicksallosen",
-            "Romane",
-        ] {
+        for title in
+            ["Atlan 183: Der Mutantenjäger", "Roman eines Schicksallosen", "Romane"]
+        {
             assert!(parsed(title).is_some(), "{title}");
         }
         let escaped = parsed("bark &amp;amp; bite").map(|record| record.title);
@@ -2981,11 +3038,7 @@ mod tests {
             edition("1000000021", "9783732500024", "Gregs Rache - Western"),
             edition("1000000031", "9783732500031", "Gregs Ritt - Western"),
             edition("1000000061", "9783732500062", "Gregs Ruhm - Western"),
-            edition(
-                "1000000041",
-                "9783732500048",
-                "Der Hobbit oder hin und zurück",
-            ),
+            edition("1000000041", "9783732500048", "Der Hobbit oder hin und zurück"),
             edition("1000000051", "9783732500055", "Der Hobbit"),
         ]);
         assert_eq!(library.groups.len(), 5);
@@ -3031,12 +3084,16 @@ mod tests {
 
     #[test]
     fn title_variants_cover_alternatives() {
-        assert!(variants("Jetzt reicht's! (Roman)").any(|title| title == "Jetzt reicht's!"));
-        let alternative: Vec<&str> = variants("Fabian oder Der Gang vor die Hunde").collect();
+        assert!(
+            variants("Jetzt reicht's! (Roman)").any(|title| title == "Jetzt reicht's!")
+        );
+        let alternative: Vec<&str> =
+            variants("Fabian oder Der Gang vor die Hunde").collect();
         assert!(alternative.contains(&"Fabian"));
         assert!(alternative.contains(&"Der Gang vor die Hunde"));
         assert!(heads("Grüne Tomaten. Roman.").any(|title| title == "Grüne Tomaten"));
-        let subtitled = format!("Die Spur der Katze{}Band 1", catalog::SUBTITLE_SEPARATOR);
+        let subtitled =
+            format!("Die Spur der Katze{}Band 1", catalog::SUBTITLE_SEPARATOR);
         assert!(heads(&subtitled).any(|title| title == "Die Spur der Katze"));
         assert!(!heads("Das Sams - Sams in Gefahr").any(|title| title == "Das Sams"));
         assert!(!variants("Grüne Tomaten. Roman.").any(|title| title == "Grüne Tomaten"));
@@ -3046,10 +3103,7 @@ mod tests {
 
     #[test]
     fn initials_ignored_in_writer_keys() {
-        assert_eq!(
-            writer_key("A. Meredith Walters"),
-            writer_key("Meredith Walters")
-        );
+        assert_eq!(writer_key("A. Meredith Walters"), writer_key("Meredith Walters"));
         assert_eq!(writer_key("Kinney, Jeff"), writer_key("Jeff Kinney"));
         assert_eq!(writer_key("J. K. Rowling"), writer_key("Joanne K. Rowling"));
         assert_ne!(writer_key("Jeff Kinney"), writer_key("Kate Kinney"));
@@ -3063,21 +3117,9 @@ mod tests {
     #[test]
     fn series_prefix_removed() {
         for (title, series, expected) in [
-            (
-                "Gregs Tagebuch 3 - Jetzt reicht's!",
-                "Gregs Tagebuch",
-                "Jetzt reicht's!",
-            ),
-            (
-                "Gregs Tagebuch. Ich war's nicht!",
-                "Gregs Tagebuch",
-                "Ich war's nicht!",
-            ),
-            (
-                "Gregs Tagebuch Spezial 1. Mach's selbst",
-                "Gregs Tagebuch",
-                "",
-            ),
+            ("Gregs Tagebuch 3 - Jetzt reicht's!", "Gregs Tagebuch", "Jetzt reicht's!"),
+            ("Gregs Tagebuch. Ich war's nicht!", "Gregs Tagebuch", "Ich war's nicht!"),
+            ("Gregs Tagebuch Spezial 1. Mach's selbst", "Gregs Tagebuch", ""),
             ("Gregs Tagebuch 3", "Gregs Tagebuch", "Gregs Tagebuch 3"),
         ] {
             let expected = if expected.is_empty() { title } else { expected };
@@ -3098,18 +3140,8 @@ mod tests {
             volume("Henryk Sienkiewicz", "Quo vadis", "Kanon Lektur", 1),
             volume("Bolesław Prus", "Lalka", "Kanon Lektur", 2),
             volume("Rudyard Kipling", "Księga dżungli", "Kanon Lektur", 8),
-            volume(
-                "Andrzej Sapkowski",
-                "Ostatnie życzenie",
-                "Saga o wiedźminie",
-                1,
-            ),
-            volume(
-                "Andrzej Sapkowski",
-                "Miecz przeznaczenia",
-                "Saga o wiedźminie",
-                2,
-            ),
+            volume("Andrzej Sapkowski", "Ostatnie życzenie", "Saga o wiedźminie", 1),
+            volume("Andrzej Sapkowski", "Miecz przeznaczenia", "Saga o wiedźminie", 2),
             volume("Ben Nevis", "Die drei ??? und der Fluch", "Die drei ???", 3),
             volume(
                 "Marco Sonnleitner",
@@ -3117,12 +3149,7 @@ mod tests {
                 "Die drei ???",
                 4,
             ),
-            volume(
-                "Kari Erlhoff",
-                "Die drei ??? und die Rache",
-                "Die drei ???",
-                5,
-            ),
+            volume("Kari Erlhoff", "Die drei ??? und die Rache", "Die drei ???", 5),
         ];
         drop_publisher_series(&mut records);
         let kept: Vec<u16> = records.iter().map(|record| record.volume).collect();
@@ -3132,19 +3159,14 @@ mod tests {
     #[test]
     fn aliases_follow_later_moves() {
         let books: Vec<Book> = Vec::new();
-        let merged = aliases(
-            &[(SYNTHETIC + 5, SYNTHETIC + 9)],
-            &[(SYNTHETIC + 9, 42)],
-            &books,
-        );
+        let merged =
+            aliases(&[(SYNTHETIC + 5, SYNTHETIC + 9)], &[(SYNTHETIC + 9, 42)], &books);
         assert_eq!(merged, vec![(SYNTHETIC + 5, 42), (SYNTHETIC + 9, 42)]);
     }
 
     fn per_language<T: Copy + Default>(values: &[(usize, T)]) -> [T; LANGUAGE_COUNT] {
         let mut all = [T::default(); LANGUAGE_COUNT];
-        values
-            .iter()
-            .for_each(|&(language, value)| all[language] = value);
+        values.iter().for_each(|&(language, value)| all[language] = value);
         all
     }
 
@@ -3171,11 +3193,7 @@ mod tests {
     }
 
     fn writer(id: u32, name: &str) -> Writer<'_> {
-        Writer {
-            id,
-            name,
-            birth: 1971,
-        }
+        Writer { id, name, birth: 1971 }
     }
 
     fn claimed(library: &Library, mut book: Book, authors: &Authors) -> Book {
@@ -3210,7 +3228,12 @@ mod tests {
         titled_run(library, books, previous, Titles::default())
     }
 
-    fn titled_run(library: &Library, books: Vec<Book>, previous: &[u32], titles: Titles) -> Run {
+    fn titled_run(
+        library: &Library,
+        books: Vec<Book>,
+        previous: &[u32],
+        titles: Titles,
+    ) -> Run {
         let (mut books, mut titles) = (books, titles);
         let mut isbns = Isbns::default();
         let mut authors = Authors::default();
@@ -3224,12 +3247,7 @@ mod tests {
             &mut authors,
             &previous,
         );
-        Run {
-            books,
-            outcome,
-            isbns,
-            titles,
-        }
+        Run { books, outcome, isbns, titles }
     }
 
     fn matched(editions: &[Edition], work: u32) -> Library {
@@ -3246,19 +3264,14 @@ mod tests {
         let mut titles = Titles::default();
         titles.add((42, 1), "Ich war's nicht!", ("", 0), 2009);
         let book = open_library_book(42, "The Last Straw", 7);
-        let run = titled_run(
-            &library,
-            vec![claimed(&library, book, &authors)],
-            &[],
-            titles,
-        );
+        let run =
+            titled_run(&library, vec![claimed(&library, book, &authors)], &[], titles);
         let records = run.titles.of(42);
         let names = records.iter().map(|record| run.titles.title(record));
         let names: Vec<&str> = names.filter(|name| !name.is_empty()).collect();
         assert_eq!(names, ["Ich war's nicht!"]);
-        let series = records
-            .iter()
-            .map(|record| (run.titles.series(record), record.position));
+        let series =
+            records.iter().map(|record| (run.titles.series(record), record.position));
         assert!(series.collect::<Vec<_>>().contains(&("Gregs Tagebuch", 3)));
         assert_eq!(run.isbns.of(42, 1), &[straw_isbn()]);
     }
@@ -3269,25 +3282,14 @@ mod tests {
         let mut authors = Authors::default();
         authors.add(7, "Jeff Kinney");
         let mut titles = Titles::default();
-        titles.add(
-            (42, 1),
-            "Gregs Tagebuch 03 . Jetzt reicht's!",
-            ("", 0),
-            2009,
-        );
-        let book = claimed(
-            &library,
-            open_library_book(42, "The Last Straw", 7),
-            &authors,
-        );
+        titles.add((42, 1), "Gregs Tagebuch 03 . Jetzt reicht's!", ("", 0), 2009);
+        let book =
+            claimed(&library, open_library_book(42, "The Last Straw", 7), &authors);
         let run = titled_run(&library, vec![book], &[], titles);
         let entries = catalog::candidates(&run.books, &run.titles, &authors, 1, None);
         let entry = &entries[0];
         assert_eq!(entry.title, "Jetzt reicht's!");
-        assert_eq!(
-            (entry.series.as_str(), entry.series_position),
-            ("Gregs Tagebuch", 3)
-        );
+        assert_eq!((entry.series.as_str(), entry.series_position), ("Gregs Tagebuch", 3));
         assert_eq!(entry.alternate, "The Last Straw");
     }
 
@@ -3329,11 +3331,8 @@ mod tests {
         authors.add(8, "Thomas Harris");
         authors.add(9, "Sir Walter Scott");
         authors.add(SYNTHETIC + 1, "Walter Scott");
-        let cover = LibraryCover {
-            source: Source::Dnb.cover(),
-            key: straw_isbn(),
-            language: 1,
-        };
+        let cover =
+            LibraryCover { source: Source::Dnb.cover(), key: straw_isbn(), language: 1 };
         let mut books = vec![
             open_library_book(1, "Hannibal", 7),
             open_library_book(2, "Hannibal", 8),
@@ -3378,10 +3377,7 @@ mod tests {
     #[test]
     fn unnumbered_copy_of_numbered_volume_dropped() {
         let title = "Harry Potter und der Stein der Weisen";
-        let books = vec![
-            open_library_book(1, title, 7),
-            open_library_book(2, title, 7),
-        ];
+        let books = vec![open_library_book(1, title, 7), open_library_book(2, title, 7)];
         let titles = [(1, 1, title, ("Harry Potter", 1)), (2, 1, title, ("", 0))];
         let entries = entries_of(books, &titles);
         assert_eq!(entries.len(), 1);
@@ -3408,24 +3404,19 @@ mod tests {
         let mut titles = Titles::default();
         titles.add((42, 1), "Gregs Tagebuch", ("", 0), 2009);
         let book = open_library_book(42, "The Last Straw", 7);
-        let run = titled_run(
-            &library,
-            vec![claimed(&library, book, &authors)],
-            &[],
-            titles,
-        );
+        let run =
+            titled_run(&library, vec![claimed(&library, book, &authors)], &[], titles);
         let records = run.titles.of(42);
-        let names: Vec<&str> = records
-            .iter()
-            .map(|record| run.titles.title(record))
-            .collect();
+        let names: Vec<&str> =
+            records.iter().map(|record| run.titles.title(record)).collect();
         assert!(names.contains(&"Jetzt reicht's!"), "{names:?}");
     }
 
     #[test]
     fn eponymous_series_opener_keeps_title() {
         let title = "The Mysterious Benedict Society";
-        let labelled = "The Mysterious Benedict Society (The Mysterious Benedict Society #1)";
+        let labelled =
+            "The Mysterious Benedict Society (The Mysterious Benedict Society #1)";
         let books = vec![open_library_book(1, labelled, 7)];
         let titles = [(1, 1, labelled, ("", 0)), (1, 1, "", (title, 1))];
         let entries = entries_of(books, &titles);
@@ -3458,12 +3449,7 @@ mod tests {
         let local = "Harry Potter und der Orden des Phönix";
         let books = vec![open_library_book(1, local, 7)];
         let titles = [
-            (
-                1,
-                0,
-                "Harry Potter and the Order of the Phoenix",
-                ("Harry Potter", 5),
-            ),
+            (1, 0, "Harry Potter and the Order of the Phoenix", ("Harry Potter", 5)),
             (1, 1, local, ("", 0)),
         ];
         let entries = entries_of(books, &titles);
@@ -3509,10 +3495,7 @@ mod tests {
         let book = &run.books[0];
         assert!(book.eligible[1] && book.eligible[0]);
         assert_eq!(book.scores, per_language(&[(0, 200.0), (1, 250.0)]));
-        assert_eq!(
-            book.library_cover.map(|cover| cover.key),
-            Some(straw_isbn())
-        );
+        assert_eq!(book.library_cover.map(|cover| cover.key), Some(straw_isbn()));
         assert_eq!(run.isbns.of(42, 1), &[straw_isbn()]);
     }
 
@@ -3523,9 +3506,7 @@ mod tests {
         authors.add(7, "Kinney, Jeff");
         let book = open_library_book(42, "The Last Straw", 7);
         assert_eq!(
-            claimed(&library, book, &authors)
-                .claim
-                .map(|claim| claim.groups),
+            claimed(&library, book, &authors).claim.map(|claim| claim.groups),
             Some(vec![0])
         );
     }
@@ -3554,11 +3535,8 @@ mod tests {
         let library = matched(&[STRAW, older], 42);
         let mut authors = Authors::default();
         authors.add(7, "Jeff Kinney");
-        let book = claimed(
-            &library,
-            open_library_book(42, "Diary of a Wimpy Kid", 7),
-            &authors,
-        );
+        let book =
+            claimed(&library, open_library_book(42, "Diary of a Wimpy Kid", 7), &authors);
         let gained = run(&library, vec![book], &[work]);
         assert_eq!(gained.books.len(), 1);
         assert_eq!(gained.outcome.aliases[1], vec![(work, 42)]);
@@ -3597,10 +3575,7 @@ mod tests {
             ("Emmi ItÃ¤ranta", "Emmi Itäranta"),
             ("Nikolaĭ Vasilʹevich  Gogolʹ", "Nikolai Vasilevich Gogol"),
             ("Martin Luther King, Jr.", "Martin Luther King, Jr."),
-            (
-                "Jose Echegaray ; translated by Hannah Lynch",
-                "Jose Echegaray",
-            ),
+            ("Jose Echegaray ; translated by Hannah Lynch", "Jose Echegaray"),
         ] {
             assert_eq!(normalized_name(raw), expected, "{raw}");
         }
@@ -3665,9 +3640,8 @@ mod tests {
             let ((left, base, size), (right, next, _)) = (pair[0], pair[1]);
             assert!(base + size <= next, "{left:?} overlaps {right:?}");
         }
-        let (classic, extended): (Vec<_>, Vec<_>) = ranges
-            .iter()
-            .partition(|&&(_, base, _)| base < EXTENDED_IDS);
+        let (classic, extended): (Vec<_>, Vec<_>) =
+            ranges.iter().partition(|&&(_, base, _)| base < EXTENDED_IDS);
         let (_, base, size) = classic[classic.len() - 1];
         assert!(u64::from(SYNTHETIC) + u64::from(base + size) <= 1 << 31);
         let (_, base, size) = extended[extended.len() - 1];
@@ -3730,16 +3704,9 @@ mod tests {
                 ]
             })
             .collect();
-        records.push(shelf_record(
-            30,
-            "Niebla y Abel Sánchez",
-            "Miguel de Unamuno",
-        ));
+        records.push(shelf_record(30, "Niebla y Abel Sánchez", "Miguel de Unamuno"));
         let library = Library::from_records(records);
-        let joined = library
-            .records
-            .iter()
-            .find(|record| record.title.contains(" y "));
+        let joined = library.records.iter().find(|record| record.title.contains(" y "));
         assert!(joined.is_some_and(|record| record.compilation));
     }
 
@@ -3749,7 +3716,8 @@ mod tests {
         let subtitled = shelf_record(2, "Dune: edición especial", "Frank Herbert");
         assert_eq!(group_count(vec![plain, subtitled]), 1);
         let plain = shelf_record(1, "Dune", "Frank Herbert");
-        let distinct = [2, 3].map(|id| shelf_record(id, "Dune: el mesías", "Frank Herbert"));
+        let distinct =
+            [2, 3].map(|id| shelf_record(id, "Dune: el mesías", "Frank Herbert"));
         let mut records = vec![plain];
         records.extend(distinct);
         assert_eq!(group_count(records), 2);
@@ -3799,23 +3767,11 @@ mod tests {
         assert_eq!(by_isbn.claim(42, &["A farewell to arms"], None).len(), 1);
         let mut by_title = Library::from_records(records());
         by_title.match_editions(&Isbns::default());
-        let hemingway = Writer {
-            id: 7,
-            name: "Ernest Hemingway",
-            birth: 1899,
-        };
+        let hemingway = Writer { id: 7, name: "Ernest Hemingway", birth: 1899 };
         let claimed = by_title.claim(43, &["A farewell to arms"], Some(hemingway));
         assert_eq!(claimed.len(), 1);
-        let other = Writer {
-            id: 8,
-            name: "Ernest Bramah",
-            birth: 1868,
-        };
-        assert!(
-            by_title
-                .claim(43, &["A farewell to arms"], Some(other))
-                .is_empty()
-        );
+        let other = Writer { id: 8, name: "Ernest Bramah", birth: 1868 };
+        assert!(by_title.claim(43, &["A farewell to arms"], Some(other)).is_empty());
     }
 
     #[test]
@@ -3823,27 +3779,12 @@ mod tests {
         let record = shelf_record(1, "El proceso", "Franz Kafka");
         let mut library = Library::from_records(vec![record]);
         library.match_editions(&Isbns::default());
-        let weak = |name| Writer {
-            id: 7,
-            name,
-            birth: 0,
-        };
+        let weak = |name| Writer { id: 7, name, birth: 0 };
         let titles = ["The Trial", "El proceso"];
         assert_eq!(library.claim(42, &titles, Some(weak("Franz Kafka"))), [0]);
-        assert!(
-            library
-                .claim(42, &titles, Some(weak("F. Kafka")))
-                .is_empty()
-        );
-        assert!(
-            library
-                .claim(42, &titles, Some(weak("Fritz Kafka")))
-                .is_empty()
-        );
-        let strong = Writer {
-            birth: 1883,
-            ..weak("Franz Kafka")
-        };
+        assert!(library.claim(42, &titles, Some(weak("F. Kafka"))).is_empty());
+        assert!(library.claim(42, &titles, Some(weak("Fritz Kafka"))).is_empty());
+        let strong = Writer { birth: 1883, ..weak("Franz Kafka") };
         assert_eq!(library.claim(42, &["El proceso"], Some(strong)), [0]);
         library.link_authors(HashMap::from([(7, vec!["viaf:9".to_string()])]));
         let mut known = Library::from_records(vec![Record {
@@ -3853,11 +3794,7 @@ mod tests {
         }]);
         known.link_authors(HashMap::from([(7, vec!["viaf:9".to_string()])]));
         known.match_editions(&Isbns::default());
-        assert!(
-            known
-                .claim(42, &["El proceso"], Some(weak("Franz Kafka")))
-                .is_empty()
-        );
+        assert!(known.claim(42, &["El proceso"], Some(weak("Franz Kafka"))).is_empty());
     }
 
     fn binary_marc(fields: &[(&str, String)]) -> Vec<u8> {
@@ -3881,10 +3818,8 @@ mod tests {
     }
 
     fn subfields(pairs: &[(char, &str)]) -> String {
-        let joined: String = pairs
-            .iter()
-            .map(|(code, text)| format!("\u{1f}{code}{text}"))
-            .collect();
+        let joined: String =
+            pairs.iter().map(|(code, text)| format!("\u{1f}{code}{text}")).collect();
         format!("1 {joined}")
     }
 
@@ -3892,45 +3827,24 @@ mod tests {
     fn bne_novel_joins_its_persona_authority() {
         let bib = binary_marc(&[
             ("001", "991061093353708606".to_string()),
-            (
-                "008",
-                "250220s2024    sp     |||||| 000 f spa| ".to_string(),
-            ),
+            ("008", "250220s2024    sp     |||||| 000 f spa| ".to_string()),
             ("020", subfields(&[('a', "978-84-1058-105-0")])),
             ("041", subfields(&[('a', "spa"), ('h', "eng")])),
             (
                 "100",
                 subfields(&[('a', "James, Henry"), ('d', "1843-1916"), ('4', "aut")]),
             ),
-            (
-                "240",
-                subfields(&[('a', "The turn of the screw"), ('l', "Español")]),
-            ),
-            (
-                "245",
-                subfields(&[('a', "Otra vuelta de tuerca"), ('c', "Henry James")]),
-            ),
-            (
-                "264",
-                subfields(&[('a', "Barcelona"), ('b', "Planeta DeAgostini,")]),
-            ),
-            (
-                "520",
-                subfields(&[('a', "Una institutriz cuida de dos niños.")]),
-            ),
+            ("240", subfields(&[('a', "The turn of the screw"), ('l', "Español")])),
+            ("245", subfields(&[('a', "Otra vuelta de tuerca"), ('c', "Henry James")])),
+            ("264", subfields(&[('a', "Barcelona"), ('b', "Planeta DeAgostini,")])),
+            ("520", subfields(&[('a', "Una institutriz cuida de dos niños.")])),
             ("655", subfields(&[('a', "Novelas de terror")])),
             ("700", subfields(&[('a', "Pérez, Ana"), ('e', "traductor")])),
         ]);
         let persona = binary_marc(&[
             ("001", "981061092852208606".to_string()),
-            (
-                "024",
-                subfields(&[('a', "https://viaf.org/viaf/34463780"), ('2', "viaf")]),
-            ),
-            (
-                "100",
-                subfields(&[('a', "James, Henry"), ('d', "1843-1916")]),
-            ),
+            ("024", subfields(&[('a', "https://viaf.org/viaf/34463780"), ('2', "viaf")])),
+            ("100", subfields(&[('a', "James, Henry"), ('d', "1843-1916")])),
         ]);
         let ((key, ids), persons) = {
             let found = marc::bne_person(&persona).expect("persona");
@@ -4018,7 +3932,8 @@ mod tests {
         }
         let base = 24 + directory.len() + 1;
         let length = base + data.len() + 1;
-        format!("{length:05}nam a22{base:05} a 4500{directory}\u{1e}{data}\u{1d}").into_bytes()
+        format!("{length:05}nam a22{base:05} a 4500{directory}\u{1e}{data}\u{1d}")
+            .into_bytes()
     }
 
     #[test]
@@ -4028,10 +3943,7 @@ mod tests {
             ("001", "  2011401234 "),
             ("008", fixed),
             ("020", "  \u{1f}a9785389074354"),
-            (
-                "100",
-                "1 \u{1f}aБулгаков, Михаил Афанасьевич,\u{1f}d1891-1940.",
-            ),
+            ("100", "1 \u{1f}aБулгаков, Михаил Афанасьевич,\u{1f}d1891-1940."),
             ("245", "10\u{1f}aМастер и Маргарита :\u{1f}bроман."),
         ];
         let bytes = iso2709(&fields);
@@ -4041,11 +3953,8 @@ mod tests {
         assert_eq!(record.title, "Мастер и Маргарита");
         assert!(Source::LocIt.parse(&bytes).is_none());
         let italian = fixed.replace("ru            000 1 rus", "it            000 1 ita");
-        let fields = [
-            ("008", italian.as_str()),
-            ("020", "  \u{1f}a9788804538660"),
-            fields[4],
-        ];
+        let fields =
+            [("008", italian.as_str()), ("020", "  \u{1f}a9788804538660"), fields[4]];
         let record = Source::LocIt.parse(&iso2709(&fields)).expect("record");
         assert_eq!(record.language, crate::language_index("it"));
     }
@@ -4076,9 +3985,8 @@ mod tests {
             "author": "梅爾維爾作; 陳榮彬譯", "publisher": "漫遊者", "date": "2024-05-00",
             "audience": "成人(一般)", "type": "圖書", "shelf": "小說", "language": "繁體中文",
             "subject": "語言/文學", "keywords": "冒險"}"#;
-        let record = Source::Ncl
-            .parse(notice.replace('\n', " ").as_bytes())
-            .expect("record");
+        let record =
+            Source::Ncl.parse(notice.replace('\n', " ").as_bytes()).expect("record");
         assert_eq!(record.title, "白鯨記");
         assert_eq!(record.original, "Moby dick");
         assert_eq!(record.name, "梅爾維爾");
@@ -4086,11 +3994,7 @@ mod tests {
         assert!(record.subjects.contains(&"fiction / action & adventure"));
         assert!((EXTENDED..SYNTHETIC).contains(&record.work()));
         let textbook = notice.replace("小說", "考試用書");
-        assert!(
-            Source::Ncl
-                .parse(textbook.replace('\n', " ").as_bytes())
-                .is_none()
-        );
+        assert!(Source::Ncl.parse(textbook.replace('\n', " ").as_bytes()).is_none());
     }
 
     #[test]
@@ -4099,10 +4003,7 @@ mod tests {
         let record = marc(
             "LNC04-000001234",
             fixed,
-            &[
-                ("020", &[('a', "9789934151002")]),
-                ("245", &[('a', "Рижские истории /")]),
-            ],
+            &[("020", &[('a', "9789934151002")]), ("245", &[('a', "Рижские истории /")])],
         );
         assert!(Source::LnbLv.parse(record.as_bytes()).is_none());
         let record = Source::LnbRu.parse(record.as_bytes()).expect("record");
@@ -4112,15 +4013,16 @@ mod tests {
 
     #[test]
     fn cyrillic_titles_search_and_detect_as_russian() {
-        assert_eq!(
-            crate::search::tokenize("Ёжик в тумане"),
-            ["ежик", "в", "тумане"]
-        );
+        assert_eq!(crate::search::tokenize("Ёжик в тумане"), ["ежик", "в", "тумане"]);
         assert_eq!(
             catalog::detect_language("Мастер и Маргарита"),
             Some(crate::language_index("ru"))
         );
-        assert_eq!(catalog::detect_language("Кобзар і думи"), None);
+        assert_eq!(
+            catalog::detect_language("Кобзар і думи"),
+            Some(crate::language_index("uk"))
+        );
+        assert_eq!(catalog::detect_language("Шчодры вечар, ўсім"), None);
         assert_eq!(
             catalog::isbn_language("9788804538660"),
             Some(crate::language_index("it"))
@@ -4143,5 +4045,336 @@ mod tests {
         assert_eq!(details.translators[1], (ja, "Yuko Matsuoka".to_string()));
         assert_eq!(details.editions.len(), 2);
         assert_eq!(details.editions[1].0, ja);
+    }
+
+    const DANISH: &str = "201023s2020    dk            000 | dan d";
+    const FARM: (&str, &[(char, &str)]) = ("020", &[('a', "9788702173222")]);
+    const BLIXEN: (&str, &[(char, &str)]) =
+        ("100", &[('a', "Blixen, Karen"), ('4', "aut")]);
+    const MACHINE_FICTION: (&str, &[(char, &str)]) =
+        ("655", &[('8', "1\\p"), ('a', "Fiktionale Darstellung")]);
+
+    fn union(
+        source: Source,
+        fixed: &str,
+        fields: &[(&str, &[(char, &str)])],
+    ) -> Option<Record> {
+        source.parse(marc("BV012345678", fixed, fields).as_bytes())
+    }
+
+    fn danish(fields: &[(&str, &[(char, &str)])]) -> Record {
+        let fields = [&[FARM, BLIXEN], fields].concat();
+        union(Source::B3kat, DANISH, &fields).expect("record")
+    }
+
+    #[test]
+    fn union_catalogue_records_land_in_the_language_of_the_record() {
+        let title = ("245", &[('a', "Den afrikanske farm"), ('b', "roman")][..]);
+        let record = danish(&[title]);
+        assert_eq!(record.identifier, "b3kat:BV012345678");
+        assert_eq!(record.id, EXTENDED_IDS + 300_000_000 + 12_345_678);
+        assert_eq!(record.language, crate::language_index("da"));
+        assert_eq!(record.name, "Karen Blixen");
+        assert!(!is_open_library(record.work()));
+        let fields = [FARM, BLIXEN, title];
+        let norwegian = DANISH.replace("dan", "nob");
+        let record = union(Source::K10plus, &norwegian, &fields).expect("record");
+        let language = crate::language_index("no");
+        assert_eq!(record.language, language);
+        let (base, size) = Source::K10plus.id_range();
+        let slot = size / LANGUAGE_SLOTS;
+        let start = base + language as u32 * slot;
+        assert!((start..start + slot).contains(&record.id));
+        assert!(LANGUAGE_COUNT <= LANGUAGE_SLOTS as usize);
+        let german = DANISH.replace("dan", "ger");
+        assert!(union(Source::B3kat, &german, &fields).is_none());
+        assert!(union(Source::K10plus, &german, &fields).is_none());
+    }
+
+    #[test]
+    fn union_catalogue_records_without_a_literary_mark_only_join() {
+        let title = ("245", &[('a', "Den afrikanske farm")][..]);
+        assert!(danish(&[title]).joins_only);
+        let fiction = ("655", &[('a', "Fiktionale Darstellung")][..]);
+        let novel = danish(&[title, fiction]);
+        assert!(!novel.joins_only);
+        assert_eq!(novel.subjects, ["fiction"]);
+        let thesis = ("655", &[('a', "Hochschulschrift")][..]);
+        assert!(danish(&[title, fiction, thesis]).joins_only);
+        let texts = ("084", &[('a', "17.97"), ('2', "bkl")][..]);
+        assert!(!danish(&[title, texts]).joins_only);
+        let history = ("084", &[('a', "15.70"), ('2', "bkl")][..]);
+        assert!(danish(&[title, history]).joins_only);
+        assert!(danish(&[title, texts, history]).joins_only);
+        let danish_literature = ("084", &[('a', "18.14"), ('2', "bkl")][..]);
+        assert!(!danish(&[title, texts, danish_literature]).joins_only);
+        let poems = ("245", &[('a', "Vinterens hjerte"), ('b', "digte")][..]);
+        assert_eq!(danish(&[poems]).subjects, ["poetry"]);
+        let study = ("245", &[('a', "Blixen"), ('b', "en studie i romanen")][..]);
+        assert!(danish(&[study]).joins_only);
+    }
+
+    #[test]
+    fn machine_assigned_fiction_is_ignored_for_books_about_a_person() {
+        let title = ("245", &[('a', "Karen Blixen i Afrika")][..]);
+        assert!(!danish(&[title, MACHINE_FICTION]).joins_only);
+        let about = ("600", &[('a', "Blixen, Karen")][..]);
+        assert!(danish(&[title, MACHINE_FICTION, about]).joins_only);
+        let stated = ("655", &[('a', "Fiktionale Darstellung")][..]);
+        assert!(!danish(&[title, stated, about]).joins_only);
+    }
+
+    #[test]
+    fn german_cataloguing_marks_removed_from_titles() {
+        let titled = |title: &str| danish(&[("245", &[('a', title)])]).title;
+        assert_eq!(titled("\u{98}Den\u{9c} afrikanske farm"), "Den afrikanske farm");
+        assert_eq!(titled("&lt;Den&gt; afrikanske farm"), "Den afrikanske farm");
+        assert_eq!(titled("¬Den¬ afrikanske farm /"), "Den afrikanske farm");
+        assert_eq!(
+            titled("Syv fantastiske fortællinger [u.a.]"),
+            "Syv fantastiske fortællinger"
+        );
+        assert_eq!(titled("Vintereventyr : roman = Winter's tales"), "Vintereventyr");
+        assert_eq!(titled("[Skæbne-anekdoter]"), "Skæbne-anekdoter");
+    }
+
+    #[test]
+    fn union_series_lose_author_headings_and_parts_lose_edition_notes() {
+        let volume = |series: &str, part: &str| {
+            let title = [('a', "Samlede værker"), ('n', "2"), ('p', part)];
+            let series = [('a', series), ('v', "3")];
+            let record = danish(&[("245", &title), ("490", &series)]);
+            (record.title, record.series)
+        };
+        let (title, _) =
+            volume("Gyldendals bibliotek", "Vintereventyr. - 1. udg. - 1991");
+        assert_eq!(title, "Vintereventyr");
+        let (title, _) = volume("Gyldendals bibliotek", "- 1. udg. - 1991. - (... ; 95)");
+        assert_eq!(title, "Samlede værker 2");
+        let series = |name: &str| {
+            let title = [('a', "Den afrikanske farm")];
+            danish(&[("245", &title), ("490", &[('a', name), ('v', "3")])]).series
+        };
+        assert_eq!(series("Blixen, Karen: Samlede værker"), "Samlede værker");
+        assert_eq!(
+            series("Gyldendals bibliotek: Ny række"),
+            "Gyldendals bibliotek: Ny række"
+        );
+    }
+
+    #[test]
+    fn hungarian_headings_become_given_name_first() {
+        let fixed = DANISH.replace("dan", "hun");
+        let named = |heading: &str| {
+            let fields = [
+                ("020", &[('a', "9789631412345")][..]),
+                ("100", &[('a', heading)]),
+                ("245", &[('a', "Sátántangó"), ('b', "regény")]),
+            ];
+            union(Source::K10plus, &fixed, &fields).expect("record")
+        };
+        let record = named("Krasznahorkai, László");
+        assert_eq!(record.name, "László Krasznahorkai");
+        assert_eq!(record.language, crate::language_index("hu"));
+        assert_eq!(record.subjects, ["fiction"]);
+    }
+
+    fn library_of_congress_farm() -> Record {
+        let fields = [
+            ("001", "   85123456 "),
+            ("008", "850321s1985    dk            000 1 dan  "),
+            ("020", "  \u{1f}a9788702173222"),
+            ("100", "1 \u{1f}aBlixen, Karen,\u{1f}d1885-1962."),
+            ("245", "14\u{1f}aDen afrikanske farm /\u{1f}cKaren Blixen."),
+        ];
+        Source::Loc.parse(&iso2709(&fields)).expect("record")
+    }
+
+    #[test]
+    fn one_isbn_in_three_catalogues_is_one_work() {
+        let title = ("245", &[('a', "&lt;Den&gt; afrikanske farm")][..]);
+        let plain =
+            || union(Source::K10plus, DANISH, &[FARM, BLIXEN, title]).expect("record");
+        let marked = danish(&[title, MACHINE_FICTION]);
+        let congress = library_of_congress_farm();
+        assert_eq!(congress.language, crate::language_index("da"));
+        assert!(!congress.joins_only);
+        let (base, size) = Source::Loc.id_range();
+        assert!((base..base + size).contains(&congress.id));
+        let library = Library::from_records(vec![plain(), marked, congress]);
+        assert_eq!(library.groups.len(), 1);
+        assert_eq!(library.members(0).count(), 3);
+        assert_eq!(library.languages, [crate::language_index("da")]);
+        assert!(library.orphan(0, EXTENDED, 0).is_some());
+        let unmarked = Library::from_records(vec![plain()]);
+        assert!(unmarked.orphan(0, EXTENDED, 0).is_none());
+    }
+
+    #[test]
+    fn shared_sources_feed_only_the_shared_languages() {
+        for code in SHARED_LANGUAGES {
+            let language = crate::language_index(code);
+            assert!(Source::B3kat.feeds(language) && Source::K10plus.feeds(language));
+            assert_eq!(Source::Loc.feeds(language), code != "it");
+            assert_eq!(Source::LocIt.feeds(language), code == "it");
+        }
+        assert!(!Source::K10plus.feeds(crate::language_index("de")));
+        assert!(!Source::Loc.feeds(crate::language_index("it")));
+        assert_eq!(Source::named("b3kat"), Some(Source::B3kat));
+        assert_eq!(Source::K10plus.name(), "k10plus");
+    }
+
+    type Fields<'a> = &'a [(&'a str, &'a [(char, &'a str)])];
+    const FICTION: (&str, &[(char, &str)]) = ("655", &[('a', "Fiktionale Darstellung")]);
+
+    fn scripted(
+        source: Source,
+        code: &str,
+        isbn: &str,
+        fields: Fields,
+    ) -> Option<Record> {
+        let fixed = DANISH.replace("dan", code);
+        let number = [('a', isbn)];
+        let fields = [&[("020", &number[..]), FICTION], fields].concat();
+        union(source, &fixed, &fields)
+    }
+
+    fn titled(record: &Record) -> (&str, &str) {
+        (&record.title, &record.name)
+    }
+
+    #[test]
+    fn ukrainian_union_records_need_the_original_script() {
+        let romanised = [
+            ("100", &[('6', "880-01"), ('a', "Ševčenko, Taras")][..]),
+            ("245", &[('6', "880-02"), ('a', "Kobzar")]),
+        ];
+        let original = [
+            ("880", &[('6', "100-01/(N"), ('a', "Шевченко, Тарас")][..]),
+            ("880", &[('6', "245-02/(N"), ('a', "Кобзар")]),
+        ];
+        for source in [Source::B3kat, Source::K10plus] {
+            let parse = |fields: Fields| scripted(source, "ukr", "9789660312340", fields);
+            assert!(parse(&romanised).is_none());
+            let record = parse(&[romanised, original].concat()).expect("record");
+            assert_eq!(titled(&record), ("Кобзар", "Тарас Шевченко"));
+            assert_eq!(record.language, crate::language_index("uk"));
+            assert!(!record.joins_only);
+        }
+    }
+
+    #[test]
+    fn untranslated_names_without_the_original_script_are_dropped() {
+        let title = ("880", &[('6', "245-01/(N"), ('a', "Гаррі Поттер")][..]);
+        let romanised = ("245", &[('6', "880-01"), ('a', "Harri Potter")][..]);
+        let rowling = ("100", &[('a', "Rowling, J. K.")][..]);
+        let translated = ("041", &[('a', "ukr"), ('h', "eng")][..]);
+        let parse = |fields: Fields| {
+            scripted(Source::K10plus, "ukr", "9789660312340", fields).expect("record")
+        };
+        let record = parse(&[rowling, romanised, title, translated]);
+        assert_eq!(titled(&record), ("Гаррі Поттер", "J. K. Rowling"));
+        let original = ("240", &[('a', "Harry Potter")][..]);
+        let record = parse(&[rowling, romanised, title, original]);
+        assert_eq!(titled(&record), ("Гаррі Поттер", "J. K. Rowling"));
+        let heading = ("100", &[('a', "Kocjubynsʹkyj, Mychajlo")][..]);
+        let record = parse(&[heading, romanised, title]);
+        assert_eq!(titled(&record), ("Гаррі Поттер", ""));
+    }
+
+    fn congress(code: &str, isbn: &str, heading: &str, title: &str) -> Option<Record> {
+        let fields = [
+            ("001", "   85123456 ".to_string()),
+            ("008", format!("850321s1985    xx            000 1 {code}  ")),
+            ("020", format!("  \u{1f}a{isbn}")),
+            ("100", format!("1 \u{1f}a{heading},\u{1f}d1864-1913.")),
+            ("240", "10\u{1f}aWorks.\u{1f}kSelections".to_string()),
+            ("245", format!("10\u{1f}a{title} /\u{1f}cthe author.")),
+        ];
+        let fields: Vec<(&str, &str)> =
+            fields.iter().map(|(tag, value)| (*tag, value.as_str())).collect();
+        Source::Loc.parse(&iso2709(&fields))
+    }
+
+    #[test]
+    fn library_of_congress_romanisation_becomes_cyrillic() {
+        let heading = "Kot\u{fe20}s\u{fe21}i\u{fe20}u\u{fe21}bynsʹkyĭ, Mykhaĭlo";
+        let record = congress("ukr", "9789660312340", heading, "Tini zabutykh predkiv");
+        let record = record.expect("record");
+        assert_eq!(titled(&record), ("Тіні забутих предків", "Михайло Коцюбинський"));
+        assert_eq!(record.language, crate::language_index("uk"));
+        let record = congress("bul", "9789540901237", "Vazov, Ivan", "Pod igoto");
+        let record = record.expect("record");
+        assert_eq!(titled(&record), ("Под игото", "Иван Вазов"));
+        assert_eq!(record.language, crate::language_index("bg"));
+        assert!(
+            congress("ukr", "9789660312340", "Shevchenko, Taras", "Quo vadis").is_none()
+        );
+        assert!(
+            congress("gre", "9789600312348", "Kazantzakēs, Nikos", "Ho Christos")
+                .is_none()
+        );
+        assert!(
+            congress("ara", "9789770912348", "Maḥfūẓ, Najīb", "Awlād ḥāratinā").is_none()
+        );
+    }
+
+    #[test]
+    fn greek_arabic_and_hebrew_come_only_from_original_script_fields() {
+        let parse = |code: &str, isbn: &str, heading: &str, title: &str| {
+            let fields = [
+                ("100", &[('6', "880-01"), ('a', "Romanised, Name")][..]),
+                ("245", &[('6', "880-02"), ('a', "Romanised title")]),
+                ("880", &[('6', "100-01/(N"), ('a', heading)]),
+                ("880", &[('6', "245-02/(N"), ('a', title)]),
+            ];
+            scripted(Source::K10plus, code, isbn, &fields)
+        };
+        let greek =
+            |title: &str| parse("gre", "9789600312348", "Καζαντζάκης, Νίκος", title);
+        let record = greek("Ο τελευταίος πειρασμός").expect("record");
+        assert_eq!(titled(&record), ("Ο τελευταίος πειρασμός", "Νίκος Καζαντζάκης"));
+        assert_eq!(record.language, crate::language_index("el"));
+        assert!(greek("Ο τελευταιος πειρασμος").is_none());
+        assert!(greek("Ο ΤΕΛΕΥΤΑΙΟΣ ΠΕΙΡΑΣΜΟΣ").is_some());
+        let record = parse("ara", "9789770912348", "محفوظ ، نجيب", "أولاد حارتنا ؛");
+        let record = record.expect("record");
+        assert_eq!(titled(&record), ("أولاد حارتنا", "نجيب محفوظ"));
+        assert_eq!(record.language, crate::language_index("ar"));
+        let record = parse("heb", "9789651312342", "עוז,עמוס", "סיפור על אהבה וחושך");
+        let record = record.expect("record");
+        assert_eq!(titled(&record), ("סיפור על אהבה וחושך", "עמוס עוז"));
+        assert_eq!(record.language, crate::language_index("he"));
+    }
+
+    #[test]
+    fn serbian_is_kept_in_both_of_its_scripts() {
+        let latin = [
+            ("100", &[('6', "880-01"), ('a', "Andrić, Ivo")][..]),
+            ("245", &[('6', "880-02"), ('a', "Na Drini ćuprija")]),
+        ];
+        let cyrillic = [
+            ("880", &[('6', "100-01/(N"), ('a', "Андрић, Иво")][..]),
+            ("880", &[('6', "245-02/(N"), ('a', "На Дрини ћуприја")]),
+        ];
+        let parse = |code: &str, fields: Fields| {
+            scripted(Source::B3kat, code, "9788673461236", fields).expect("record")
+        };
+        let record = parse("srp", &latin);
+        assert_eq!(titled(&record), ("Na Drini ćuprija", "Ivo Andrić"));
+        assert_eq!(record.language, crate::language_index("sr"));
+        let record = parse("scc", &[latin, cyrillic].concat());
+        assert_eq!(titled(&record), ("На Дрини ћуприја", "Иво Андрић"));
+        assert_eq!(record.language, crate::language_index("sr"));
+    }
+
+    #[test]
+    fn every_shared_language_has_its_own_identifier_slot() {
+        let (base, size) = Source::K10plus.id_range();
+        let slot = size / LANGUAGE_SLOTS;
+        for code in SHARED_LANGUAGES {
+            let language = crate::language_index(code) as u32;
+            assert!(base + (language + 1) * slot <= base + size, "{code}");
+        }
     }
 }

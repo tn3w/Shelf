@@ -1,4 +1,6 @@
+use crate::LANGUAGES;
 use crate::catalog;
+use crate::cyrillic::{cyrillic, unmixed};
 use crate::dumps;
 use crate::libraries::{
     self, COMIC, EBOOK, ERB_IDS, HARDCOVER, MAX_VOLUME, Record, SYNTHETIC, Source, clean,
@@ -12,25 +14,13 @@ use std::collections::HashMap;
 
 const FICTION_FORMS: &str = "1fjpdmhc";
 const VOLUME_PARTS: [&str; 21] = [
-    "kd", "köide", "osa", "raamat", "jagu", "vihik", "t", "tom", "cz", "część", "díl", "d", "sv",
-    "svazek", "část", "nide", "tome", "vol", "volume", "livre", "partie",
+    "kd", "köide", "osa", "raamat", "jagu", "vihik", "t", "tom", "cz", "część", "díl",
+    "d", "sv", "svazek", "část", "nide", "tome", "vol", "volume", "livre", "partie",
 ];
-const ELECTRONIC: [&str; 6] = [
-    "epub",
-    "pdf",
-    "e-book",
-    "e-kirja",
-    "verkkoaineisto",
-    "e-raamat",
-];
-const BOUND: [&str; 6] = [
-    "köites",
-    "oprawa twarda",
-    "váz",
-    "sidottu",
-    "kovakant",
-    "rel.",
-];
+const ELECTRONIC: [&str; 6] =
+    ["epub", "pdf", "e-book", "e-kirja", "verkkoaineisto", "e-raamat"];
+const BOUND: [&str; 6] =
+    ["köites", "oprawa twarda", "váz", "sidottu", "kovakant", "rel."];
 const AUTHOR_ROLES: [&str; 3] = ["autor", "kirjoittaja", "aut"];
 const LNB_LV_PREFIXES: [&str; 2] = ["LNC04", "NBA02"];
 const LNB_LV_SLOT: u32 = 5_000_000;
@@ -38,10 +28,17 @@ const BNE_SEQUENCE_START: u64 = 1_000_000_000;
 const JUVENILE_AUDIENCES: &str = "abcj";
 const BNF_JUVENILE: &str = "abcd";
 const BNF_LITERATURE: &str = "abcdefghiz";
+const BKL_TEXTS: [&str; 2] = ["17.97", "17.98"];
+const BKL_PHILOLOGY: [&str; 2] = ["17.", "18."];
+const HEADING_WORDS: usize = 3;
+const CATALOGUING_NOTES: [&str; 3] = ["[u.a.]", "[et al.]", "[Elektronische Ressource]"];
+const SUBTITLE_WORDS: usize = 2;
+const BISCRIPTAL: [&str; 1] = ["sr"];
 
 pub struct Profile {
-    language: &'static str,
+    joins: bool,
     classes: &'static [(&'static str, u16, u16)],
+    forms: &'static [(&'static str, &'static str)],
     literature: &'static [&'static str],
     skipped: &'static [&'static str],
     subjects: &'static [(&'static str, &'static str)],
@@ -49,9 +46,18 @@ pub struct Profile {
     teens: &'static [&'static str],
 }
 
-pub const ERB: Profile = Profile {
-    language: "est",
+const PLAIN: Profile = Profile {
+    joins: false,
     classes: &[],
+    forms: &[],
+    literature: &[],
+    skipped: &[],
+    subjects: &[],
+    kids: &[],
+    teens: &[],
+};
+
+pub const ERB: Profile = Profile {
     literature: &[
         "ilukirjandus",
         "romaanid",
@@ -122,18 +128,11 @@ pub const ERB: Profile = Profile {
     ],
     kids: &["lastekirjandus", "pildiraamatud"],
     teens: &["noorsookirjandus"],
+    ..PLAIN
 };
 
 pub const BNP: Profile = Profile {
-    language: "pol",
-    classes: &[],
-    literature: &[
-        "literatura piękna",
-        "proza",
-        "powieść",
-        "opowiadani",
-        "nowel",
-    ],
+    literature: &["literatura piękna", "proza", "powieść", "opowiadani", "nowel"],
     skipped: &[
         "podręcznik",
         "ćwiczeni",
@@ -172,11 +171,10 @@ pub const BNP: Profile = Profile {
     ],
     kids: &["literatura dziecięca", "dla dzieci", "książki obrazkowe"],
     teens: &["literatura młodzieżowa", "dla młodzieży"],
+    ..PLAIN
 };
 
 pub const NKP: Profile = Profile {
-    language: "cze",
-    classes: &[],
     literature: &["romány", "povídky", "novely", "beletrie", "próza"],
     skipped: &[
         "učebnice",
@@ -212,18 +210,11 @@ pub const NKP: Profile = Profile {
     ],
     kids: &["pro děti", "dětsk", "obrázkové knihy", "leporela"],
     teens: &["pro mládež"],
+    ..PLAIN
 };
 
 pub const FENNICA: Profile = Profile {
-    language: "fin",
-    classes: &[],
-    literature: &[
-        "romaanit",
-        "kertomukset",
-        "novellit",
-        "kaunokirjallisuus",
-        "proosa",
-    ],
+    literature: &["romaanit", "kertomukset", "novellit", "kaunokirjallisuus", "proosa"],
     skipped: &[
         "oppikirjat",
         "harjoituskirjat",
@@ -257,11 +248,10 @@ pub const FENNICA: Profile = Profile {
     ],
     kids: &["lastenkirjallisuus", "kuvakirjat"],
     teens: &["nuortenkirjallisuus"],
+    ..PLAIN
 };
 
 pub const BNE: Profile = Profile {
-    language: "spa",
-    classes: &[],
     literature: &[
         "novelas",
         "cuentos",
@@ -318,11 +308,10 @@ pub const BNE: Profile = Profile {
         "álbumes ilustrados",
     ],
     teens: &["literatura juvenil", "novelas juveniles"],
+    ..PLAIN
 };
 
 pub const LNB_LV: Profile = Profile {
-    language: "lav",
-    classes: &[],
     literature: &[
         "romāni",
         "stāsti",
@@ -370,24 +359,12 @@ pub const LNB_LV: Profile = Profile {
     ],
     kids: &["bērn", "cietlapu grāmatas"],
     teens: &["jauniešiem", "pusaudž"],
+    ..PLAIN
 };
 
-pub const LNB_RU: Profile = Profile {
-    language: "rus",
-    ..LNB_LV
-};
-
-const LOC: Profile = Profile {
-    language: "",
-    classes: &[],
+pub const LOC: Profile = Profile {
     literature: &["fiction", "novels", "short stories", "poetry", "drama"],
-    skipped: &[
-        "coloring books",
-        "textbooks",
-        "cookbooks",
-        "readers (",
-        "exercises",
-    ],
+    skipped: &["coloring books", "textbooks", "cookbooks", "readers (", "exercises"],
     subjects: &[
         ("detective and mystery", "fiction / mystery & detective"),
         ("science fiction", "fiction / science fiction"),
@@ -408,33 +385,131 @@ const LOC: Profile = Profile {
     ],
     kids: &["juvenile", "children's"],
     teens: &["young adult"],
+    ..PLAIN
 };
 
-pub const LOC_RU: Profile = Profile {
-    language: "rus",
-    ..LOC
+pub const UNION: Profile = Profile {
+    joins: true,
+    forms: &[
+        ("roman", "fiction"),
+        ("romaner", "fiction"),
+        ("regény", "fiction"),
+        ("kisregény", "fiction"),
+        ("regények", "fiction"),
+        ("kriminalroman", "fiction / mystery & detective"),
+        ("krimi", "fiction / mystery & detective"),
+        ("thriller", "fiction / thrillers"),
+        ("krimithriller", "fiction / thrillers"),
+        ("spenningsroman", "fiction / thrillers"),
+        ("noveller", "fiction / short stories"),
+        ("fortællinger", "fiction / short stories"),
+        ("fortellinger", "fiction / short stories"),
+        ("elbeszélések", "fiction / short stories"),
+        ("novellák", "fiction / short stories"),
+        ("nuvele", "fiction / short stories"),
+        ("povestiri", "fiction / short stories"),
+        ("öyküler", "fiction / short stories"),
+        ("hikayeler", "fiction / short stories"),
+        ("pripovijetke", "fiction / short stories"),
+        ("novele", "fiction / short stories"),
+        ("contes", "fiction / short stories"),
+        ("narracions", "fiction / short stories"),
+        ("novel·la", "fiction"),
+        ("digte", "poetry"),
+        ("dikt", "poetry"),
+        ("versek", "poetry"),
+        ("poezii", "poetry"),
+        ("versuri", "poetry"),
+        ("poeme", "poetry"),
+        ("şiirler", "poetry"),
+        ("pjesme", "poetry"),
+        ("poemes", "poetry"),
+        ("skuespil", "drama"),
+        ("skuespill", "drama"),
+        ("színmű", "drama"),
+        ("eventyr", "fairy tales"),
+        ("mesék", "fairy tales"),
+        ("masallar", "fairy tales"),
+        ("роман", "fiction"),
+        ("повість", "fiction"),
+        ("повісті", "fiction"),
+        ("повест", "fiction"),
+        ("оповідання", "fiction / short stories"),
+        ("новели", "fiction / short stories"),
+        ("разкази", "fiction / short stories"),
+        ("приповетке", "fiction / short stories"),
+        ("приче", "fiction / short stories"),
+        ("pripovetke", "fiction / short stories"),
+        ("priče", "fiction / short stories"),
+        ("вірші", "poetry"),
+        ("поезії", "poetry"),
+        ("поезія", "poetry"),
+        ("стихове", "poetry"),
+        ("стихотворения", "poetry"),
+        ("песме", "poetry"),
+        ("pesme", "poetry"),
+        ("казки", "fairy tales"),
+        ("приказки", "fairy tales"),
+        ("μυθιστόρημα", "fiction"),
+        ("νουβέλα", "fiction"),
+        ("διηγήματα", "fiction / short stories"),
+        ("ποιήματα", "poetry"),
+        ("ποίηση", "poetry"),
+        ("παραμύθια", "fairy tales"),
+        ("رواية", "fiction"),
+        ("قصص", "fiction / short stories"),
+        ("شعر", "poetry"),
+        ("مسرحية", "drama"),
+        ("רומן", "fiction"),
+        ("סיפורים", "fiction / short stories"),
+        ("שירים", "poetry"),
+        ("מחזה", "drama"),
+    ],
+    literature: &["fiktionale darstellung", "erzählende literatur", "theaterstück"],
+    skipped: &[
+        "aufsatzsammlung",
+        "hochschulschrift",
+        "konferenzschrift",
+        "biografie",
+        "interview",
+        "ausstellungskatalog",
+        "bibliografie",
+        "sachbilderbuch",
+        "sachbuch",
+        "schulbuch",
+        "lehrbuch",
+        "lehrmittel",
+        "briefsammlung",
+        "wörterbuch",
+        "katalog",
+        "quelle",
+        "festschrift",
+        "bildband",
+        "einführung",
+        "kommentar",
+        "verzeichnis",
+        "ratgeber",
+        "führer",
+        "erlebnisbericht",
+        "reisebericht",
+    ],
+    subjects: &[
+        ("fiktionale darstellung", "fiction"),
+        ("erzählende literatur", "fiction"),
+        ("comic", "comics & graphic novels"),
+        ("graphic novel", "comics & graphic novels"),
+        ("bilderbuch", "picture books"),
+        ("märchen", "fairy tales"),
+        ("humoristische darstellung", "humor"),
+        ("theaterstück", "drama"),
+    ],
+    kids: &["kinderbuch", "bilderbuch"],
+    teens: &["jugendbuch"],
+    ..PLAIN
 };
 
-pub const LOC_IT: Profile = Profile {
-    language: "ita",
-    ..LOC
-};
-
-pub const LOC_PT: Profile = Profile {
-    language: "por",
-    ..LOC
-};
-
-pub const LOC_HI: Profile = Profile {
-    language: "hin",
-    ..LOC
-};
-
-pub const LOC_ZH: Profile = Profile {
-    language: "chi",
-    classes: &[("PL", 2250, 3300), ("PZ", 0, 10_000)],
-    ..LOC
-};
+pub const LOC_ZH: Profile =
+    Profile { classes: &[("PL", 2250, 3300), ("PZ", 0, 10_000)], ..LOC };
 
 const BNF_SUBJECTS: [(&str, &str); 13] = [
     ("policier", "fiction / mystery & detective"),
@@ -482,17 +557,11 @@ pub struct Unimarc {
     subjects: &'static [(&'static str, &'static str)],
 }
 
-pub const BNF: Unimarc = Unimarc {
-    source: Source::Bnf,
-    language: "fre",
-    subjects: &BNF_SUBJECTS,
-};
+pub const BNF: Unimarc =
+    Unimarc { source: Source::Bnf, language: "fre", subjects: &BNF_SUBJECTS };
 
-pub const BN_PT: Unimarc = Unimarc {
-    source: Source::BnPt,
-    language: "por",
-    subjects: &BN_PT_SUBJECTS,
-};
+pub const BN_PT: Unimarc =
+    Unimarc { source: Source::BnPt, language: "por", subjects: &BN_PT_SUBJECTS };
 
 const BNF_CLASSES: [(&str, &str); 5] = [
     ("801", "poetry"),
@@ -573,10 +642,7 @@ impl<'a> Marc<'a> {
         let leader = std::str::from_utf8(bytes.get(..24)?).ok()?;
         let base: usize = leader.get(12..17)?.trim().parse().ok()?;
         let directory = bytes.get(24..base.checked_sub(1)?)?;
-        let mut marc = Marc {
-            leader,
-            fields: Vec::new(),
-        };
+        let mut marc = Marc { leader, fields: Vec::new() };
         for entry in directory.as_chunks::<12>().0 {
             let number = |range: std::ops::Range<usize>| -> Option<usize> {
                 std::str::from_utf8(&entry[range]).ok()?.parse().ok()
@@ -591,11 +657,7 @@ impl<'a> Marc<'a> {
             };
             let text = text.trim_end_matches('\u{1e}');
             if tag < "010" {
-                marc.fields.push(Field {
-                    tag,
-                    value: text,
-                    subfields: Vec::new(),
-                });
+                marc.fields.push(Field { tag, value: text, subfields: Vec::new() });
                 continue;
             }
             let parts = text.split('\u{1f}').skip(1);
@@ -605,11 +667,7 @@ impl<'a> Marc<'a> {
                     Some((code, &part[code.len_utf8()..]))
                 })
                 .collect();
-            marc.fields.push(Field {
-                tag,
-                value: "",
-                subfields,
-            });
+            marc.fields.push(Field { tag, value: "", subfields });
         }
         Some(marc)
     }
@@ -622,8 +680,9 @@ impl<'a> Marc<'a> {
             .filter(|field| field.tag == "880")
             .filter_map(link)
             .collect();
-        let romanized =
-            |field: &Field<'a>| scripts.contains(&field.tag) && link(field) == Some("880");
+        let romanized = |field: &Field<'a>| {
+            scripts.contains(&field.tag) && link(field) == Some("880")
+        };
         self.fields.retain(|field| !romanized(field));
         for field in &mut self.fields {
             if let Some(tag) = link(field).filter(|_| field.tag == "880") {
@@ -641,11 +700,13 @@ impl<'a> Marc<'a> {
         self.fields.iter().filter(move |field| field.tag == tag)
     }
 
-    pub fn values<'b>(&'b self, tag: &'b str, code: char) -> impl Iterator<Item = &'a str> {
+    pub fn values<'b>(
+        &'b self,
+        tag: &'b str,
+        code: char,
+    ) -> impl Iterator<Item = &'a str> {
         let subfields = self.fields(tag).flat_map(|field| field.subfields.iter());
-        subfields
-            .filter(move |(found, _)| *found == code)
-            .map(|&(_, text)| text)
+        subfields.filter(move |(found, _)| *found == code).map(|&(_, text)| text)
     }
 
     pub fn first(&self, tag: &str, code: char) -> &'a str {
@@ -654,10 +715,8 @@ impl<'a> Marc<'a> {
 
     fn authored_contributor(&self) -> Option<&'a str> {
         let is_author = |field: &&Field| {
-            let roles = field
-                .subfields
-                .iter()
-                .filter(|(code, _)| matches!(code, 'e' | '4'));
+            let roles =
+                field.subfields.iter().filter(|(code, _)| matches!(code, 'e' | '4'));
             let mut roles = roles.map(|(_, role)| role.to_lowercase());
             roles.any(|role| AUTHOR_ROLES.iter().any(|known| role.starts_with(known)))
         };
@@ -666,16 +725,35 @@ impl<'a> Marc<'a> {
 }
 
 fn field_text(text: &str) -> String {
-    let text = text.split(" = ").next().unwrap_or(text);
-    clean(
-        text.trim_end_matches([' ', ':', '/', ';', '=', ',', '.'])
-            .trim_matches(['[', ']']),
-    )
+    let noted = CATALOGUING_NOTES.iter();
+    let text = noted.fold(clean(text), |text, note| text.replace(note, ""));
+    let text = text.replace(['¬', '<', '>', '[', ']'], "");
+    let text = text.split(" = ").next().unwrap_or_default();
+    let text = text.split(" : ").next().unwrap_or_default();
+    let text = text.trim_end_matches([' ', ':', '/', ';', '=', ',', '.', '؛', '،', '\\']);
+    text.trim_start().to_string()
 }
 
 fn genre_term(term: &str) -> String {
     let term = term.split(" (").next().unwrap_or(term);
     clean(term).trim_end_matches('.').to_lowercase()
+}
+
+fn genre_terms(marc: &Marc) -> Vec<String> {
+    let about_person = marc.fields("600").next().is_some();
+    let fields = ["655", "380"].iter().flat_map(|tag| marc.fields(tag));
+    let stated = fields.filter(|field| !about_person || field.get('8').is_none());
+    let terms = stated.flat_map(|field| field.subfields.iter());
+    let terms = terms.filter(|(code, _)| *code == 'a');
+    terms.map(|&(_, term)| genre_term(term)).collect()
+}
+
+fn subtitle_words(marc: &Marc) -> Vec<String> {
+    let subtitle = marc.first("245", 'b').to_lowercase();
+    let words =
+        subtitle.split(|character: char| !character.is_alphabetic() && character != '·');
+    let words = words.filter(|word| !word.is_empty());
+    words.take(SUBTITLE_WORDS).map(str::to_string).collect()
 }
 
 fn mentions(terms: &[String], stems: &[&str]) -> bool {
@@ -694,13 +772,32 @@ fn isbn_keys<'a>(values: impl Iterator<Item = &'a str>) -> Vec<u32> {
 }
 
 fn heading_name(heading: &str) -> String {
-    normalized_name(heading.trim_end_matches([',', ' ']))
+    let parts = heading.split([',', '،']).map(str::trim);
+    let parts: Vec<&str> = parts.filter(|part| !part.is_empty()).collect();
+    normalized_name(&parts.join(", "))
+}
+
+fn without_heading(series: &str) -> &str {
+    let Some((heading, name)) = series.split_once(": ") else {
+        return series;
+    };
+    let surname = heading.split(", ").next().unwrap_or_default();
+    let personal = heading.contains(", ")
+        && !surname.contains(char::is_numeric)
+        && surname.split(' ').count() <= HEADING_WORDS;
+    if personal { name } else { series }
+}
+
+fn part_title(part: &str) -> &str {
+    let part = part.split(". - ").next().unwrap_or_default();
+    let part = part.split(" / ").next().unwrap_or_default();
+    if part.starts_with(['-', '(']) { "" } else { part }
 }
 
 fn series_of(marc: &Marc, tags: &[&str], name_code: char) -> (String, u16) {
     let parsed = tags.iter().find_map(|tag| {
         let volume = first_number(marc.first(tag, 'v'))?;
-        let statement = marc.first(tag, name_code);
+        let statement = without_heading(marc.first(tag, name_code));
         let name = field_text(statement.split(" / ").next().unwrap_or(statement));
         let (name, _) = release::parse_series(&[name.as_str()])?;
         (1..=MAX_VOLUME).contains(&volume).then_some((name, volume))
@@ -749,20 +846,27 @@ fn in_classes(marc: &Marc, classes: &[(&str, u16, u16)]) -> bool {
     })
 }
 
+fn is_text_class(classes: Vec<&str>) -> bool {
+    let philological =
+        |class: &&str| BKL_PHILOLOGY.iter().any(|main| class.starts_with(main));
+    classes.iter().all(philological)
+        && classes.iter().any(|class| BKL_TEXTS.contains(class))
+}
+
 fn literary_class(marc: &Marc) -> (bool, bool) {
     let udc: Vec<&str> = marc.values("080", 'a').collect();
-    let ykl = marc
-        .fields("084")
-        .filter(|field| field.get('2') == Some("ykl"))
-        .filter_map(|field| field.get('a'));
-    let ykl: Vec<&str> = ykl.collect();
+    let classes = |scheme: &'static str| {
+        let fields = marc.fields("084");
+        let scheme = fields.filter(move |field| field.get('2') == Some(scheme));
+        scheme.filter_map(|field| field.get('a'))
+    };
+    let ykl: Vec<&str> = classes("ykl").collect();
     let literary = udc.iter().any(|code| code.starts_with("821"))
         || ykl
             .iter()
-            .any(|code| ("80".."86").contains(&code.get(..2).unwrap_or_default()));
-    let juvenile = udc
-        .iter()
-        .any(|code| code.starts_with("821") && code.contains("-93"))
+            .any(|code| ("80".."86").contains(&code.get(..2).unwrap_or_default()))
+        || is_text_class(classes("bkl").collect());
+    let juvenile = udc.iter().any(|code| code.starts_with("821") && code.contains("-93"))
         || ykl.iter().any(|code| code.starts_with("85"));
     (literary, juvenile)
 }
@@ -834,11 +938,7 @@ fn erb_id(control: &str) -> Option<u32> {
 }
 
 fn bne_sequence(control: &str) -> Option<String> {
-    let core: u64 = control
-        .strip_prefix("99")?
-        .get(..control.len() - 7)?
-        .parse()
-        .ok()?;
+    let core: u64 = control.strip_prefix("99")?.get(..control.len() - 7)?.parse().ok()?;
     Some((core / 10).checked_sub(BNE_SEQUENCE_START)?.to_string())
 }
 
@@ -849,11 +949,13 @@ fn lnb_lv_sequence(control: &str) -> Option<String> {
     Some((slot * LNB_LV_SLOT + number).to_string())
 }
 
-fn marc_id(source: Source, control: &str) -> Option<u32> {
+fn marc_id(source: Source, control: &str, language: usize) -> Option<u32> {
     let sequence = match source {
         Source::Erb => return erb_id(control),
+        Source::K10plus | Source::Loc => return Some(source.slot_id(control, language)),
         Source::Bne => bne_sequence(control),
         Source::LnbLv | Source::LnbRu => lnb_lv_sequence(control),
+        Source::B3kat => control.strip_prefix("BV").map(str::to_string),
         _ => None,
     };
     Some(source.local_id(sequence.as_deref().unwrap_or(control)))
@@ -878,24 +980,22 @@ fn heading_authorities(marc: &Marc) -> Vec<String> {
     let heading = marc.fields("100").next();
     let values = heading.into_iter().flat_map(|field| field.subfields.iter());
     let linked = values.filter(|(code, _)| matches!(code, '0' | '1'));
-    linked
-        .filter_map(|(_, value)| authority_id(value))
-        .collect()
+    linked.filter_map(|(_, value)| authority_id(value)).collect()
 }
 
 fn contributors(marc: &Marc) -> Vec<(&'static str, String)> {
     let mut found: Vec<(&'static str, String)> = Vec::new();
     for field in marc.fields("700").chain(marc.fields("702")) {
-        let mut roles = field
-            .subfields
-            .iter()
-            .filter(|(code, _)| matches!(code, 'e' | '4'));
+        let mut roles =
+            field.subfields.iter().filter(|(code, _)| matches!(code, 'e' | '4'));
         let Some(role) = roles.find_map(|(_, role)| people::role_of(role)) else {
             continue;
         };
         let surname = field.get('a').unwrap_or_default();
         let name = match field.get('b').map(clean) {
-            Some(given) if !given.is_empty() => normalized_name(&format!("{given} {surname}")),
+            Some(given) if !given.is_empty() => {
+                normalized_name(&format!("{given} {surname}"))
+            }
             _ => heading_name(surname),
         };
         let known = found.iter().any(|(_, seen)| people::same_name(seen, &name));
@@ -907,9 +1007,7 @@ fn contributors(marc: &Marc) -> Vec<(&'static str, String)> {
 }
 
 fn translators(contributors: &[(&'static str, String)]) -> Vec<String> {
-    let translating = contributors
-        .iter()
-        .filter(|(role, _)| *role == "translator");
+    let translating = contributors.iter().filter(|(role, _)| *role == "translator");
     translating.map(|(_, name)| name.clone()).collect()
 }
 
@@ -973,30 +1071,28 @@ pub fn bne_records(location: &str) -> Vec<Record> {
 fn digar(marc: &Marc) -> u32 {
     let ids = marc.values("856", 'u').filter_map(|url| {
         let (_, rest) = url.split_once("nlib-digar:")?;
-        rest.split(|character: char| !character.is_ascii_digit())
-            .next()?
-            .parse()
-            .ok()
+        rest.split(|character: char| !character.is_ascii_digit()).next()?.parse().ok()
     });
     ids.into_iter().next().unwrap_or(0)
 }
 
 pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<Record> {
     let fixed: Vec<char> = marc.control("008").chars().collect();
-    let language: String = fixed.get(35..38).unwrap_or_default().iter().collect();
-    if marc.leader.get(6..8) != Some("am") || language != profile.language {
+    let code: String = fixed.get(35..38).unwrap_or_default().iter().collect();
+    let language =
+        catalog::target_language(&code).filter(|&found| source.feeds(found))?;
+    if marc.leader.get(6..8) != Some("am") {
         return None;
     }
-    let tags = ["655", "380"].iter();
-    let terms: Vec<String> = tags
-        .flat_map(|tag| marc.values(tag, 'a'))
-        .map(genre_term)
-        .collect();
+    let terms = genre_terms(marc);
     let has = |stems: &[&str]| mentions(&terms, stems);
     let form = fixed.get(33).copied().unwrap_or(' ');
     let (classified, juvenile_class) = literary_class(marc);
     let classified = classified || in_classes(marc, profile.classes);
     let mapped = profile.subjects.iter().filter(|(stem, _)| has(&[stem]));
+    let form_names = subtitle_words(marc);
+    let named = |(word, _): &&(&str, &str)| form_names.iter().any(|name| name == word);
+    let mapped = mapped.chain(profile.forms.iter().filter(named));
     let subjects: Vec<&'static str> = mapped.map(|&(_, subject)| subject).collect();
     let literary = FICTION_FORMS.contains(form)
         || classified
@@ -1004,7 +1100,8 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
         || has(profile.literature)
         || has(profile.kids)
         || has(profile.teens);
-    if !literary || has(profile.skipped) {
+    let literary = literary && !has(profile.skipped);
+    if !literary && !profile.joins {
         return None;
     }
     let isbns = isbn_keys(marc.values("020", 'a'));
@@ -1012,13 +1109,14 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
         return None;
     }
     let series = series_of(marc, &["830", "490"], 'a');
-    let (main, part) = (marc.first("245", 'a'), marc.first("245", 'p'));
+    let (main, part) = (marc.first("245", 'a'), part_title(marc.first("245", 'p')));
     let (title, series, volume) = titled(main, part, marc.first("245", 'n'), series)?;
     let audience = fixed.get(22).copied().unwrap_or(' ');
     let comics = subjects.contains(&"comics & graphic novels");
     let picture = subjects.contains(&"picture books") && !comics;
     let teen = audience == 'd' || has(profile.teens);
-    let young = JUVENILE_AUDIENCES.contains(audience) || juvenile_class || has(profile.kids);
+    let young =
+        JUVENILE_AUDIENCES.contains(audience) || juvenile_class || has(profile.kids);
     let reader = Reader {
         kid: (young || picture) && !teen,
         teen,
@@ -1031,26 +1129,23 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
     let original_language = marc.values("041", 'h').next();
     let udc = marc.values("080", 'a').find_map(catalog::udc_language);
     let original_language = original_language
-        .or(udc.filter(|&language| language != profile.language))
+        .or(udc.filter(|&original| original != catalog::TARGET_CODES[language]))
         .unwrap_or_default();
     let translated = marc.values("041", 'h').next().is_some();
     let original = marc.values("240", 'a').next();
     let variant = marc.values("246", 'a').next().filter(|_| translated);
     let heading = marc.values("100", 'a').next();
-    let name = heading_name(
-        heading
-            .or_else(|| marc.authored_contributor())
-            .unwrap_or_default(),
-    );
+    let name =
+        heading_name(heading.or_else(|| marc.authored_contributor()).unwrap_or_default());
     let year: String = fixed.get(7..11).unwrap_or_default().iter().collect();
     let control = marc.control("001").trim();
     let authorities = heading_authorities(marc);
     let contributors = contributors(marc);
     Some(Record {
         source,
-        id: marc_id(source, control)?,
+        id: marc_id(source, control, language)?,
         identifier: format!("{}:{control}", source.name()),
-        language: source.language(),
+        language,
         isbns,
         title,
         original: original.or(variant).map(field_text).unwrap_or_default(),
@@ -1073,14 +1168,65 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
         themes: themes(marc, &MARC21_HEADINGS),
         digar: digar(marc),
         compilation: main.trim_end().ends_with(';') || main.contains(" ; "),
-        joins_only: false,
+        joins_only: !literary,
         links: Vec::new(),
+    })
+}
+
+fn language_of(marc: &Marc) -> Option<usize> {
+    catalog::target_language(marc.control("008").get(35..38)?)
+}
+
+/// A record of a source that feeds several catalogues. Languages with a script of their
+/// own read the original-script 880 fields and keep only what is written in it: Library
+/// of Congress romanisation is turned back where that is reliable (`cyrillic.rs`), a
+/// translated author keeps the name of the original, anything else is dropped. Serbian
+/// is printed in both scripts and stays as catalogued.
+pub fn shared_record(marc: Marc, source: Source, profile: &Profile) -> Option<Record> {
+    let scripted =
+        language_of(&marc).filter(|&language| catalog::has_own_script(language));
+    let Some(language) = scripted else {
+        return marc21_record(&marc, source, profile);
+    };
+    let original = if source == Source::Loc { 'l' } else { 'a' };
+    let translated =
+        marc.values("041", 'h').chain(marc.values("240", original)).next().is_some();
+    let heading = marc.first("100", 'a');
+    let record = marc21_record(&marc.vernacular(), source, profile)?;
+    let code = LANGUAGES[language];
+    if BISCRIPTAL.contains(&code) {
+        return Some(record);
+    }
+    let own = |text: &str| catalog::is_own_script(text, language);
+    let reversed = |text: &str| cyrillic(text, code).filter(|_| source == Source::Loc);
+    let written = |text: &str| match own(text) {
+        true => Some(unmixed(text)),
+        false => reversed(text),
+    };
+    let printed = |title: &String| code != "el" || catalog::is_accented_greek(title);
+    let title = written(&record.title).filter(printed)?;
+    let series = written(&record.series).unwrap_or_default();
+    let name = match own(&record.name) || translated {
+        true => unmixed(&record.name),
+        false => reversed(heading).map_or_else(String::new, |name| heading_name(&name)),
+    };
+    let mut translators = record.translators;
+    translators.retain(|name| own(name));
+    Some(Record {
+        title,
+        volume: if series.is_empty() { 0 } else { record.volume },
+        series,
+        author: source.author_id(&name),
+        name,
+        translators,
+        ..record
     })
 }
 
 fn unimarc_name(marc: &Marc) -> String {
     let authors = marc.fields("700").chain(marc.fields("701"));
-    let mut authors = authors.filter(|field| field.get('4').is_none_or(|role| role == "070"));
+    let mut authors =
+        authors.filter(|field| field.get('4').is_none_or(|role| role == "070"));
     let Some(author) = authors.next() else {
         return String::new();
     };
@@ -1117,14 +1263,9 @@ pub fn unimarc_record(marc: &Marc, profile: &Unimarc) -> Option<Record> {
     }
     let class = marc.first("686", 'a').get(..3).unwrap_or_default();
     let tags = ["606", "608"].iter();
-    let terms: Vec<String> = tags
-        .flat_map(|tag| marc.values(tag, 'a'))
-        .map(genre_term)
-        .collect();
-    let mapped = profile
-        .subjects
-        .iter()
-        .filter(|(stem, _)| mentions(&terms, &[stem]));
+    let terms: Vec<String> =
+        tags.flat_map(|tag| marc.values(tag, 'a')).map(genre_term).collect();
+    let mapped = profile.subjects.iter().filter(|(stem, _)| mentions(&terms, &[stem]));
     let mut subjects: Vec<&'static str> = mapped.map(|&(_, subject)| subject).collect();
     subjects.extend(forms.iter().filter(|&&form| form != "juvenile fiction"));
     let classed = BNF_CLASSES.iter().filter(|(code, _)| *code == class);
@@ -1159,20 +1300,13 @@ pub fn unimarc_record(marc: &Marc, profile: &Unimarc) -> Option<Record> {
     let binding = marc.first("010", 'b');
     let format = match () {
         _ if comics => COMIC,
-        _ if ["rel", "cart", "enc"]
-            .iter()
-            .any(|bound| binding.starts_with(bound)) =>
-        {
+        _ if ["rel", "cart", "enc"].iter().any(|bound| binding.starts_with(bound)) => {
             HARDCOVER
         }
         _ => format_of(binding),
     };
     let control = marc.control("001");
-    let digits: String = control
-        .chars()
-        .filter(char::is_ascii_digit)
-        .take(8)
-        .collect();
+    let digits: String = control.chars().filter(char::is_ascii_digit).take(8).collect();
     let name = unimarc_name(marc);
     let contributors = contributors(marc);
     let year: String = coded.get(9..13).unwrap_or_default().iter().collect();

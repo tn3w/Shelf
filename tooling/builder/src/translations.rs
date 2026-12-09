@@ -1,8 +1,9 @@
 use crate::catalog::SOURCE_LANGUAGES;
 use crate::dumps::{Authors, Book};
+use crate::segment::{deflate, put_text, put_varint};
 use flate2::read::DeflateDecoder;
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
 use std::path::Path;
 
@@ -85,6 +86,21 @@ impl Translations {
     }
 }
 
+/// The file `tooling/translate.py` writes: texts by ascending work or author number.
+pub fn file(translations: &BTreeMap<u32, String>) -> Vec<u8> {
+    let mut body = Vec::new();
+    let mut previous = 0;
+    for (&number, text) in translations {
+        put_varint(&mut body, number - previous);
+        put_text(&mut body, text);
+        previous = number;
+    }
+    let mut bytes = MAGIC.to_vec();
+    bytes.extend(VERSION.to_le_bytes());
+    bytes.extend(deflate(&body, &[]));
+    bytes
+}
+
 pub fn request(book: &Book, title: &str, authors: &Authors) -> Request {
     Request {
         work: book.work,
@@ -96,9 +112,7 @@ pub fn request(book: &Book, title: &str, authors: &Authors) -> Request {
             .filter_map(|&id| authors.get(id))
             .map(|author| author.name.to_string())
             .collect(),
-        source_language: book
-            .description_language
-            .map(|index| SOURCE_LANGUAGES[index]),
+        source_language: book.description_language.map(|index| SOURCE_LANGUAGES[index]),
         text: book.description.clone(),
     }
 }
@@ -108,6 +122,7 @@ pub fn write_requests(path: &Path, requests: &[Request]) {
         .iter()
         .map(|request| serde_json::to_string(request).expect("request json") + "\n")
         .collect();
-    std::fs::write(path, lines).unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+    std::fs::write(path, lines)
+        .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
     eprintln!("{}: {} requests", path.display(), requests.len());
 }

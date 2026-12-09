@@ -8,19 +8,21 @@
 //! over raw deflate blocks; a block holds records sorted by work: varint work delta,
 //! varint length, record bytes. Texts are varint length + UTF-8, lists varint count + items.
 
-use crate::reader::Data;
-use crate::segment::{assemble_file, deflate, indexed_blocks, meta_section, put_text, put_varint};
-use std::io::Read;
+use crate::reader::{Blocks, Data};
+use crate::segment::{
+    assemble_file, deflate, indexed_blocks, meta_section, put_text, put_varint,
+};
 use std::ops::Range;
 use std::path::Path;
 
 pub const LINKS: &[u8; 4] = b"SHLK";
 pub const EXTRAS: &[u8; 4] = b"SHEX";
 pub const PEOPLE: &[u8; 4] = b"SHPE";
+pub const BIOS: &[u8; 4] = b"SHBI";
 pub const VERSION: u32 = 2;
 pub const EDITION_CAP: usize = 300;
 const NAME_BYTES: usize = 16;
-const RECORDS_PER_BLOCK: usize = 64;
+const RECORDS_PER_BLOCK: usize = 16;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Links {
@@ -105,9 +107,7 @@ fn put_votes(buffer: &mut Vec<u8>, votes: &[(String, u32)]) {
 
 fn put_numbers(buffer: &mut Vec<u8>, numbers: &[u32]) {
     put_varint(buffer, numbers.len() as u32);
-    numbers
-        .iter()
-        .for_each(|&number| put_varint(buffer, number));
+    numbers.iter().for_each(|&number| put_varint(buffer, number));
 }
 
 impl Links {
@@ -239,7 +239,7 @@ struct Cursor<'a> {
     version: u32,
 }
 
-impl Cursor<'_> {
+impl<'a> Cursor<'a> {
     fn has_more(&self) -> bool {
         self.at < self.bytes.len()
     }
@@ -262,7 +262,7 @@ impl Cursor<'_> {
         None
     }
 
-    fn take(&mut self, length: usize) -> Option<&[u8]> {
+    fn take(&mut self, length: usize) -> Option<&'a [u8]> {
         let slice = self.bytes.get(self.at..self.at + length)?;
         self.at += length;
         Some(slice)
@@ -278,15 +278,11 @@ impl Cursor<'_> {
     }
 
     fn pairs(&mut self) -> Option<Vec<(String, String)>> {
-        (0..self.varint()?)
-            .map(|_| Some((self.text()?, self.text()?)))
-            .collect()
+        (0..self.varint()?).map(|_| Some((self.text()?, self.text()?))).collect()
     }
 
     fn votes(&mut self) -> Option<Vec<(String, u32)>> {
-        (0..self.varint()?)
-            .map(|_| Some((self.text()?, self.varint()?)))
-            .collect()
+        (0..self.varint()?).map(|_| Some((self.text()?, self.varint()?))).collect()
     }
 
     fn numbers(&mut self) -> Option<Vec<u32>> {
@@ -316,86 +312,54 @@ fn section(mut records: Vec<(u32, Vec<u8>)>) -> Vec<u8> {
     indexed_blocks(&firsts, &blocks)
 }
 
-fn file(magic: &[u8; 4], month: &str, language: &str, records: Vec<(u32, Vec<u8>)>) -> Vec<u8> {
+fn file(
+    magic: &[u8; 4],
+    month: &str,
+    language: &str,
+    records: Vec<(u32, Vec<u8>)>,
+) -> Vec<u8> {
     let languages = vec![(language.to_string(), section(records))];
     index_file(magic, VERSION, month, languages)
 }
 
 pub fn links_file(month: &str, language: &str, links: &[Links]) -> Vec<u8> {
-    let records = links
-        .iter()
-        .map(|links| (links.work, links.encode()))
-        .collect();
+    let records = links.iter().map(|links| (links.work, links.encode())).collect();
     file(LINKS, month, language, records)
 }
 
 pub fn extras_file(month: &str, language: &str, extras: &[Extras]) -> Vec<u8> {
-    let records = extras
-        .iter()
-        .map(|extras| (extras.work, extras.encode()))
-        .collect();
+    let records = extras.iter().map(|extras| (extras.work, extras.encode())).collect();
     file(EXTRAS, month, language, records)
 }
 
 pub fn people_file(month: &str, language: &str, people: &[Person]) -> Vec<u8> {
-    let records = people
-        .iter()
-        .map(|person| (person.number, person.encode()))
-        .collect();
+    let records = people.iter().map(|person| (person.number, person.encode())).collect();
     file(PEOPLE, month, language, records)
 }
 
-fn u32_at(bytes: &[u8], offset: usize) -> Option<u32> {
+/// One file of texts by number (translated author bios), a section per language.
+pub fn texts_file(month: &str, languages: Vec<(String, Vec<(u32, String)>)>) -> Vec<u8> {
+    let encoded = |texts: Vec<(u32, String)>| {
+        let records = texts.into_iter().map(|(number, text)| (number, text.into_bytes()));
+        section(records.collect())
+    };
+    let sections = languages.into_iter().map(|(code, texts)| (code, encoded(texts)));
+    index_file(BIOS, VERSION, month, sections.collect())
+}
+
+fn text(_: u32, reader: &mut Cursor) -> Option<String> {
+    String::from_utf8(reader.take(reader.bytes.len() - reader.at)?.to_vec()).ok()
+}
+
+pub(crate) fn u32_at(bytes: &[u8], offset: usize) -> Option<u32> {
     let slice = bytes.get(offset..offset + 4)?;
     Some(u32::from_le_bytes(slice.try_into().ok()?))
-}
-
-struct BlockIndex<'a> {
-    firsts: Vec<u32>,
-    offsets: Vec<u32>,
-    data: &'a [u8],
-}
-
-impl<'a> BlockIndex<'a> {
-    fn parse(section: &'a [u8]) -> Option<BlockIndex<'a>> {
-        let count = u32_at(section, 0)? as usize;
-        let firsts = (0..count).map(|index| u32_at(section, 4 + 4 * index));
-        let table = 4 + 4 * count;
-        let offsets = (0..=count).map(|index| u32_at(section, table + 4 + 4 * index));
-        let data = section.get(table + 4 + 4 * (count + 1)..)?;
-        Some(BlockIndex {
-            firsts: firsts.collect::<Option<_>>()?,
-            offsets: offsets.collect::<Option<_>>()?,
-            data,
-        })
-    }
-
-    fn block(&self, index: usize) -> Option<Vec<(u32, Vec<u8>)>> {
-        let range = self.offsets[index] as usize..self.offsets[index + 1] as usize;
-        let mut raw = Vec::new();
-        flate2::read::DeflateDecoder::new(self.data.get(range)?)
-            .read_to_end(&mut raw)
-            .ok()?;
-        let mut cursor = Cursor {
-            bytes: &raw,
-            at: 0,
-            version: VERSION,
-        };
-        let mut work = self.firsts[index];
-        let mut records = Vec::new();
-        while cursor.has_more() {
-            work = work.checked_add(cursor.varint()?)?;
-            let length = cursor.varint()? as usize;
-            records.push((work, cursor.take(length)?.to_vec()));
-        }
-        Some(records)
-    }
 }
 
 pub struct Sidecar {
     pub month: String,
     pub version: u32,
-    pub languages: Vec<(String, Range<usize>)>,
+    languages: Vec<(String, Blocks)>,
     file: Data,
 }
 
@@ -405,51 +369,51 @@ impl Sidecar {
         let version = version_of(magic, &file)?;
         let mut found = section_ranges(magic, &file)?.into_iter();
         let (_, meta) = found.next()?;
-        Some(Sidecar {
-            month: month_of(&file[meta])?,
-            version,
-            languages: found.collect(),
-            file,
-        })
+        let languages =
+            found.map(|(code, range)| (code, Blocks::new(&file, range))).collect();
+        Some(Sidecar { month: month_of(&file[meta])?, version, languages, file })
     }
 
     pub fn map(magic: &[u8; 4], path: &Path) -> Option<Sidecar> {
         Sidecar::parse(magic, Data::map(path)?)
     }
 
-    fn records(&self, language: &str, work: Option<u32>) -> Option<Vec<(u32, Vec<u8>)>> {
-        let (_, range) = self.languages.iter().find(|(name, _)| name == language)?;
-        let index = BlockIndex::parse(&self.file[range.clone()])?;
-        let Some(work) = work else {
-            let blocks = (0..index.firsts.len()).map(|block| index.block(block));
-            return Some(blocks.collect::<Option<Vec<_>>>()?.concat());
-        };
-        let block = index
-            .firsts
-            .partition_point(|&first| first <= work)
-            .checked_sub(1)?;
-        let records = index.block(block)?.into_iter();
-        Some(records.filter(|(found, _)| *found == work).collect())
+    pub fn bytes(&self) -> &[u8] {
+        &self.file
     }
 
+    pub fn codes(&self) -> impl Iterator<Item = &str> {
+        self.languages.iter().map(|(code, _)| code.as_str())
+    }
+
+    /// The records of `language`, only the one of `key` when given.
     fn decoded<T>(
         &self,
         language: &str,
-        work: Option<u32>,
+        key: Option<u32>,
         decode: fn(u32, &mut Cursor) -> Option<T>,
     ) -> Option<Vec<T>> {
-        let records = self.records(language, work)?.into_iter();
-        let decode = |(work, bytes): (u32, Vec<u8>)| {
-            decode(
-                work,
-                &mut Cursor {
-                    bytes: &bytes,
-                    at: 0,
-                    version: self.version,
-                },
-            )
+        let (_, blocks) = self.languages.iter().find(|(code, _)| code == language)?;
+        let chosen = match key.map(|key| blocks.find(key)) {
+            Some(block) => block?..block? + 1,
+            None => 0..blocks.firsts.len(),
         };
-        records.map(decode).collect()
+        let mut found = Vec::new();
+        for block in chosen {
+            let raw = blocks.inflated(&self.file, block, &[]);
+            let mut cursor = Cursor { bytes: &raw, at: 0, version: self.version };
+            let mut number = blocks.firsts[block];
+            while cursor.has_more() {
+                number = number.checked_add(cursor.varint()?)?;
+                let length = cursor.varint()? as usize;
+                let bytes = cursor.take(length)?;
+                if key.is_none_or(|key| key == number) {
+                    let mut record = Cursor { bytes, at: 0, version: self.version };
+                    found.push(decode(number, &mut record)?);
+                }
+            }
+        }
+        Some(found)
     }
 
     pub fn links(&self, language: &str) -> Option<Vec<Links>> {
@@ -460,12 +424,12 @@ impl Sidecar {
         self.decoded(language, None, Extras::decode)
     }
 
-    pub fn links_of(&self, language: &str, work: u32) -> Option<Links> {
-        self.decoded(language, Some(work), Links::decode)?.pop()
-    }
-
     pub fn extras_of(&self, language: &str, work: u32) -> Option<Extras> {
         self.decoded(language, Some(work), Extras::decode)?.pop()
+    }
+
+    pub fn text_of(&self, language: &str, number: u32) -> Option<String> {
+        self.decoded(language, Some(number), text)?.pop()
     }
 
     pub fn people(&self, language: &str) -> Option<Vec<Person>> {
@@ -484,16 +448,10 @@ pub fn index_file(
     month: &str,
     languages: Vec<(String, Vec<u8>)>,
 ) -> Vec<u8> {
-    let meta = meta_section(&[
-        ("format", version.to_string()),
-        ("month", month.to_string()),
-    ]);
+    let meta =
+        meta_section(&[("format", version.to_string()), ("month", month.to_string())]);
     let mut sections = vec![("meta", meta)];
-    sections.extend(
-        languages
-            .iter()
-            .map(|(code, bytes)| (code.as_str(), bytes.clone())),
-    );
+    sections.extend(languages.iter().map(|(code, bytes)| (code.as_str(), bytes.clone())));
     assemble_file(magic, version, sections)
 }
 
@@ -512,10 +470,7 @@ fn section_ranges(magic: &[u8; 4], file: &[u8]) -> Option<Vec<(String, Range<usi
             let offset = u32_at(file, entry + NAME_BYTES)? as usize;
             let length = u32_at(file, entry + NAME_BYTES + 4)? as usize;
             file.get(offset..offset + length)?;
-            Some((
-                name.trim_end_matches('\0').to_string(),
-                offset..offset + length,
-            ))
+            Some((name.trim_end_matches('\0').to_string(), offset..offset + length))
         })
         .collect()
 }
@@ -523,11 +478,7 @@ fn section_ranges(magic: &[u8; 4], file: &[u8]) -> Option<Vec<(String, Range<usi
 /// Sections of an index file, `meta` first.
 pub fn sections_of(magic: &[u8; 4], file: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
     let ranges = section_ranges(magic, file)?.into_iter();
-    Some(
-        ranges
-            .map(|(name, range)| (name, file[range].to_vec()))
-            .collect(),
-    )
+    Some(ranges.map(|(name, range)| (name, file[range].to_vec())).collect())
 }
 
 pub fn month_of(meta: &[u8]) -> Option<String> {
@@ -543,7 +494,8 @@ pub fn merge(magic: &[u8; 4], inputs: &[impl AsRef<Path>]) -> Result<Vec<u8>, St
     let mut languages: Vec<(String, Vec<u8>)> = Vec::new();
     for input in inputs {
         let path = input.as_ref();
-        let file = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let file = std::fs::read(path)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
         let found = sections_of(magic, &file)
             .ok_or_else(|| format!("{}: not an index file", path.display()))?;
         let current = version_of(magic, &file).unwrap_or(VERSION);
@@ -567,12 +519,7 @@ pub fn merge(magic: &[u8; 4], inputs: &[impl AsRef<Path>]) -> Result<Vec<u8>, St
     }
     let month = month.ok_or("no index file given")?;
     languages.sort_by(|left, right| left.0.cmp(&right.0));
-    Ok(index_file(
-        magic,
-        version.unwrap_or(VERSION),
-        &month,
-        languages,
-    ))
+    Ok(index_file(magic, version.unwrap_or(VERSION), &month, languages))
 }
 
 #[cfg(test)]
@@ -587,7 +534,10 @@ mod tests {
             gutenberg: vec![1342],
             original_title: "pride and prejudice".to_string(),
             original_language: "en".to_string(),
-            authorities: vec!["wikidata:Q36322".to_string(), "viaf:102333412".to_string()],
+            authorities: vec![
+                "wikidata:Q36322".to_string(),
+                "viaf:102333412".to_string(),
+            ],
             author: "austen jane".to_string(),
             series: String::new(),
             position: 0,
@@ -646,14 +596,14 @@ mod tests {
         let sidecar = Sidecar::parse(LINKS, bytes.clone()).unwrap();
         assert_eq!(sidecar.month, "2026-11-05");
         assert_eq!(sidecar.links("de").unwrap(), all);
-        assert_eq!(sidecar.links_of("de", 10 + 150 * 7), Some(all[150].clone()));
-        assert_eq!(sidecar.links_of("de", 11), None);
+        assert_eq!(sidecar.extras_of("de", 10 + 150 * 7), None);
         assert!(Sidecar::parse(EXTRAS, bytes).is_none());
     }
 
     #[test]
     fn extras_merge_and_round_trip() {
-        let directory = std::env::temp_dir().join(format!("sidecar-{}", std::process::id()));
+        let directory =
+            std::env::temp_dir().join(format!("sidecar-{}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         let german = vec![extras(4), extras(9)];
         let japanese = vec![extras(4)];
@@ -674,14 +624,8 @@ mod tests {
         old.contributors.clear();
         let mut record = old.encode();
         record.pop();
-        let decoded = Extras::decode(
-            4,
-            &mut Cursor {
-                bytes: &record,
-                at: 0,
-                version: VERSION,
-            },
-        );
+        let decoded =
+            Extras::decode(4, &mut Cursor { bytes: &record, at: 0, version: VERSION });
         assert_eq!(decoded, Some(old));
     }
 
@@ -695,14 +639,8 @@ mod tests {
         old.contributors.clear();
         let mut record = old.encode();
         record.truncate(record.len() - 4);
-        let decoded = Extras::decode(
-            4,
-            &mut Cursor {
-                bytes: &record,
-                at: 0,
-                version: 1,
-            },
-        );
+        let decoded =
+            Extras::decode(4, &mut Cursor { bytes: &record, at: 0, version: 1 });
         assert_eq!(decoded, Some(old));
     }
 
@@ -727,7 +665,10 @@ mod tests {
             died: 0,
             bio: "British author.".to_string(),
             names: vec!["Joanne Rowling".to_string()],
-            identifiers: vec!["viaf:116796842".to_string(), "wikidata:Q34660".to_string()],
+            identifiers: vec![
+                "viaf:116796842".to_string(),
+                "wikidata:Q34660".to_string(),
+            ],
         };
         let bytes = people_file("2026-11-05", "en", std::slice::from_ref(&person));
         let sidecar = Sidecar::parse(PEOPLE, bytes).unwrap();

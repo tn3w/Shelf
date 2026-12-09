@@ -16,6 +16,10 @@ class TextTest {
         assertEquals(listOf("ete", "strase"), tokenize("éte Straße"))
         assertEquals(listOf("muller", "o", "neill"), tokenize("Müller O-Neill"))
         assertEquals(listOf("zolw", "prilis"), tokenize("Żółw příliš"))
+        assertEquals(
+            listOf("hjalp", "oszi", "stiinte", "isik", "durdica"),
+            tokenize("Hjælp Őszi Științe Işık Đurđica"),
+        )
         assertEquals(listOf("채식주의자", "한강"), tokenize("채식주의자 - 한강"))
     }
 
@@ -37,6 +41,21 @@ class TextTest {
             tokenize("వేయి పడగలు - విశ్వనాథ"),
         )
         assertEquals(listOf("गोदान", "प्रेमचंद"), tokenize("गोदान - प्रेमचंद"))
+    }
+
+    @Test
+    fun tokenizeMatchesBuilderForGreekArabicHebrewAndUkrainian() {
+        assertEquals(
+            listOf("ο", "τελευταιοσ", "πειρασμοσ"),
+            tokenize("Ο Τελευταίος Πειρασμός"),
+        )
+        assertEquals(listOf("οδυσσεια", "ωδη"), tokenize("Ὀδύσσεια· ᾠδή"))
+        assertEquals(listOf("اولاد", "حارتنا"), tokenize("أَوْلَاد حَارَتِنَا"))
+        assertEquals(listOf("مدينه", "مصطفي", "الي"), tokenize("مدينة مصطفى، إلى"))
+        assertEquals(listOf("كتاب"), tokenize("كتـــاب"))
+        assertEquals(listOf("בראשית", "סיפור"), tokenize("בְּרֵאשִׁית: סיפור"))
+        assertEquals(listOf("її", "тіні", "ґанок"), tokenize("Її Тіні, ґанок"))
+        assertEquals(listOf("на", "дрини", "ћуприја"), tokenize("На Дрини ћуприја"))
     }
 
     @Test

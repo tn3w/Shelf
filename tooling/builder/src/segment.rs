@@ -1,5 +1,6 @@
 use crate::catalog::tokenize;
 use crate::dumps::Authors;
+use crate::parallel;
 use crate::reader::{Description, Facts, Segment};
 use crate::release::Series;
 use crate::tags;
@@ -98,26 +99,18 @@ fn offset_table(chunks: &[Vec<u8>]) -> Vec<u8> {
         offset += chunk.len() as u32;
         put_u32(&mut table, offset);
     }
-    chunks
-        .iter()
-        .for_each(|chunk| table.extend_from_slice(chunk));
+    chunks.iter().for_each(|chunk| table.extend_from_slice(chunk));
     table
 }
 
 pub(crate) fn deflate(raw: &[u8], dictionary: &[u8]) -> Vec<u8> {
     let mut compressor = Compress::new(Compression::best(), false);
     if !dictionary.is_empty() {
-        compressor
-            .set_dictionary(dictionary)
-            .expect("set dictionary");
+        compressor.set_dictionary(dictionary).expect("set dictionary");
     }
     let mut compressed = Vec::with_capacity(raw.len() + raw.len() / 8 + 64);
     let status = compressor.compress_vec(raw, &mut compressed, FlushCompress::Finish);
-    assert_eq!(
-        status.expect("deflate"),
-        Status::StreamEnd,
-        "deflate output truncated"
-    );
+    assert_eq!(status.expect("deflate"), Status::StreamEnd, "deflate output truncated");
     compressed
 }
 
@@ -136,25 +129,21 @@ fn dictionary(samples: &[Vec<u8>]) -> Vec<u8> {
 pub(crate) fn indexed_blocks(firsts: &[u32], blocks: &[Vec<u8>]) -> Vec<u8> {
     let mut section = Vec::new();
     put_u32(&mut section, blocks.len() as u32);
-    firsts
-        .iter()
-        .for_each(|&first| put_u32(&mut section, first));
+    firsts.iter().for_each(|&first| put_u32(&mut section, first));
     section.extend(offset_table(blocks));
     section
 }
 
 fn record_blocks(records: &[Vec<u8>], dictionary: &[u8]) -> Vec<u8> {
-    let blocks: Vec<Vec<u8>> = records
-        .chunks(RECORDS_PER_BLOCK)
-        .map(|block| {
-            let mut raw = Vec::new();
-            for record in block {
-                put_varint(&mut raw, record.len() as u32);
-                raw.extend_from_slice(record);
-            }
-            deflate(&raw, dictionary)
-        })
-        .collect();
+    let blocks: Vec<&[Vec<u8>]> = records.chunks(RECORDS_PER_BLOCK).collect();
+    let blocks = parallel::map(&blocks, |block| {
+        let mut raw = Vec::new();
+        for record in *block {
+            put_varint(&mut raw, record.len() as u32);
+            raw.extend_from_slice(record);
+        }
+        deflate(&raw, dictionary)
+    });
     offset_table(&blocks)
 }
 
@@ -180,18 +169,14 @@ pub(crate) fn assemble_file(
         put_u32(&mut file, bytes.len() as u32);
         offset += bytes.len() as u32;
     }
-    sections
-        .into_iter()
-        .for_each(|(_, bytes)| file.extend(bytes));
+    sections.into_iter().for_each(|(_, bytes)| file.extend(bytes));
     file
 }
 
 fn heads(work: &Work) -> Vec<u8> {
     let fields = [work.title, work.subtitle, work.alternate];
-    let used = fields
-        .iter()
-        .rposition(|field| !field.is_empty())
-        .map_or(1, |last| last + 1);
+    let used =
+        fields.iter().rposition(|field| !field.is_empty()).map_or(1, |last| last + 1);
     fields[..used].join(SEPARATOR).into_bytes()
 }
 
@@ -210,10 +195,7 @@ fn facts(work: &Work, author_slots: &[u32], series_slot: Option<u32>) -> Vec<u8>
 fn fact_record(facts: &Facts) -> Vec<u8> {
     let mut record = Vec::with_capacity(24 + facts.tags.len());
     put_varint(&mut record, facts.authors.len() as u32);
-    facts
-        .authors
-        .iter()
-        .for_each(|&slot| put_varint(&mut record, slot));
+    facts.authors.iter().for_each(|&slot| put_varint(&mut record, slot));
     put_varint(&mut record, facts.year.saturating_sub(YEAR_EPOCH));
     put_varint(&mut record, facts.cover);
     put_varint(&mut record, facts.tags.len() as u32);
@@ -222,10 +204,7 @@ fn fact_record(facts: &Facts) -> Vec<u8> {
     put_varint(&mut record, facts.position);
     if !facts.themes.is_empty() {
         put_varint(&mut record, facts.themes.len() as u32);
-        facts
-            .themes
-            .iter()
-            .for_each(|&theme| put_varint(&mut record, u32::from(theme)));
+        facts.themes.iter().for_each(|&theme| put_varint(&mut record, u32::from(theme)));
     }
     record
 }
@@ -237,16 +216,11 @@ pub fn content_hash(work: &Work, authors: &Authors) -> u64 {
     bytes.extend(facts(work, work.authors, None));
     if let Some((series, _)) = work.series {
         put_text(&mut bytes, &series.name);
-        series
-            .members
-            .iter()
-            .for_each(|&member| put_u32(&mut bytes, member));
+        series.members.iter().for_each(|&member| put_u32(&mut bytes, member));
     }
     put_text(&mut bytes, work.description);
     bytes.push(u8::from(work.translated));
-    work.isbns
-        .iter()
-        .for_each(|&isbn| put_u32(&mut bytes, isbn));
+    work.isbns.iter().for_each(|&isbn| put_u32(&mut bytes, isbn));
     if let Some((source, isbn)) = work.library_cover {
         bytes.push(source);
         put_u32(&mut bytes, isbn);
@@ -293,15 +267,8 @@ fn collect_terms(
 }
 
 fn shared_prefix(left: &str, right: &str) -> usize {
-    let common = left
-        .bytes()
-        .zip(right.bytes())
-        .take_while(|(a, b)| a == b)
-        .count();
-    (0..=common)
-        .rev()
-        .find(|&length| right.is_char_boundary(length))
-        .unwrap_or(0)
+    let common = left.bytes().zip(right.bytes()).take_while(|(a, b)| a == b).count();
+    (0..=common).rev().find(|&length| right.is_char_boundary(length)).unwrap_or(0)
 }
 
 fn term_blocks(terms: &BTreeMap<String, Postings>, with_postings: bool) -> Vec<u8> {
@@ -318,7 +285,8 @@ fn term_blocks(terms: &BTreeMap<String, Postings>, with_postings: bool) -> Vec<u
                 put_varint(&mut raw, lists.titles.len() as u32);
                 put_varint(&mut raw, lists.authors.len() as u32);
                 if with_postings {
-                    let (titles, authors) = (postings(&lists.titles), postings(&lists.authors));
+                    let (titles, authors) =
+                        (postings(&lists.titles), postings(&lists.authors));
                     put_varint(&mut raw, titles.len() as u32);
                     put_varint(&mut raw, authors.len() as u32);
                     raw.extend(titles);
@@ -334,10 +302,7 @@ fn term_blocks(terms: &BTreeMap<String, Postings>, with_postings: bool) -> Vec<u
 
 fn trigrams(term: &str) -> Vec<String> {
     let characters: Vec<char> = format!("${term}$").chars().collect();
-    characters
-        .windows(3)
-        .map(|window| window.iter().collect())
-        .collect()
+    characters.windows(3).map(|window| window.iter().collect()).collect()
 }
 
 fn gram_section(terms: &BTreeMap<String, Postings>) -> Vec<u8> {
@@ -395,10 +360,8 @@ fn description_section(descriptions: &[(&str, bool)], dictionary: &[u8]) -> Vec<
     let mut firsts = Vec::new();
     let mut blocks = Vec::new();
     let mut raw = Vec::new();
-    let described = descriptions
-        .iter()
-        .enumerate()
-        .filter(|(_, (text, _))| !text.is_empty());
+    let described =
+        descriptions.iter().enumerate().filter(|(_, (text, _))| !text.is_empty());
     for (index, &(text, translated)) in described {
         if raw.is_empty() {
             firsts.push(index as u32);
@@ -407,12 +370,13 @@ fn description_section(descriptions: &[(&str, bool)], dictionary: &[u8]) -> Vec<
         put_varint(&mut raw, offset << 1 | u32::from(translated));
         put_text(&mut raw, text);
         if raw.len() >= DESCRIPTION_BLOCK_BYTES {
-            blocks.push(deflate(&std::mem::take(&mut raw), dictionary));
+            blocks.push(std::mem::take(&mut raw));
         }
     }
     if !raw.is_empty() {
-        blocks.push(deflate(&raw, dictionary));
+        blocks.push(raw);
     }
+    let blocks = parallel::map(&blocks, |raw| deflate(raw, dictionary));
     indexed_blocks(&firsts, &blocks)
 }
 
@@ -531,10 +495,7 @@ fn author_section(
                 &mut record,
                 author.as_ref().map_or(0, |author| author.birth as u32),
             );
-            put_text(
-                &mut record,
-                author.as_ref().map_or("", |author| author.name),
-            );
+            put_text(&mut record, author.as_ref().map_or("", |author| author.name));
             record.extend(postings(members));
             record
         })
@@ -549,10 +510,7 @@ fn series_section(series: &[&Series]) -> Vec<u8> {
             let mut record = Vec::new();
             put_text(&mut record, &entry.name);
             put_varint(&mut record, entry.members.len() as u32);
-            entry
-                .members
-                .iter()
-                .for_each(|&member| put_varint(&mut record, member));
+            entry.members.iter().for_each(|&member| put_varint(&mut record, member));
             record
         })
         .collect();
@@ -595,7 +553,12 @@ fn series_slots<'a>(works: &[Work<'a>]) -> (Vec<&'a Series>, Vec<Option<u32>>) {
     (listed, slots)
 }
 
-pub fn segment(meta: &Meta, works: &[Work], tombstones: &[u32], authors: &Authors) -> Vec<u8> {
+pub fn segment(
+    meta: &Meta,
+    works: &[Work],
+    tombstones: &[u32],
+    authors: &Authors,
+) -> Vec<u8> {
     let (order, slots) = author_slots(works);
     let (series, series_of) = series_slots(works);
     let fact_records: Vec<Vec<u8>> = works
@@ -608,19 +571,13 @@ pub fn segment(meta: &Meta, works: &[Work], tombstones: &[u32], authors: &Author
         .collect();
     let head_records: Vec<Vec<u8>> = works.iter().map(heads).collect();
     let head_dictionary = dictionary(&head_records);
-    let descriptions: Vec<Vec<u8>> = works
-        .iter()
-        .map(|work| work.description.as_bytes().to_vec())
-        .collect();
+    let descriptions: Vec<Vec<u8>> =
+        works.iter().map(|work| work.description.as_bytes().to_vec()).collect();
     let text_dictionary = dictionary(&descriptions);
-    let described: Vec<(&str, bool)> = works
-        .iter()
-        .map(|work| (work.description, work.translated))
-        .collect();
-    let chosen: Vec<Vec<u16>> = works
-        .iter()
-        .map(|work| tags::chosen_themes(work.tags, work.themes))
-        .collect();
+    let described: Vec<(&str, bool)> =
+        works.iter().map(|work| (work.description, work.translated)).collect();
+    let chosen: Vec<Vec<u16>> =
+        works.iter().map(|work| tags::chosen_themes(work.tags, work.themes)).collect();
     let terms = collect_terms(works, &order, authors);
     let meta_lines = [
         ("format", VERSION.to_string()),
@@ -649,10 +606,7 @@ pub fn segment(meta: &Meta, works: &[Work], tombstones: &[u32], authors: &Author
         ("terms", term_blocks(&terms, true)),
         ("completions", completion_section(&terms)),
         ("grams", gram_section(&terms)),
-        (
-            "descriptions",
-            description_section(&described, &text_dictionary),
-        ),
+        ("descriptions", description_section(&described, &text_dictionary)),
         ("isbns", isbn_section(works)),
     ];
     let covers = library_cover_section(works);
@@ -668,18 +622,13 @@ pub fn rewrite(
 ) -> Vec<u8> {
     let language = crate::language_index(&segment.language);
     let facts: Vec<Vec<u8>> = (0..segment.work_count())
-        .map(|local| Facts {
-            themes: themes[local].clone(),
-            ..segment.facts(local)
-        })
+        .map(|local| Facts { themes: themes[local].clone(), ..segment.facts(local) })
         .map(|facts| fact_record(&facts))
         .collect();
     let described: Vec<(&str, bool)> = descriptions
         .iter()
         .map(|found| {
-            found
-                .as_ref()
-                .map_or(("", false), |found| (&found.text, found.translated))
+            found.as_ref().map_or(("", false), |found| (&found.text, found.translated))
         })
         .collect();
     let sections = segment
@@ -689,7 +638,9 @@ pub fn rewrite(
             let replaced = match name {
                 "facts" => record_blocks(&facts, &[]),
                 "themes" => theme_section(themes, language),
-                "descriptions" => description_section(&described, segment.text_dictionary()),
+                "descriptions" => {
+                    description_section(&described, segment.text_dictionary())
+                }
                 _ => bytes.to_vec(),
             };
             (name, replaced)
@@ -716,7 +667,8 @@ fn popularity_block(block: &[Popularity]) -> Vec<u8> {
 fn popularity_section(rows: &[Popularity]) -> Vec<u8> {
     let blocks: Vec<&[Popularity]> = rows.chunks(RANKS_PER_BLOCK).collect();
     let firsts: Vec<u32> = blocks.iter().map(|block| block[0].id).collect();
-    let compressed: Vec<Vec<u8>> = blocks.iter().map(|block| popularity_block(block)).collect();
+    let compressed: Vec<Vec<u8>> =
+        blocks.iter().map(|block| popularity_block(block)).collect();
     indexed_blocks(&firsts, &compressed)
 }
 
@@ -808,12 +760,7 @@ mod tests {
     }
 
     fn built(works: &[Work]) -> Vec<u8> {
-        let meta = Meta {
-            language: 1,
-            pack: "kids",
-            month: "month",
-            base: "month",
-        };
+        let meta = Meta { language: 1, pack: "kids", month: "month", base: "month" };
         segment(&meta, works, &[], &Authors::default())
     }
 
@@ -833,10 +780,7 @@ mod tests {
             description: "Dax kann sich in einen Fuchs verwandeln.",
             ..work(4, Some((1, 7)))
         };
-        let bare = Work {
-            tags: &genre,
-            ..work(9, None)
-        };
+        let bare = Work { tags: &genre, ..work(9, None) };
         let file = built(&[described, bare]);
         let segment = Segment::parse(file.clone()).expect("segment");
         let (mut descriptions, mut themes) = own_content(&segment);
@@ -848,7 +792,8 @@ mod tests {
         });
         themes[0].push(2);
         themes[1].push(2);
-        let patched = Segment::parse(rewrite(&segment, &descriptions, &themes)).expect("patched");
+        let patched =
+            Segment::parse(rewrite(&segment, &descriptions, &themes)).expect("patched");
         assert_eq!(own_content(&patched), (descriptions, themes));
         assert_eq!(patched.library_cover(0), segment.library_cover(0));
         assert_eq!(patched.heads(1).title, "Jetzt reicht's!");
@@ -857,11 +802,8 @@ mod tests {
 
     #[test]
     fn library_covers_round_trip() {
-        let works = [
-            work(4, Some((1, 375_120_527))),
-            work(9, None),
-            work(12, Some((1, 7))),
-        ];
+        let works =
+            [work(4, Some((1, 375_120_527))), work(9, None), work(12, Some((1, 7)))];
         let file = built(&works);
         let covers = section(&file, "library_covers").expect("section");
         assert_eq!(u32_at(covers, 0), 1);
@@ -870,9 +812,7 @@ mod tests {
         let start = blocks + 4 + 4 * 2;
         let end = start + u32_at(covers, blocks + 8);
         let mut raw = Vec::new();
-        DeflateDecoder::new(&covers[start..end])
-            .read_to_end(&mut raw)
-            .expect("inflate");
+        DeflateDecoder::new(&covers[start..end]).read_to_end(&mut raw).expect("inflate");
         let mut cursor = 0;
         let mut rows = Vec::new();
         let mut local = 0;
@@ -889,14 +829,8 @@ mod tests {
 
     #[test]
     fn series_names_searchable() {
-        let series = Series {
-            name: "Gregs Tagebuch".to_string(),
-            members: vec![4],
-        };
-        let works = [Work {
-            series: Some((&series, 3)),
-            ..work(4, None)
-        }];
+        let series = Series { name: "Gregs Tagebuch".to_string(), members: vec![4] };
+        let works = [Work { series: Some((&series, 3)), ..work(4, None) }];
         let terms = collect_terms(&works, &[], &Authors::default());
         assert!(terms.contains_key("gregs") && terms.contains_key("tagebuch"));
         assert!(terms.contains_key("jetzt"));
@@ -910,10 +844,7 @@ mod tests {
         let ranked = ranks(1, "month", &[], &[], &Authors::default(), &[]);
         assert!(section(&ranked, "aliases").is_none());
         let aliased = ranks(1, "month", &[], &[], &Authors::default(), &[(7, 3)]);
-        assert_eq!(
-            section(&aliased, "aliases"),
-            Some(&[7, 0, 0, 0, 3, 0, 0, 0][..])
-        );
+        assert_eq!(section(&aliased, "aliases"), Some(&[7, 0, 0, 0, 3, 0, 0, 0][..]));
     }
 
     struct Fixture {
@@ -925,38 +856,32 @@ mod tests {
         score: u32,
     }
 
-    fn fixture(work: u32, title: &'static str, author: &'static str, score: u32) -> Fixture {
-        Fixture {
-            work,
-            title,
-            author,
-            subtitle: "",
-            series: None,
-            score,
-        }
+    fn fixture(
+        work: u32,
+        title: &'static str,
+        author: &'static str,
+        score: u32,
+    ) -> Fixture {
+        Fixture { work, title, author, subtitle: "", series: None, score }
     }
 
     fn reader_catalogue(fixtures: &[Fixture]) -> crate::reader::Catalogue {
         let mut authors = Authors::default();
-        let mut names: Vec<&str> = fixtures.iter().map(|fixture| fixture.author).collect();
+        let mut names: Vec<&str> =
+            fixtures.iter().map(|fixture| fixture.author).collect();
         names.dedup();
         let ids: Vec<[u32; 1]> = fixtures
             .iter()
             .map(|fixture| {
-                [names
-                    .iter()
-                    .position(|&name| name == fixture.author)
-                    .unwrap() as u32
+                [names.iter().position(|&name| name == fixture.author).unwrap() as u32
                     + 1]
             })
             .collect();
         for (index, name) in names.iter().enumerate() {
             authors.add(index as u32 + 1, name);
         }
-        let mut named: Vec<&str> = fixtures
-            .iter()
-            .filter_map(|fixture| fixture.series)
-            .collect();
+        let mut named: Vec<&str> =
+            fixtures.iter().filter_map(|fixture| fixture.series).collect();
         named.dedup();
         let series: Vec<Series> = named
             .iter()
@@ -994,13 +919,9 @@ mod tests {
                 editions: 1,
             })
             .collect();
-        let meta = Meta {
-            language: 0,
-            pack: "core",
-            month: "2000-01",
-            base: "2000-01",
-        };
-        let segment = crate::reader::Segment::parse(segment(&meta, &works, &[], &authors));
+        let meta = Meta { language: 0, pack: "core", month: "2000-01", base: "2000-01" };
+        let segment =
+            crate::reader::Segment::parse(segment(&meta, &works, &[], &authors));
         let ranked = ranks(0, "2000-01", &works, &rows, &authors, &[]);
         let ranks = crate::reader::Ranks::parse(ranked);
         crate::reader::Catalogue::new("en", vec![segment.unwrap()], ranks)
@@ -1008,21 +929,14 @@ mod tests {
 
     fn found(catalogue: &crate::reader::Catalogue, query: &str) -> Vec<u32> {
         let searcher = crate::search::Searcher::new(catalogue);
-        searcher
-            .search(query, 30)
-            .iter()
-            .map(|book| book.work)
-            .collect()
+        searcher.search(query, 30).iter().map(|book| book.work).collect()
     }
 
     #[test]
     fn reader_reads_what_segment_writes() {
         let mut authors = Authors::default();
         authors.add(7, "Jane Austen");
-        let series = Series {
-            name: "Austen Novels".to_string(),
-            members: vec![4, 12],
-        };
+        let series = Series { name: "Austen Novels".to_string(), members: vec![4, 12] };
         let works = [
             Work {
                 title: "Emma",
@@ -1046,20 +960,12 @@ mod tests {
                 ..work(12, Some((2, 4242)))
             },
         ];
-        let meta = Meta {
-            language: 1,
-            pack: "kids",
-            month: "2000-02",
-            base: "2000-01",
-        };
+        let meta = Meta { language: 1, pack: "kids", month: "2000-02", base: "2000-01" };
         let bytes = segment(&meta, &works, &[3, 8], &authors);
         let read = crate::reader::Segment::parse(bytes).expect("segment");
         assert_eq!((read.pack.as_str(), read.language.as_str()), ("kids", "de"));
         assert!(!read.is_base());
-        assert_eq!(
-            (read.work_count(), read.work(2), read.local_of(9)),
-            (3, 12, Some(1))
-        );
+        assert_eq!((read.work_count(), read.work(2), read.local_of(9)), (3, 12, Some(1)));
         assert_eq!(read.local_of(5), None);
         assert_eq!(read.tombstones, [3, 8]);
         let heads = read.heads(0);
@@ -1069,10 +975,7 @@ mod tests {
         );
         assert_eq!(read.all_heads()[1].title, "Jetzt reicht's!");
         let facts = read.facts(0);
-        assert_eq!(
-            (facts.year, facts.cover, facts.tags),
-            (1815, 99, vec![2, 5])
-        );
+        assert_eq!((facts.year, facts.cover, facts.tags), (1815, 99, vec![2, 5]));
         assert_eq!((facts.themes, facts.position), (vec![3, 0], 1));
         assert!(read.facts(1).themes.is_empty());
         assert_eq!(read.tags.len(), tags::rules().len());
@@ -1084,10 +987,7 @@ mod tests {
             (7, "Jane Austen", vec![0, 2])
         );
         let named = read.series(facts.series.expect("series"));
-        assert_eq!(
-            (named.name.as_str(), named.members),
-            ("Austen Novels", vec![4, 12])
-        );
+        assert_eq!((named.name.as_str(), named.members), ("Austen Novels", vec![4, 12]));
         let description = read.description(0).expect("description");
         assert_eq!(
             (description.text.as_str(), description.translated),
@@ -1095,24 +995,17 @@ mod tests {
         );
         assert_eq!(read.description(1), None);
         assert_eq!(
-            (read.local_of_isbn(141_439_587), read.isbns_of(0)),
-            (Some(0), vec![141_439_587])
+            (read.local_of_isbn(141_439_587), read.isbn_owners()),
+            (Some(0), vec![(141_439_587, 0)])
         );
         let cover = read.library_cover(0).expect("cover");
-        assert_eq!(
-            (cover.source, cover.key),
-            (1, crate::reader::isbn_of(375_120_527))
-        );
+        assert_eq!((cover.source, cover.key), (1, crate::reader::isbn_of(375_120_527)));
         assert_eq!(read.library_cover(2).expect("digar").key, "4242");
         assert_eq!(read.term("woodhouse").expect("term").title_works(), [0]);
         assert_eq!(read.term("austen").expect("term").author_slots(), [0]);
-        let completed: Vec<String> = read
-            .completions("wo", 5)
-            .into_iter()
-            .map(|term| term.text)
-            .collect();
+        let completed: Vec<String> =
+            read.completions("wo", 5).into_iter().map(|term| term.text).collect();
         assert_eq!(completed, ["woodhouse"]);
-        assert_eq!(read.tag_works(5), [0]);
         assert_eq!(read.tag_count(2), 1);
         let rows = [Popularity {
             id: 4,
@@ -1129,21 +1022,13 @@ mod tests {
             (popularity.score, popularity.readers, popularity.rating),
             (12.5, 30, 4.25)
         );
-        assert_eq!(
-            (ranks.frequency("emma"), ranks.alias(1_000_000_001)),
-            (1, Some(4))
-        );
+        assert_eq!((ranks.frequency("emma"), ranks.alias(1_000_000_001)), (1, Some(4)));
     }
 
     #[test]
     fn reader_resolves_chains_and_tombstones() {
         let pack = |month: &str, base: &str, works: &[Work], tombstones: &[u32]| {
-            let meta = Meta {
-                language: 0,
-                pack: "core",
-                month,
-                base,
-            };
+            let meta = Meta { language: 0, pack: "core", month, base };
             let bytes = segment(&meta, works, tombstones, &Authors::default());
             crate::reader::Segment::parse(bytes).expect("segment")
         };
@@ -1153,10 +1038,8 @@ mod tests {
             pack("2000-01", "2000-01", &[work(4, None), work(6, None)], &[]),
         ];
         let current = crate::reader::current_segments(segments);
-        let months: Vec<&str> = current
-            .iter()
-            .map(|segment| segment.month.as_str())
-            .collect();
+        let months: Vec<&str> =
+            current.iter().map(|segment| segment.month.as_str()).collect();
         assert_eq!(months, ["2000-01", "2000-02"]);
         let catalogue = crate::reader::Catalogue::new("en", current, None);
         assert_eq!(catalogue.works(), [5, 6]);
@@ -1172,10 +1055,7 @@ mod tests {
             fixture(1, "Dune", "Frank Herbert", 2),
             fixture(2, "Dune Messiah", "Frank Herbert", 9),
             fixture(3, "Dunk Tank", "Bea Baker", 9),
-            Fixture {
-                subtitle: "A Guide",
-                ..fixture(4, "Dune", "Sam Fan", 1)
-            },
+            Fixture { subtitle: "A Guide", ..fixture(4, "Dune", "Sam Fan", 1) },
             fixture(5, "The Silmarillion", "John Tolkien", 5),
             fixture(6, "The Hobbit", "John Tolkien", 8),
             fixture(7, "Sand Castles", "Bea Baker", 4),
@@ -1183,10 +1063,8 @@ mod tests {
             fixture(9, "Silmarillion Notes", "Ann Author", 0),
             fixture(10, "Hobbit Lore", "Ann Author", 0),
         ]);
-        let dune: Vec<u32> = found(&searcher, "dune")
-            .into_iter()
-            .filter(|&work| work < 4)
-            .collect();
+        let dune: Vec<u32> =
+            found(&searcher, "dune").into_iter().filter(|&work| work < 4).collect();
         assert_eq!(dune, [1, 2, 3]);
         assert_eq!(found(&searcher, "silmarilion")[0], 5);
         assert_eq!(found(&searcher, "hobit")[0], 6);
@@ -1241,10 +1119,7 @@ mod tests {
             assert_eq!(results.first(), Some(&work), "{query}");
             assert!(!results.contains(&3) && !results.contains(&5), "{query}");
         }
-        assert_eq!(
-            found(&trusted, "the hobbit and the lord of the rings")[0],
-            5
-        );
+        assert_eq!(found(&trusted, "the hobbit and the lord of the rings")[0], 5);
         assert!(!found(&trusted, "harry potter").contains(&9));
         let volumes = reader_catalogue(&[
             Fixture {

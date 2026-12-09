@@ -2,6 +2,7 @@ package dev.tn3w.shelf.data
 
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import java.text.Normalizer
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.max
@@ -41,6 +42,24 @@ private val HANGUL = '\uac00'..'\ud7a3'
 private val CYRILLIC = '\u0400'..'\u04ff'
 private val TELUGU = '\u0c00'..'\u0c7f'
 private val DEVANAGARI = '\u0900'..'\u097f'
+private val GREEK = listOf('\u0370'..'\u03ff', '\u1f00'..'\u1fff')
+private val HEBREW = '\u05d0'..'\u05ea'
+private val ARABIC = '\u0620'..'\u06d3'
+private val MARKS = listOf(
+    '\u0300'..'\u036f',
+    '\u0591'..'\u05c7',
+    '\u0640'..'\u0640',
+    '\u064b'..'\u065f',
+    '\u0670'..'\u0670',
+)
+private val ARABIC_FOLD = mapOf(
+    'أ' to 'ا',
+    'إ' to 'ا',
+    'آ' to 'ا',
+    'ٱ' to 'ا',
+    'ى' to 'ي',
+    'ة' to 'ه',
+)
 private val KANA = listOf('\u3040'..'\u30ff', '\u31f0'..'\u31ff', '\uff66'..'\uff9f')
 private val KANJI = listOf('\u3400'..'\u4dbf', '\u4e00'..'\u9fff', '\uf900'..'\ufaff')
 private val FULLWIDTH = '\uff01'..'\uff5e'
@@ -56,22 +75,22 @@ private val FOLD = buildMap {
         "ñńňÑŃŇ" to 'n',
         "çćčÇĆČ" to 'c',
         "ýÿÝ" to 'y',
-        "ßšśŠŚ" to 's',
+        "ßšśŠŚșȘşŞ" to 's',
         "žźżŽŹŻ" to 'z',
         "łľĺŁĽĹ" to 'l',
         "řŕŘŔ" to 'r',
-        "ďĎ" to 'd',
-        "ťŤ" to 't',
-        "āĀ" to 'a',
+        "ďĎđĐ" to 'd',
+        "ťŤțȚţŢ" to 't',
+        "āĀăĂæÆ" to 'a',
         "ēėĒĖ" to 'e',
-        "īįĪĮ" to 'i',
-        "ūųŪŲ" to 'u',
-        "ģĢ" to 'g',
+        "īįĪĮıİ" to 'i',
+        "ūųŪŲűŰ" to 'u',
+        "ģĢğĞ" to 'g',
         "ķĶ" to 'k',
         "ļĻ" to 'l',
         "ņŅ" to 'n',
         "ŗŖ" to 'r',
-        "ōŌ" to 'o',
+        "ōŌőŐ" to 'o',
     )
         .forEach { (characters, replacement) ->
             characters.forEach { put(it, replacement) }
@@ -80,6 +99,15 @@ private val FOLD = buildMap {
 
 private fun isCjk(character: Char) = character >= KANA.first().first &&
     (KANJI.any { character in it } || (character != '・' && KANA.any { character in it }))
+
+private fun isIgnored(character: Char) =
+    character == '\'' || character == '’' || MARKS.any { character in it }
+
+private fun foldGreek(character: Char): Char? {
+    val base = Normalizer.normalize(character.toString(), Normalizer.Form.NFD).first()
+    val lowered = base.lowercaseChar().takeIf { it.isLetter() } ?: return null
+    return if (lowered == 'ς') 'σ' else lowered
+}
 
 private fun foldCharacter(character: Char): Char? {
     val narrow = if (character in FULLWIDTH) character - FULLWIDTH_OFFSET else character
@@ -90,6 +118,10 @@ private fun foldCharacter(character: Char): Char? {
     }
     if (character in CYRILLIC) {
         return character.lowercaseChar().takeIf { it != 'ё' } ?: 'е'
+    }
+    if (GREEK.any { character in it }) return foldGreek(character)
+    if (character in ARABIC || character in HEBREW) {
+        return ARABIC_FOLD[character] ?: character
     }
     return FOLD[character]
 }
@@ -109,9 +141,7 @@ fun tokenize(text: String): List<String> {
         run.clear()
     }
     for (character in text) {
-        if (character == '\'' || character == '’' || character in '\u0300'..'\u036f') {
-            continue
-        }
+        if (isIgnored(character)) continue
         if (isCjk(character)) {
             pushWord()
             run.append(character)

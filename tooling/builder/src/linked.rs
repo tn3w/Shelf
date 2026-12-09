@@ -64,20 +64,11 @@ const NLK_KIDS: [&str; 4] = ["동화", "그림책", "어린이", "아동"];
 const BNB_RESOURCE: &str = "http://bnb.data.bl.uk/id/resource/";
 const BNB_SERIES: &str = "http://bnb.data.bl.uk/id/series/";
 const BNB_AGENT: &str = "http://bnb.data.bl.uk/id/agent/";
-const BNB_SERIES_KINDS: [&str; 6] = [
-    " novel",
-    " mystery",
-    " thriller",
-    " story",
-    " adventure",
-    " book",
-];
+const BNB_SERIES_KINDS: [&str; 6] =
+    [" novel", " mystery", " thriller", " story", " adventure", " book"];
 const BNB_SUBJECTS: [(&str, &str); 11] = [
     ("fantasyfiction", "fiction / fantasy"),
-    (
-        "detectiveandmysterystories",
-        "fiction / mystery & detective",
-    ),
+    ("detectiveandmysterystories", "fiction / mystery & detective"),
     ("sciencefiction", "fiction / science fiction"),
     ("lovestories", "fiction / romance"),
     ("horrorfiction", "fiction / horror"),
@@ -133,17 +124,8 @@ pub const NCID_RANGES: [(&str, u32, u32); 8] = [
     ("AN", 25_000_000, 1_500_000),
     ("AB", 26_500_000, 500_000),
 ];
-const CINII_LITERATURE: [&str; 9] = [
-    "小説",
-    "長編",
-    "短編",
-    "物語",
-    "文庫",
-    "ノベル",
-    "童話",
-    "エッセイ",
-    "随筆",
-];
+const CINII_LITERATURE: [&str; 9] =
+    ["小説", "長編", "短編", "物語", "文庫", "ノベル", "童話", "エッセイ", "随筆"];
 const CINII_SUBJECTS: [(&str, &str); 16] = [
     ("推理", "fiction / mystery & detective"),
     ("ミステリ", "fiction / mystery & detective"),
@@ -197,11 +179,7 @@ fn text(value: &Value) -> &str {
 }
 
 fn texts(value: &Value) -> Vec<&str> {
-    items(value)
-        .into_iter()
-        .map(text)
-        .filter(|text| !text.is_empty())
-        .collect()
+    items(value).into_iter().map(text).filter(|text| !text.is_empty()).collect()
 }
 
 fn percent_decoded(value: &str) -> String {
@@ -209,13 +187,9 @@ fn percent_decoded(value: &str) -> String {
     let mut bytes = Vec::with_capacity(raw.len());
     let mut index = 0;
     while index < raw.len() {
-        let pair = raw
-            .get(index + 1..index + 3)
-            .and_then(|pair| std::str::from_utf8(pair).ok());
-        match (
-            raw[index],
-            pair.and_then(|pair| u8::from_str_radix(pair, 16).ok()),
-        ) {
+        let pair =
+            raw.get(index + 1..index + 3).and_then(|pair| std::str::from_utf8(pair).ok());
+        match (raw[index], pair.and_then(|pair| u8::from_str_radix(pair, 16).ok())) {
             (b'%', Some(decoded)) => {
                 bytes.push(decoded);
                 index += 3;
@@ -230,17 +204,16 @@ fn percent_decoded(value: &str) -> String {
 }
 
 fn tail(uri: &str) -> &str {
-    uri.trim_end_matches(['/', '.'])
-        .rsplit(['/', '#'])
-        .next()
-        .unwrap_or(uri)
+    uri.trim_end_matches(['/', '.']).rsplit(['/', '#']).next().unwrap_or(uri)
 }
 
 fn spaced(camel: &str) -> String {
     let mut words = String::with_capacity(camel.len() + 8);
     let mut previous = ' ';
     for character in camel.chars() {
-        if character.is_uppercase() && (previous.is_lowercase() || previous.is_ascii_digit()) {
+        if character.is_uppercase()
+            && (previous.is_lowercase() || previous.is_ascii_digit())
+        {
             words.push(' ');
         }
         words.push(character);
@@ -250,27 +223,23 @@ fn spaced(camel: &str) -> String {
 }
 
 fn libris_themes(work: &Value) -> Vec<u16> {
-    let headings =
-        items(&work["subject"])
-            .into_iter()
-            .map(|subject| match text(&subject["prefLabel"]) {
-                "" => percent_decoded(tail(text(&subject["@id"]))),
-                label => label.to_string(),
-            });
+    let headings = items(&work["subject"]).into_iter().map(|subject| {
+        match text(&subject["prefLabel"]) {
+            "" => percent_decoded(tail(text(&subject["@id"]))),
+            label => label.to_string(),
+        }
+    });
     tags::themes_of(headings)
 }
 
 fn mapped(terms: &[String], table: &[(&str, &'static str)]) -> Vec<&'static str> {
-    let hits = table
-        .iter()
-        .filter(|(stem, _)| terms.iter().any(|term| term.contains(stem)));
+    let hits =
+        table.iter().filter(|(stem, _)| terms.iter().any(|term| term.contains(stem)));
     hits.map(|&(_, subject)| subject).collect()
 }
 
 fn mentions(terms: &[String], stems: &[&str]) -> bool {
-    terms
-        .iter()
-        .any(|term| stems.iter().any(|stem| term.contains(stem)))
+    terms.iter().any(|term| stems.iter().any(|stem| term.contains(stem)))
 }
 
 struct Traits {
@@ -279,7 +248,10 @@ struct Traits {
     fiction: bool,
 }
 
-fn finished(mut subjects: Vec<&'static str>, traits: &Traits) -> (Vec<&'static str>, Classes) {
+fn finished(
+    mut subjects: Vec<&'static str>,
+    traits: &Traits,
+) -> (Vec<&'static str>, Classes) {
     let has = |subject| subjects.contains(&subject);
     let comics = has("comics & graphic novels");
     let picture = has("picture books") && !comics;
@@ -343,15 +315,15 @@ fn libris_terms(work: &Value, instance: &Value) -> Vec<String> {
         &work["intendedAudience"],
         &instance["category"],
     ];
-    let ids = fields
-        .into_iter()
-        .flat_map(items)
-        .map(|term| text(&term["@id"]));
-    ids.map(|id| percent_decoded(tail(id)).to_lowercase())
-        .collect()
+    let ids = fields.into_iter().flat_map(items).map(|term| text(&term["@id"]));
+    ids.map(|id| percent_decoded(tail(id)).to_lowercase()).collect()
 }
 
-fn libris_author(work: &Value, instance: &Value, names: &HashMap<String, String>) -> String {
+fn libris_author(
+    work: &Value,
+    instance: &Value,
+    names: &HashMap<String, String>,
+) -> String {
     let contributions = items(&work["contribution"]);
     let primary = contributions
         .iter()
@@ -374,9 +346,8 @@ fn libris_credits(
     let mut credits = Vec::new();
     for contribution in items(&work["contribution"]) {
         let roles = items(&contribution["role"]);
-        let Some(role) = roles
-            .iter()
-            .find_map(|role| people::role_of(tail(text(&role["@id"]))))
+        let Some(role) =
+            roles.iter().find_map(|role| people::role_of(tail(text(&role["@id"]))))
         else {
             continue;
         };
@@ -384,9 +355,7 @@ fn libris_credits(
             continue;
         };
         let linked = names.get(text(&agent["@id"])).cloned();
-        let name = Some(person_name(agent))
-            .filter(|name| !name.is_empty())
-            .or(linked);
+        let name = Some(person_name(agent)).filter(|name| !name.is_empty()).or(linked);
         people::push_unique(&mut credits, role, &name.unwrap_or_default());
     }
     if credits.is_empty() {
@@ -419,9 +388,8 @@ pub fn libris_record(line: &[u8], names: &HashMap<String, String>) -> Option<Rec
     if !swedish || mentions(&terms, &LIBRIS_SKIPPED) {
         return None;
     }
-    let codes = items(&work["classification"])
-        .into_iter()
-        .map(|class| text(&class["code"]));
+    let codes =
+        items(&work["classification"]).into_iter().map(|class| text(&class["code"]));
     let codes: Vec<&str> = codes.collect();
     let fiction_class = codes.iter().any(|code| code.starts_with('H'));
     let juvenile_class = codes.iter().any(|code| code.starts_with("uH"));
@@ -445,38 +413,26 @@ pub fn libris_record(line: &[u8], names: &HashMap<String, String>) -> Option<Rec
     let main = titles.iter().find(|title| title["@type"] == "Title")?;
     let title = clean(text(&main["mainTitle"]));
     let (series, volume) = libris_series(instance);
-    let qualifiers: String = isbn_entries
-        .iter()
-        .map(|entry| text(&entry["qualifier"]))
-        .collect();
+    let qualifiers: String =
+        isbn_entries.iter().map(|entry| text(&entry["qualifier"])).collect();
     let digital = matches!(text(&instance["@type"]), "Electronic" | "DigitalResource");
     let format = match () {
         _ if digital => EBOOK,
         _ if qualifiers.contains("inb") => HARDCOVER,
         _ => format_of(&qualifiers),
     };
-    let originals = items(&work["translationOf"])
-        .into_iter()
-        .flat_map(|original| {
-            items(&original["hasTitle"])
-                .into_iter()
-                .map(|title| text(&title["mainTitle"]))
-        });
+    let originals = items(&work["translationOf"]).into_iter().flat_map(|original| {
+        items(&original["hasTitle"]).into_iter().map(|title| text(&title["mainTitle"]))
+    });
     let original = originals.into_iter().next().map(clean).unwrap_or_default();
     let published = items(&instance["publication"]);
-    let year = published
-        .iter()
-        .map(|event| dumps::year_of(text(&event["year"])))
-        .max();
+    let year = published.iter().map(|event| dumps::year_of(text(&event["year"]))).max();
     let publisher = published
         .iter()
         .map(|event| text(&event["agent"]["label"]))
         .find(|label| !label.is_empty());
-    let traits = Traits {
-        kid,
-        teen,
-        fiction: fiction_class || subjects.contains(&"fiction"),
-    };
+    let traits =
+        Traits { kid, teen, fiction: fiction_class || subjects.contains(&"fiction") };
     let (subjects, classes) = finished(subjects, &traits);
     let name = libris_author(work, instance, names);
     let contributors = libris_credits(work, instance, names);
@@ -508,9 +464,7 @@ pub fn libris_record(line: &[u8], names: &HashMap<String, String>) -> Option<Rec
 }
 
 fn memchr_find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack
-        .windows(needle.len())
-        .position(|window| window == needle)
+    haystack.windows(needle.len()).position(|window| window == needle)
 }
 
 pub fn libris_records(location: &str) -> Vec<Record> {
@@ -534,9 +488,7 @@ pub fn nlk_record(chunk: &str) -> Option<Record> {
         return None;
     }
     let start = chunk.find("\"@id\"")?;
-    let body = chunk[start..]
-        .trim_end()
-        .trim_end_matches(['}', ']', '\n', ' ']);
+    let body = chunk[start..].trim_end().trim_end_matches(['}', ']', '\n', ' ']);
     let value: Value = serde_json::from_str(&format!("{{{body}}}")).ok()?;
     let language = &value["http://id.loc.gov/ontologies/bibframe/language"];
     if !texts(language).iter().any(|code| code.ends_with("/kor")) {
@@ -547,7 +499,8 @@ pub fn nlk_record(chunk: &str) -> Option<Record> {
     let form = kdc.chars().nth(2).filter(|_| literature);
     let keywords = texts(&value["keyword"]);
     let themes = tags::themes_of(&keywords);
-    let mut terms: Vec<String> = keywords.iter().map(|keyword| keyword.to_string()).collect();
+    let mut terms: Vec<String> =
+        keywords.iter().map(|keyword| keyword.to_string()).collect();
     terms.push(text(&value["title"]).to_string());
     let mut subjects = mapped(&terms, &NLK_SUBJECTS);
     subjects.extend(match form {
@@ -567,35 +520,20 @@ pub fn nlk_record(chunk: &str) -> Option<Record> {
     }
     let creators = texts(&value["dc:creator"]);
     let elements = texts(&value["http://purl.org/dc/elements/1.1/creator"]);
-    let name = normalized_name(
-        creators
-            .into_iter()
-            .chain(elements)
-            .next()
-            .unwrap_or_default(),
-    );
+    let name =
+        normalized_name(creators.into_iter().chain(elements).next().unwrap_or_default());
     let series = clean(text(&value["titleOfSeries"]));
     let volume = first_number(text(&value["volumeOfSeries"]))
         .filter(|volume| (1..=MAX_VOLUME).contains(volume))
         .unwrap_or(0);
-    let statement = text(&value["label"])
-        .split_once(" / ")
-        .unwrap_or_default()
-        .1;
+    let statement = text(&value["label"]).split_once(" / ").unwrap_or_default().1;
     let contributors = people::statement_credits(statement);
     let title = clean(text(&value["title"]));
-    let title = match title
-        .strip_prefix('(')
-        .and_then(|rest| rest.split_once(')'))
-    {
+    let title = match title.strip_prefix('(').and_then(|rest| rest.split_once(')')) {
         Some((_, rest)) if !rest.trim().is_empty() => rest.trim().to_string(),
         _ => title,
     };
-    let traits = Traits {
-        kid,
-        teen,
-        fiction: form == Some('3'),
-    };
+    let traits = Traits { kid, teen, fiction: form == Some('3') };
     let (subjects, classes) = finished(subjects, &traits);
     let source = Source::Nlk;
     let control = tail(text(&value["@id"]));
@@ -642,12 +580,13 @@ impl BnbDraft {
             "title" => self.title = literal(object),
             "label" => {
                 let label = literal(object);
-                self.statement = label
-                    .split_once(" / ")
-                    .map_or(String::new(), |(_, by)| by.into());
+                self.statement =
+                    label.split_once(" / ").map_or(String::new(), |(_, by)| by.into());
             }
             "isbn13" | "isbn10" => self.isbns.extend(catalog::isbn_key(&literal(object))),
-            "isPartOf" => self.series = uri(object).trim_start_matches(BNB_SERIES).to_string(),
+            "isPartOf" => {
+                self.series = uri(object).trim_start_matches(BNB_SERIES).to_string()
+            }
             "language" => self.english |= object.ends_with("/eng>"),
             "subject" => {
                 let concept = tail(uri(object));
@@ -659,7 +598,8 @@ impl BnbDraft {
     }
 
     fn form(&self) -> Option<char> {
-        let literary = |code: &&String| code.starts_with('8') && !code[1..].starts_with('0');
+        let literary =
+            |code: &&String| code.starts_with('8') && !code[1..].starts_with('0');
         let code = self.subjects.iter().find(literary)?;
         code.chars().nth(2).filter(|form| "123".contains(*form))
     }
@@ -691,27 +631,15 @@ impl BnbDraft {
         if has("picturebooks") {
             subjects.push("picture books");
         }
-        let traits = Traits {
-            kid: has("juvenile"),
-            teen: has("youngadult"),
-            fiction,
-        };
+        let traits = Traits { kid: has("juvenile"), teen: has("youngadult"), fiction };
         let (subjects, classes) = finished(subjects, &traits);
-        let label = labels
-            .series
-            .get(&self.series)
-            .map(|label| bnb_series(label));
-        let (series, _) = label
-            .and_then(|label| release::parse_series(&[label]))
-            .unwrap_or_default();
+        let label = labels.series.get(&self.series).map(|label| bnb_series(label));
+        let (series, _) =
+            label.and_then(|label| release::parse_series(&[label])).unwrap_or_default();
         let (main, subtitle) = self.title.split_once(" : ").unwrap_or((&self.title, ""));
-        let named =
-            !subtitle.is_empty() && catalog::series_key(main) == catalog::series_key(&series);
-        let title = clean(&if named {
-            capitalized(subtitle)
-        } else {
-            main.to_string()
-        });
+        let named = !subtitle.is_empty()
+            && catalog::series_key(main) == catalog::series_key(&series);
+        let title = clean(&if named { capitalized(subtitle) } else { main.to_string() });
         let name = author_name(&self.statement);
         let contributors = people::statement_credits(&self.statement);
         let source = Source::Bnb;
@@ -741,15 +669,11 @@ impl BnbDraft {
 
 fn bnb_series(label: &str) -> &str {
     let label = label.strip_suffix(" series").unwrap_or(label);
-    let Some(named) = label
-        .strip_prefix("A ")
-        .or_else(|| label.strip_prefix("An "))
+    let Some(named) = label.strip_prefix("A ").or_else(|| label.strip_prefix("An "))
     else {
         return label;
     };
-    let kind = BNB_SERIES_KINDS
-        .iter()
-        .find_map(|kind| named.strip_suffix(kind));
+    let kind = BNB_SERIES_KINDS.iter().find_map(|kind| named.strip_suffix(kind));
     kind.unwrap_or(label)
 }
 
@@ -810,17 +734,13 @@ impl BnbScan {
     fn line(&mut self, subject: &str, predicate: &str, object: &str) {
         if let Some(series) = subject.strip_prefix(BNB_SERIES) {
             if tail(predicate) == "label" {
-                self.labels
-                    .series
-                    .insert(series.to_string(), literal(object));
+                self.labels.series.insert(series.to_string(), literal(object));
             }
             return;
         }
         if let Some(agent) = subject.strip_prefix(BNB_AGENT) {
             if tail(predicate) == "label" {
-                self.labels
-                    .agents
-                    .insert(agent.to_string(), literal(object));
+                self.labels.agents.insert(agent.to_string(), literal(object));
             }
             return;
         }
@@ -833,7 +753,9 @@ impl BnbScan {
         }
         match event.is_empty() {
             true => self.draft.absorb(predicate, object),
-            false if tail(predicate) == "time" => self.draft.year = dumps::year_of(uri(object)),
+            false if tail(predicate) == "time" => {
+                self.draft.year = dumps::year_of(uri(object))
+            }
             false if tail(predicate) == "agent" && event.starts_with("publication") => {
                 self.draft.agent = uri(object).trim_start_matches(BNB_AGENT).to_string();
             }
@@ -842,10 +764,7 @@ impl BnbScan {
     }
 
     fn flush(&mut self, next: &str) {
-        let fresh = BnbDraft {
-            id: next.to_string(),
-            ..BnbDraft::default()
-        };
+        let fresh = BnbDraft { id: next.to_string(), ..BnbDraft::default() };
         let done = std::mem::replace(&mut self.draft, fresh);
         if done.is_usable() {
             self.drafts.push(done);
@@ -857,10 +776,7 @@ pub fn bnb_records(location: &str) -> Vec<Record> {
     let mut reader = BufReader::new(dumps::open_location(location, b"\n"));
     let mut scan = BnbScan::default();
     let mut line = Vec::new();
-    while reader
-        .read_until(b'\n', &mut line)
-        .is_ok_and(|read| read > 0)
-    {
+    while reader.read_until(b'\n', &mut line).is_ok_and(|read| read > 0) {
         let parsed = std::str::from_utf8(&line).ok().and_then(triple);
         if let Some((subject, predicate, object)) = parsed {
             scan.line(subject, predicate, object);
@@ -869,10 +785,7 @@ pub fn bnb_records(location: &str) -> Vec<Record> {
     }
     scan.flush("");
     let labels = &scan.labels;
-    scan.drafts
-        .into_iter()
-        .map(|draft| draft.record(labels))
-        .collect()
+    scan.drafts.into_iter().map(|draft| draft.record(labels)).collect()
 }
 
 #[derive(Default)]
@@ -900,9 +813,8 @@ impl NbtDraft {
             "name" => self.title = literal(object),
             "label" => {
                 let label = literal(object);
-                self.statement = label
-                    .split_once(" / ")
-                    .map_or(String::new(), |(_, by)| by.into());
+                self.statement =
+                    label.split_once(" / ").map_or(String::new(), |(_, by)| by.into());
             }
             "isbn" => self.isbns.extend(catalog::isbn_key(&literal(object))),
             "inLanguage" => self.dutch |= literal(object) == "nl",
@@ -919,8 +831,7 @@ impl NbtDraft {
             "genre" => {
                 let ppn = tail(uri(object)).trim_start_matches('p');
                 let genre = NBT_GENRES.iter().find(|(known, ..)| *known == ppn);
-                self.genres
-                    .extend(genre.map(|&(_, subject, kid)| (subject, kid)));
+                self.genres.extend(genre.map(|&(_, subject, kid)| (subject, kid)));
             }
             _ => {}
         }
@@ -930,7 +841,11 @@ impl NbtDraft {
         self.book && self.dutch && !self.isbns.is_empty() && !self.title.is_empty()
     }
 
-    fn record(self, nodes: &HashMap<String, String>, series: &HashMap<String, String>) -> Record {
+    fn record(
+        self,
+        nodes: &HashMap<String, String>,
+        series: &HashMap<String, String>,
+    ) -> Record {
         let node = |id: &str| nodes.get(id).map_or("", String::as_str);
         let subjects = self.genres.iter().map(|&(subject, _)| subject).collect();
         let traits = Traits {
@@ -955,9 +870,7 @@ impl NbtDraft {
             isbns: self.isbns,
             title: clean(main_title(&self.title)),
             original: clean(main_title(node(&self.original))),
-            series: series
-                .get(&self.series)
-                .map_or(String::new(), |name| clean(name)),
+            series: series.get(&self.series).map_or(String::new(), |name| clean(name)),
             volume: volume.unwrap_or(0),
             author: source.author_id(&name),
             name,
@@ -1018,18 +931,14 @@ impl NbtScan {
     }
 
     fn flush(&mut self, next: &str) {
-        let fresh = NbtDraft {
-            ppn: next.to_string(),
-            ..NbtDraft::default()
-        };
+        let fresh = NbtDraft { ppn: next.to_string(), ..NbtDraft::default() };
         let done = std::mem::replace(&mut self.draft, fresh);
         if done.series_record && !done.title.is_empty() {
             self.series.insert(done.ppn.clone(), done.title.clone());
         }
         if done.is_usable() {
             let nodes = [&done.author, &done.publication, &done.original];
-            self.wanted
-                .extend(nodes.into_iter().filter(|id| !id.is_empty()).cloned());
+            self.wanted.extend(nodes.into_iter().filter(|id| !id.is_empty()).cloned());
             self.drafts.push(done);
         }
     }
@@ -1039,10 +948,7 @@ pub fn nbt_records(location: &str) -> Vec<Record> {
     let mut reader = BufReader::new(dumps::open_location(location, b"\n"));
     let mut scan = NbtScan::default();
     let mut line = Vec::new();
-    while reader
-        .read_until(b'\n', &mut line)
-        .is_ok_and(|read| read > 0)
-    {
+    while reader.read_until(b'\n', &mut line).is_ok_and(|read| read > 0) {
         let parsed = std::str::from_utf8(&line).ok().and_then(triple);
         if let Some((subject, predicate, object)) = parsed {
             scan.line(subject, predicate, object);
@@ -1051,10 +957,7 @@ pub fn nbt_records(location: &str) -> Vec<Record> {
     }
     scan.flush("");
     let (nodes, series) = (&scan.nodes, &scan.series);
-    scan.drafts
-        .into_iter()
-        .map(|draft| draft.record(nodes, series))
-        .collect()
+    scan.drafts.into_iter().map(|draft| draft.record(nodes, series)).collect()
 }
 
 fn ncid_number(ncid: &str) -> Option<u32> {
@@ -1076,9 +979,7 @@ fn cinii_clauses(statement: &str) -> (String, Vec<String>) {
         .filter(|clause| clause.ends_with('訳'))
         .map(|clause| without_role(clause));
     let translators = translators.filter(|name| !name.is_empty()).collect();
-    let author = clauses
-        .first()
-        .map_or_else(String::new, |clause| without_role(clause));
+    let author = clauses.first().map_or_else(String::new, |clause| without_role(clause));
     (author, translators)
 }
 
@@ -1094,7 +995,8 @@ pub fn cinii_record(line: &str) -> Option<Record> {
     }
     let ncid = tail(text(&value["@id"]));
     let parts = items(&value["dcterms:hasPart"]).into_iter();
-    let isbns = isbn_keys(parts.filter_map(|part| text(&part["@id"]).strip_prefix("urn:isbn:")));
+    let isbns =
+        isbn_keys(parts.filter_map(|part| text(&part["@id"]).strip_prefix("urn:isbn:")));
     let (title, _) = full.split_once(" : ").unwrap_or((&full, ""));
     let series_title = items(&value["dcterms:isPartOf"])
         .first()
@@ -1105,11 +1007,8 @@ pub fn cinii_record(line: &str) -> Option<Record> {
     let terms = vec![full.clone(), series_title.to_string()];
     let subjects = mapped(&terms, &CINII_SUBJECTS);
     let joins_only = !mentions(&terms, &CINII_LITERATURE) && subjects.is_empty();
-    let traits = Traits {
-        kid: mentions(&terms, &CINII_KIDS),
-        teen: false,
-        fiction: !joins_only,
-    };
+    let traits =
+        Traits { kid: mentions(&terms, &CINII_KIDS), teen: false, fiction: !joins_only };
     let (subjects, classes) = finished(subjects, &traits);
     let (name, translators) = cinii_clauses(text(&value["dc:creator"]));
     let source = Source::Cinii;
@@ -1169,7 +1068,8 @@ fn ncl_credits(statement: &str) -> (String, Vec<String>) {
     let mut translators = Vec::new();
     for credit in statement.split([';', '；', ',', '，', '、']) {
         let credit = credit.trim();
-        let role = |roles: &[&str]| roles.iter().find_map(|role| credit.strip_suffix(role));
+        let role =
+            |roles: &[&str]| roles.iter().find_map(|role| credit.strip_suffix(role));
         if let Some(name) = role(&NCL_TRANSLATOR_ROLES) {
             translators.push(clean(name));
         } else if let Some(name) = role(&NCL_AUTHOR_ROLES).filter(|_| author.is_empty()) {
@@ -1184,23 +1084,17 @@ pub fn ncl_record(line: &str) -> Option<Record> {
     let field = |key: &str| text(&value[key]);
     let literature = NCL_LITERATURE.contains(&field("subject"));
     let shelved = NCL_SHELVES.contains(&field("shelf"));
-    let skipped = [field("type"), field("shelf")]
-        .iter()
-        .any(|kind| NCL_SKIPPED.contains(kind));
+    let skipped =
+        [field("type"), field("shelf")].iter().any(|kind| NCL_SKIPPED.contains(kind));
     if !(literature || shelved) || skipped || !field("language").contains("中文") {
         return None;
     }
     let isbns = isbn_keys([field("isbn")].into_iter());
-    let (full, parallel) = field("title")
-        .split_once('=')
-        .unwrap_or((field("title"), ""));
+    let (full, parallel) = field("title").split_once('=').unwrap_or((field("title"), ""));
     let title = clean(full.split_once(':').map_or(full, |(main, _)| main));
     let original = clean(parallel.split_once(':').map_or(parallel, |(main, _)| main));
-    let terms = vec![
-        title.clone(),
-        field("shelf").to_string(),
-        field("keywords").to_string(),
-    ];
+    let terms =
+        vec![title.clone(), field("shelf").to_string(), field("keywords").to_string()];
     let mut subjects = mapped(&terms, &NCL_SUBJECTS);
     let novel = field("shelf") == "小說";
     subjects.extend(novel.then_some("fiction"));
@@ -1227,11 +1121,7 @@ pub fn ncl_record(line: &str) -> Option<Record> {
         translators,
         publisher: field("publisher").to_string(),
         year: dumps::year_of(field("date")),
-        format: if field("type").contains("電子書") {
-            EBOOK
-        } else {
-            0
-        },
+        format: if field("type").contains("電子書") { EBOOK } else { 0 },
         classes,
         subjects,
         ..Record::default()
@@ -1245,8 +1135,9 @@ pub mod tests {
 
     fn triples(resource: &str, lines: &[(&str, &str)]) -> String {
         let subject = format!("<{BNB_RESOURCE}{resource}>");
-        let line =
-            |(predicate, object): &(&str, &str)| format!("{subject} <{predicate}> {object} .\n");
+        let line = |(predicate, object): &(&str, &str)| {
+            format!("{subject} <{predicate}> {object} .\n")
+        };
         lines.iter().map(line).collect()
     }
 
@@ -1272,14 +1163,8 @@ pub mod tests {
                     "\"The subtle knife / Philip Pullman\"",
                 ),
                 ("http://purl.org/ontology/bibo/isbn13", "\"9780590542432\""),
-                (
-                    &format!("{dc}/isPartOf"),
-                    &format!("<{BNB_SERIES}Hisdarkmaterials>"),
-                ),
-                (
-                    &format!("{dc}/language"),
-                    "<http://lexvo.org/id/iso639-3/eng>",
-                ),
+                (&format!("{dc}/isPartOf"), &format!("<{BNB_SERIES}Hisdarkmaterials>")),
+                (&format!("{dc}/language"), "<http://lexvo.org/id/iso639-3/eng>"),
                 (&format!("{dc}/subject"), &format!("{ddc}/823.92>")),
             ],
         );
@@ -1288,10 +1173,7 @@ pub mod tests {
             &[
                 (&format!("{dc}/title"), "\"Caf\\u00E9 accounts\""),
                 ("http://purl.org/ontology/bibo/isbn13", "\"9780141363356\""),
-                (
-                    &format!("{dc}/language"),
-                    "<http://lexvo.org/id/iso639-3/eng>",
-                ),
+                (&format!("{dc}/language"), "<http://lexvo.org/id/iso639-3/eng>"),
                 (&format!("{dc}/subject"), &format!("{ddc}/657.2>")),
             ],
         );
@@ -1300,7 +1182,8 @@ pub mod tests {
              \"His dark materials\" .\n"
         );
         let path = std::env::temp_dir().join(format!("bnb-{}.nt", std::process::id()));
-        std::fs::write(&path, format!("{event}{fiction}{manual}{label}")).expect("fixture");
+        std::fs::write(&path, format!("{event}{fiction}{manual}{label}"))
+            .expect("fixture");
         let records = bnb_records(path.to_str().expect("utf-8 path"));
         std::fs::remove_file(&path).ok();
         assert_eq!(records.len(), 1);
@@ -1316,10 +1199,7 @@ pub mod tests {
     #[test]
     fn bnb_series_phrasing_reduced_to_name() {
         assert_eq!(bnb_series("A Discworld novel"), "Discworld");
-        assert_eq!(
-            bnb_series("An Inspector Montalbano mystery"),
-            "Inspector Montalbano"
-        );
+        assert_eq!(bnb_series("An Inspector Montalbano mystery"), "Inspector Montalbano");
         assert_eq!(
             bnb_series("The No. 1 Ladies' Detective Agency series"),
             "The No. 1 Ladies' Detective Agency"
@@ -1343,10 +1223,7 @@ pub mod tests {
             series: HashMap::from([("Reddwarf".to_string(), "Red dwarf".to_string())]),
             ..Labels::default()
         };
-        assert_eq!(
-            draft.record(&labels).title,
-            "Infinity welcomes careful drivers"
-        );
+        assert_eq!(draft.record(&labels).title, "Infinity welcomes careful drivers");
     }
 
     #[test]
@@ -1375,10 +1252,7 @@ pub mod tests {
         let record = libris_record(line.as_bytes(), &names).expect("libris record");
         assert_eq!(record.publisher, "Rabén & Sjögren");
         assert_eq!(record.year, 1954);
-        assert_eq!(
-            record.contributors,
-            [("illustrator", "Ilon Wikland".to_string())]
-        );
+        assert_eq!(record.contributors, [("illustrator", "Ilon Wikland".to_string())]);
 
         let korean = concat!(
             r#"{"@id": "http://lod.nl.go.kr/resource/KMO1","#,
@@ -1427,13 +1301,15 @@ pub mod tests {
 
     #[test]
     fn cinii_non_fiction_only_joins_and_foreign_books_skipped() {
-        let report = CINII_NOVEL.replace("ノルウェイの森 : 長編小説", "訪日外国人の消費動向");
+        let report =
+            CINII_NOVEL.replace("ノルウェイの森 : 長編小説", "訪日外国人の消費動向");
         let report = report.replace("講談社文庫", "観光白書");
         let record = cinii_record(&report).expect("record");
         assert!(record.joins_only);
         let english = CINII_NOVEL.replace("ノルウェイの森 : 長編小説", "What is visible");
         assert!(cinii_record(&english.replace("講談社", "Twelve")).is_none());
-        let translated = CINII_NOVEL.replace("村上春樹著", "J.K.ローリング作 ; 松岡佑子訳");
+        let translated =
+            CINII_NOVEL.replace("村上春樹著", "J.K.ローリング作 ; 松岡佑子訳");
         let record = cinii_record(&translated).expect("record");
         assert_eq!(
             (record.name.as_str(), record.translators.as_slice()),
@@ -1459,10 +1335,7 @@ pub mod tests {
             "03597530X",
             &[
                 ("http://purl.org/dc/terms#issued", "\"1946\""),
-                (
-                    &schema("genre"),
-                    "<http://data.bibliotheken.nl/id/thes/p075629410>",
-                ),
+                (&schema("genre"), "<http://data.bibliotheken.nl/id/thes/p075629410>"),
                 (&schema("inLanguage"), "\"nl\""),
                 (&schema("isbn"), "\"90-414-1234-6\""),
                 (&schema("isPartOf"), &format!("<{NBT_RECORD}821576313>")),
@@ -1502,7 +1375,9 @@ pub mod tests {
             node("original"),
             node("pub"),
         );
-        format!("<http://data.bibliotheken.nl/nbt> {{\n{manual}{novel}{series}{nodes}}}\n")
+        format!(
+            "<http://data.bibliotheken.nl/nbt> {{\n{manual}{novel}{series}{nodes}}}\n"
+        )
     }
 
     pub fn nbt_fixture_records() -> Vec<Record> {
@@ -1531,9 +1406,6 @@ pub mod tests {
         assert_eq!(novel.year, 1946);
         assert_eq!(novel.subjects, ["fiction"]);
         assert_eq!(novel.language, crate::language_index("nl"));
-        assert_eq!(
-            novel.isbns,
-            [catalog::isbn_key("9789041412348").expect("isbn")]
-        );
+        assert_eq!(novel.isbns, [catalog::isbn_key("9789041412348").expect("isbn")]);
     }
 }

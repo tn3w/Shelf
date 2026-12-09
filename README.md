@@ -130,6 +130,8 @@ and voice search.
 
 English · Deutsch · Français · Español · Eesti · Svenska · Polski · Čeština · 한국어 ·
 Suomi · 日本語 · Latviešu · Português · Русский · Italiano · 中文 · Nederlands ·
+Dansk (catalogue) · Norsk (catalogue) · Magyar (catalogue) · Română (catalogue) ·
+Türkçe (catalogue) · Hrvatski (catalogue) · Català (catalogue) ·
 తెలుగు (app) · हिन्दी (app) · தமிழ் (app) · ಕನ್ನಡ (app) · മലയാളം (app)
 
 <a href="https://hosted.weblate.org/engage/shelf/"><img src="https://hosted.weblate.org/widget/shelf/multi-auto.svg" alt="Translation status"></a>
@@ -215,6 +217,8 @@ of Informatics (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0
 <a href="https://data.gov.tw/dataset/6730">NCL</a> Taiwan
 (<a href="https://data.gov.tw/license">Open Government Data License 1.0</a>) ·
 <a href="https://data.bibliotheken.nl/id/dataset/nbt">KB</a> Netherlands
-(<a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a>).
+(<a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a>) ·
+<a href="https://www.bib-bvb.de/web/b3kat/open-data">B3Kat</a> Germany (CC0) ·
+<a href="https://wiki.k10plus.de/display/K10PLUS/Open+Data">K10plus</a> Germany (CC0).
 Voice models list their own open licence and source in the app.
 </sub>

@@ -822,14 +822,15 @@ fn author_body(
     let works: Vec<u32> =
         author.works.iter().map(|member| library.unified_of(member.work)).collect();
     let person = author.person;
+    let stored = library.bio(author.number, &person.bio, code.unwrap_or("en"));
     let photo = photo_path(author.number, PHOTO);
     let facts = facts.author(author.number);
     let pseudonyms = lab::values(facts, "pseudonym");
     let names = lab::aliases(&author.name, &person.names, &pseudonyms);
     let code = code.unwrap_or("en");
-    let bio = match person.bio.is_empty() {
+    let bio = match stored.text.is_empty() {
         true => lab::text_in(facts, "bio", code).unwrap_or_default(),
-        false => person.bio,
+        false => stored.text,
     };
     let mut bios = Vec::new();
     add_texts(&mut bios, facts, "bio", false);
@@ -841,6 +842,7 @@ fn author_body(
         "died": (person.died > 0).then_some(person.died),
         "names": names,
         "bio": bio,
+        "translated": stored.translated.then_some(true),
         "identifiers": person.identifiers,
         "url": format!("{SITE}/a/{}", author.number),
         "photos": images(photo.clone(), Shape::Author, PHOTO),

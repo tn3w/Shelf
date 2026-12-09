@@ -95,18 +95,11 @@ impl Works {
             })
             .collect::<Option<_>>()?;
         let mut pairs = || -> Option<Vec<(u32, u32)>> {
-            (0..cursor.u32()?)
-                .map(|_| Some((cursor.u32()?, cursor.u32()?)))
-                .collect()
+            (0..cursor.u32()?).map(|_| Some((cursor.u32()?, cursor.u32()?))).collect()
         };
         let aliases = pairs()?;
         let authors = if version > 1 { pairs()? } else { Vec::new() };
-        Some(Works {
-            languages,
-            works,
-            aliases,
-            authors,
-        })
+        Some(Works { languages, works, aliases, authors })
     }
 
     pub fn load(path: &std::path::Path) -> Option<Works> {

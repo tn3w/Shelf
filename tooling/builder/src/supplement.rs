@@ -28,20 +28,15 @@ impl Group {
 
     fn add_description(&mut self, language: usize, text: String) {
         if !text.is_empty()
-            && self
-                .descriptions
-                .iter()
-                .all(|(known, _)| *known != language)
+            && self.descriptions.iter().all(|(known, _)| *known != language)
         {
             self.descriptions.push((language, text));
         }
     }
 
     fn source(&self, target: usize) -> Option<&(usize, String)> {
-        let foreign = self
-            .descriptions
-            .iter()
-            .filter(|(language, _)| *language != target);
+        let foreign =
+            self.descriptions.iter().filter(|(language, _)| *language != target);
         foreign.min_by_key(|(language, text)| (*language, usize::MAX - text.len()))
     }
 
@@ -59,9 +54,7 @@ fn source_index(code: &str) -> Option<usize> {
 fn open_catalogues(release: &Path) -> Vec<Option<Catalogue>> {
     let open = |code: &&str| Catalogue::open(release, code).ok();
     let opened = LANGUAGES.iter().map(open);
-    opened
-        .map(|catalogue| catalogue.filter(|found| found.work_count() > 0))
-        .collect()
+    opened.map(|catalogue| catalogue.filter(|found| found.work_count() > 0)).collect()
 }
 
 type Member = (usize, u32);
@@ -72,7 +65,9 @@ fn groups(works: &Works) -> (Vec<Vec<Member>>, HashMap<Member, usize>) {
     for (_, listed) in &works.works {
         let joined: Vec<Member> = listed
             .iter()
-            .map(|&(language, work)| (language_index(&works.languages[language as usize]), work))
+            .map(|&(language, work)| {
+                (language_index(&works.languages[language as usize]), work)
+            })
             .collect();
         joined.iter().for_each(|&member| {
             group_of.insert(member, members.len());
@@ -99,9 +94,8 @@ fn collect_descriptions(
             let Some(&group) = group_of.get(&(language, found.work)) else {
                 continue;
             };
-            let translated = catalogue
-                .description(found.work)
-                .is_some_and(|own| own.translated);
+            let translated =
+                catalogue.description(found.work).is_some_and(|own| own.translated);
             for (source, text) in found.descriptions {
                 let Some(source) = source_index(&source) else {
                     continue;
@@ -116,7 +110,11 @@ fn collect_descriptions(
     }
 }
 
-fn collect_facts(members: &[Vec<Member>], pooled: &mut [Group], catalogues: &[Option<Catalogue>]) {
+fn collect_facts(
+    members: &[Vec<Member>],
+    pooled: &mut [Group],
+    catalogues: &[Option<Catalogue>],
+) {
     for (group, listed) in pooled.iter_mut().zip(members) {
         for &(language, work) in listed {
             let Some(catalogue) = &catalogues[language] else {
@@ -152,14 +150,9 @@ fn request(
     })
 }
 
-/// `builder pool <release dir> <out dir>` writes `requests-<language>.jsonl` and
-/// `themes-<language>.tsv` for the works another language version can supplement.
-pub fn pool(arguments: &[String]) {
-    let [release, output] = arguments else {
-        crate::usage()
-    };
-    let (release, output) = (Path::new(release), Path::new(output));
-    std::fs::create_dir_all(output).expect("create pool directory");
+/// Writes `requests-<language>.jsonl` and `themes-<language>.tsv` to `output` for the
+/// works of `release` another language version can supplement.
+pub fn pool(release: &Path, output: &Path) {
     let works = Works::load(&release.join("works.bin")).expect("read works.bin");
     let (members, group_of) = groups(&works);
     let catalogues = open_catalogues(release);
@@ -171,7 +164,8 @@ pub fn pool(arguments: &[String]) {
             continue;
         };
         let code = LANGUAGES[language];
-        let translations = Translations::load(&release.join(format!("translations-{code}.bin")));
+        let translations =
+            Translations::load(&release.join(format!("translations-{code}.bin")));
         let mut requests = Vec::new();
         let mut themes = String::new();
         for (group, listed) in pooled.iter().zip(&members) {
@@ -180,7 +174,8 @@ pub fn pool(arguments: &[String]) {
                     && translations.get(work).is_none()
                     && catalogue.score(work) >= f64::from(DESCRIPTION_MIN_SCORE);
                 let source = group.source(language).filter(|_| needs_description);
-                let wanted = source.and_then(|source| request(catalogue, work, group, source));
+                let wanted =
+                    source.and_then(|source| request(catalogue, work, group, source));
                 requests.extend(wanted.map(|request| (catalogue.score(work), request)));
                 let ranked = group.ranked_themes();
                 if !ranked.is_empty() {
@@ -190,9 +185,11 @@ pub fn pool(arguments: &[String]) {
             }
         }
         requests.sort_by(|left, right| right.0.total_cmp(&left.0));
-        let requests: Vec<Request> = requests.into_iter().map(|(_, request)| request).collect();
+        let requests: Vec<Request> =
+            requests.into_iter().map(|(_, request)| request).collect();
         write_requests(&output.join(format!("requests-{code}.jsonl")), &requests);
-        std::fs::write(output.join(format!("themes-{code}.tsv")), themes).expect("write themes");
+        std::fs::write(output.join(format!("themes-{code}.tsv")), themes)
+            .expect("write themes");
     }
 }
 
@@ -200,27 +197,20 @@ fn read_themes(path: &Path) -> HashMap<u32, Vec<u16>> {
     let text = std::fs::read_to_string(path).unwrap_or_default();
     let rows = text.lines().filter_map(|line| line.split_once('\t'));
     rows.filter_map(|(work, themes)| {
-        let themes = themes
-            .split(',')
-            .filter_map(|theme| theme.parse().ok())
-            .collect();
+        let themes = themes.split(',').filter_map(|theme| theme.parse().ok()).collect();
         Some((work.parse().ok()?, themes))
     })
     .collect()
 }
 
 fn ranks(directory: &Path, code: &str) -> Option<Ranks> {
-    let files = std::fs::read_dir(directory)
-        .ok()?
-        .flatten()
-        .map(|entry| entry.path());
+    let files = std::fs::read_dir(directory).ok()?.flatten().map(|entry| entry.path());
     let mut found: Vec<_> = files
         .filter(|path| {
-            let name = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .unwrap_or_default();
-            parse_name(name).is_some_and(|(language, pack, _)| language == code && pack == "ranks")
+            let name =
+                path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+            parse_name(name)
+                .is_some_and(|(language, pack, _)| language == code && pack == "ranks")
         })
         .collect();
     found.sort();
@@ -242,10 +232,7 @@ impl Supplements<'_> {
         }
         let text = self.translations.get(work)?;
         let native = detect_language(text).is_none_or(|found| found == self.language);
-        native.then(|| Description {
-            text: text.to_string(),
-            translated: true,
-        })
+        native.then(|| Description { text: text.to_string(), translated: true })
     }
 
     fn themes(&self, work: u32, tags: &[u8], own: &[u16]) -> Vec<u16> {
@@ -274,10 +261,7 @@ impl Supplements<'_> {
             changed += usize::from(merged != facts.themes);
             themes.push(merged);
         }
-        eprintln!(
-            "{} {}: {changed} works supplemented",
-            segment.language, segment.pack
-        );
+        eprintln!("{} {}: {changed} works supplemented", segment.language, segment.pack);
         (changed > 0).then(|| segment::rewrite(segment, &descriptions, &themes))
     }
 }
@@ -286,11 +270,10 @@ fn update_manifest(path: &Path, file: &str, bytes: &[u8]) {
     let Ok(text) = std::fs::read_to_string(path) else {
         return;
     };
-    let mut manifest: serde_json::Value = serde_json::from_str(&text).expect("parse manifest");
-    let sha256: String = Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+    let mut manifest: serde_json::Value =
+        serde_json::from_str(&text).expect("parse manifest");
+    let sha256: String =
+        Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect();
     let entries = manifest["segments"].as_array_mut().into_iter().flatten();
     let id = file.trim_end_matches(".bin");
     for entry in entries.filter(|entry| entry["id"] == id) {
@@ -301,15 +284,12 @@ fn update_manifest(path: &Path, file: &str, bytes: &[u8]) {
     std::fs::write(path, text).expect("write manifest");
 }
 
-/// `builder patch <release dir> <language> <pool dir>` adds stored translations and pooled
-/// themes to that language's segments in the directory and updates `manifest-<language>.json`.
-pub fn patch(arguments: &[String]) {
-    let [directory, code, pool] = arguments else {
-        crate::usage()
-    };
-    let directory = Path::new(directory);
-    let translations = Translations::load(&directory.join(format!("translations-{code}.bin")));
-    let themes = read_themes(&Path::new(pool).join(format!("themes-{code}.tsv")));
+/// Adds stored translations and the themes pooled in `pool` to the segments of language
+/// `code` in `directory` and updates its `manifest-<language>.json`.
+pub fn patch(directory: &Path, code: &str, pool: &Path) {
+    let translations =
+        Translations::load(&directory.join(format!("translations-{code}.bin")));
+    let themes = read_themes(&pool.join(format!("themes-{code}.tsv")));
     let ranks = ranks(directory, code).expect("ranks segment");
     let supplements = Supplements {
         language: language_index(code),
@@ -318,10 +298,8 @@ pub fn patch(arguments: &[String]) {
         themes: &themes,
     };
     let manifest = directory.join(format!("manifest-{code}.json"));
-    let mut files: Vec<_> = std::fs::read_dir(directory)
-        .expect("read directory")
-        .flatten()
-        .collect();
+    let mut files: Vec<_> =
+        std::fs::read_dir(directory).expect("read directory").flatten().collect();
     files.sort_by_key(|entry| entry.file_name());
     for path in files.into_iter().map(|entry| entry.path()) {
         let name = path

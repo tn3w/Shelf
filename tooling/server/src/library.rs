@@ -1,22 +1,18 @@
-//! One loaded catalogue release: every language's current chains, ranks, the unified
-//! works of `works.bin` and the `extras.bin` and `people.bin` sidecars.
+//! One loaded catalogue release, from the website database `books.bin` or the release
+//! layout before it: every language's current chains, ranks, the unified works and
+//! what the `extras` and `people` sidecars and the translated bios carry.
 
 use crate::images::cover_url;
-use builder::LANGUAGES;
 use builder::reader::Series as ListedSeries;
-use builder::reader::{
-    Book, Catalogue, Description, Popularity, Ranks, Segment, current_segments, isbn_of,
-};
+use builder::reader::{Book, Catalogue, Data, Description, Facts, Popularity, isbn_of};
 use builder::search::{Hit, search_all};
-use builder::sidecar::{EXTRAS, Extras, PEOPLE, Person, Sidecar};
-use builder::works::Works;
+use builder::sidecar::{Extras, Person, Sidecar};
+use builder::web::{AuthorEntry, Site, author_groups, merged, stats_at};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::OnceLock;
 
-const POPULAR: usize = 2500;
-const COVER_ISBNS: usize = 3;
-const FORM_WEIGHT: f64 = 0.25;
+pub const WEB: &str = "books.bin";
 const SIMILARITY_SHARE: f64 = 0.7;
 const MIN_SIMILARITY: f64 = 0.2;
 const DAILY_CANDIDATES: usize = 20;
@@ -40,13 +36,6 @@ pub enum Choice {
     Missing,
 }
 
-struct AuthorEntry {
-    number: u32,
-    language: u16,
-    segment: u16,
-    slot: u32,
-}
-
 pub struct Author {
     pub number: u32,
     pub name: String,
@@ -67,11 +56,13 @@ pub struct Series {
 
 pub struct Library {
     pub release: String,
+    pub version: String,
     pub catalogues: Vec<Catalogue>,
     members: HashMap<u32, Vec<Member>>,
     unified: HashMap<u32, u32>,
     extras: Option<Sidecar>,
     people: Option<Sidecar>,
+    bios: Option<Sidecar>,
     authors: Vec<AuthorEntry>,
     author_aliases: HashMap<u32, u32>,
     author_groups: HashMap<u32, Vec<u32>>,
@@ -79,6 +70,7 @@ pub struct Library {
     most_read: OnceLock<Vec<(Member, Book)>>,
     isbns: Vec<Vec<(u32, u32)>>,
     weights: Vec<Vec<f64>>,
+    stats: Vec<Data>,
     pub work_count: usize,
     pub author_count: usize,
 }
@@ -112,7 +104,7 @@ fn fill(mut merged: Extras, extras: Extras) -> Extras {
     merged
 }
 
-const LANGUAGE_NAMES: [(&str, &str, &str); 32] = [
+const LANGUAGE_NAMES: [(&str, &str, &str); 37] = [
     ("en", "English", "English"),
     ("de", "German", "Deutsch"),
     ("fr", "French", "Français"),
@@ -135,7 +127,12 @@ const LANGUAGE_NAMES: [(&str, &str, &str); 32] = [
     ("no", "Norwegian", "Norsk"),
     ("hu", "Hungarian", "Magyar"),
     ("uk", "Ukrainian", "Українська"),
+    ("bg", "Bulgarian", "Български"),
+    ("sr", "Serbian", "Српски"),
     ("tr", "Turkish", "Türkçe"),
+    ("ro", "Romanian", "Română"),
+    ("hr", "Croatian", "Hrvatski"),
+    ("ca", "Catalan", "Català"),
     ("el", "Greek", "Ελληνικά"),
     ("ar", "Arabic", "العربية"),
     ("he", "Hebrew", "עברית"),
@@ -198,191 +195,48 @@ pub fn isbn_key(text: &str) -> Option<u32> {
     u32::try_from(number.checked_sub(ISBN_BASE)?).ok()
 }
 
-fn read_manifest(directory: &Path) -> Result<serde_json::Value, String> {
-    let path = directory.join("manifest.json");
-    let bytes =
-        std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-    serde_json::from_slice(&bytes).map_err(|error| format!("manifest: {error}"))
-}
-
-/// `(language, pack, id)` of every manifest entry.
-pub fn manifest_entries(manifest: &serde_json::Value) -> Vec<(String, String, String)> {
-    let entries = manifest["segments"].as_array().into_iter().flatten();
-    entries
-        .filter_map(|entry| {
-            let text = |name: &str| entry[name].as_str().map(str::to_string);
-            Some((text("language")?, text("pack")?, text("id")?))
-        })
-        .collect()
-}
-
-fn open_catalogue(
-    directory: &Path,
-    code: &str,
-    entries: &[(String, String, String)],
-) -> Result<Catalogue, String> {
-    let mut segments = Vec::new();
-    let mut ranks = None;
-    for (_, pack, id) in entries.iter().filter(|(language, ..)| language == code) {
-        let path = directory.join(format!("{id}.bin"));
-        let broken = || format!("{} is not a segment", path.display());
-        match pack.as_str() {
-            "ranks" => ranks = Some(Ranks::map(&path).ok_or_else(broken)?),
-            _ => segments.push(Segment::map(&path).ok_or_else(broken)?),
-        }
-    }
-    Ok(Catalogue::new(code, current_segments(segments), ranks))
-}
-
-fn author_entries(language: usize, catalogue: &Catalogue) -> Vec<AuthorEntry> {
-    let segments = catalogue.segments.iter().enumerate();
-    segments
-        .flat_map(|(segment, source)| {
-            (0..source.author_count as u32).map(move |slot| AuthorEntry {
-                number: source.author(slot).number,
-                language: language as u16,
-                segment: segment as u16,
-                slot,
-            })
-        })
-        .collect()
-}
-
-/// Up to `COVER_ISBNS` ISBNs of every work, newest segment first, sorted by work.
-fn work_isbns(catalogue: &Catalogue) -> Vec<(u32, u32)> {
-    let mut pairs: Vec<(u32, u32)> = catalogue
-        .segments
-        .iter()
-        .rev()
-        .flat_map(|segment| {
-            let owners = segment.isbn_owners().into_iter();
-            owners.map(|(isbn, local)| (segment.work(local), isbn))
-        })
-        .collect();
-    pairs.sort_by_key(|&(work, _)| work);
-    pairs.dedup();
-    let mut kept = Vec::with_capacity(pairs.len());
-    for pair in pairs {
-        let taken = kept.iter().rev().take_while(|&&(work, _)| work == pair.0).count();
-        if taken < COVER_ISBNS {
-            kept.push(pair);
-        }
-    }
-    kept.shrink_to_fit();
-    kept
-}
-
-/// The most read works with their tags, the pool similar books come from.
-fn popular(catalogue: &Catalogue) -> Vec<(u32, Vec<u8>)> {
-    let mut works: Vec<(f64, u32)> =
-        catalogue.works().iter().map(|&work| (catalogue.score(work), work)).collect();
-    works.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    let tagged = works.into_iter().take(POPULAR).map(|(_, work)| {
-        let tags = catalogue.facts(work).map(|facts| facts.tags).unwrap_or_default();
-        (work, tags)
-    });
-    tagged.collect()
-}
-
-/// Rarity of each tag, broad form and audience tags at a quarter.
-fn tag_weights(catalogue: &Catalogue) -> Vec<f64> {
-    let Some(tags) =
-        catalogue.segments.iter().map(|segment| &segment.tags).max_by_key(|t| t.len())
-    else {
-        return Vec::new();
-    };
-    let works = f64::from(catalogue.work_count());
-    let weight = |tag: &builder::reader::Tag| {
-        let count: u32 = catalogue.segments.iter().map(|s| s.tag_count(tag.id)).sum();
-        let rarity = (1.0 + works / f64::from(count.max(1))).ln();
-        match tag.category.as_str() {
-            "form" | "audience" => rarity * FORM_WEIGHT,
-            _ => rarity,
-        }
-    };
-    tags.iter().map(weight).collect()
-}
-
-struct Loaded {
-    catalogue: Catalogue,
-    authors: Vec<AuthorEntry>,
-    popular: Vec<(u32, Vec<u8>)>,
-    weights: Vec<f64>,
-    isbns: Vec<(u32, u32)>,
-}
-
 impl Library {
-    pub fn open(directory: &Path) -> Result<Library, String> {
-        let manifest = read_manifest(directory)?;
-        let release =
-            manifest["month"].as_str().ok_or("manifest without month")?.to_string();
-        let entries = manifest_entries(&manifest);
-        let codes: Vec<&str> = LANGUAGES
-            .into_iter()
-            .filter(|code| entries.iter().any(|(language, ..)| language == code))
-            .collect();
-        let loaded: Result<Vec<Loaded>, String> = std::thread::scope(|scope| {
-            let threads: Vec<_> = codes
-                .iter()
-                .enumerate()
-                .map(|(language, code)| {
-                    let entries = &entries;
-                    scope.spawn(move || {
-                        let catalogue = open_catalogue(directory, code, entries)?;
-                        Ok(Loaded {
-                            authors: author_entries(language, &catalogue),
-                            popular: popular(&catalogue),
-                            weights: tag_weights(&catalogue),
-                            isbns: work_isbns(&catalogue),
-                            catalogue,
-                        })
-                    })
-                })
-                .collect();
-            threads
-                .into_iter()
-                .map(|thread| thread.join().expect("open catalogue"))
-                .collect()
-        });
-        let works = Works::load(&directory.join("works.bin")).unwrap_or_default();
-        let sidecar = |name: &str, magic| Sidecar::map(magic, &directory.join(name));
-        let mut author_groups: HashMap<u32, Vec<u32>> = HashMap::new();
-        for &(alias, author) in &works.authors {
-            author_groups.entry(author).or_default().push(alias);
+    /// Opens a website database, a directory holding one or a release directory.
+    pub fn open(path: &Path) -> Result<Library, String> {
+        let database = path.join(WEB);
+        if path.is_file() {
+            return Ok(Library::new(Site::open(path)?));
         }
+        if database.is_file() {
+            return Ok(Library::new(Site::open(&database)?));
+        }
+        Ok(Library::new(Site::from_release(path)?))
+    }
+
+    fn new(site: Site) -> Library {
         let mut library = Library {
-            release,
-            catalogues: Vec::new(),
+            release: site.month,
+            version: site.digest,
+            catalogues: site.catalogues,
             members: HashMap::new(),
-            unified: works.unified_ids(),
-            extras: sidecar("extras.bin", EXTRAS),
-            people: sidecar("people.bin", PEOPLE),
-            authors: Vec::new(),
-            author_aliases: works.authors.iter().copied().collect(),
-            author_groups,
-            popular: Vec::new(),
+            unified: site.works.unified_ids(),
+            extras: site.extras,
+            people: site.people,
+            bios: site.bios,
+            authors: site.index.authors,
+            author_aliases: site.works.authors.iter().copied().collect(),
+            author_groups: author_groups(&site.works),
+            popular: site.index.popular,
             most_read: OnceLock::new(),
-            isbns: Vec::new(),
-            weights: Vec::new(),
+            isbns: site.index.isbns,
+            weights: site.index.weights,
+            stats: site.index.stats,
             work_count: 0,
             author_count: 0,
         };
-        for each in loaded? {
-            library.catalogues.push(each.catalogue);
-            library.authors.extend(each.authors);
-            library.popular.push(each.popular);
-            library.weights.push(each.weights);
-            library.isbns.push(each.isbns);
-        }
-        library.authors.sort_unstable_by_key(|entry| (entry.number, entry.language));
         let mut numbers: Vec<u32> =
             library.authors.iter().map(|entry| library.author_of(entry.number)).collect();
         numbers.sort_unstable();
         numbers.dedup();
         library.author_count = numbers.len();
-        for (unified, members) in works.works {
+        for (unified, members) in site.works.works {
             let members = members.into_iter().filter_map(|(language, work)| {
-                let code = works.languages.get(language as usize)?;
+                let code = site.works.languages.get(language as usize)?;
                 Some(Member { language: library.language(code)?, work })
             });
             library.members.insert(unified, members.collect());
@@ -392,7 +246,7 @@ impl Library {
         let merged: usize =
             library.members.values().map(|m| m.len().saturating_sub(1)).sum();
         library.work_count = total.saturating_sub(merged);
-        Ok(library)
+        library
     }
 
     pub fn language(&self, code: &str) -> Option<usize> {
@@ -408,11 +262,8 @@ impl Library {
     }
 
     fn holds(&self, member: Member) -> bool {
-        let catalogue = &self.catalogues[member.language];
-        let located = catalogue.locate(member.work);
-        located.is_some_and(|(segment, local)| {
-            catalogue.segments[segment].work(local) == member.work
-        })
+        let works = self.catalogues[member.language].works();
+        works.binary_search(&member.work).is_ok()
     }
 
     fn score(&self, member: Member) -> f64 {
@@ -480,6 +331,10 @@ impl Library {
 
     pub fn book(&self, member: Member) -> Option<Book> {
         self.catalogues[member.language].book(member.work)
+    }
+
+    pub fn facts(&self, member: Member) -> Option<Facts> {
+        self.catalogues[member.language].facts(member.work)
     }
 
     pub fn isbns(&self, member: Member) -> Vec<String> {
@@ -652,25 +507,21 @@ impl Library {
     }
 
     fn person(&self, numbers: &[u32]) -> Person {
-        let mut person = Person::default();
-        let Some(people) = &self.people else { return person };
-        for (code, _) in &people.languages {
-            for found in numbers.iter().filter_map(|&n| people.person_of(code, n)) {
-                person.died = person.died.max(found.died);
-                if person.bio.is_empty() {
-                    person.bio = found.bio;
-                }
-                for name in found.names {
-                    if !person.names.contains(&name) {
-                        person.names.push(name);
-                    }
-                }
-                person.identifiers.extend(found.identifiers);
-            }
+        let Some(people) = &self.people else { return Person::default() };
+        let records = people.codes().flat_map(|code| {
+            numbers.iter().filter_map(move |&number| people.person_of(code, number))
+        });
+        merged(records)
+    }
+
+    /// The author's bio for pages in `code`: its stored translation, else as written.
+    pub fn bio(&self, author: u32, written: &str, code: &str) -> Description {
+        let bios = self.bios.as_ref();
+        let translated = bios.and_then(|bios| bios.text_of(code, author));
+        Description {
+            translated: translated.is_some(),
+            text: translated.unwrap_or_else(|| written.to_string()),
         }
-        person.identifiers.sort();
-        person.identifiers.dedup();
-        person
     }
 
     /// An author over all catalogues and alias numbers; works most read first, each shown
@@ -757,7 +608,10 @@ impl Library {
     }
 
     pub fn popularity(&self, member: Member) -> Option<Popularity> {
-        self.catalogues.get(member.language)?.ranks.as_ref()?.popularity(member.work)
+        let catalogue = self.catalogues.get(member.language)?;
+        let index = catalogue.works().binary_search(&member.work).ok()?;
+        let score = f64::from(catalogue.scores()[index]);
+        Some(Popularity { score, ..stats_at(&self.stats[member.language], index) })
     }
 
     pub fn popular(&self, language: usize) -> Vec<u32> {
@@ -837,9 +691,9 @@ impl Library {
         })
     }
 
-    fn vector(&self, language: usize, tags: &[u8]) -> HashMap<u8, f64> {
-        let weight = |tag: u8| self.weights[language].get(tag as usize).copied();
-        tags.iter().filter_map(|&tag| Some((tag, weight(tag)?))).collect()
+    fn squared_weight(&self, language: usize, tag: u8) -> f64 {
+        let weight = self.weights[language].get(tag as usize).copied().unwrap_or(0.0);
+        weight * weight
     }
 
     /// Most read books of the same language ranked by weighted tag cosine and
@@ -848,19 +702,19 @@ impl Library {
         let Some(book) = self.book(member) else { return Vec::new() };
         let language = member.language;
         let catalogue = &self.catalogues[language];
-        let own = self.vector(language, &book.tags);
-        let norm = |vector: &HashMap<u8, f64>| {
-            vector.values().map(|w| w * w).sum::<f64>().sqrt()
-        };
-        let own_norm = norm(&own);
+        let mut own = [0.0; 256];
+        for &tag in &book.tags {
+            own[tag as usize] = self.squared_weight(language, tag);
+        }
+        let own_norm = own.iter().sum::<f64>().sqrt();
         let mut scored: Vec<(f64, u32)> = self.popular[language]
             .iter()
             .filter(|(work, _)| *work != member.work)
             .filter_map(|(work, tags)| {
-                let theirs = self.vector(language, tags);
-                let common: f64 =
-                    theirs.keys().filter_map(|tag| own.get(tag)).map(|w| w * w).sum();
-                let similarity = common / (own_norm * norm(&theirs)).max(f64::EPSILON);
+                let common: f64 = tags.iter().map(|&tag| own[tag as usize]).sum();
+                let squares = tags.iter().map(|&tag| self.squared_weight(language, tag));
+                let norm = squares.sum::<f64>().sqrt();
+                let similarity = common / (own_norm * norm).max(f64::EPSILON);
                 let popularity = catalogue.popularity(*work);
                 let score =
                     SIMILARITY_SHARE * similarity + (1.0 - SIMILARITY_SHARE) * popularity;

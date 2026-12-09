@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packs source dumps CI does not fetch itself into a release: BNE (behind Cloudflare),
+# Packs source dumps `builder fetch` cannot get upstream into a release: BNE (Cloudflare),
 # the CiNii crawl and static dumps (BNB 2018, Library of Congress 2016).
 # usage: tooling/snapshot.sh <bne dir> <cinii pages dir> <static dir> <out dir>
 set -euo pipefail

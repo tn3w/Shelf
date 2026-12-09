@@ -11,6 +11,7 @@ const ENTITY: &str = "http://www.wikidata.org/entity/Q";
 const GUTENBERG_SEPARATOR: &[u8] = b"</rdf:RDF>";
 const SUMMARY_NOTE: &str = "(This is an automatically generated summary.)";
 const AUTHORITIES: [&str; 3] = ["gnd", "viaf", "isni"];
+const LABEL_LANGUAGES: [(&str, &str); 1] = [("nb", "no")];
 
 #[derive(Clone, Default)]
 pub struct WikidataWork {
@@ -36,7 +37,7 @@ pub struct Wikidata {
     pub author_labels: HashMap<u32, Vec<(String, String)>>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct GutenbergBook {
     pub id: u32,
     pub title: String,
@@ -55,13 +56,18 @@ fn item_number(field: &str) -> Option<u32> {
     inner.strip_prefix(ENTITY)?.parse().ok()
 }
 
+fn catalogue_language(tag: &str) -> &str {
+    let known = LABEL_LANGUAGES.iter().find(|(label, _)| *label == tag);
+    known.map_or(tag, |&(_, language)| language)
+}
+
 fn literal(field: &str) -> (&str, &str) {
     let field = field.trim();
     let Some(body) = field.strip_prefix('"') else {
         return (field.trim_matches(['<', '>']), "");
     };
     match body.rsplit_once('"') {
-        Some((text, tail)) => (text, tail.trim_start_matches('@')),
+        Some((text, tail)) => (text, catalogue_language(tail.trim_start_matches('@'))),
         None => (body, ""),
     }
 }
@@ -126,15 +132,7 @@ impl Wikidata {
         });
         let mut items: HashMap<u32, WikidataWork> = works
             .keys()
-            .map(|&item| {
-                (
-                    item,
-                    WikidataWork {
-                        item,
-                        ..WikidataWork::default()
-                    },
-                )
-            })
+            .map(|&item| (item, WikidataWork { item, ..WikidataWork::default() }))
             .collect();
         rows(&directory.join("language.tsv"), |item, text, _| {
             if let Some(linked) = items.get_mut(&item) {
@@ -178,17 +176,21 @@ impl Wikidata {
         for scheme in AUTHORITIES {
             rows(&directory.join(format!("{scheme}.tsv")), |item, text, _| {
                 if authors.contains_key(&item) {
-                    ids.entry(item)
-                        .or_default()
-                        .push(format!("{scheme}:{text}"));
+                    ids.entry(item).or_default().push(format!("{scheme}:{text}"));
                 }
             });
         }
+        let labelled = |item: &u32| author_labels.get(item).map_or(0, Vec::len);
+        let mut authors: Vec<(u32, Vec<u32>)> = authors.into_iter().collect();
+        authors.sort_by_key(|(item, _)| (Reverse(labelled(item)), *item));
         for (item, people) in authors {
             let mut known = vec![format!("wikidata:Q{item}")];
             known.extend(ids.remove(&item).unwrap_or_default());
             let labels = author_labels.remove(&item).unwrap_or_default();
             for author in people {
+                if wikidata.authors.contains_key(&author) {
+                    continue;
+                }
                 wikidata.authors.insert(author, known.clone());
                 wikidata.author_labels.insert(author, labels.clone());
             }
@@ -241,17 +243,10 @@ fn element<'a>(text: &'a str, open: &str) -> Option<&'a str> {
 }
 
 fn decoded(text: &str) -> String {
-    let entities = [
-        ("&amp;", "&"),
-        ("&lt;", "<"),
-        ("&gt;", ">"),
-        ("&quot;", "\""),
-    ];
+    let entities = [("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\"")];
     let replaced = entities
         .iter()
-        .fold(text.to_string(), |text, (entity, plain)| {
-            text.replace(entity, plain)
-        });
+        .fold(text.to_string(), |text, (entity, plain)| text.replace(entity, plain));
     clean(&replaced)
 }
 
@@ -261,12 +256,8 @@ pub fn gutenberg_book(bytes: &[u8]) -> Option<GutenbergBook> {
     let id = about.split('"').next()?.parse().ok()?;
     let is_text = text.contains("<rdf:value>Text</rdf:value>");
     let title = decoded(element(text, "<dcterms:title")?);
-    let summary = element(text, "<pgterms:marc520")
-        .map(decoded)
-        .unwrap_or_default();
-    let author = element(text, "<pgterms:name")
-        .map(decoded)
-        .unwrap_or_default();
+    let summary = element(text, "<pgterms:marc520").map(decoded).unwrap_or_default();
+    let author = element(text, "<pgterms:name").map(decoded).unwrap_or_default();
     let title = title.lines().next().unwrap_or_default().to_string();
     is_text.then(|| GutenbergBook {
         id,
@@ -291,37 +282,35 @@ fn book_key(writer: &str, title: &str) -> (String, String) {
 }
 
 pub fn match_gutenberg(
-    books: Vec<GutenbergBook>,
+    books: &[GutenbergBook],
     works: &[Book],
     authors: &Authors,
     wikidata: &Wikidata,
 ) -> HashMap<u32, Vec<GutenbergBook>> {
     let mut by_number: HashMap<u32, u32> = HashMap::new();
     for (&work, linked) in &wikidata.works {
-        linked.gutenberg.iter().for_each(|&number| {
-            by_number.insert(number, work);
-        });
+        for &number in &linked.gutenberg {
+            let known = by_number.entry(number).or_insert(work);
+            *known = (*known).min(work);
+        }
     }
     let mut by_title: HashMap<(String, String), Option<u32>> = HashMap::new();
     for book in works.iter().filter(|book| is_open_library(book.work)) {
         let Some(author) = book.authors.first().and_then(|&id| authors.get(id)) else {
             continue;
         };
-        let slot = by_title
-            .entry(book_key(author.name, &book.title))
-            .or_insert(Some(book.work));
+        let slot =
+            by_title.entry(book_key(author.name, &book.title)).or_insert(Some(book.work));
         if *slot != Some(book.work) {
             *slot = None;
         }
     }
     let mut matched: HashMap<u32, Vec<GutenbergBook>> = HashMap::new();
     for book in books {
-        let titled = by_title
-            .get(&book_key(&book.author, &book.title))
-            .copied()
-            .flatten();
+        let titled =
+            by_title.get(&book_key(&book.author, &book.title)).copied().flatten();
         if let Some(work) = by_number.get(&book.id).copied().or(titled) {
-            matched.entry(work).or_default().push(book);
+            matched.entry(work).or_default().push(book.clone());
         }
     }
     eprintln!("gutenberg: {} works matched", matched.len());
@@ -334,7 +323,8 @@ impl Enrichment {
         gutenberg: Option<&str>,
     ) -> (Wikidata, Vec<GutenbergBook>) {
         std::thread::scope(|scope| {
-            let books = scope.spawn(|| gutenberg.map(gutenberg_books).unwrap_or_default());
+            let books =
+                scope.spawn(|| gutenberg.map(gutenberg_books).unwrap_or_default());
             let linked = wikidata.map(Wikidata::load).unwrap_or_default();
             (linked, books.join().expect("gutenberg"))
         })
@@ -360,12 +350,22 @@ mod tests {
 "#;
 
     #[test]
+    fn gutenberg_number_of_several_works_goes_to_the_smallest() {
+        let linked = |work: u32| {
+            let gutenberg = vec![1342];
+            (work, WikidataWork { gutenberg, ..WikidataWork::default() })
+        };
+        let wikidata =
+            Wikidata { works: (5..60).map(linked).collect(), ..Wikidata::default() };
+        let book = GutenbergBook { id: 1342, ..GutenbergBook::default() };
+        let matched = match_gutenberg(&[book], &[], &Authors::default(), &wikidata);
+        assert_eq!(matched.keys().collect::<Vec<_>>(), [&5]);
+    }
+
+    #[test]
     fn gutenberg_rdf_parsed() {
         let book = gutenberg_book(RDF.as_bytes()).expect("book");
-        assert_eq!(
-            (book.id, book.title.as_str()),
-            (1342, "Pride and Prejudice")
-        );
+        assert_eq!((book.id, book.title.as_str()), (1342, "Pride and Prejudice"));
         assert_eq!(book.author, "Jane Austen");
         assert_eq!(book.summary, "A novel of manners & marriage.");
         assert!(gutenberg_book(RDF.replace(">Text<", ">Sound<").as_bytes()).is_none());
@@ -373,7 +373,8 @@ mod tests {
 
     #[test]
     fn wikidata_rows_link_open_library_ids() {
-        let directory = std::env::temp_dir().join(format!("wikidata-{}", std::process::id()));
+        let directory =
+            std::env::temp_dir().join(format!("wikidata-{}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         let entity = |item: u32, value: &str| format!("<{ENTITY}{item}>\t{value}\n");
         let files = [
@@ -381,20 +382,20 @@ mod tests {
                 "openlibrary",
                 entity(99, "\"OL66554W\"")
                     + &entity(170583, "\"OL66554W\"")
-                    + &entity(36322, "\"OL21594A\""),
+                    + &entity(36322, "\"OL21594A\"")
+                    + &entity(7, "\"OL21594A\""),
             ),
-            (
-                "language",
-                "?item\t?value\n".to_string() + &entity(170583, "\"en\""),
-            ),
+            ("language", "?item\t?value\n".to_string() + &entity(170583, "\"en\"")),
             ("gutenberg", entity(170583, "\"1342\"")),
             (
                 "label",
                 entity(170583, "\"高慢と偏見\"@ja")
                     + &entity(170583, "\"Stolz\"@de")
+                    + &entity(170583, "\"Stolthet og fordom\"@nb")
                     + &entity(99, "\"Stolz (Ausgabe)\"@de")
                     + &entity(36322, "\"Jane Austen\"@en")
-                    + &entity(36322, "\"ジェーン・オースティン\"@ja"),
+                    + &entity(36322, "\"ジェーン・オースティン\"@ja")
+                    + &entity(7, "\"Jane Mary Austen\"@en"),
             ),
             ("viaf", entity(36322, "\"102333412\"")),
             (
@@ -415,32 +416,25 @@ mod tests {
         assert_eq!((work.item, work.language.as_str()), (170583, "en"));
         assert_eq!(work.gutenberg, [1342]);
         assert_eq!(work.labels[0], ("ja".to_string(), "高慢と偏見".to_string()));
+        let norwegian = ("no".to_string(), "Stolthet og fordom".to_string());
+        assert!(work.labels.contains(&norwegian));
         let series = &work.series[0];
         assert_eq!(
             (series.language.as_str(), series.name.as_str()),
             ("de", "Bennet-Reihe")
         );
         assert_eq!((series.position, work.series[1].position), (2, 0));
-        assert_eq!(
-            wikidata.authors[&21594],
-            ["wikidata:Q36322", "viaf:102333412"]
-        );
+        assert_eq!(wikidata.authors[&21594], ["wikidata:Q36322", "viaf:102333412"]);
         let mut authors = Authors::default();
         authors.add(21594, "Joana Austen");
         let english = wikidata.author_names("en", &authors);
         assert_eq!(english[&21594], "Jane Austen");
         assert!(wikidata.author_names("ja", &authors).is_empty());
-        authors.localize(english);
-        assert_eq!(
-            authors.get(21594).map(|author| author.name),
-            Some("Jane Austen")
-        );
+        let authors = authors.localized(english);
+        assert_eq!(authors.get(21594).map(|author| author.name), Some("Jane Austen"));
         let vampires = tags::themes_of(["Vampires"]);
-        let mut books = vec![Book {
-            work: 66554,
-            themes: vec![(vampires[0], 2)],
-            ..Book::default()
-        }];
+        let mut books =
+            vec![Book { work: 66554, themes: vec![(vampires[0], 2)], ..Book::default() }];
         wikidata.add_subject_themes(&mut books);
         assert_eq!(books[0].themes, [(vampires[0], 3)]);
         std::fs::remove_dir_all(directory).unwrap();
