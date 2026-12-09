@@ -23,9 +23,15 @@ private fun translatable(folder: String): Set<String> {
 
 private val PLURAL_FORMS = mapOf(
     listOf("one", "other") to
-        listOf("de", "et", "sv", "fi", "nl", "te", "hi", "ta", "kn", "ml"),
-    listOf("one", "many", "other") to listOf("fr", "es", "pt", "it"),
-    listOf("one", "few", "many", "other") to listOf("pl", "cs", "ru"),
+        listOf(
+            "de", "et", "sv", "fi", "nl", "te", "hi", "ta", "kn", "ml",
+            "da", "no", "hu", "tr", "el", "bg",
+        ),
+    listOf("one", "many", "other") to listOf("fr", "es", "pt", "it", "ca"),
+    listOf("one", "few", "other") to listOf("ro", "hr", "sr"),
+    listOf("one", "two", "other") to listOf("he"),
+    listOf("one", "few", "many", "other") to listOf("pl", "cs", "ru", "uk"),
+    listOf("zero", "one", "two", "few", "many", "other") to listOf("ar"),
     listOf("zero", "one", "other") to listOf("lv"),
     listOf("other") to listOf("ko", "ja", "zh"),
 ).flatMap { (forms, languages) -> languages.map { it to forms.toSet() } }.toMap()
