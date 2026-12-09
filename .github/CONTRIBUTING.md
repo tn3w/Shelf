@@ -536,10 +536,11 @@ lines, the ISBNs each set of sources holds alone and the works they form togethe
 labels per language; Norwegian labels are `nb`, read as `no`.
 
 BNE (Cloudflare), CiNii (multi-day OpenSearch crawl), the static BNB 2018 and Library
-of Congress 2016 dumps, Harvard (Dataverse guestbook, download by hand) and NDL
-(`python3 tooling/ndl.py <static dir>/ndl.jsonl.gz` streams the 113 GB, 26 k file dump
-once and keeps ~0.4 M literary books; refresh by hand) come from a snapshot release `sources-<YYYY-MM>`, never from their
-servers: `tooling/snapshot.sh <bne dir> <cinii pages dir> <static dir> <out>` zstd -19's
+of Congress 2016 dumps, Harvard (Dataverse guestbook: `HARVARD_NAME=… HARVARD_EMAIL=…
+python3 tooling/harvard.py <static dir>` answers it and downloads the 67 files in
+parallel) and NDL (`python3 tooling/ndl.py <static dir>/ndl.jsonl.gz` streams the 113 GB,
+26 k file dump once and keeps ~0.4 M literary books; refresh by hand) come from a snapshot
+release `sources-<YYYY-MM>`, never from their servers: `tooling/snapshot.sh <bne dir> <cinii pages dir> <static dir> <out>` zstd -19's
 BNE and CiNii into ≤ 1.9 GB parts, copies `BNBLODBooks_201805_nt.zip` and
 `BooksAll.2016.part*.utf8.gz` from the static dir as they are, links its `*.bib.xml.gz`
 as `harvard-*` and its `ndl.jsonl.gz`, prints the

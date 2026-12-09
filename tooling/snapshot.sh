@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packs source dumps `builder fetch` cannot get upstream into a release: BNE (Cloudflare),
-# the CiNii crawl and static dumps (BNB 2018, Library of Congress 2016, Harvard behind a
-# Dataverse guestbook) and the NDL literary books `tooling/ndl.py` filters.
+# the CiNii crawl and static dumps (BNB 2018, Library of Congress 2016, Harvard from
+# `tooling/harvard.py`) and the NDL literary books `tooling/ndl.py` filters.
 # usage: tooling/snapshot.sh <bne dir> <cinii pages dir> <static dir> <out dir>
 set -euo pipefail
 
