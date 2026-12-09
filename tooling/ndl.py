@@ -5,6 +5,7 @@ import argparse
 import concurrent.futures
 import gzip
 import json
+import os
 import re
 import time
 import urllib.request
@@ -93,13 +94,15 @@ def main():
 
     urls = fetch(LIST).decode("utf-8").split()
     kept = 0
-    with gzip.open(arguments.output, "wt", encoding="utf-8") as output:
+    partial = arguments.output + ".part"
+    with gzip.open(partial, "wt", encoding="utf-8") as output:
         with concurrent.futures.ThreadPoolExecutor(arguments.workers) as pool:
             for done, lines in enumerate(pool.map(books, urls), 1):
                 output.writelines(line + "\n" for line in lines)
                 kept += len(lines)
                 if done % 500 == 0:
                     print(f"{done}/{len(urls)} files, {kept} books", flush=True)
+    os.replace(partial, arguments.output)
     print(f"{kept} books", flush=True)
 
 
