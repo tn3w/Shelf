@@ -1,6 +1,6 @@
 use crate::LANGUAGES;
 use crate::catalog;
-use crate::cyrillic::{cyrillic, unmixed};
+use crate::cyrillic::{cyrillic, marked_cyrillic, unmixed};
 use crate::dumps;
 use crate::libraries::{
     self, COMIC, EBOOK, ERB_IDS, HARDCOVER, MAX_VOLUME, Record, SYNTHETIC, Source, clean,
@@ -1376,7 +1376,10 @@ pub fn shared_record(marc: Marc, source: Source, profile: &Profile) -> Option<Re
     let series = written(&record.series).unwrap_or_default();
     let name = match own(&record.name) || translated {
         true => unmixed(&record.name),
-        false => reversed(heading).map_or_else(String::new, |name| heading_name(&name)),
+        false => written_heading(heading, code, source).unwrap_or_else(|| match code {
+            "ru" => record.name.clone(),
+            _ => String::new(),
+        }),
     };
     let mut translators = record.translators;
     translators.retain(|name| own(name));
@@ -1389,6 +1392,16 @@ pub fn shared_record(marc: Marc, source: Source, profile: &Profile) -> Option<Re
         translators,
         ..record
     })
+}
+
+/// A romanised heading in Cyrillic. Russian headings often keep the English form of a
+/// famous name (`Tolstoy, Leo`), so only those spelled in the scheme are turned back.
+fn written_heading(heading: &str, code: &str, source: Source) -> Option<String> {
+    let written = match code {
+        "ru" => marked_cyrillic(heading, code),
+        _ => cyrillic(heading, code),
+    };
+    written.filter(|_| source.is_american()).map(|name| heading_name(&name))
 }
 
 fn unimarc_name(marc: &Marc) -> String {

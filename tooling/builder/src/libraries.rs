@@ -449,7 +449,7 @@ impl Source {
     /// Catalogued to Library of Congress rules: 240 `$l` marks a translation, non-Latin
     /// scripts are romanised the LC way.
     pub fn is_american(self) -> bool {
-        matches!(self, Source::Loc | Source::Harvard | Source::Columbia)
+        matches!(self, Source::Loc | Source::LocRu | Source::Harvard | Source::Columbia)
     }
 
     pub fn feeds(self, language: usize) -> bool {
@@ -511,10 +511,12 @@ impl Source {
             Source::B3kat | Source::K10plus => {
                 marc::shared_record(Marc::xml(text()?), self, &marc::UNION)
             }
-            Source::LocRu | Source::LocIt | Source::LocPt | Source::LocHi => {
+            Source::LocIt | Source::LocPt | Source::LocHi => {
                 marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC)
             }
-            Source::Loc => marc::shared_record(Marc::binary(bytes)?, self, &marc::LOC),
+            Source::Loc | Source::LocRu => {
+                marc::shared_record(Marc::binary(bytes)?, self, &marc::LOC)
+            }
             Source::Harvard | Source::Columbia => {
                 marc::shared_record(Marc::xml(text()?), self, &marc::AMERICAN)
             }
@@ -4370,6 +4372,35 @@ mod tests {
             [("008", italian.as_str()), ("020", "  \u{1f}a9788804538660"), fields[4]];
         let record = Source::LocIt.parse(&iso2709(&fields)).expect("record");
         assert_eq!(record.language, crate::language_index("it"));
+    }
+
+    #[test]
+    fn russian_library_of_congress_titles_come_in_cyrillic() {
+        let parse = |fields: &[(&str, &str)]| {
+            let fixed = ("008", "110321s2011    ru            000 1 rus  ");
+            let fields = [&[fixed, ("020", "  \u{1f}a9785389074354")], fields].concat();
+            Source::LocRu.parse(&iso2709(&fields))
+        };
+        let record = parse(&[
+            ("100", "1 \u{1f}6880-01\u{1f}aBulgakov, Mikhail,\u{1f}d1891-1940."),
+            ("245", "10\u{1f}6880-02\u{1f}aMaster i Margarita :\u{1f}broman."),
+            ("880", "1 \u{1f}6100-01/(N\u{1f}aБулгаков, Михаил,\u{1f}d1891-1940."),
+            ("880", "10\u{1f}6245-02/(N\u{1f}aМастер и Маргарита :\u{1f}bроман."),
+        ]);
+        let record = record.expect("record");
+        assert_eq!(titled(&record), ("Мастер и Маргарита", "Михаил Булгаков"));
+        let romanised = [
+            ("100", "1 \u{1f}aTolstoĭ, Lev,\u{1f}d1828-1910."),
+            ("245", "10\u{1f}aVoĭna i mir :\u{1f}broman."),
+        ];
+        let record = parse(&romanised).expect("record");
+        assert_eq!(titled(&record), ("Война и мир", "Лев Толстой"));
+        let english_heading =
+            [("100", "1 \u{1f}aTolstoy, Leo,\u{1f}d1828-1910."), romanised[1]];
+        let record = parse(&english_heading).expect("record");
+        assert_eq!(titled(&record), ("Война и мир", "Leo Tolstoy"));
+        let english = [("245", "10\u{1f}aWindows for everyone.")];
+        assert!(parse(&english).is_none());
     }
 
     #[test]

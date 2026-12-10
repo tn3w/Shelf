@@ -1,15 +1,17 @@
-//! Cyrillic from Library of Congress romanisation (ALA-LC), for Ukrainian and Bulgarian
-//! records without an original-script field. Measured against records that carry both
-//! forms, see CONTRIBUTING.
+//! Cyrillic from Library of Congress romanisation (ALA-LC), for Russian, Ukrainian and
+//! Bulgarian records without an original-script field. Measured against records that
+//! carry both forms, see CONTRIBUTING.
 
 use crate::search::is_cyrillic;
 use unicode_normalization::UnicodeNormalization;
 
 type Table = &'static [(&'static str, &'static str)];
 
-const ROMAN_NUMERALS: &str = "IVXLCDM";
+const ROMAN_NUMERALS: &str = "IVXLC";
 const INITIAL_WORDS: [&str; 2] = ["I", "V"];
 const MARKS: [char; 6] = ['\'', '’', 'ʼ', 'ʹ', 'ʺ', '\u{361}'];
+const SCHEME_MARKS: [char; 9] =
+    ['ĭ', 'ʹ', 'ʺ', 'ė', 'ŭ', 'ï', '\u{361}', '\u{fe20}', '\u{fe21}'];
 const LIGATURE_HALVES: [(char, &str); 3] =
     [('\u{fe20}', "\u{361}"), ('\u{fe21}', ""), ('\u{34f}', "")];
 
@@ -57,6 +59,16 @@ const UKRAINIAN: Table = &[
     ("ʼ", "'"),
 ];
 
+const RUSSIAN: Table = &[
+    ("g", "г"),
+    ("i", "и"),
+    ("y", "ы"),
+    ("ė", "э"),
+    ("ë", "ё"),
+    ("shch", "щ"),
+    ("ʺ", "ъ"),
+];
+
 const BULGARIAN: Table = &[("g", "г"), ("i", "и"), ("sht", "щ"), ("ŭ", "ъ"), ("ʺ", "ъ")];
 
 const TYPED_LATIN: [(char, char); 22] = [
@@ -88,6 +100,7 @@ fn tables(language: &str) -> Option<[Table; 2]> {
     match language {
         "uk" => Some([SHARED, UKRAINIAN]),
         "bg" => Some([SHARED, BULGARIAN]),
+        "ru" => Some([SHARED, RUSSIAN]),
         _ => None,
     }
 }
@@ -191,6 +204,13 @@ pub fn cyrillic(text: &str, language: &str) -> Option<String> {
     Some(written)
 }
 
+/// The Cyrillic spelling of a title in a catalogue that mixes schemes, only when a
+/// letter of the Library of Congress scheme (`ĭ`, `ʹ`, tie bars) marks it as one.
+pub fn marked_cyrillic(text: &str, language: &str) -> Option<String> {
+    let marked = text.nfc().any(|character| SCHEME_MARKS.contains(&character));
+    cyrillic(text, language).filter(|_| marked)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -245,6 +265,30 @@ mod tests {
         for (roman, native) in bulgarian {
             assert_eq!(cyrillic(roman, "bg").as_deref(), Some(native));
         }
+        let russian = [
+            ("Voĭna i mir", "Война и мир"),
+            ("Sobranie sochineniĭ", "Собрание сочинений"),
+            ("Ėkonomika Irkutskoĭ oblasti", "Экономика Иркутской области"),
+            ("Pist︠s︡ovye knigi Novgorodskoĭ zemli", "Писцовые книги Новгородской земли"),
+            ("Istorii︠a︡ i filosofii︠a︡ kulʹtury", "История и философия культуры"),
+            ("Obshchestvo i subʺekt", "Общество и субъект"),
+            ("Russkie skazki XIX veka", "Русские сказки XIX века"),
+        ];
+        for (roman, native) in russian {
+            assert_eq!(cyrillic(roman, "ru").as_deref(), Some(native));
+        }
+    }
+
+    #[test]
+    fn mixed_catalogues_are_reversed_only_when_the_scheme_shows() {
+        assert_eq!(marked_cyrillic("Voĭna i mir", "ru").as_deref(), Some("Война и мир"));
+        assert_eq!(
+            marked_cyrillic("Ukraïnsʹkyĭ tranzyt", "uk").as_deref(),
+            Some("Український транзит")
+        );
+        assert_eq!(marked_cyrillic("Raspad", "ru"), None);
+        assert_eq!(marked_cyrillic("Take it easy", "ru"), None);
+        assert_eq!(marked_cyrillic("Kaliĭ", "de"), None);
     }
 
     #[test]
@@ -263,7 +307,9 @@ mod tests {
         assert_eq!(cyrillic("Windows dli︠a︡ vsikh", "uk"), None);
         assert_eq!(cyrillic("Quo vadis", "bg"), None);
         assert_eq!(cyrillic("Trojanow, Ilija", "bg"), None);
-        assert_eq!(cyrillic("Voĭna i mir", "ru"), None);
+        assert_eq!(cyrillic("Lekt︠s︡īi po istorīi Frant︠s︡īi", "ru"), None);
+        assert_eq!(cyrillic("Windows dlia vsekh", "ru"), None);
+        assert_eq!(cyrillic("Voĭna i mir", "el"), None);
     }
 
     fn main_part(text: &str) -> String {
@@ -301,6 +347,7 @@ mod tests {
             let language = match code {
                 "ukr" => "uk",
                 "bul" => "bg",
+                "rus" => "ru",
                 _ => continue,
             };
             let rate = rates.entry((language, source, field)).or_default();

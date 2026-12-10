@@ -1,11 +1,12 @@
 use crate::catalog::{self, Traits};
+use crate::cyrillic::marked_cyrillic;
 use crate::libraries::{self, Library};
 use crate::parallel;
 use crate::people;
 use crate::release;
 use crate::sidecar::Person;
 use crate::tags::{self, Classes};
-use crate::{Built, LANGUAGE_COUNT};
+use crate::{Built, LANGUAGE_COUNT, LANGUAGES};
 use flate2::read::MultiGzDecoder;
 use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, MapAccess, Visitor};
 use serde_json::Value;
@@ -1227,6 +1228,14 @@ fn implied_language(edition: &Value, isbn_language: Option<usize>) -> Option<usi
     Some(language.unwrap_or(0))
 }
 
+/// A title romanised the Library of Congress way, in the script of its language.
+fn written_title(title: String, language: u8) -> String {
+    let Some(code) = LANGUAGES.get(usize::from(language)) else {
+        return title;
+    };
+    marked_cyrillic(&title, code).unwrap_or(title)
+}
+
 fn edition_flags(edition: &Value) -> u8 {
     let readable = !tags::is_unreadable(text(edition, "physical_format"));
     let flags = [
@@ -1274,18 +1283,20 @@ fn edition_from(
     let cover = vetted_cover(edition, shapes);
     let claimed = cover == 0 || facts.language_editions == [0; LANGUAGE_COUNT];
     let covers = array(edition, "covers").filter_map(Value::as_i64);
+    let language = first_language(&facts.language_editions);
+    let title = catalog::edition_title(text(edition, "title"), text(edition, "subtitle"));
     Some(Edition {
         work,
         facts,
         cover,
         special: is_special(edition),
         scanned: edition.get("ocaid").is_some(),
-        title: catalog::edition_title(text(edition, "title"), text(edition, "subtitle")),
+        title: written_title(title, language),
         series: release::parse_series(&strings(edition, "series").collect::<Vec<_>>()),
         publisher: publisher_key(edition),
         imprint: strings(edition, "publishers").next().unwrap_or_default().to_string(),
         format: libraries::format_of(text(edition, "physical_format")),
-        language: first_language(&facts.language_editions),
+        language,
         first_cover: first_cover(edition),
         key: ol_id(text(edition, "key").as_bytes()).unwrap_or(0),
         readers: ol_id(text(edition, "key").as_bytes())
@@ -1665,6 +1676,17 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn romanised_open_library_titles_take_their_languages_script() {
+        let language = |code| crate::language_index(code) as u8;
+        let written =
+            |title: &str, code| written_title(title.to_string(), language(code));
+        assert_eq!(written("Sobranie sochineniĭ", "ru"), "Собрание сочинений");
+        assert_eq!(written("Raspad", "ru"), "Raspad");
+        assert_eq!(written("Kaliĭ", "de"), "Kaliĭ");
+        assert_eq!(written_title("Voĭna i mir".to_string(), u8::MAX), "Voĭna i mir");
+    }
 
     fn printed(isbns: &[u32], year: u16, publisher: &str) -> Edition {
         Edition {

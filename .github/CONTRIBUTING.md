@@ -247,12 +247,17 @@ first two words (`roman`, `regény`, `noveller`, `versek`, …); scholarly forms
 Other union records only join (most K10plus records carry no form at all); DDC, RVK and
 LC classes are not used, they mark criticism as often as literature. Titles lose
 non-sort marks (`¬`, `<…>`, U+0098/9C), `[u.a.]` and what follows ` : ` or ` = `.
-Languages with their own script (el, uk, bg, ar, he) are never shown romanised
-(`shared_record`): the title comes from the 880 field linked by `$6`, records without
-one are dropped. Only Library of Congress romanisation of Ukrainian and Bulgarian is
-turned back (`cyrillic.rs`): on records carrying both forms it gives the 880 title for
-98.4 % (uk, 2,976 titles) and 98.7 % (bg, 4,807); a word with a letter outside the
-scheme drops the record. The German scheme of B3Kat and K10plus reaches 96 % and
+Languages with their own script (el, uk, bg, ar, he, and Russian from the Library of
+Congress) are never shown romanised (`shared_record`): the title comes from the 880
+field linked by `$6`, records without one are dropped. Only Library of Congress
+romanisation of Russian, Ukrainian and Bulgarian is turned back (`cyrillic.rs`): on
+records carrying both forms it gives the 880 title for 98.0 % (ru, 53,244 titles), 98.2 %
+(uk, 3,523) and 98.1 % (bg, 5,339); most misses are 880 typos (`XВIII`, `Iстория`), the
+rest foreign words and pre-1918 spelling, which is not reversed (final `ъ` is not
+romanised); a word with a letter outside the scheme drops the record. Russian headings
+are turned back only when spelled in the scheme (`Tolstoy, Leo` stays). Open Library
+editions in these languages are turned back only when a letter of the scheme (`ĭ`, `ʹ`,
+tie bars) shows it. The German scheme of B3Kat and K10plus reaches 96 % and
 92–94 % (two schemes mixed, typing errors), Greek loses its accents, Arabic and Hebrew
 their vowels: 880 only. To measure again: `SHELF_SCRIPT_PAIRS=<tsv> cargo test reversal`
 (rows: MARC language, source, field, record, romanised, original). Greek 880 titles
