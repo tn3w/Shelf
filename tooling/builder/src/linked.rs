@@ -1087,8 +1087,9 @@ const NCL_SUBJECTS: [(&str, &str); 18] = [
     ("詩", "poetry"),
 ];
 const NCL_KIDS: [&str; 3] = ["兒童", "幼兒", "嬰幼兒"];
-const NCL_AUTHOR_ROLES: [&str; 6] = ["著", "作", "撰", "文", "原著", "原作"];
-const NCL_TRANSLATOR_ROLES: [&str; 2] = ["譯", "翻譯"];
+const NCL_AUTHOR_ROLES: [&str; 11] =
+    ["編著", "圖文", "繪著", "圖著", "編撰", "原著", "原作", "著", "作", "撰", "文"];
+const NCL_TRANSLATOR_ROLES: [&str; 3] = ["編譯", "翻譯", "譯"];
 
 fn ncl_credits(statement: &str) -> (String, Vec<String>) {
     let mut author = String::new();
@@ -1334,6 +1335,14 @@ pub mod tests {
             format!("{subject} <{predicate}> {object} .\n")
         };
         lines.iter().map(line).collect()
+    }
+
+    #[test]
+    fn ncl_compound_roles_leave_no_marker() {
+        assert_eq!(ncl_credits("林小瑜編著").0, "林小瑜");
+        assert_eq!(ncl_credits("幾米圖文").0, "幾米");
+        assert_eq!(ncl_credits("金庸著").0, "金庸");
+        assert_eq!(ncl_credits("村上春樹著；賴明珠編譯").1, ["賴明珠"]);
     }
 
     #[test]

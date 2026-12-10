@@ -998,6 +998,8 @@ pub fn author_name(statement: &str) -> String {
     if usable { normalized_name(&name) } else { String::new() }
 }
 
+const CJK_ROLE_SUFFIXES: [&str; 12] =
+    ["主編", "編著", "编著", "編", "编", "著", "譯", "译", "繪", "绘", "圖", "图"];
 const AUTHOR_ROLES: [&str; 8] = [
     "narrator",
     "illustrator",
@@ -1062,6 +1064,32 @@ const NOT_NAMES: [&str; 28] = [
 const ADDRESS_MARKS: [&str; 6] = ["www.", "http", ".com", ".org", ".net", "@"];
 const TRANSLITERATION_MARKS: [char; 5] =
     ['\u{2b9}', '\u{2ba}', '\u{360}', '\u{361}', '\u{362}'];
+
+fn is_bracketed_role(text: &str) -> bool {
+    let kanji = |character: char| {
+        crate::search::is_cjk(character) && !crate::search::is_kana(character)
+            || character == '・'
+    };
+    (1..=3).contains(&text.chars().count()) && text.chars().all(kanji)
+}
+
+fn without_cjk_role(name: &str) -> &str {
+    let mut name = name.trim_end();
+    while let Some((head, role)) =
+        name.trim_end_matches(['〕', '］']).rsplit_once(['〔', '［'])
+    {
+        if !is_bracketed_role(role.trim()) {
+            break;
+        }
+        name = head.trim_end();
+    }
+    let han = |text: &str| text.chars().all(crate::search::is_cjk);
+    let stripped = CJK_ROLE_SUFFIXES.iter().find_map(|role| name.strip_suffix(role));
+    match stripped {
+        Some(rest) if rest.chars().count() >= 3 && han(rest) => rest,
+        _ => name,
+    }
+}
 
 fn without_brackets(text: &str) -> String {
     let mut depth = 0usize;
@@ -1155,6 +1183,11 @@ pub fn normalized_name(raw: &str) -> String {
         .collect();
     let head = transliterated.split(';').next().unwrap_or_default();
     let head = head.split(" pseud").next().unwrap_or_default();
+    let head = without_cjk_role(head);
+    let head = match head.trim_end().strip_suffix(", .") {
+        Some(given_first) => given_first.replace(',', ""),
+        None => head.to_string(),
+    };
     let head = without_brackets(&head.replace("...", " "));
     let words = head
         .split_whitespace()
@@ -3817,6 +3850,12 @@ mod tests {
             ("Nikolaĭ Vasilʹevich  Gogolʹ", "Nikolai Vasilevich Gogol"),
             ("Martin Luther King, Jr.", "Martin Luther King, Jr."),
             ("Jose Echegaray ; translated by Hannah Lynch", "Jose Echegaray"),
+            ("赤川次郎〔著", "赤川次郎"),
+            ("A.J.クィネル〔著〕", "A.J.クィネル"),
+            ("林小瑜編", "林小瑜"),
+            ("王宏圖", "王宏圖"),
+            ("李国文", "李国文"),
+            ("كرم, صابر, .", "كرم صابر"),
         ] {
             assert_eq!(normalized_name(raw), expected, "{raw}");
         }
