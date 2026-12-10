@@ -4,8 +4,9 @@
 Reads a jobs file, one JSON object per line: `requests` (requests-<lang>.jsonl from the
 builder), `output` (translations-<lang>.bin to write), `language` and optionally
 `previous` (translations-<lang>.bin to merge into). The model is loaded once, on the
-first sentence no job has cached, and `--minutes` bounds all jobs together: requests
-left over stay out of the output and are asked for again by the next build.
+first sentence no job has cached. `--minutes` or `--until` (local HH:MM) bound all jobs
+together, each job getting an even share of the time left: requests left over stay out
+of the output and are asked for again by the next build.
 """
 
 import argparse
@@ -403,8 +404,8 @@ def fill(engine, pairs, options):
     unique = list(dict.fromkeys(missing))
     started = time.time()
     for index in range(0, len(unique), options.chunk):
-        if time.time() > options.deadline:
-            print(f"stopped after {options.minutes} min", file=sys.stderr)
+        if time.time() > options.share:
+            print("stopped at the end of its time share", file=sys.stderr)
             break
         batch = unique[index : index + options.chunk]
         done = engine.translate(batch, options.beam, options.batch)
@@ -470,7 +471,18 @@ def options():
     parser.add_argument("--batch", type=int, default=8192)
     parser.add_argument("--chunk", type=int, default=20000)
     parser.add_argument("--minutes", type=float, help="stop starting new chunks after this")
+    parser.add_argument("--until", help="local HH:MM after which no new chunks start")
     return parser.parse_args()
+
+
+def deadline(chosen):
+    ends = [time.time() + 60 * chosen.minutes] if chosen.minutes else []
+    if chosen.until:
+        hour, minute = map(int, chosen.until.split(":"))
+        today = time.localtime()
+        until = (*today[:3], hour, minute, 0, 0, 0, -1)
+        ends.append(time.mktime(until))
+    return min(ends, default=float("inf"))
 
 
 def run(engine, job, chosen):
@@ -488,10 +500,12 @@ def run(engine, job, chosen):
 
 def main():
     chosen = options()
-    chosen.deadline = time.time() + 60 * (chosen.minutes or float("inf"))
+    end = deadline(chosen)
     chosen.sentences = load_cache(chosen.cache)
     engine = Engine(chosen)
-    for job in load_requests(chosen.jobs):
+    jobs = load_requests(chosen.jobs)
+    for index, job in enumerate(jobs):
+        chosen.share = time.time() + (end - time.time()) / (len(jobs) - index)
         run(engine, job, chosen)
     status = Path("/proc/self/status").read_text()
     peak = int(status.split("VmHWM:")[1].split()[0]) // 1024
