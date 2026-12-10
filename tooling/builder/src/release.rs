@@ -57,6 +57,19 @@ const GENERIC_SERIES: &[&str] = &[
     "audiobook",
 ];
 
+const IMPRINT_WORDS: &[&str] = &[
+    "biblioteca",
+    "biblioteka",
+    "bibliothek",
+    "bibliothèque",
+    "colección",
+    "coleccion",
+    "coleção",
+    "colecção",
+    "collection",
+    "collana",
+];
+
 fn roman_value(token: &str) -> Option<u32> {
     let digits: Vec<i64> = token
         .chars()
@@ -158,7 +171,8 @@ fn clean_series_name(raw: &str) -> Option<String> {
         && position_of(name).is_none()
         && !name.contains(" / ")
         && !lowered.contains("bestseller")
-        && !GENERIC_SERIES.contains(&lowered.as_str());
+        && !GENERIC_SERIES.contains(&lowered.as_str())
+        && !lowered.split(' ').next().is_some_and(|word| IMPRINT_WORDS.contains(&word));
     plain.then(|| name.to_string())
 }
 
@@ -674,6 +688,10 @@ mod tests {
             ("Harry Potter -sarja", Some("Harry Potter")),
             ("Harry Potter-sarja", Some("Harry Potter")),
             ("New York Times'i bestseller nr. 1", None),
+            ("Biblioteca Nora Roberts", None),
+            ("Collection Agatha Christie", None),
+            ("Colección Siglo XX", None),
+            ("The Collection Saga", Some("The Collection Saga")),
         ] {
             let name = clean_series_name(raw);
             assert_eq!(name.as_deref(), expected, "{raw}");
