@@ -14,6 +14,8 @@ use std::collections::HashMap;
 
 const FICTION_FORMS: &str = "1fjpdmhc";
 const LIFE_STORY_FORMS: &str = "ab";
+const BIOGRAPHY: &str = "biography & autobiography";
+const JUVENILE: &str = "juvenile fiction";
 const LIFE_STORY_TERMS: [&str; 6] =
     ["memoir", "biograph", "biograf", "personal narratives", "diaries", "tagebuch"];
 const VOLUME_PARTS: [&str; 21] = [
@@ -764,6 +766,20 @@ fn subtitle_words(marc: &Marc) -> Vec<String> {
     words.take(SUBTITLE_WORDS).map(str::to_string).collect()
 }
 
+fn dewey_subject(marc: &Marc) -> Option<&'static str> {
+    marc.fields("082").find_map(|field| {
+        let code = field.get('a')?.trim_matches(['[', ']']);
+        let national = field.get('2').is_some_and(|scheme| scheme.contains("sdnb"));
+        match (code, national) {
+            ("B", true) | ("Fic", _) => Some("fiction"),
+            ("K", true) => Some(JUVENILE),
+            ("E", false) => Some("picture books"),
+            ("B" | "92" | "920", false) => Some(BIOGRAPHY),
+            _ => None,
+        }
+    })
+}
+
 fn mentions(terms: &[String], stems: &[&str]) -> bool {
     let named = |term: &String| stems.iter().any(|stem| term.contains(stem));
     terms.iter().any(named)
@@ -861,8 +877,12 @@ fn is_text_class(classes: Vec<&str>) -> bool {
         && classes.iter().any(|class| BKL_TEXTS.contains(class))
 }
 
+fn udc_codes<'a>(marc: &'a Marc) -> impl Iterator<Item = &'a str> {
+    marc.values("080", 'a').chain(marc.values("081", 'a'))
+}
+
 fn literary_class(marc: &Marc) -> (bool, bool) {
-    let udc: Vec<&str> = marc.values("080", 'a').collect();
+    let udc: Vec<&str> = udc_codes(marc).collect();
     let classes = |scheme: &'static str| {
         let fields = marc.fields("084");
         let scheme = fields.filter(move |field| field.get('2') == Some(scheme));
@@ -1104,11 +1124,15 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
     let named = |(word, _): &&(&str, &str)| form_names.iter().any(|name| name == word);
     let mapped = mapped.chain(profile.forms.iter().filter(named));
     let mut subjects: Vec<&'static str> = mapped.map(|&(_, subject)| subject).collect();
+    let dewey = dewey_subject(marc);
     let biography = fixed.get(34).copied().unwrap_or(' ');
-    let life_story = LIFE_STORY_FORMS.contains(biography) || has(&LIFE_STORY_TERMS);
+    let life_story = LIFE_STORY_FORMS.contains(biography)
+        || has(&LIFE_STORY_TERMS)
+        || dewey == Some(BIOGRAPHY);
     if life_story && !FICTION_FORMS.contains(form) {
-        subjects.push("biography & autobiography");
+        subjects.push(BIOGRAPHY);
     }
+    subjects.extend(dewey.filter(|&subject| subject != BIOGRAPHY));
     let literary = FICTION_FORMS.contains(form)
         || classified
         || !subjects.is_empty()
@@ -1130,8 +1154,10 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
     let comics = subjects.contains(&"comics & graphic novels");
     let picture = subjects.contains(&"picture books") && !comics;
     let teen = audience == 'd' || has(profile.teens);
-    let young =
-        JUVENILE_AUDIENCES.contains(audience) || juvenile_class || has(profile.kids);
+    let young = JUVENILE_AUDIENCES.contains(audience)
+        || juvenile_class
+        || has(profile.kids)
+        || dewey == Some(JUVENILE);
     let reader = Reader {
         kid: (young || picture) && !teen,
         teen,
@@ -1139,10 +1165,10 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
         comics,
         poetry: form == 'p' || form != '0' && subjects.contains(&"poetry"),
         drama: form == 'd' || form != '0' && subjects.contains(&"drama"),
-        fiction: "1fj".contains(form),
+        fiction: "1fj".contains(form) || dewey == Some("fiction"),
     };
     let original_language = marc.values("041", 'h').next();
-    let udc = marc.values("080", 'a').find_map(catalog::udc_language);
+    let udc = udc_codes(marc).find_map(catalog::udc_language);
     let original_language = original_language
         .or(udc.filter(|&original| original != catalog::TARGET_CODES[language]))
         .unwrap_or_default();

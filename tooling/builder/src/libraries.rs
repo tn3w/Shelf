@@ -198,6 +198,25 @@ const SUBTITLE_SEPARATORS: [&str; 3] = [": ", " - ", " – "];
 const MAX_TRANSLATORS: usize = 12;
 const SURVEY_SAMPLES: usize = 30;
 
+const DNB_FORMS: [(&str, &str); 16] = [
+    ("roman", "fiction"),
+    ("historischer roman", "fiction / historical"),
+    ("liebesroman", "fiction / romance"),
+    ("fantasy-roman", "fiction / fantasy"),
+    ("science-fiction-roman", "fiction / science fiction"),
+    ("kriminalroman", "fiction / mystery & detective"),
+    ("krimi", "fiction / mystery & detective"),
+    ("ein krimi", "fiction / mystery & detective"),
+    ("thriller", "fiction / thrillers"),
+    ("psychothriller", "fiction / thrillers"),
+    ("novelle", "fiction"),
+    ("erzählung", "fiction"),
+    ("erzählungen", "fiction / short stories"),
+    ("kurzgeschichten", "fiction / short stories"),
+    ("gedichte", "poetry"),
+    ("lyrik", "poetry"),
+];
+
 const THEMA: [(&str, &str, &str); 24] = [
     ("FBC", "fiction / classics", "fiction / classics"),
     ("FB", "fiction / literary", "fiction / literary"),
@@ -1183,6 +1202,7 @@ struct Fields<'a> {
     citations: Vec<&'a str>,
     authors: Vec<&'a str>,
     statement: &'a str,
+    subtitle: &'a str,
     publisher: &'a str,
     issued: &'a str,
     carrier: &'a str,
@@ -1221,6 +1241,7 @@ impl<'a> Fields<'a> {
                 self.authors.push(resource);
             }
             ("rdau:P60327", _) => self.statement = text,
+            ("rdau:P60493", _) if self.subtitle.is_empty() => self.subtitle = text,
             ("dc:publisher", _) if self.publisher.is_empty() => self.publisher = text,
             ("dcterms:issued", _) => self.issued = text,
             ("dcterms:medium", _) => self.carrier = last_segment(resource),
@@ -1260,6 +1281,13 @@ impl<'a> Fields<'a> {
             || self.categories.iter().any(|category| matches!(*category, "B" | "K"))
             || self.has_thema(&["F", "Y", "X", "DC", "DD"])
             || self.is_life_story()
+            || self.form().is_some()
+    }
+
+    fn form(&self) -> Option<&'static str> {
+        let subtitle = self.subtitle.trim().trim_end_matches('.').to_lowercase();
+        let named = DNB_FORMS.iter().find(|(form, _)| *form == subtitle);
+        named.map(|&(_, subject)| subject)
     }
 
     fn is_life_story(&self) -> bool {
@@ -1270,6 +1298,7 @@ impl<'a> Fields<'a> {
         self.has_genre(100..200)
             || self.categories.contains(&"B")
             || self.has_thema(&["F"])
+            || self.form().is_some_and(|subject| subject.starts_with("fiction"))
     }
 
     fn reader(&self) -> Reader {
@@ -1320,7 +1349,7 @@ impl<'a> Fields<'a> {
     fn subjects(&self, reader: &Reader) -> Vec<&'static str> {
         let mapped =
             self.thema.iter().filter_map(|code| thema_subject(code, reader.teen));
-        let mut subjects: Vec<&str> = mapped.collect();
+        let mut subjects: Vec<&str> = mapped.chain(self.form()).collect();
         let base = match () {
             _ if self.has_genre(280..290) => Some("juvenile nonfiction"),
             _ if self.has_thema(&["DNXC"]) => Some("true crime"),
@@ -1405,7 +1434,7 @@ impl<'a> Fields<'a> {
             picture: u16::from(reader.picture),
             juvenile: u16::from(reader.juvenile),
             comics: u16::from(self.has_thema(&["X"])),
-            poetry: u16::from(self.has_thema(&["DC"])),
+            poetry: u16::from(self.has_thema(&["DC"]) || self.form() == Some("poetry")),
             drama: u16::from(self.has_thema(&["DD"])),
             kid: u16::from(reader.kid),
             teen: u16::from(reader.teen),
@@ -2790,17 +2819,36 @@ mod tests {
         assert_eq!(parsed.publisher, "Carlsen");
     }
 
+    fn history() -> String {
+        let factual = rdf(&STRAW).replace(">250<", ">999<");
+        factual.replace("thema/5AL", "thema/1DFG").replace("thema/YFQ", "thema/NHD")
+    }
+
     #[test]
     fn memoirs_and_family_histories_kept_as_biographies() {
-        let factual =
-            rdf(&STRAW).replace(">250<", ">999<").replace("thema/5AL", "thema/1DFG");
-        let history = factual.replace("thema/YFQ", "thema/NHD");
-        assert!(Source::Dnb.parse(history.as_bytes()).is_none());
+        assert!(Source::Dnb.parse(history().as_bytes()).is_none());
         for thema in ["WQY", "DNC"] {
-            let story = factual.replace("thema/YFQ", &format!("thema/{thema}"));
+            let story = history().replace("thema/NHD", &format!("thema/{thema}"));
             let record = Source::Dnb.parse(story.as_bytes()).expect("life story");
             assert_eq!(record.subjects, ["biography & autobiography"]);
         }
+    }
+
+    #[test]
+    fn novels_named_only_in_the_subtitle_kept() {
+        let subtitled = |subtitle: &str| {
+            let line =
+                format!("\t<rdau:P60493>{subtitle}</rdau:P60493>\n\t<dc:publisher");
+            Source::Dnb.parse(history().replace("\t<dc:publisher", &line).as_bytes())
+        };
+        assert!(subtitled("Roman law in context").is_none());
+        let novel = subtitled("Roman").expect("novel");
+        assert_eq!(novel.subjects, ["fiction"]);
+        let poems = subtitled("Gedichte").expect("poems");
+        assert_eq!(
+            (poems.subjects.as_slice(), poems.classes.poetry),
+            (&["poetry"][..], 1)
+        );
     }
 
     #[test]
@@ -4193,6 +4241,20 @@ mod tests {
     fn danish(fields: &[(&str, &[(char, &str)])]) -> Record {
         let fields = [&[FARM, BLIXEN], fields].concat();
         union(Source::B3kat, DANISH, &fields).expect("record")
+    }
+
+    #[test]
+    fn dewey_and_udc_classes_mark_literature() {
+        let title = ("245", &[('a', "Den afrikanske farm")][..]);
+        assert!(danish(&[title]).joins_only);
+        let national = danish(&[title, ("082", &[('a', "B"), ('2', "23sdnb")])]);
+        assert_eq!(national.subjects, ["fiction"]);
+        let biography = danish(&[title, ("082", &[('a', "B"), ('2', "23")])]);
+        assert_eq!(biography.subjects, ["biography & autobiography"]);
+        let picture = danish(&[title, ("082", &[('a', "[E]")])]);
+        assert_eq!(picture.classes.picture, 1);
+        let latvian = danish(&[title, ("081", &[('a', "821.174-3")])]);
+        assert!(!latvian.joins_only);
     }
 
     #[test]
