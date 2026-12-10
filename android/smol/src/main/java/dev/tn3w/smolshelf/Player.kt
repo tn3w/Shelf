@@ -1,6 +1,7 @@
 package dev.tn3w.smolshelf
 
 import android.annotation.SuppressLint
+import android.app.LocaleManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -61,7 +62,6 @@ object Player : UtteranceProgressListener() {
     private var media: MediaPlayer? = null
     private var saving: Job? = null
     private var texts = emptyList<String>()
-    private var language = ""
     private var queued = 0
     private var lastUtterance = ""
 
@@ -83,7 +83,6 @@ object Player : UtteranceProgressListener() {
     fun speak(book: Book, document: Document, from: Int) {
         stop()
         texts = document.speakable
-        language = book.language
         state.value = Playback(book.id, book.title, playing = true, block = from)
         begin()
         val engine = speech
@@ -169,6 +168,13 @@ object Player : UtteranceProgressListener() {
         context.startForegroundService(Intent(context, PlaybackService::class.java))
     }
 
+    private fun speechLocale(): Locale {
+        val system = Locale.getDefault()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return system
+        val app = context.getSystemService(LocaleManager::class.java).applicationLocales
+        return app[0] ?: system
+    }
+
     private fun audioManager() = context.getSystemService(AudioManager::class.java)
 
     private fun noEngine() {
@@ -181,7 +187,7 @@ object Player : UtteranceProgressListener() {
         val engine = speech?.takeIf { speechReady } ?: return
         engine.stop()
         engine.setSpeechRate(Settings.rate)
-        if (language.isNotEmpty()) engine.setLanguage(Locale.forLanguageTag(language))
+        engine.setLanguage(speechLocale())
         queued = from.coerceAtLeast(0)
         fill(queued)
     }

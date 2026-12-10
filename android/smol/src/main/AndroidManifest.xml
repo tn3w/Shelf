@@ -21,6 +21,7 @@
     <application
         android:name=".SmolApp"
         android:allowBackup="false"
+        android:localeConfig="@xml/locales_config"
         tools:ignore="DataExtractionRules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

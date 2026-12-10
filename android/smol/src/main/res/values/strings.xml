@@ -1,5 +1,11 @@
 <resources>
     <string name="app_name">Smolshelf</string>
+    <string name="library">Your library</string>
+    <string name="for_you">For you</string>
+    <string name="explore">Explore</string>
+    <string name="all">All</string>
+    <string name="similar_books">Similar books</string>
+    <string name="retry">Retry</string>
     <string name="search">Search</string>
     <string name="search_hint">Title, author or ISBN</string>
     <string name="popular">Popular</string>
@@ -10,8 +16,7 @@
     <string name="replace_file">Replace file</string>
     <string name="unsupported">This file type is not supported</string>
     <string name="import_failed">Could not import this file</string>
-    <string name="empty_library">Your shelf is empty</string>
-    <string name="empty_library_hint">Import an ebook or audiobook, or search for books to keep.</string>
+    <string name="empty_library_hint">Import an ebook or audiobook to start reading.</string>
     <string name="add_to_library">Add to library</string>
     <string name="remove">Remove</string>
     <string name="read">Read</string>

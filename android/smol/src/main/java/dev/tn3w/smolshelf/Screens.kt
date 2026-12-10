@@ -10,10 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -30,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -66,14 +65,21 @@ fun BackButton(onBack: () -> Unit) {
 }
 
 @Composable
-fun LibraryScreen(onSearch: () -> Unit, onOpen: (Book) -> Unit) {
+fun HomeScreen(onSearch: () -> Unit, onOpen: (Book) -> Unit) {
     val books by Library.books.collectAsState()
     val importing by Library.importing.collectAsState()
     val import = rememberImporter(onOpen)
     var selected by remember { mutableStateOf<Book?>(null) }
+    var tag by rememberSaveable { mutableStateOf<String?>(null) }
     val sorted =
         remember(books) { books.sortedByDescending { maxOf(it.opened, it.added) } }
     val recent = sorted.firstOrNull { it.file != null && it.opened > 0 }
+    val seeds = remember(books) { sorted.mapNotNull { it.work } }
+    val forYou =
+        load(seeds) { if (seeds.isEmpty()) emptyList() else Catalogue.recommend(seeds) }
+    val tags = load { Catalogue.tags() }
+    val explore = load(tag) { Catalogue.popular(tag) }
+    val columns = (LocalConfiguration.current.screenWidthDp - 16) / 124
     fun open(book: Book) {
         if (book.file == null) selected = book else onOpen(book)
     }
@@ -91,6 +97,7 @@ fun LibraryScreen(onSearch: () -> Unit, onOpen: (Book) -> Unit) {
             )
         },
         floatingActionButton = {
+            if (books.isEmpty()) return@Scaffold
             ExtendedFloatingActionButton(
                 onClick = { import(null) },
                 icon = { Icon(Icons.Filled.Add, null) },
@@ -98,28 +105,24 @@ fun LibraryScreen(onSearch: () -> Unit, onOpen: (Book) -> Unit) {
             )
         },
     ) { padding ->
-        Column(Modifier.padding(padding)) {
-            if (importing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (books.isEmpty()) return@Column EmptyLibrary { import(null) }
-            LazyVerticalGrid(
-                GridCells.Adaptive(108.dp),
-                contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                if (recent != null) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        ContinueCard(recent) { onOpen(recent) }
-                    }
-                }
-                items(sorted, { it.id }) { book ->
-                    BookTile(
-                        book,
-                        onClick = { open(book) },
-                        onLongClick = { selected = book },
-                    )
-                }
+        LazyColumn(
+            Modifier.padding(padding),
+            contentPadding = PaddingValues(bottom = 96.dp),
+        ) {
+            if (importing) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            recent?.let { book -> item { ContinueCard(book) { onOpen(book) } } }
+            item { Section(stringResource(R.string.library)) }
+            item {
+                if (books.isEmpty()) return@item EmptyLibrary { import(null) }
+                LibraryShelf(sorted, ::open) { selected = it }
             }
+            if (forYou.result?.getOrNull()?.isNotEmpty() == true) {
+                item { Section(stringResource(R.string.for_you)) }
+                item { WorkShelf(forYou) { selected = it.toBook() } }
+            }
+            item { Section(stringResource(R.string.explore)) }
+            item { TagChips(tags.result?.getOrNull().orEmpty(), tag) { tag = it } }
+            exploreGrid(explore, columns.coerceAtLeast(2)) { selected = it.toBook() }
         }
     }
     selected?.let { book ->
@@ -131,117 +134,91 @@ fun LibraryScreen(onSearch: () -> Unit, onOpen: (Book) -> Unit) {
 }
 
 @Composable
-private fun ContinueCard(book: Book, onOpen: () -> Unit) {
-    Card(
-        onOpen,
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
+private fun LibraryShelf(
+    books: List<Book>,
+    onOpen: (Book) -> Unit,
+    onSelect: (Book) -> Unit,
+) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Cover(book.title, book.cover, Modifier.width(64.dp))
-            Column(
-                Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    stringResource(R.string.continue_reading),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    book.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontFamily = FontFamily.Serif,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Progress(book.progress)
-            }
-            FilledIconButton(onOpen) {
-                val audio = book.isAudio
-                val label = if (audio) R.string.listen else R.string.read
-                val icon = if (audio) Icons.Filled.Headphones else Icons.Filled.PlayArrow
-                Icon(icon, stringResource(label))
-            }
+        items(books, { it.id }) { book ->
+            Tile(
+                book.title,
+                book.author,
+                book.cover,
+                Modifier.width(112.dp),
+                book.progress,
+                onLongClick = { onSelect(book) },
+            ) { onOpen(book) }
         }
     }
 }
 
 @Composable
-private fun Progress(progress: Float) {
-    Row(
+private fun TagChips(tags: List<Tag>, selected: String?, onSelect: (String?) -> Unit) {
+    val all = Tag("", stringResource(R.string.all))
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.weight(1f),
-            drawStopIndicator = {},
-        )
-        Text(
-            "${(progress * 100).roundToInt()}%",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        items(listOf(all) + tags, { it.slug }) { tag ->
+            FilterChip(
+                selected = tag.slug == selected.orEmpty(),
+                onClick = { onSelect(tag.slug.ifEmpty { null }) },
+                label = { Text(tag.label) },
+            )
+        }
+    }
+}
+
+private fun LazyListScope.exploreGrid(
+    works: Load<List<Work>>,
+    columns: Int,
+    onSelect: (Work) -> Unit,
+) {
+    val result = works.result
+    if (result == null || result.isFailure) return item { WorkShelf(works, onSelect) }
+    items(result.getOrThrow().chunked(columns)) { row ->
+        Row(
+            Modifier.padding(16.dp, 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            for (work in row) {
+                Tile(work.title, work.author, work.cover, Modifier.weight(1f)) {
+                    onSelect(work)
+                }
+            }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
     }
 }
 
 @Composable
 private fun EmptyLibrary(onImport: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Icon(
-            Icons.AutoMirrored.Outlined.MenuBook,
-            null,
-            Modifier.size(56.dp),
-            MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            stringResource(R.string.empty_library),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        Text(
-            stringResource(R.string.empty_library_hint),
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        FilledTonalButton(onImport) { Text(stringResource(R.string.import_book)) }
-    }
-}
-
-@Composable
-private fun BookTile(book: Book, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Column(
-        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Cover(book.title, book.cover, Modifier.fillMaxWidth())
-        if (book.progress > 0f) {
-            LinearProgressIndicator(
-                progress = { book.progress },
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                drawStopIndicator = {},
+        Row(
+            Modifier.padding(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Outlined.MenuBook,
+                null,
+                Modifier.size(40.dp),
+                MaterialTheme.colorScheme.primary,
             )
+            Text(
+                stringResource(R.string.empty_library_hint),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            FilledTonalButton(onImport) { Text(stringResource(R.string.import_book)) }
         }
-        Text(
-            book.title,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            book.author,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -365,89 +342,3 @@ private fun WorkRow(work: Work, saved: Boolean, onClick: () -> Unit) {
         }
     }
 }
-
-@Composable
-fun BookSheet(book: Book, onDismiss: () -> Unit, onOpen: (Book) -> Unit) {
-    val books by Library.books.collectAsState()
-    val saved = books.find { it.id == book.id }
-    val current = saved ?: book
-    val import = rememberImporter(onOpen)
-    var expanded by remember { mutableStateOf(false) }
-    val work by produceState<Work?>(null, current.work) {
-        val id = current.work ?: return@produceState
-        value = runCatching { Catalogue.work(id, current.language) }.getOrNull()
-    }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.padding(24.dp, 0.dp, 24.dp, 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Cover(current.title, current.cover, Modifier.width(96.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        current.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontFamily = FontFamily.Serif,
-                    )
-                    Text(
-                        byline(current.author, work?.year),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            work?.description?.ifEmpty { null }?.let {
-                Text(
-                    it,
-                    Modifier.clickable { expanded = !expanded },
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = if (expanded) Int.MAX_VALUE else 6,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BookActions(book, saved, onOpen, { import(current) }, onDismiss)
-        }
-    }
-}
-
-@Composable
-private fun BookActions(
-    book: Book,
-    saved: Book?,
-    onOpen: (Book) -> Unit,
-    onImport: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val wide = Modifier.fillMaxWidth()
-    when {
-        saved?.file != null -> Button({ onOpen(saved) }, wide) {
-            Text(stringResource(if (saved.isAudio) R.string.listen else R.string.read))
-        }
-
-        saved == null -> Button({ Library.save(book) }, wide) {
-            Text(stringResource(R.string.add_to_library))
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onImport, Modifier.weight(1f)) {
-            val replace = saved?.file != null
-            val label = if (replace) R.string.replace_file else R.string.import_file
-            Text(stringResource(label))
-        }
-        if (saved == null) return@Row
-        OutlinedButton(
-            {
-                if (Player.state.value.book == saved.id) Player.stop()
-                Library.remove(saved)
-                onDismiss()
-            },
-            Modifier.weight(1f),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.error,
-            ),
-        ) { Text(stringResource(R.string.remove)) }
-    }
-}
-
-private fun byline(author: String, year: Int?) =
-    listOfNotNull(author.ifEmpty { null }, year?.toString()).joinToString(" · ")

@@ -288,7 +288,7 @@ private fun RateButton() {
 private fun TextSize(onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
-            Modifier.padding(24.dp, 0.dp, 24.dp, 32.dp),
+            Modifier.navigationBarsPadding().padding(24.dp, 0.dp, 24.dp, 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
@@ -327,7 +327,11 @@ private fun Contents(
             Modifier.padding(24.dp, 0.dp, 24.dp, 8.dp),
             style = MaterialTheme.typography.titleMedium,
         )
-        LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(
+            Modifier.navigationBarsPadding(),
+            state = list,
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
             items(document.chapters) { chapter ->
                 val selected = chapter == current
                 Text(

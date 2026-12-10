@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
                             onOpen = { navigation.reading = it.id },
                         )
 
-                        else -> LibraryScreen(
+                        else -> HomeScreen(
                             onSearch = { navigation.searching = true },
                             onOpen = { navigation.reading = it.id },
                         )
