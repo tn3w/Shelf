@@ -130,9 +130,9 @@ and voice search.
 
 English · Deutsch · Français · Español · Eesti · Svenska · Polski · Čeština · 한국어 ·
 Suomi · 日本語 · Latviešu · Português · Русский · Italiano · 中文 · Nederlands ·
-Dansk (catalogue) · Norsk (catalogue) · Magyar (catalogue) · Română (catalogue) ·
-Türkçe (catalogue) · Hrvatski (catalogue) · Català (catalogue) ·
-తెలుగు (app) · हिन्दी (app) · தமிழ் (app) · ಕನ್ನಡ (app) · മലയാളം (app)
+Dansk · Norsk · Magyar · Română · Türkçe · Hrvatski · Català · Ελληνικά · Українська ·
+Български · Српски · العربية · עברית · తెలుగు · हिन्दी ·
+தமிழ் (app) · ಕನ್ನಡ (app) · മലയാളം (app)
 
 <a href="https://hosted.weblate.org/engage/shelf/"><img src="https://hosted.weblate.org/widget/shelf/multi-auto.svg" alt="Translation status"></a>
 
