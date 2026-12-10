@@ -542,8 +542,10 @@ BNE and CiNii parts into `dumps/`. Two dumps are placed by hand in `static/`: Ha
 answers the Dataverse guestbook and downloads the 67 files in parallel) and NDL
 (`python3 tooling/ndl.py <data dir>/static/ndl.jsonl.gz` streams the 113 GB, 26 k file
 dump once and keeps ~0.4 M literary books). Swiss Book and HNM answer OAI-PMH slowly
-(1–35 s a page, hours in all), so they are harvested apart from the build:
-`python3 tooling/oai.py <base> <prefix> <data dir>/static/<name>.xml.gz [--set <set>]`
+(1–35 s a page), so they are harvested apart from the build, in parallel date windows
+(HNM takes ~2 h with 16):
+`python3 tooling/oai.py <base> <prefix> <data dir>/static/<name>.xml.gz [--set <set>]
+[--parallel <windows>]`
 (Swiss Book: `https://helveticat.nb.admin.ch/view/oai/41SNL_51_INST/request marc21 …
 --set swissbook`; HNM: `http://client.asp.hunteka.hu/mnm-oai/repositories/mnmkvt-bib
 MARC21 …`). Refresh all four by hand.
