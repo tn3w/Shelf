@@ -2,11 +2,12 @@ package dev.tn3w.shelf.data
 
 class Passage(val text: String, val section: Int, val offset: Int, val paragraph: Int = 0)
 
-private class Piece(
+private data class Piece(
     val text: String,
     val heading: Int = 0,
     val section: Int = 0,
     val offset: Int = 0,
+    val opens: Boolean = false,
 )
 
 private enum class Kind { Front, Back, Body, Unknown, Preamble, Repeat }
@@ -49,16 +50,19 @@ private const val FRONT_TITLES =
         "licen[sc]e\\w*|dedication|dedicat\\w+|widmung|d[eé]dicace|dedicatoria|dedica|" +
         "epigraph\\w*|preface|foreword|vorwort|avant-propos|pr[eé]face|" +
         "list of illustrations|illustrations|characters|dramatis personae|maps?|" +
-        "praise for.*|by the same author|also by.*|other books.*|books by.*|" +
-        "frontispiece|publisher'?s? note|note on the text|" +
-        "about (the|this) (book|ebook)|[uü]ber dieses buch|project gutenberg.*"
+        "by the same author|frontispiece|publisher'?s? note|note on the text|" +
+        "about (the|this) (book|ebook)|[uü]ber dieses buch"
+private const val FRONT_PHRASES =
+    "praise for.*|also by.*|other books.*|books by.*|project gutenberg.*"
 private const val BACK_TITLES =
     "acknowledg\\w+|danksagung\\w*|remerciements|agradecimientos|ringraziamenti|" +
-        "author'?s? bio\\w*|biograph\\w+|more from.*|notes?|notes? (on|to) .*|" +
+        "author'?s? bio\\w*|biograph\\w+|notes?|" +
         "footnotes|endnotes|anmerkungen|bibliograph\\w+|glossary|glossar|index|" +
         "transcriber'?s? notes?|leseprobe\\w*|excerpt|sneak peek|newsletter|" +
-        "reading group.*|discussion questions|credits|permissions|sources|" +
-        "appendix|anhang|([uü]ber|about|sobre|[àa] propos|acerca) .*"
+        "discussion questions|credits|permissions|sources|appendix|anhang"
+private const val BACK_PHRASES =
+    "more from.*|notes? (on|to) .*|reading group.*|" +
+        "([uü]ber|about|sobre|[àa] propos|acerca) .*"
 private const val NUMBER =
     "(\\d+|[ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|" +
         "twelve|first|second|third|eins|zwei|drei|un|une|deux|trois|uno|dos|tres)"
@@ -70,6 +74,8 @@ private const val BODY_TITLES =
         "\\W*$NUMBER\\b.*"
 private val FRONT = pattern("^(?:$FRONT_TITLES)$")
 private val BACK = pattern("^(?:$BACK_TITLES)$")
+private val FRONT_PHRASE = pattern("^(?:$FRONT_PHRASES)$")
+private val BACK_PHRASE = pattern("^(?:$BACK_PHRASES)$")
 private val BODY = pattern("^(?:$BODY_TITLES)$")
 private val NUMBERED = pattern("^(?:(\\d+|[ivxlcdm]+)[.:)]\\s.*|$NUMBER\\b.*)$")
 private val BARE_NUMBER = Regex(
@@ -103,12 +109,13 @@ private fun squash(text: String) = text.replace(' ', ' ').replace(WHITESPACE, "
 private fun kindOf(piece: Piece): Kind? {
     if (LEADING_CHAPTER.containsMatchIn(piece.text)) return Kind.Body
     val text = piece.text.replace(EDGE_PUNCTUATION, "").replace(BRACKETS, "").trim()
+    val titled = piece.heading > 0 || piece.opens
     return when {
         text.isEmpty() || text.length > TITLE_LENGTH -> null
         BODY.matches(text) || BARE_NUMBER.matches(text) -> Kind.Body
         piece.heading > 0 && NUMBERED.matches(text) -> Kind.Body
-        FRONT.matches(text) -> Kind.Front
-        BACK.matches(text) -> Kind.Back
+        FRONT.matches(text) || (titled && FRONT_PHRASE.matches(text)) -> Kind.Front
+        BACK.matches(text) || (titled && BACK_PHRASE.matches(text)) -> Kind.Back
         piece.heading > 0 -> Kind.Unknown
         else -> null
     }
@@ -137,7 +144,7 @@ private fun tidy(pieces: List<Piece>) = pieces.mapNotNull { piece ->
     val numbered = piece.heading > 0 && BARE_NUMBER.matches(text)
     val speakable = text.count(Char::isLetter) > 1 && !NOISE.matches(text)
     val keep = numbered || (speakable && !isGarbage(text))
-    if (keep) Piece(text, piece.heading, piece.section, piece.offset) else null
+    if (keep) piece.copy(text = text) else null
 }
 
 private fun withoutRunningHeaders(pieces: List<Piece>): List<Piece> {
@@ -232,8 +239,9 @@ private fun spokenPieces(pieces: List<Piece>): List<Piece> {
 private fun piecesOf(document: TextDocument) =
     document.sections.flatMapIndexed { section, blocks ->
         val starts = blockStarts(blocks)
+        val opening = blocks.indexOfFirst { it.image == null }
         blocks.mapIndexedNotNull { index, block ->
-            Piece(block.text, block.heading, section, starts[index])
+            Piece(block.text, block.heading, section, starts[index], index == opening)
                 .takeIf { block.image == null }
         }
     }
@@ -292,7 +300,9 @@ private fun pagePieces(pages: List<String>): List<Piece> {
     val running = runningLines(linesPerPage)
     return linesPerPage.flatMapIndexed { index, lines ->
         val kept = lines.filter { it.lowercase().replace(DIGITS, "#") !in running }
-        paragraphs(kept).map { Piece(it, section = index) }
+        paragraphs(kept).mapIndexed { line, text ->
+            Piece(text, section = index, opens = line == 0)
+        }
     }
 }
 
