@@ -43,6 +43,9 @@ const LIBRIS_SUBJECTS: [(&str, &str); 20] = [
     ("sagor", "fairy tales"),
     ("bilderböcker", "picture books"),
 ];
+const BIOGRAPHY: &str = "biography & autobiography";
+const LIBRIS_LIFE_STORIES: [&str; 5] =
+    ["biografi", "memoar", "dagböcker", "autobiography", "individualbiography"];
 const LIBRIS_KIDS: [&str; 5] = [
     "barn- och ungdomslitteratur",
     "bilderböcker",
@@ -69,6 +72,8 @@ const BNB_SERIES: &str = "http://bnb.data.bl.uk/id/series/";
 const BNB_AGENT: &str = "http://bnb.data.bl.uk/id/agent/";
 const BNB_SERIES_KINDS: [&str; 6] =
     [" novel", " mystery", " thriller", " story", " adventure", " book"];
+const BNB_LIFE_STORIES: [&str; 4] =
+    ["biography", "personalnarratives", "diaries", "memoir"];
 const BNB_SUBJECTS: [(&str, &str); 11] = [
     ("fantasyfiction", "fiction / fantasy"),
     ("detectiveandmysterystories", "fiction / mystery & detective"),
@@ -147,6 +152,8 @@ const CINII_SUBJECTS: [(&str, &str); 16] = [
     ("句集", "poetry"),
     ("戯曲", "drama"),
 ];
+const JAPANESE_LIFE_STORIES: [&str; 8] =
+    ["自伝", "自叙伝", "伝記", "評伝", "回想録", "回顧録", "日記", "手記"];
 const CINII_KIDS: [&str; 4] = ["絵本", "童話", "児童", "こども"];
 const CINII_ROLES: [&str; 14] = [
     "作・絵",
@@ -402,8 +409,13 @@ pub fn libris_record(line: &[u8], names: &HashMap<String, String>) -> Option<Rec
     }
     let kid = juvenile_class || mentions(&terms, &LIBRIS_KIDS);
     let teen = mentions(&terms, &["ungdomsböcker"]);
-    if subjects.is_empty() && !fiction_class && !kid && !teen {
+    let life_story = mentions(&terms, &LIBRIS_LIFE_STORIES)
+        || codes.iter().any(|code| code.starts_with('L'));
+    if subjects.is_empty() && !fiction_class && !kid && !teen && !life_story {
         return None;
+    }
+    if life_story && !fiction_class && !subjects.contains(&"fiction") {
+        subjects.push(BIOGRAPHY);
     }
     let identifiers = items(&instance["identifiedBy"]);
     let isbn_entries = identifiers.iter().filter(|entry| entry["@type"] == "ISBN");
@@ -615,8 +627,14 @@ impl BnbDraft {
         self.form() == Some('3') || self.has("fiction") || self.has("stories")
     }
 
+    fn is_life_story(&self) -> bool {
+        let dewey = |code: &String| code.starts_with("92") && !code.starts_with("929");
+        BNB_LIFE_STORIES.iter().any(|stem| self.has(stem))
+            || self.subjects.iter().any(dewey)
+    }
+
     fn is_usable(&self) -> bool {
-        let literary = self.is_fiction() || self.form().is_some();
+        let literary = self.is_fiction() || self.form().is_some() || self.is_life_story();
         literary && self.english && !self.isbns.is_empty() && !self.title.is_empty()
     }
 
@@ -633,6 +651,9 @@ impl BnbDraft {
         });
         if has("picturebooks") {
             subjects.push("picture books");
+        }
+        if self.is_life_story() && !fiction {
+            subjects.push(BIOGRAPHY);
         }
         let traits = Traits { kid: has("juvenile"), teen: has("youngadult"), fiction };
         let (subjects, classes) = finished(subjects, &traits);
@@ -1008,10 +1029,13 @@ pub fn cinii_record(line: &str) -> Option<Record> {
         .filter(|(_, volume)| (1..=MAX_VOLUME).contains(volume))
         .unwrap_or_default();
     let terms = vec![full.clone(), series_title.to_string()];
-    let subjects = mapped(&terms, &CINII_SUBJECTS);
-    let joins_only = !mentions(&terms, &CINII_LITERATURE) && subjects.is_empty();
+    let mut subjects = mapped(&terms, &CINII_SUBJECTS);
+    let literary = mentions(&terms, &CINII_LITERATURE) || !subjects.is_empty();
+    let life_story = !literary && mentions(&terms, &JAPANESE_LIFE_STORIES);
+    subjects.extend(life_story.then_some(BIOGRAPHY));
+    let joins_only = !literary && !life_story;
     let traits =
-        Traits { kid: mentions(&terms, &CINII_KIDS), teen: false, fiction: !joins_only };
+        Traits { kid: mentions(&terms, &CINII_KIDS), teen: false, fiction: literary };
     let (subjects, classes) = finished(subjects, &traits);
     let (name, translators) = cinii_clauses(text(&value["dc:creator"]));
     let source = Source::Cinii;
@@ -1139,6 +1163,13 @@ fn ndc_form(class: &str) -> Option<char> {
     digits.nth(1)
 }
 
+fn is_ndc_life_story(class: &str) -> bool {
+    let biography = class.starts_with("28") && !class.starts_with("288");
+    let narrative =
+        !class.starts_with("90") && matches!(ndc_form(class), Some('5' | '6'));
+    biography || narrative
+}
+
 fn ndl_title(full: &str, volume: &str) -> String {
     let main = full.split(" = ").next().unwrap_or(full);
     let main = main.split(" : ").next().unwrap_or(main);
@@ -1169,12 +1200,16 @@ pub fn ndl_record(line: &str) -> Option<Record> {
     subjects.extend((form == Some('1')).then_some("poetry"));
     subjects.extend((form == Some('2')).then_some("drama"));
     let fiction = form == Some('3') || children || comics;
+    let life_story = !fiction
+        && (is_ndc_life_story(class) || mentions(&terms, &JAPANESE_LIFE_STORIES));
+    subjects.extend(life_story.then_some(BIOGRAPHY));
     let traits = Traits {
         kid: children || texts(&value["audience"]).contains(&"児童"),
         teen: false,
         fiction,
     };
-    let joins_only = !fiction && !picture && !matches!(form, Some('1' | '2'));
+    let joins_only =
+        !fiction && !picture && !life_story && !matches!(form, Some('1' | '2'));
     let (subjects, classes) = finished(subjects, &traits);
 
     let creators = texts(&value["creators"]).join(" ; ").replace(['[', ']'], "");
@@ -1516,6 +1551,87 @@ pub mod tests {
         let comics = ndl_record(&comics).expect("record");
         assert_eq!((comics.format, comics.classes.comics), (COMIC, 1));
         assert!(ndl_record(&NDL_NOVEL.replace("jpn", "eng")).is_none());
+    }
+
+    #[test]
+    fn japanese_life_stories_kept_as_biographies() {
+        let adult = NDL_NOVEL.replace("児童", "一般");
+        for class in ["289.1", "916", "915.6"] {
+            let memoir = ndl_record(&adult.replace("933.7", class)).expect("record");
+            assert!(!memoir.joins_only, "{class}");
+            assert_eq!(memoir.subjects, [BIOGRAPHY]);
+        }
+        let genealogy = ndl_record(&adult.replace("933.7", "288.2")).expect("record");
+        assert!(genealogy.joins_only);
+        let diary = CINII_NOVEL.replace("ノルウェイの森 : 長編小説", "アンネの日記");
+        let diary = cinii_record(&diary.replace("講談社文庫", "文春")).expect("record");
+        assert_eq!(
+            (diary.joins_only, diary.subjects.as_slice()),
+            (false, &[BIOGRAPHY][..])
+        );
+    }
+
+    #[test]
+    fn swedish_life_stories_kept_as_biographies() {
+        let libris = |work: serde_json::Value| {
+            let mut work = work;
+            work["language"] =
+                serde_json::json!([{"@id": "https://id.kb.se/language/swe"}]);
+            let line = serde_json::json!({"@graph": [
+                {"controlNumber": "124"},
+                {
+                    "@type": "Print",
+                    "instanceOf": work,
+                    "identifiedBy": [{"@type": "ISBN", "value": "9789100123451"}],
+                    "hasTitle": [{"@type": "Title", "mainTitle": "Mitt liv"}],
+                },
+            ]});
+            libris_record(line.to_string().as_bytes(), &HashMap::new())
+        };
+        assert!(
+            libris(serde_json::json!({"classification": [{"code": "Oh"}]})).is_none()
+        );
+        let saogf = "https://id.kb.se/term/saogf/Sj%C3%A4lvbiografier";
+        let memoirs = [
+            serde_json::json!({"genreForm": [{"@id": saogf}]}),
+            serde_json::json!({"classification": [{"code": "Lz Lindgren, Astrid"}]}),
+        ];
+        for work in memoirs {
+            assert_eq!(libris(work).expect("life story").subjects, [BIOGRAPHY]);
+        }
+    }
+
+    #[test]
+    fn english_life_stories_kept_as_biographies() {
+        let dc = "http://purl.org/dc/terms";
+        let book = |id: &str, subject: &str| {
+            let draft = triples(
+                id,
+                &[
+                    (&format!("{dc}/title"), "\"A life\""),
+                    ("http://purl.org/ontology/bibo/isbn13", "\"9780141363356\""),
+                    (&format!("{dc}/language"), "<http://lexvo.org/id/iso639-3/eng>"),
+                    (&format!("{dc}/subject"), subject),
+                ],
+            );
+            let mut scan = BnbScan::default();
+            for (subject, predicate, object) in draft.lines().filter_map(triple) {
+                scan.line(subject, predicate, object);
+            }
+            scan.flush("");
+            let labels = Labels::default();
+            scan.drafts.into_iter().map(|draft| draft.record(&labels)).next()
+        };
+        let concept = "http://bnb.data.bl.uk/id/concept";
+        assert!(book("1", &format!("<{concept}/ddc/e23/929.2>")).is_none());
+        let signals = [
+            format!("<{concept}/ddc/e23/920.71>"),
+            format!("<{concept}/lcsh/ActressesUnitedStatesBiography>"),
+        ];
+        for subject in signals {
+            let record = book("2", &subject).expect("life story");
+            assert_eq!(record.subjects, [BIOGRAPHY]);
+        }
     }
 
     pub fn nbt_fixture() -> String {

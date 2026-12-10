@@ -16,8 +16,18 @@ const FICTION_FORMS: &str = "1fjpdmhc";
 const LIFE_STORY_FORMS: &str = "ab";
 const BIOGRAPHY: &str = "biography & autobiography";
 const JUVENILE: &str = "juvenile fiction";
-const LIFE_STORY_TERMS: [&str; 6] =
-    ["memoir", "biograph", "biograf", "personal narratives", "diaries", "tagebuch"];
+const LIFE_STORY_TERMS: [&str; 9] = [
+    "memoir",
+    "biograph",
+    "biograf",
+    "personal narratives",
+    "diaries",
+    "tagebuch",
+    "mémoires",
+    "récits personnels",
+    "journaux intimes",
+];
+const BNF_LIFE_STORIES: &str = "920";
 const VOLUME_PARTS: [&str; 21] = [
     "kd", "köide", "osa", "raamat", "jagu", "vihik", "t", "tom", "cz", "część", "díl",
     "d", "sv", "svazek", "část", "nide", "tome", "vol", "volume", "livre", "partie",
@@ -899,8 +909,10 @@ fn literary_class(marc: &Marc) -> (bool, bool) {
     (literary, juvenile)
 }
 
-fn marc_format(marc: &Marc, terms: &[String], comics: bool) -> u8 {
-    let qualifiers = marc.values("020", 'q').collect::<String>().to_lowercase();
+fn marc_format(marc: &Marc, source: Source, terms: &[String], comics: bool) -> u8 {
+    let bindings = marc.values("920", 'a').filter(|_| source == Source::Bnp);
+    let qualifiers = marc.values("020", 'q').chain(bindings);
+    let qualifiers = qualifiers.collect::<String>().to_lowercase();
     let online = marc.values("338", 'b').any(|carrier| carrier == "cr");
     let electronic = ELECTRONIC.iter().any(|kind| qualifiers.contains(kind));
     let digital = online || electronic || mentions(terms, &["e-raamat", "e-book"]);
@@ -1202,7 +1214,7 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
         publisher: publisher(marc, &["264", "260"], 'b'),
         description: clean(marc.first("520", 'a')),
         year: dumps::year_of(&year),
-        format: marc_format(marc, &terms, reader.comics),
+        format: marc_format(marc, source, &terms, reader.comics),
         price: libraries::price_of(marc.first("020", 'c')),
         classes: classes(&reader),
         subjects: finished(subjects, &reader),
@@ -1287,6 +1299,24 @@ fn udc_forms(marc: &Marc) -> Vec<&'static str> {
     forms.map(|&(_, subject)| subject).collect()
 }
 
+fn is_unimarc_life_story(marc: &Marc) -> bool {
+    let biography = |code: &str| {
+        let code = code.trim_matches(['[', ']']);
+        code == "B" || code.starts_with("92") && !code.starts_with("929")
+    };
+    let genres: Vec<String> = marc.values("608", 'a').map(genre_term).collect();
+    marc.values("686", 'a').any(|class| class.starts_with(BNF_LIFE_STORIES))
+        || marc.values("676", 'a').any(biography)
+        || mentions(&genres, &LIFE_STORY_TERMS)
+}
+
+fn unimarc_isbns(marc: &Marc) -> Vec<u32> {
+    match isbn_keys(marc.values("010", 'a')) {
+        isbns if isbns.is_empty() => isbn_keys(marc.values("073", 'a')),
+        isbns => isbns,
+    }
+}
+
 pub fn unimarc_record(marc: &Marc, profile: &Unimarc) -> Option<Record> {
     let source = profile.source;
     let coded: Vec<char> = marc.first("100", 'a').chars().collect();
@@ -1295,10 +1325,11 @@ pub fn unimarc_record(marc: &Marc, profile: &Unimarc) -> Option<Record> {
     if marc.leader.get(6..8) != Some("am") || marc.first("101", 'a') != profile.language {
         return None;
     }
-    if !BNF_LITERATURE.contains(literature) && forms.is_empty() {
+    let life_story = is_unimarc_life_story(marc);
+    if !BNF_LITERATURE.contains(literature) && forms.is_empty() && !life_story {
         return None;
     }
-    let isbns = isbn_keys(marc.values("010", 'a'));
+    let isbns = unimarc_isbns(marc);
     if isbns.is_empty() {
         return None;
     }
@@ -1308,6 +1339,9 @@ pub fn unimarc_record(marc: &Marc, profile: &Unimarc) -> Option<Record> {
         tags.flat_map(|tag| marc.values(tag, 'a')).map(genre_term).collect();
     let mapped = profile.subjects.iter().filter(|(stem, _)| mentions(&terms, &[stem]));
     let mut subjects: Vec<&'static str> = mapped.map(|&(_, subject)| subject).collect();
+    if life_story && literature != 'a' && !forms.contains(&"fiction") {
+        subjects.push(BIOGRAPHY);
+    }
     subjects.extend(forms.iter().filter(|&&form| form != "juvenile fiction"));
     let classed = BNF_CLASSES.iter().filter(|(code, _)| *code == class);
     subjects.extend(classed.map(|&(_, subject)| subject));

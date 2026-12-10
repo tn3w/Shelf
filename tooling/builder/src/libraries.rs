@@ -4098,6 +4098,60 @@ mod tests {
         assert_eq!(record.subjects, ["fiction"]);
     }
 
+    fn french(extra: &[(&str, &str)]) -> Option<Record> {
+        let mut fields = vec![
+            ("001", "FRBNF473829100000008"),
+            ("100", "  \u{1f}a20240102d2024    m  y0frey50      ba"),
+            ("101", "0 \u{1f}afre"),
+            ("105", "  \u{1f}a||||z   00|y|"),
+            ("200", "1 \u{1f}aMa vie est un sport d'équipe"),
+        ];
+        fields.extend_from_slice(extra);
+        fields.sort_unstable();
+        Source::Bnf.parse(&iso2709(&fields))
+    }
+
+    #[test]
+    fn french_life_stories_kept_as_biographies() {
+        let isbn = ("010", "  \u{1f}a978-2-07-036822-8");
+        assert!(french(&[isbn]).is_none());
+        let signals = [
+            (
+                "686",
+                "  \u{1f}a920\u{1f}2Cadre de classement de la Bibliographie nationale",
+            ),
+            ("608", "  \u{1f}aRécits personnels"),
+            ("676", "  \u{1f}a920.71"),
+        ];
+        for signal in signals {
+            let memoir = french(&[isbn, signal]).expect("life story");
+            assert_eq!(memoir.subjects, ["biography & autobiography"]);
+        }
+        assert!(french(&[isbn, ("676", "  \u{1f}a929.2")]).is_none());
+    }
+
+    #[test]
+    fn french_ean_used_without_isbn() {
+        let class = ("686", "  \u{1f}a920");
+        assert!(french(&[class, ("073", " 0\u{1f}a3127020501755")]).is_none());
+        let ean = ("073", " 0\u{1f}a9782070368228");
+        let record = french(&[class, ean]).expect("isbn from ean");
+        assert_eq!(record.isbns, [catalog::isbn_key("9782070368228").expect("key")]);
+    }
+
+    #[test]
+    fn polish_binding_read_from_920() {
+        let fields = [
+            ("001", "b0000006123456"),
+            ("008", "240102s2024    pl            000 1 pol  "),
+            ("020", "  \u{1f}a9788308081235"),
+            ("245", "10\u{1f}aLalka :\u{1f}bpowieść."),
+            ("920", "  \u{1f}a(Oprawa twarda)"),
+        ];
+        let record = Source::Bnp.parse(&iso2709(&fields)).expect("record");
+        assert_eq!(record.format, HARDCOVER);
+    }
+
     fn iso2709(fields: &[(&str, &str)]) -> Vec<u8> {
         let mut directory = String::new();
         let mut data = String::new();

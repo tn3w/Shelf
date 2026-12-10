@@ -22,7 +22,7 @@ NAMESPACES = {
     "foaf": "http://xmlns.com/foaf/0.1/",
 }
 DATATYPE = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}datatype"
-LITERARY = re.compile(r'terms/NDC\d*">(?:9|726\.[16])|<rdf:value>漫画</rdf:value>')
+LITERARY = re.compile(r'terms/NDC\d*">(?:9|28[0-79]|726\.[16])|<rdf:value>漫画</rdf:value>')
 GRAPH = re.compile(r"<rdf:RDF .*?</rdf:RDF>", re.S)
 VALUE = "rdf:Description/rdf:value"
 
