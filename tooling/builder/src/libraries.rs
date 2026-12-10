@@ -871,6 +871,8 @@ pub fn sanitized(text: &str) -> String {
         numeric_entities(&unmojibaked(text)).replace("&amp;amp;", "&amp;"),
         |text, (entity, character)| text.replace(entity, character),
     );
+    let unescaped =
+        unescaped.replace("\\'", "'").replace("\\\"", "\"").replace('\\', " / ");
     let garbageless = without_garbage(&unescaped).replace("<br>", " ");
     let words: Vec<&str> = garbageless.split_whitespace().collect();
     with_tight_elisions(&words.join(" ")).nfc().collect()
@@ -3827,6 +3829,12 @@ mod tests {
         let run = run(&library, vec![book], &[]);
         assert_eq!(run.books[0].scores, per_language(&[(0, 200.0)]));
         assert!(run.books[0].library_cover.is_none());
+    }
+
+    #[test]
+    fn backslash_escapes_undone() {
+        assert_eq!(sanitized("A Doll\\'s House"), "A Doll's House");
+        assert_eq!(sanitized("Hats \\Head to Toe"), "Hats / Head to Toe");
     }
 
     #[test]
