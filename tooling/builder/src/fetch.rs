@@ -97,6 +97,7 @@ const OPEN_LIBRARY: &[(&str, &str)] = &[
     ("ol_dump_covers_metadata_latest.txt.gz", OPEN_LIBRARY_URL),
     ("ol_dump_ratings_latest.txt.gz", OPEN_LIBRARY_URL),
     ("ol_dump_reading-log_latest.txt.gz", OPEN_LIBRARY_URL),
+    ("ol_dump_redirects_latest.txt.gz", OPEN_LIBRARY_URL),
 ];
 
 const MODEL_PATH: &str = "models/nllb-200-3.3B";

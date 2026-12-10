@@ -857,10 +857,12 @@ fn scan_base(options: &Build, groups: &[Built]) -> (Base, Vec<(Titles, Isbns)>) 
     let source = options.source.as_str();
     let (wikidata, gutenberg) =
         (options.wikidata.as_deref(), options.gutenberg.as_deref());
+    let redirects = dumps::redirects(source);
+    let redirects = &redirects;
     thread::scope(|scope| {
-        let signals = scope.spawn(|| dumps::signals(source));
-        let authors = scope.spawn(|| dumps::authors(source));
-        let editions = scope.spawn(|| dumps::editions(source, groups));
+        let signals = scope.spawn(|| dumps::signals(source, redirects));
+        let authors = scope.spawn(|| dumps::authors(source, redirects));
+        let editions = scope.spawn(|| dumps::editions(source, groups, redirects));
         let (wikidata, gutenberg) = Enrichment::load(wikidata, gutenberg);
         let (facts, shapes, editions) = editions.join().expect("editions");
         let base = Base {

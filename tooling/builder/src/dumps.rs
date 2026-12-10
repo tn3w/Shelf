@@ -501,6 +501,71 @@ pub fn year_of(text: &str) -> u16 {
         .unwrap_or(0)
 }
 
+const MAX_REDIRECT_HOPS: usize = 8;
+
+/// Where Open Library sends merged works and authors.
+#[derive(Default)]
+pub struct Redirects {
+    works: HashMap<u32, u32>,
+    authors: HashMap<u32, u32>,
+}
+
+fn follow(redirects: &HashMap<u32, u32>, id: u32) -> u32 {
+    let mut current = id;
+    for _ in 0..MAX_REDIRECT_HOPS {
+        match redirects.get(&current) {
+            Some(&next) if next != id => current = next,
+            _ => return current,
+        }
+    }
+    current
+}
+
+impl Redirects {
+    pub fn work(&self, id: u32) -> u32 {
+        follow(&self.works, id)
+    }
+
+    pub fn author(&self, id: u32) -> u32 {
+        follow(&self.authors, id)
+    }
+}
+
+fn redirect_line(line: &[u8]) -> Option<(bool, u32, u32)> {
+    if field(line, 0) != b"/type/redirect" {
+        return None;
+    }
+    let key = field(line, 1);
+    let location = json_fields(line, &["location"])?;
+    let location = text(&location, "location");
+    let kind =
+        |prefix: &str| key.starts_with(prefix.as_bytes()) && location.starts_with(prefix);
+    let is_work = kind("/works/");
+    if !is_work && !kind("/authors/") {
+        return None;
+    }
+    Some((is_work, ol_id(key)?, ol_id(location.as_bytes())?))
+}
+
+pub fn redirects(source: &str) -> Redirects {
+    let mut redirects = Redirects::default();
+    let Some(path) = local_dump(source, "redirects") else {
+        eprintln!("redirects: no dump in {source}");
+        return redirects;
+    };
+    let reader = unzipped(&path);
+    scan_records(reader, b"\n", redirect_line, |(is_work, from, to)| {
+        let kind = if is_work { &mut redirects.works } else { &mut redirects.authors };
+        kind.insert(from, to);
+    });
+    eprintln!(
+        "redirects: {} works, {} authors",
+        redirects.works.len(),
+        redirects.authors.len()
+    );
+    redirects
+}
+
 #[derive(Clone, Copy, Default)]
 pub struct Signal {
     pub want: u16,
@@ -520,9 +585,10 @@ impl Signal {
     }
 }
 
-pub fn signals(source: &str) -> HashMap<u32, Signal> {
+pub fn signals(source: &str, redirects: &Redirects) -> HashMap<u32, Signal> {
     let mut signals: HashMap<u32, Signal> = HashMap::new();
-    let shelf = |line: &[u8]| Some((ol_id(field(line, 0))?, *field(line, 2).first()?));
+    let work = |line: &[u8]| Some(redirects.work(ol_id(field(line, 0))?));
+    let shelf = |line: &[u8]| Some((work(line)?, *field(line, 2).first()?));
     scan(source, "reading-log", shelf, |(work, shelf)| {
         let signal = signals.entry(work).or_default();
         let counter = match shelf {
@@ -536,7 +602,7 @@ pub fn signals(source: &str) -> HashMap<u32, Signal> {
     let rating = |line: &[u8]| {
         let digits = std::str::from_utf8(field(line, 2)).ok()?.trim();
         let score: u32 = digits.parse().ok()?;
-        (1..=5).contains(&score).then_some((ol_id(field(line, 0))?, score))
+        (1..=5).contains(&score).then_some((work(line)?, score))
     };
     scan(source, "ratings", rating, |(work, score)| {
         let signal = signals.entry(work).or_default();
@@ -644,7 +710,7 @@ pub fn people(source: &str, wanted: &HashSet<u32>) -> HashMap<u32, Person> {
     found
 }
 
-pub fn authors(source: &str) -> Authors {
+pub fn authors(source: &str, redirects: &Redirects) -> Authors {
     let mut names = Names::default();
     let parse = |line: &[u8]| {
         let author = json(line)?;
@@ -676,6 +742,14 @@ pub fn authors(source: &str) -> Authors {
         let entry = names.entry(&name, birth);
         *slot(&mut names.entries, id) = entry;
     });
+    for &from in redirects.authors.keys() {
+        let target = redirects.author(from);
+        let unnamed =
+            names.entries.get(from as usize).is_none_or(|entry| entry.length == 0);
+        if unnamed && !redirects.authors.contains_key(&target) {
+            names.twins.insert(from, target);
+        }
+    }
     Authors { names: Arc::new(names), local: HashMap::new() }
 }
 
@@ -1169,8 +1243,9 @@ fn edition_from(
     edition: &Value,
     shapes: &Shapes,
     readers: &HashMap<u32, u16>,
+    redirects: &Redirects,
 ) -> Option<Edition> {
-    let work = ol_id(keys(edition, "works").next()?.as_bytes())?;
+    let work = redirects.work(ol_id(keys(edition, "works").next()?.as_bytes())?);
     let mut facts = Facts { editions: 1, ..Facts::default() };
     for key in keys(edition, "languages") {
         facts.languages |= catalog::language_bit(key);
@@ -1285,6 +1360,7 @@ impl Collected {
 pub fn editions(
     source: &str,
     groups: &[Built],
+    redirects: &Redirects,
 ) -> (WorkFacts, Shapes, Vec<(Titles, Isbns)>) {
     let mut facts = WorkFacts::default();
     let collected = |built: &Built| Collected { built: *built, ..Collected::default() };
@@ -1294,7 +1370,10 @@ pub fn editions(
     scan(
         source,
         "editions",
-        |line| edition_from(&json_fields(line, &EDITION_FIELDS)?, &shapes, &readers),
+        |line| {
+            let edition = json_fields(line, &EDITION_FIELDS)?;
+            edition_from(&edition, &shapes, &readers, redirects)
+        },
         |edition| {
             facts.absorb(edition.work, &edition.facts);
             collected.iter_mut().for_each(|group| group.absorb(&edition));
@@ -1368,9 +1447,10 @@ fn author_ids(work: &Value, authors: &Authors) -> Vec<u32> {
     });
     let known = keys
         .filter_map(|key| ol_id(key.as_bytes()))
+        .map(|id| authors.canonical(id))
         .filter(|&id| authors.get(id).is_some());
     let mut ids: Vec<u32> = Vec::new();
-    for id in known.map(|id| authors.canonical(id)) {
+    for id in known {
         if !ids.contains(&id) {
             ids.push(id);
         }
@@ -1614,6 +1694,73 @@ mod tests {
         assert_eq!(facts.of(7).first_year, 1985);
         assert_eq!(facts.of(7).language_editions[..2], [2, 1]);
         assert_eq!((facts.shared.len(), facts.merged.len()), (2, 1));
+    }
+
+    fn write_dump(directory: &Path, name: &str, lines: &[String]) {
+        let dump = directory.join(format!("ol_dump_{name}_2026-01-31.txt.gz"));
+        let mut packed = flate2::write::GzEncoder::new(Vec::new(), Default::default());
+        packed.write_all(lines.concat().as_bytes()).unwrap();
+        std::fs::write(dump, packed.finish().unwrap()).unwrap();
+    }
+
+    fn redirect(from: &str, to: &str) -> String {
+        let body = format!(r#"{{"key": "{from}", "location": "{to}"}}"#);
+        format!("/type/redirect\t{from}\t2\t2026-01-01T00:00:00\t{body}\n")
+    }
+
+    #[test]
+    fn redirects_resolve_merged_works_and_authors() {
+        let directory =
+            std::env::temp_dir().join(format!("redirects-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let source = directory.to_str().unwrap();
+        assert_eq!(redirects(source).work(5), 5);
+
+        write_dump(
+            &directory,
+            "redirects",
+            &[
+                redirect("/works/OL1W", "/works/OL2W"),
+                redirect("/works/OL2W", "/works/OL3W"),
+                redirect("/works/OL7W", "/works/OL8W"),
+                redirect("/works/OL8W", "/works/OL7W"),
+                redirect("/authors/OL1A", "/authors/OL4A"),
+                redirect("/authors/OL5A", "/works/OL6W"),
+                redirect("/about", "/about/me"),
+                "/type/redirect\t/works/OL9W\t1\t2026\t{broken\n".to_string(),
+            ],
+        );
+        let author = |id: u32, name: &str| {
+            let body = format!(r#"{{"name": "{name}"}}"#);
+            format!("/type/author\t/authors/OL{id}A\t1\t2026\t{body}\n")
+        };
+        write_dump(&directory, "authors", &[author(4, "Jane Austen")]);
+        let row = |work: u32, value: &str| format!("/works/OL{work}W\t\t{value}\t2026\n");
+        write_dump(&directory, "ratings", &[row(1, "5"), row(3, "3")]);
+        write_dump(&directory, "reading-log", &[row(2, "Want to Read"), row(3, "A")]);
+
+        let redirects = redirects(source);
+        assert_eq!([1, 2, 3, 4].map(|work| redirects.work(work)), [3, 3, 3, 4]);
+        assert!([7, 8].contains(&redirects.work(7)));
+        assert_eq!((redirects.author(1), redirects.author(5)), (4, 5));
+        assert_eq!(redirects.works.len(), 4);
+
+        let signals = signals(source, &redirects);
+        let merged = signals[&3];
+        assert_eq!((merged.ratings, merged.rating_total), (2, 8));
+        assert_eq!((merged.want, merged.finished), (1, 1));
+        assert_eq!(signals.len(), 1);
+
+        let authors = authors(source, &redirects);
+        let work = serde_json::json!({
+            "authors": [
+                {"author": {"key": "/authors/OL1A"}},
+                {"author": {"key": "/authors/OL4A"}},
+                {"author": {"key": "/authors/OL5A"}},
+            ]
+        });
+        assert_eq!(author_ids(&work, &authors), [4]);
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
