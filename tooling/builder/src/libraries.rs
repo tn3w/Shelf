@@ -37,7 +37,11 @@ const ARTICLES: [&str; 21] = [
     "the", "a", "an", "der", "die", "das", "den", "dem", "des", "ein", "eine", "le",
     "la", "les", "l", "un", "une", "el", "los", "las", "lo",
 ];
-const APOSTROPHES: [char; 5] = ['\'', '’', '‘', '`', 'ʼ'];
+const APOSTROPHES: [char; 6] = ['\'', '’', '‘', '`', 'ʼ', '´'];
+const ELISIONS: [&str; 20] = [
+    "l", "d", "j", "n", "s", "c", "m", "t", "qu", "jusqu", "lorsqu", "puisqu", "dell",
+    "nell", "sull", "dall", "all", "coll", "quell", "un",
+];
 const NAME_CUTS: [&str; 6] = [" und ", " en ", " & ", ", ", "/", " ("];
 const ROLES: [&str; 8] = [
     "autor",
@@ -787,8 +791,45 @@ pub fn unmojibaked(text: &str) -> String {
             .or_else(|| WINDOWS_1252.iter().find(|pair| pair.0 == character).map(|p| p.1))
     };
     let bytes: Option<Vec<u8>> = text.chars().map(byte).collect();
-    let decoded = bytes.and_then(|bytes| String::from_utf8(bytes).ok());
-    decoded.unwrap_or_else(|| text.to_string())
+    if let Some(decoded) = bytes.and_then(|bytes| String::from_utf8(bytes).ok()) {
+        return decoded;
+    }
+    if !text.contains(' ') {
+        return text.to_string();
+    }
+    text.split(' ').map(unmojibaked).collect::<Vec<_>>().join(" ")
+}
+
+fn is_elision(word: &str) -> bool {
+    ELISIONS.contains(&word.to_lowercase().as_str())
+}
+
+fn with_tight_elisions(text: &str) -> String {
+    let characters: Vec<char> = text.chars().collect();
+    let mut kept = String::with_capacity(text.len());
+    let mut word = String::new();
+    for (index, &character) in characters.iter().enumerate() {
+        let after = characters.get(index + 1).copied().unwrap_or(' ');
+        let before = index.checked_sub(1).map_or(' ', |before| characters[before]);
+        let character = match character {
+            '´' | '`' if before.is_alphabetic() && after.is_alphabetic() => '\'',
+            other => other,
+        };
+        let elided = before == '\'' || before == '’';
+        let skipped = character == ' '
+            && elided
+            && is_elision(word.trim_end_matches(['\'', '’']))
+            && characters.get(index + 1).is_some_and(|next| next.is_alphabetic());
+        if character.is_alphabetic() || APOSTROPHES.contains(&character) {
+            word.push(character);
+        } else {
+            word.clear();
+        }
+        if !skipped {
+            kept.push(character);
+        }
+    }
+    kept
 }
 
 fn without_garbage(text: &str) -> String {
@@ -824,9 +865,9 @@ pub fn sanitized(text: &str) -> String {
         numeric_entities(&unmojibaked(text)).replace("&amp;amp;", "&amp;"),
         |text, (entity, character)| text.replace(entity, character),
     );
-    let garbageless = without_garbage(&unescaped);
+    let garbageless = without_garbage(&unescaped).replace("<br>", " ");
     let words: Vec<&str> = garbageless.split_whitespace().collect();
-    words.join(" ").nfc().collect()
+    with_tight_elisions(&words.join(" ")).nfc().collect()
 }
 
 pub fn clean(text: &str) -> String {
@@ -1050,15 +1091,20 @@ fn cased(word: &str, all_shouted: bool) -> String {
     lowered.split('-').map(capitalized).collect::<Vec<_>>().join("-")
 }
 
+fn surname_words(last: &str) -> usize {
+    let words = last.split_whitespace().map(str::to_lowercase);
+    words.filter(|word| !NAME_PARTICLES.contains(&word.as_str()) && word != "y").count()
+}
+
 fn inverted(name: &str) -> String {
-    let Some((last, first)) = name.split_once(", ") else {
+    let Some((last, first)) = name.split_once(',') else {
         return name.to_string();
     };
+    let first = first.trim_start();
     let suffix =
         NAME_SUFFIXES.contains(&first.trim_end_matches('.').to_lowercase().as_str());
-    let plausible =
-        last.split_whitespace().count() <= 3 && first.split_whitespace().count() <= 4;
-    if first.contains(',') || suffix || !plausible {
+    let plausible = surname_words(last) <= 3 && first.split_whitespace().count() <= 4;
+    if first.is_empty() || first.contains(',') || suffix || !plausible {
         return name.to_string();
     }
     format!("{first} {last}")
@@ -1091,6 +1137,7 @@ pub fn normalized_name(raw: &str) -> String {
         })
         .collect();
     let head = transliterated.split(';').next().unwrap_or_default();
+    let head = head.split(" pseud").next().unwrap_or_default();
     let head = without_brackets(&head.replace("...", " "));
     let words = head
         .split_whitespace()
@@ -1148,7 +1195,7 @@ fn folded(text: &str) -> String {
     let marks =
         |character: &char| !unicode_normalization::char::is_combining_mark(*character);
     let quotes = |character: &char| !APOSTROPHES.contains(character);
-    text.nfkd().filter(marks).filter(quotes).nfc().collect()
+    text.chars().filter(quotes).nfkd().filter(marks).nfc().collect()
 }
 
 pub fn match_key(title: &str) -> String {
@@ -3755,6 +3802,39 @@ mod tests {
         ] {
             assert_eq!(normalized_name(raw), expected, "{raw}");
         }
+    }
+
+    #[test]
+    fn inverted_names_with_particles_tight_commas_and_pseudonyms_turned() {
+        for (raw, expected) in [
+            ("García de la Mata, Antonio", "Antonio García de la Mata"),
+            ("Bonilla y San Martín, Adolfo", "Adolfo Bonilla y San Martín"),
+            ("Sánchez Sánchez,Carlos", "Carlos Sánchez Sánchez"),
+            ("Teng, Tais pseud. van Thijs Tengbergen", "Tais Teng"),
+            ("Giraud,", "Giraud"),
+            ("Edward Steers, Jr.", "Edward Steers, Jr."),
+            ("One Two Three Four, Given", "One Two Three Four, Given"),
+        ] {
+            assert_eq!(normalized_name(raw), expected, "{raw}");
+        }
+    }
+
+    #[test]
+    fn elided_articles_closed_up_and_partial_mojibake_repaired() {
+        for (raw, expected) in [
+            ("L' école des femmes", "L'école des femmes"),
+            ("Histoire de l' art", "Histoire de l'art"),
+            ("Dell' amore", "Dell'amore"),
+            ("Carol´s Christmas", "Carol's Christmas"),
+            ("Rock 'n' roll", "Rock 'n' roll"),
+            ("The girls' school", "The girls' school"),
+            ("Un po' di tutto", "Un po' di tutto"),
+            ("LÂ sous lÂAncien RÃ©gime", "LÂ sous lÂAncien Régime"),
+            ("Insan Haklari <br> Baska", "Insan Haklari Baska"),
+        ] {
+            assert_eq!(sanitized(raw), expected, "{raw}");
+        }
+        assert_eq!(match_key("Carol´s Christmas"), match_key("Carol's Christmas"));
     }
 
     #[test]
