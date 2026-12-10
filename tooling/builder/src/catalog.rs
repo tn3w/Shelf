@@ -1371,7 +1371,9 @@ fn tally<'a>(mut ballots: Vec<(String, &'a str, u16)>) -> Option<Vote<'a>> {
     let groups = ballots.chunk_by(|a, b| a.0 == b.0);
     let best = groups.max_by(|a, b| a.len().cmp(&b.len()).then(b[0].0.cmp(&a[0].0)))?;
     let spellings = best.chunk_by(|a, b| a.1 == b.1);
-    let spelling = spellings.max_by_key(|same| same.len()).map_or("", |same| same[0].1);
+    let spelling = spellings
+        .max_by_key(|same| (!is_shouted(same[0].1), same.len()))
+        .map_or("", |same| same[0].1);
     let mut positions: Vec<u16> =
         best.iter().map(|ballot| ballot.2).filter(|&position| position > 0).collect();
     positions.sort_unstable();
@@ -1679,6 +1681,22 @@ impl<'a> Resolver<'a> {
         subtitle
     }
 
+    fn unshouted(&self, title: String, records: &[&TitleRecord], code: &str) -> String {
+        if !is_shouted(&title) {
+            return title;
+        }
+        let key = title_key(&title, &[]);
+        let cased = records
+            .iter()
+            .map(|record| tidy_title(self.title(record)))
+            .find(|spelling| !is_shouted(spelling) && title_key(spelling, &[]) == key);
+        match cased {
+            Some(spelling) => spelling,
+            None if NATIVE_FIRST.contains(&code) => sentence_case(&title),
+            None => title,
+        }
+    }
+
     fn choose_title(
         &self,
         work_title: &str,
@@ -1875,11 +1893,7 @@ impl<'a> Resolver<'a> {
         let fallback = book.covers.iter().copied().find(|&cover| cover > 0);
         let cover = preferred.or(english).map(|(_, _, cover)| cover).or(fallback);
         let code = LANGUAGES[self.language];
-        let title = if NATIVE_FIRST.contains(&code) && is_shouted(&title) {
-            sentence_case(&title)
-        } else {
-            title
-        };
+        let title = self.unshouted(title, &records, code);
         let (title, alternate) = match indic_script(&title, code) {
             Some(script) if alternate.is_empty() => (script, title),
             Some(script) => (script, alternate),
@@ -2593,6 +2607,17 @@ mod tests {
     fn romanised_korean_detected() {
         assert!(is_romanised_korean("Ŭiryo munje ŭi yullijŏk sŏngchʻal"));
         assert!(!is_romanised_korean("의료 문제의 윤리적 성찰"));
+    }
+
+    #[test]
+    fn tally_prefers_cased_spelling() {
+        let ballot = |spelling| ("dragon island".to_string(), spelling, 0);
+        let ballots = vec![
+            ballot("DRAGON ISLAND"),
+            ballot("DRAGON ISLAND"),
+            ballot("Dragon Island"),
+        ];
+        assert_eq!(tally(ballots).unwrap().spelling, "Dragon Island");
     }
 
     #[test]
