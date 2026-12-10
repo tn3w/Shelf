@@ -13,6 +13,9 @@ use crate::tags::{self, Classes};
 use std::collections::HashMap;
 
 const FICTION_FORMS: &str = "1fjpdmhc";
+const LIFE_STORY_FORMS: &str = "ab";
+const LIFE_STORY_TERMS: [&str; 6] =
+    ["memoir", "biograph", "biograf", "personal narratives", "diaries", "tagebuch"];
 const VOLUME_PARTS: [&str; 21] = [
     "kd", "köide", "osa", "raamat", "jagu", "vihik", "t", "tom", "cz", "część", "díl",
     "d", "sv", "svazek", "část", "nide", "tome", "vol", "volume", "livre", "partie",
@@ -1100,7 +1103,12 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
     let form_names = subtitle_words(marc);
     let named = |(word, _): &&(&str, &str)| form_names.iter().any(|name| name == word);
     let mapped = mapped.chain(profile.forms.iter().filter(named));
-    let subjects: Vec<&'static str> = mapped.map(|&(_, subject)| subject).collect();
+    let mut subjects: Vec<&'static str> = mapped.map(|&(_, subject)| subject).collect();
+    let biography = fixed.get(34).copied().unwrap_or(' ');
+    let life_story = LIFE_STORY_FORMS.contains(biography) || has(&LIFE_STORY_TERMS);
+    if life_story && !FICTION_FORMS.contains(form) {
+        subjects.push("biography & autobiography");
+    }
     let literary = FICTION_FORMS.contains(form)
         || classified
         || !subjects.is_empty()
