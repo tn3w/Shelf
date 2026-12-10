@@ -321,6 +321,7 @@
     <string name="sort_added">Nesen pievienotās</string>
     <string name="sort_rating">Mans vērtējums</string>
     <string name="sort_finished">Nesen izlasītās</string>
+    <string name="sort_read">Nesen atvērtās</string>
     <string name="relevance">Atbilstība</string>
     <string name="newest">Jaunākās</string>
     <string name="oldest">Vecākās</string>
@@ -510,6 +511,7 @@
     <string name="log_page">Atzīmēt lappusi</string>
     <string name="current_page">Pašreizējā lappuse</string>
     <string name="page_number">%d. lappuse</string>
+    <string name="back_to_page">Atpakaļ uz %d. lappusi</string>
     <string name="log_page_hint">Jaunās lappuses tiek ieskaitītas dienas mērķī, sērijā un statistikā.</string>
     <string name="listen">Klausīties</string>
     <string name="play">Atskaņot</string>

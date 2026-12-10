@@ -44,7 +44,9 @@ fun ListScreen(initialName: String, navigator: Navigator) {
     val sort = loadedSettings()?.librarySort ?: LibrarySort.Added
     val readable by viewModel.readable.collectAsStateWithLifecycle()
     var onlyReadable by rememberSaveable { mutableStateOf(false) }
-    val listed = saved?.filter { it.lists.hasList(name) }?.sorted(sort)
+    val lastRead by viewModel.lastRead.collectAsStateWithLifecycle()
+    val listed = saved?.filter { it.lists.hasList(name) }
+        ?.sorted(sort) { lastRead?.get(it) ?: 0 }
     val entries = listed?.filter { !onlyReadable || it.work in readable.orEmpty() }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }

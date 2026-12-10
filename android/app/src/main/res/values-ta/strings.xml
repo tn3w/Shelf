@@ -310,6 +310,7 @@
     <string name="sort_added">சமீபத்தில் சேர்த்தவை</string>
     <string name="sort_rating">என் மதிப்பீடு</string>
     <string name="sort_finished">சமீபத்தில் முடித்தவை</string>
+    <string name="sort_read">சமீபத்தில் படித்தவை</string>
     <string name="relevance">பொருத்தம்</string>
     <string name="newest">புதியவை</string>
     <string name="oldest">பழையவை</string>
@@ -494,6 +495,7 @@
     <string name="log_page">பக்கத்தைப் பதிவுசெய்</string>
     <string name="current_page">தற்போதைய பக்கம்</string>
     <string name="page_number">பக்கம் %d</string>
+    <string name="back_to_page">பக்கம் %d க்குத் திரும்பு</string>
     <string name="log_page_hint">புதிய பக்கங்கள் உங்கள் தினசரி இலக்கு, தொடர்ச்சி, புள்ளிவிவரங்களில் கணக்கிடப்படும்.</string>
     <string name="listen">கேள்</string>
     <string name="play">இயக்கு</string>

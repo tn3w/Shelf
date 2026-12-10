@@ -310,6 +310,7 @@
     <string name="sort_added">ಇತ್ತೀಚೆಗೆ ಸೇರಿಸಿದವು</string>
     <string name="sort_rating">ನನ್ನ ರೇಟಿಂಗ್</string>
     <string name="sort_finished">ಇತ್ತೀಚೆಗೆ ಮುಗಿಸಿದವು</string>
+    <string name="sort_read">ಇತ್ತೀಚೆಗೆ ಓದಿದವು</string>
     <string name="relevance">ಪ್ರಸ್ತುತತೆ</string>
     <string name="newest">ಹೊಸದು</string>
     <string name="oldest">ಹಳೆಯದು</string>
@@ -494,6 +495,7 @@
     <string name="log_page">ಪುಟ ದಾಖಲಿಸಿ</string>
     <string name="current_page">ಪ್ರಸ್ತುತ ಪುಟ</string>
     <string name="page_number">ಪುಟ %d</string>
+    <string name="back_to_page">ಪುಟ %d ಕ್ಕೆ ಹಿಂತಿರುಗಿ</string>
     <string name="log_page_hint">ಹೊಸ ಪುಟಗಳು ನಿಮ್ಮ ದೈನಂದಿನ ಗುರಿ, ಸರಣಿ ಮತ್ತು ಅಂಕಿಅಂಶಗಳಲ್ಲಿ ಎಣಿಕೆಯಾಗುತ್ತವೆ.</string>
     <string name="listen">ಆಲಿಸಿ</string>
     <string name="play">ಪ್ಲೇ ಮಾಡಿ</string>

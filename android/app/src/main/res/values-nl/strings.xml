@@ -311,6 +311,7 @@
     <string name="sort_added">Recent toegevoegd</string>
     <string name="sort_rating">Mijn beoordeling</string>
     <string name="sort_finished">Recent uitgelezen</string>
+    <string name="sort_read">Recent gelezen</string>
     <string name="relevance">Relevantie</string>
     <string name="newest">Nieuwste</string>
     <string name="oldest">Oudste</string>
@@ -495,6 +496,7 @@
     <string name="log_page">Pagina noteren</string>
     <string name="current_page">Huidige pagina</string>
     <string name="page_number">Pagina %d</string>
+    <string name="back_to_page">Terug naar pagina %d</string>
     <string name="log_page_hint">Nieuwe pagina’s tellen mee voor je dagdoel, reeks en statistieken.</string>
     <string name="listen">Luisteren</string>
     <string name="play">Afspelen</string>

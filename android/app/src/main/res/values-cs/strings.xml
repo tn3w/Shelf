@@ -316,6 +316,7 @@
     <string name="sort_added">Nedávno přidané</string>
     <string name="sort_rating">Moje hodnocení</string>
     <string name="sort_finished">Nedávno dočtené</string>
+    <string name="sort_read">Nedávno otevřené</string>
     <string name="relevance">Relevance</string>
     <string name="newest">Nejnovější</string>
     <string name="oldest">Nejstarší</string>
@@ -525,6 +526,7 @@
     <string name="log_page">Zapsat stránku</string>
     <string name="current_page">Aktuální stránka</string>
     <string name="page_number">Strana %d</string>
+    <string name="back_to_page">Zpět na stranu %d</string>
     <string name="log_page_hint">Nové stránky se počítají do denního cíle, série a statistik.</string>
     <string name="listen">Poslouchat</string>
     <string name="play">Přehrát</string>

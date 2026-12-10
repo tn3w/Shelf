@@ -300,6 +300,7 @@
     <string name="sort_added">最近追加</string>
     <string name="sort_rating">自分の評価</string>
     <string name="sort_finished">最近読了</string>
+    <string name="sort_read">最近読んだ本</string>
     <string name="relevance">関連度</string>
     <string name="newest">新しい順</string>
     <string name="oldest">古い順</string>
@@ -479,6 +480,7 @@
     <string name="log_page">ページを記録</string>
     <string name="current_page">現在のページ</string>
     <string name="page_number">%dページ</string>
+    <string name="back_to_page">%dページに戻る</string>
     <string name="log_page_hint">新しく読んだページは毎日の目標、連続記録、統計に加算されます。</string>
     <string name="listen">聴く</string>
     <string name="play">再生</string>

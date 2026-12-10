@@ -310,6 +310,7 @@
     <string name="sort_added">Son eklenenler</string>
     <string name="sort_rating">Puanım</string>
     <string name="sort_finished">Son bitirilenler</string>
+    <string name="sort_read">Son okunanlar</string>
     <string name="relevance">İlgi</string>
     <string name="newest">En yeni</string>
     <string name="oldest">En eski</string>
@@ -494,6 +495,7 @@
     <string name="log_page">Sayfa kaydet</string>
     <string name="current_page">Geçerli sayfa</string>
     <string name="page_number">Sayfa %d</string>
+    <string name="back_to_page">%d. sayfaya dön</string>
     <string name="log_page_hint">Yeni sayfalar günlük hedefine, serine ve istatistiklerine sayılır.</string>
     <string name="listen">Dinle</string>
     <string name="play">Oynat</string>

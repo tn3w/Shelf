@@ -310,6 +310,7 @@
     <string name="sort_added">അടുത്തിടെ ചേർത്തവ</string>
     <string name="sort_rating">എന്റെ റേറ്റിംഗ്</string>
     <string name="sort_finished">അടുത്തിടെ പൂർത്തിയാക്കിയവ</string>
+    <string name="sort_read">അടുത്തിടെ വായിച്ചവ</string>
     <string name="relevance">പ്രസക്തി</string>
     <string name="newest">ഏറ്റവും പുതിയത്</string>
     <string name="oldest">ഏറ്റവും പഴയത്</string>
@@ -494,6 +495,7 @@
     <string name="log_page">പേജ് രേഖപ്പെടുത്തുക</string>
     <string name="current_page">നിലവിലെ പേജ്</string>
     <string name="page_number">പേജ് %d</string>
+    <string name="back_to_page">പേജ് %d ലേക്ക് മടങ്ങുക</string>
     <string name="log_page_hint">പുതിയ പേജുകൾ നിങ്ങളുടെ ദൈനംദിന ലക്ഷ്യം, തുടർച്ച, സ്ഥിതിവിവരം എന്നിവയിൽ കണക്കാക്കും.</string>
     <string name="listen">കേൾക്കുക</string>
     <string name="play">പ്ലേ ചെയ്യുക</string>

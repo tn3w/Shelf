@@ -38,6 +38,7 @@ import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Toc
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
@@ -381,6 +382,14 @@ data class Pace(val seconds: Long = 0, val pages: Int = 0) {
 
     fun secondsFor(pagesLeft: Int) =
         if (pages < PACE_PAGES) null else seconds * pagesLeft / pages
+}
+
+internal data class Jump(val from: Int, val to: Int)
+
+internal fun Jump?.then(from: Int, to: Int) = when {
+    from == to -> this
+    this?.to == from -> Jump(this.from, to)
+    else -> Jump(from, to)
 }
 
 internal fun chapterEnd(starts: List<Int>, page: Int, count: Int) =
@@ -851,6 +860,15 @@ private fun TextReader(
             chapters,
             marks,
             onSearch = { viewModel.showSearch = true },
+            search = { onSelect ->
+                SearchPanel(
+                    viewModel,
+                    hits,
+                    chapters,
+                    pageOf = { current.indexAt(it.section, it.offset) },
+                    onSelect = onSelect,
+                )
+            },
             rightToLeft = pagesRightToLeft(
                 settings.rightToLeft,
                 document.rightToLeft,
@@ -891,18 +909,6 @@ private fun TextReader(
             }
         }
         SelectionActions(state, annotator)
-        if (viewModel.showSearch) {
-            SearchPanel(
-                viewModel,
-                hits,
-                chapters,
-                pageOf = { current.indexAt(it.section, it.offset) },
-            ) { target ->
-                viewModel.showSearch = false
-                viewModel.chrome = false
-                scope.launch { pager.scrollToPage(target) }
-            }
-        }
         HighlightEditor(state)
         DefinitionSheet(state)
         FootnoteSheet(viewModel)
@@ -1545,6 +1551,7 @@ private fun Pages(
     onSearch: (() -> Unit)?,
     save: (Int) -> Progress,
     notes: (@Composable (onSelect: (Int) -> Unit) -> Unit)? = null,
+    search: (@Composable (onSelect: (Int) -> Unit) -> Unit)? = null,
     onTap: (Int, Offset) -> Boolean = { _, _ -> false },
     onListen: (() -> Unit)? = null,
     zoom: MutableState<Zoom>? = null,
@@ -1570,6 +1577,15 @@ private fun Pages(
     val reduced = LocalReducedMotion.current
     fun turn(page: Int) = scope.launch {
         if (reduced) pager.scrollToPage(page) else pager.animateScrollToPage(page)
+    }
+
+    var jump by remember(pager.pageCount) { mutableStateOf<Jump?>(null) }
+    fun jumpTo(page: Int) {
+        jump = jump.then(pager.currentPage, page)
+        showChapters = false
+        viewModel.showSearch = false
+        chrome = false
+        scope.launch { pager.scrollToPage(page) }
     }
 
     fun tap(index: Int, offset: Offset, width: Int) {
@@ -1609,6 +1625,7 @@ private fun Pages(
             viewModel.save(save(settled), read)
         }
         viewModel.settle(forward = settled - previous == 1)
+        if (settled == jump?.from) jump = null
         furthest = maxOf(furthest, settled)
         previous = settled
     }
@@ -1719,8 +1736,14 @@ private fun Pages(
                     timeLeft(viewModel.pace, chapters, page, pager.pageCount),
                     state.onFontScale?.let { { showText = true } },
                     pageDirection,
-                ) {
-                    scope.launch { pager.scrollToPage(it) }
+                    jump?.from?.takeIf { it != page },
+                    onReturn = {
+                        jump?.let { scope.launch { pager.scrollToPage(it.from) } }
+                        jump = null
+                    },
+                ) { target ->
+                    jump = jump.then(page, target)
+                    scope.launch { pager.scrollToPage(target) }
                 }
             }
             state.onFontScale?.let { scale ->
@@ -1735,13 +1758,11 @@ private fun Pages(
                     notes,
                     onDismiss = { showChapters = false },
                     onRemove = viewModel::removeBookmark,
-                ) { target ->
-                    showChapters = false
-                    chrome = false
-                    scope.launch { pager.scrollToPage(target) }
-                }
+                    onSelect = ::jumpTo,
+                )
             }
         }
+        if (viewModel.showSearch) search?.invoke(::jumpTo)
         if (viewModel.showListen) {
             ListenSheet(
                 viewModel.work,
@@ -1902,6 +1923,8 @@ private fun ReaderBottomBar(
     timeLeft: String?,
     onText: (() -> Unit)?,
     pageDirection: LayoutDirection,
+    returnTo: Int?,
+    onReturn: () -> Unit,
     onJump: (Int) -> Unit,
 ) {
     var dragging by rememberSaveable { mutableStateOf<Float?>(null) }
@@ -1912,6 +1935,11 @@ private fun ReaderBottomBar(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        returnTo?.let { page ->
+            val back = stringResource(R.string.back_to_page, page + 1)
+            val spaced = Modifier.padding(bottom = 6.dp)
+            Tag(back, spaced, icon = Icons.AutoMirrored.Rounded.Undo, onClick = onReturn)
+        }
         chapter?.let { Eyebrow(it, color = Look.colors.accent) }
         CompositionLocalProvider(LocalLayoutDirection provides pageDirection) {
             Scrubber(

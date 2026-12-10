@@ -330,6 +330,7 @@
     <string name="sort_added">Нещодавно додані</string>
     <string name="sort_rating">Моя оцінка</string>
     <string name="sort_finished">Нещодавно прочитані</string>
+    <string name="sort_read">Нещодавно відкриті</string>
     <string name="relevance">Релевантність</string>
     <string name="newest">Найновіші</string>
     <string name="oldest">Найстаріші</string>
@@ -524,6 +525,7 @@
     <string name="log_page">Записати сторінку</string>
     <string name="current_page">Поточна сторінка</string>
     <string name="page_number">Сторінка %d</string>
+    <string name="back_to_page">Назад до сторінки %d</string>
     <string name="log_page_hint">Нові сторінки зараховуються до щоденної мети, серії та статистики.</string>
     <string name="listen">Слухати</string>
     <string name="play">Відтворити</string>

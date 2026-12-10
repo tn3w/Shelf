@@ -310,6 +310,7 @@
     <string name="sort_added">ఇటీవల జోడించినవి</string>
     <string name="sort_rating">నా రేటింగ్</string>
     <string name="sort_finished">ఇటీవల పూర్తి చేసినవి</string>
+    <string name="sort_read">ఇటీవల చదివినవి</string>
     <string name="relevance">సంబంధం</string>
     <string name="newest">కొత్తవి</string>
     <string name="oldest">పాతవి</string>
@@ -494,6 +495,7 @@
     <string name="log_page">పేజీని నమోదు చేయండి</string>
     <string name="current_page">ప్రస్తుత పేజీ</string>
     <string name="page_number">పేజీ %d</string>
+    <string name="back_to_page">పేజీ %d కి తిరిగి వెళ్ళు</string>
     <string name="log_page_hint">కొత్త పేజీలు మీ రోజువారీ లక్ష్యం, వరుస, గణాంకాలలో లెక్కించబడతాయి.</string>
     <string name="listen">వినండి</string>
     <string name="play">ప్లే చేయండి</string>

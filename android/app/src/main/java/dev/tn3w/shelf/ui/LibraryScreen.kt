@@ -44,6 +44,7 @@ class LibraryViewModel(app: ShelfApp) : ShelfViewModel(app) {
             entry.work to entry.language.ifEmpty { catalogue }
         }
     }.asState()
+    val lastRead = library.lastRead.asState()
 
     fun importFile(uri: Uri) =
         detached { app.open(library.importFile(uri, app::findInCatalogue)) }
@@ -94,6 +95,7 @@ fun LibraryScreen(navigator: Navigator) {
         .mapNotNull { catalogueTags?.getOrNull(it) }
     val sort = settings?.librarySort ?: LibrarySort.Added
     val listView = settings?.libraryList == true
+    val lastRead by viewModel.lastRead.collectAsStateWithLifecycle()
     val shown = saved
         ?.filtered(
             query,
@@ -104,7 +106,7 @@ fun LibraryScreen(navigator: Navigator) {
             lent = onlyLent,
             languageOf = { languagesByWork?.get(it.work).orEmpty() },
         ) { tagsByWork?.get(it).orEmpty() }
-        ?.sorted(sort)
+        ?.sorted(sort) { lastRead?.get(it) ?: 0 }
     val picker = rememberLauncherForActivityResult(OpenDocument()) {
         it?.let(viewModel::importFile)
     }

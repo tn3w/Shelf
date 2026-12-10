@@ -350,6 +350,7 @@
     <string name="sort_added">المضافة مؤخرًا</string>
     <string name="sort_rating">تقييمي</string>
     <string name="sort_finished">المنتهية مؤخرًا</string>
+    <string name="sort_read">المقروءة مؤخرًا</string>
     <string name="relevance">الصلة</string>
     <string name="newest">الأحدث</string>
     <string name="oldest">الأقدم</string>
@@ -554,6 +555,7 @@
     <string name="log_page">تسجيل الصفحة</string>
     <string name="current_page">الصفحة الحالية</string>
     <string name="page_number">الصفحة %d</string>
+    <string name="back_to_page">العودة إلى الصفحة %d</string>
     <string name="log_page_hint">تُحتسب الصفحات الجديدة ضمن هدفك اليومي وسلسلتك وإحصاءاتك.</string>
     <string name="listen">استماع</string>
     <string name="play">تشغيل</string>

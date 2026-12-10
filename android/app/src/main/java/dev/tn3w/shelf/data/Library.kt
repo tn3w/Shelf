@@ -663,6 +663,8 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
 
     val activity = reading.map { it.activity }.shared()
 
+    val lastRead = reading.map { it.edited }.shared()
+
     val settings = state.map { it.settings }.shared()
 
     val habit = combine(activity, settings, dates()) { activity, settings, today ->

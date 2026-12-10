@@ -298,6 +298,7 @@
     <string name="sort_added">Hiljuti lisatud</string>
     <string name="sort_rating">Minu hinnang</string>
     <string name="sort_finished">Hiljuti loetud</string>
+    <string name="sort_read">Hiljuti avatud</string>
     <string name="relevance">Asjakohasus</string>
     <string name="newest">Uusimad</string>
     <string name="oldest">Vanimad</string>
@@ -495,6 +496,7 @@
     <string name="log_page">Märgi lehekülg</string>
     <string name="current_page">Praegune lehekülg</string>
     <string name="page_number">Lehekülg %d</string>
+    <string name="back_to_page">Tagasi leheküljele %d</string>
     <string name="log_page_hint">Uued leheküljed lähevad arvesse päevaeesmärgi, järjestikuste päevade ja statistika juures.</string>
     <string name="listen">Kuula</string>
     <string name="play">Esita</string>

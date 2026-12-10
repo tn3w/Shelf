@@ -298,6 +298,7 @@
     <string name="sort_added">Viimeksi lisätyt</string>
     <string name="sort_rating">Oma arvio</string>
     <string name="sort_finished">Viimeksi luetut</string>
+    <string name="sort_read">Viimeksi avatut</string>
     <string name="relevance">Osuvuus</string>
     <string name="newest">Uusimmat</string>
     <string name="oldest">Vanhimmat</string>
@@ -495,6 +496,7 @@
     <string name="log_page">Kirjaa sivu</string>
     <string name="current_page">Nykyinen sivu</string>
     <string name="page_number">Sivu %d</string>
+    <string name="back_to_page">Takaisin sivulle %d</string>
     <string name="log_page_hint">Uudet sivut lasketaan päivätavoitteeseen, putkeen ja tilastoihin.</string>
     <string name="listen">Kuuntele</string>
     <string name="play">Toista</string>

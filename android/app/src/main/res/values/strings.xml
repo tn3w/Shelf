@@ -311,6 +311,7 @@
     <string name="sort_added">Recently added</string>
     <string name="sort_rating">My rating</string>
     <string name="sort_finished">Recently finished</string>
+    <string name="sort_read">Recently read</string>
     <string name="relevance">Relevance</string>
     <string name="newest">Newest</string>
     <string name="oldest">Oldest</string>
@@ -498,6 +499,7 @@
     <string name="log_page">Log page</string>
     <string name="current_page">Current page</string>
     <string name="page_number">Page %d</string>
+    <string name="back_to_page">Back to page %d</string>
     <string name="log_page_hint">New pages count towards your daily goal, streak and stats.</string>
     <string name="listen">Listen</string>
     <string name="play">Play</string>

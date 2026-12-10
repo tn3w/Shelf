@@ -320,6 +320,7 @@
     <string name="sort_added">Afegits recentment</string>
     <string name="sort_rating">La meva valoració</string>
     <string name="sort_finished">Acabats recentment</string>
+    <string name="sort_read">Llegits recentment</string>
     <string name="relevance">Rellevància</string>
     <string name="newest">Més recents</string>
     <string name="oldest">Més antics</string>
@@ -509,6 +510,7 @@
     <string name="log_page">Registra la pàgina</string>
     <string name="current_page">Pàgina actual</string>
     <string name="page_number">Pàgina %d</string>
+    <string name="back_to_page">Torna a la pàgina %d</string>
     <string name="log_page_hint">Les pàgines noves compten per a l’objectiu diari, la ratxa i les estadístiques.</string>
     <string name="listen">Escolta</string>
     <string name="play">Reprodueix</string>

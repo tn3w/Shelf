@@ -320,6 +320,7 @@
     <string name="sort_added">נוספו לאחרונה</string>
     <string name="sort_rating">הדירוג שלי</string>
     <string name="sort_finished">הושלמו לאחרונה</string>
+    <string name="sort_read">נקראו לאחרונה</string>
     <string name="relevance">רלוונטיות</string>
     <string name="newest">החדשים ביותר</string>
     <string name="oldest">הישנים ביותר</string>
@@ -509,6 +510,7 @@
     <string name="log_page">רישום עמוד</string>
     <string name="current_page">העמוד הנוכחי</string>
     <string name="page_number">עמוד %d</string>
+    <string name="back_to_page">חזרה לעמוד %d</string>
     <string name="log_page_hint">עמודים חדשים נספרים ביעד היומי, ברצף ובסטטיסטיקה.</string>
     <string name="listen">האזנה</string>
     <string name="play">הפעלה</string>
