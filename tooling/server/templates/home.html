@@ -21,4 +21,4 @@
 <details><summary>Signing certificate</summary><code>3E:2D:6F:28:66:C8:FA:3E:A8:92:7E:C5:97:47:AA:DA:5D:FD:52:16:2F:DF:08:75:68:00:20:95:AB:65:4A:7D</code></details></section>
 <section class=faq><h2>Questions</h2>{% for (question, answer) in crate::pages::FAQ %}<details><summary>{{ question }}</summary><p>{{ answer }}</p></details>{% endfor %}</section>
 <p class=banner>Books still disappear, through fire, war and copyright. <a href=/lost-books>How books get lost</a></p>
-<p class=muted>Catalogue {{ release }}, built from Open Library, Wikidata and national libraries.</p>{% endblock %}
+{% include "credits.html" %}{% endblock %}

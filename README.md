@@ -219,6 +219,8 @@ Book data:
 <a href="https://www.bne.es/es/catalogos/datos-enlazados">BNE</a> Spain (CC0) ·
 <a href="https://ci.nii.ac.jp/books/">CiNii Books</a> Japan, NACSIS-CAT, National Institute
 of Informatics (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) ·
+<a href="https://ndlsearch.ndl.go.jp/">NDL</a> Japan
+(<a href="https://www.ndl.go.jp/en/use/open_data/">NDL Public Data License 1.0</a>) ·
 <a href="https://dati.lnb.lv/">LNB</a> Latvia (CC0) ·
 <a href="https://opendata.bnportugal.gov.pt/">BNP</a> Portugal (CC0) ·
 <a href="https://www.loc.gov/cds/products/MDSConnect-books_all.html">Library of Congress</a>
@@ -227,6 +229,8 @@ of Informatics (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0
 (<a href="https://data.gov.tw/license">Open Government Data License 1.0</a>) ·
 <a href="https://data.bibliotheken.nl/id/dataset/nbt">KB</a> Netherlands
 (<a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a>) ·
+<a href="https://www.donneesquebec.ca/recherche/dataset/documents_publies_quebec">BAnQ</a> Quebec
+(<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) ·
 <a href="https://www.bib-bvb.de/web/b3kat/open-data">B3Kat</a> Germany (CC0) ·
 <a href="https://wiki.k10plus.de/display/K10PLUS/Open+Data">K10plus</a> Germany (CC0).
 Voice models list their own open licence and source in the app.
