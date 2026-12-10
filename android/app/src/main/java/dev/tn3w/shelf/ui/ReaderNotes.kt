@@ -409,6 +409,61 @@ private fun NoteRow(
 }
 
 @Composable
+fun BookHighlights(
+    highlights: List<Highlight>,
+    onSave: (Highlight) -> Unit,
+    onRemove: (Highlight) -> Unit,
+    onShare: (Highlight) -> Unit,
+) {
+    var open by remember { mutableStateOf<Highlight?>(null) }
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = ScreenPadding)
+            .surface()
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        highlights.forEach { highlight ->
+            BookHighlight(highlight) { open = highlight }
+        }
+    }
+    val highlight = open ?: return
+    HighlightSheet(
+        highlight,
+        writing = false,
+        onSave = onSave,
+        onDelete = {
+            open = null
+            onRemove(highlight)
+        },
+        onShare = onShare,
+        onDismiss = { open = null },
+    )
+}
+
+@Composable
+private fun BookHighlight(highlight: Highlight, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        ColorStrip(highlight.color)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (highlight.chapter.isNotBlank()) {
+                Eyebrow(highlight.chapter, color = Look.colors.accent)
+            }
+            Text(
+                highlight.text,
+                style = Look.type.body,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (highlight.note.isNotBlank()) NoteLine(highlight.note)
+        }
+    }
+}
+
+@Composable
 private fun NoteLine(note: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(

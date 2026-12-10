@@ -94,6 +94,19 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
 
     fun logPage(work: Int, page: Int) = detached { library.logPage(work, page) }
 
+    fun changeHighlight(work: Int, highlight: Highlight, removed: Boolean = false) =
+        detached {
+            library.changeHighlights(work) { marks ->
+                marks.mapNotNull {
+                    when {
+                        it.created != highlight.created -> it
+                        removed -> null
+                        else -> highlight
+                    }
+                }
+            }
+        }
+
     fun setHidden(book: Book, hidden: Boolean) = detached {
         if (hidden) library.dismiss(book.work) else library.undismiss(setOf(book.work))
     }
@@ -147,6 +160,7 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
     val details by viewModel.details.collectAsStateWithLifecycle()
     val related by viewModel.related.collectAsStateWithLifecycle()
     val progress by viewModel.library.progress.collectAsStateWithLifecycle(emptyMap())
+    val highlights by viewModel.library.highlights.collectAsStateWithLifecycle(emptyMap())
     val entry = saved.firstOrNull { it.work == work }
     val book = details?.book ?: entry?.toBook()
     val position = progress[work]
@@ -204,6 +218,25 @@ fun BookScreen(work: Int, origin: String, navigator: Navigator) {
                         navigator::list,
                         onLogPage = { viewModel.logPage(work, it) },
                     ) { viewModel.edit(work, it) }
+                }
+            }
+            val marks = highlights[work].orEmpty().inReadingOrder()
+            if (marks.isNotEmpty()) {
+                item {
+                    val size = marks.size
+                    SectionHeader(pluralStringResource(R.plurals.highlights, size, size))
+                }
+                item {
+                    BookHighlights(
+                        marks,
+                        onSave = { viewModel.changeHighlight(work, it) },
+                        onRemove = {
+                            viewModel.changeHighlight(work, it, removed = true)
+                        },
+                    ) {
+                        val author = book.authors.joinToString { author -> author.name }
+                        context.shareText(quoteText(it, book.title, author), book.title)
+                    }
                 }
             }
             val series = related?.series?.takeIf { it.second.size > 1 }
