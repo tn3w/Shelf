@@ -1776,16 +1776,15 @@ fn sitemap_xml(tag: &str, links: impl Iterator<Item = Entry>) -> Response {
     with_cache((headers, body).into_response(), CACHE_DAILY)
 }
 
-/// `/books/sitemap.xml`: one sitemap per catalogue language.
+/// `/sitemap.xml`: one sitemap per catalogue language.
 pub async fn sitemaps(State(app): Shared) -> Response {
     let page = blocking(&app, |library| {
         let links = library.catalogues.iter().flat_map(|catalogue| {
             let chunks = (catalogue.work_count() as usize).div_ceil(SITEMAP_BOOKS);
             let code = &catalogue.language;
-            (0..chunks)
-                .map(move |chunk| (format!("/books/sitemap/{code}-{chunk}.xml"), None))
+            (0..chunks).map(move |chunk| (format!("/sitemap/{code}-{chunk}.xml"), None))
         });
-        let pages = std::iter::once(("/books/sitemap/pages.xml".to_string(), None));
+        let pages = std::iter::once(("/sitemap/pages.xml".to_string(), None));
         sitemap_xml("sitemap", pages.chain(links))
     });
     respond(page.await)
@@ -1796,7 +1795,7 @@ fn sitemap_chunk(file: &str) -> Option<(String, usize)> {
     Some((code.to_string(), chunk.parse().ok()?))
 }
 
-/// `/books/sitemap/{language}-{chunk}.xml`: a slice of a language's books, most read
+/// `/sitemap/{language}-{chunk}.xml`: a slice of a language's books, most read
 /// first, with their covers, first authors and series; the first slice also lists the
 /// language page.
 pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {

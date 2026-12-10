@@ -186,12 +186,21 @@ async fn missing(uri: Uri) -> Response {
     pages::not_found()
 }
 
+async fn old_sitemap(Path(file): Path<String>) -> Redirect {
+    Redirect::permanent(&format!("/sitemap/{file}"))
+}
+
 pub fn router(app: Arc<App>) -> Router {
     let content = Router::new()
         .route("/", get(pages::home))
         .route("/books", get(|| async { Redirect::permanent("/") }))
-        .route("/books/sitemap.xml", get(pages::sitemaps))
-        .route("/books/sitemap/{file}", get(pages::sitemap))
+        .route("/sitemap.xml", get(pages::sitemaps))
+        .route("/sitemap/{file}", get(pages::sitemap))
+        .route(
+            "/books/sitemap.xml",
+            get(|| async { Redirect::permanent("/sitemap.xml") }),
+        )
+        .route("/books/sitemap/{file}", get(old_sitemap))
         .route("/api", get(pages::api))
         .route("/lost-books", get(pages::lost_books))
         .route("/s", get(pages::search))
