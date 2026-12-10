@@ -40,6 +40,32 @@ class SpeechTest {
     }
 
     @Test
+    fun keepsShortParagraphsThatLookLikeBackMatterMidChapter() {
+        val text = spoken(
+            *chapter("Chapter 1", "Ann").toTypedArray(),
+            Block("Chapter 2", heading = 1),
+            Block(prose("Bob").repeat(3)),
+            Block("About thirty minutes later…"),
+            Block(prose("Cy").repeat(3)),
+        )
+        assertTrue(text.contains("About thirty minutes later…"))
+        assertTrue(text.last().startsWith("The water"))
+        assertTrue(text.any { it.startsWith("Cy") })
+    }
+
+    @Test
+    fun skipsBackMatterTitledByItsOpeningParagraph() {
+        val sections = listOf(
+            chapter("Chapter 1", "Ann"),
+            chapter("Chapter 2", "Bob"),
+            listOf(Block("About the author"), Block(prose("Zed").repeat(2))),
+        )
+        val text = speechOf(TextDocument(sections, emptyList())).map { it.text }
+        assertTrue(text.any { it.startsWith("Bob") })
+        assertFalse(text.any { it.contains("Zed") })
+    }
+
+    @Test
     fun keepsPrologueAndEpilogue() {
         val text = spoken(
             *chapter("Prologue", "Ann").toTypedArray(),
