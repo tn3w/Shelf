@@ -27,9 +27,9 @@ jobs:
       matrix:
         include:
           - check: lint
-            tasks: lintGithubDebug lintFdroidRelease
+            tasks: lintGithubDebug lintFdroidRelease :smol:lintRelease
           - check: test
-            tasks: testGithubDebugUnitTest testFdroidDebugUnitTest
+            tasks: testGithubDebugUnitTest testFdroidDebugUnitTest :smol:testDebugUnitTest
           - check: release
             tasks: >-
               assembleGithubDebug minifyGithubReleaseWithR8 testGithubDebugUnitTest
@@ -62,7 +62,7 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors -o ktlint "$KTLINT"
           echo "$KTLINT_SHA256  ktlint" | sha256sum -c -
           chmod +x ktlint
-          ./ktlint "app/src/**/*.kt"
+          ./ktlint "app/src/**/*.kt" "smol/src/**/*.kt"
 
       - run: ./gradlew ${{ matrix.tasks }}
 

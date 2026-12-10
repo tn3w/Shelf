@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Shelf"
-include(":app")
+include(":app", ":smol")

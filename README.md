@@ -126,6 +126,15 @@ and voice search.
 `EPUB` `MOBI` `AZW3` `PDF` `FB2` `CBZ` `CBR` `CB7` `DOCX` `ODT` `RTF` `HTML` `TXT` `MD`
 · `MP3` `M4B` `M4A` `OGG` `Opus` `FLAC` `WAV`
 
+## Smolshelf
+
+A small sister app: library, catalogue search, import, reader and read aloud, nothing
+else. It uses the [book API](https://shlf.bid/api) instead of an on-device catalogue and
+needs only internet and background playback. Reads EPUB, MOBI, AZW3, FB2, PDF, CBZ,
+TXT, MD, HTML and common audio files. Get `smolshelf.apk` from the
+[latest release](https://github.com/tn3w/Shelf/releases/latest); source in
+[`android/smol`](android/smol).
+
 ## In your language
 
 English · Deutsch · Français · Español · Eesti · Svenska · Polski · Čeština · 한국어 ·
