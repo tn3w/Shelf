@@ -1259,6 +1259,11 @@ impl<'a> Fields<'a> {
         self.has_genre(100..300)
             || self.categories.iter().any(|category| matches!(*category, "B" | "K"))
             || self.has_thema(&["F", "Y", "X", "DC", "DD"])
+            || self.is_life_story()
+    }
+
+    fn is_life_story(&self) -> bool {
+        self.has_thema(&["DN", "WQY"]) || self.categories.contains(&"920")
     }
 
     fn is_fiction(&self) -> bool {
@@ -1318,6 +1323,10 @@ impl<'a> Fields<'a> {
         let mut subjects: Vec<&str> = mapped.collect();
         let base = match () {
             _ if self.has_genre(280..290) => Some("juvenile nonfiction"),
+            _ if self.has_thema(&["DNXC"]) => Some("true crime"),
+            _ if self.is_life_story() && !self.is_fiction() => {
+                Some("biography & autobiography")
+            }
             _ if reader.teen => Some("young adult fiction"),
             _ if reader.juvenile => Some("juvenile fiction"),
             _ if self.is_fiction() => Some("fiction"),
@@ -2779,6 +2788,19 @@ mod tests {
         assert!(Source::Dnb.parse(puzzles.as_bytes()).is_none());
         let parsed = Source::Dnb.parse(rdf(&STRAW).as_bytes()).expect("straw parses");
         assert_eq!(parsed.publisher, "Carlsen");
+    }
+
+    #[test]
+    fn memoirs_and_family_histories_kept_as_biographies() {
+        let factual =
+            rdf(&STRAW).replace(">250<", ">999<").replace("thema/5AL", "thema/1DFG");
+        let history = factual.replace("thema/YFQ", "thema/NHD");
+        assert!(Source::Dnb.parse(history.as_bytes()).is_none());
+        for thema in ["WQY", "DNC"] {
+            let story = factual.replace("thema/YFQ", &format!("thema/{thema}"));
+            let record = Source::Dnb.parse(story.as_bytes()).expect("life story");
+            assert_eq!(record.subjects, ["biography & autobiography"]);
+        }
     }
 
     #[test]
@@ -4294,6 +4316,23 @@ mod tests {
             ("245", "14\u{1f}aDen afrikanske farm /\u{1f}cKaren Blixen."),
         ];
         Source::Loc.parse(&iso2709(&fields)).expect("record")
+    }
+
+    #[test]
+    fn autobiographies_kept_as_biographies() {
+        let parse = |fixed: &str| {
+            let fields = [
+                ("001", "   85123456 "),
+                ("008", fixed),
+                ("020", "  \u{1f}a9788702173222"),
+                ("245", "10\u{1f}aMit liv."),
+            ];
+            Source::Loc.parse(&iso2709(&fields))
+        };
+        let essays = "850321s1985    dk            000 0 dan  ";
+        assert!(parse(essays).is_none());
+        let memoir = parse(&essays.replace("000 0 ", "000 0a")).expect("memoir");
+        assert_eq!(memoir.subjects, ["biography & autobiography"]);
     }
 
     #[test]
