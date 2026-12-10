@@ -1,8 +1,9 @@
 # Shelf server
 
-Book pages, JSON API and AVIF covers at `shlf.bid`, behind Cloudflare. The app loads
-covers from it when "Fast covers" is on (Android 12+); no API key or token. API docs:
-Swagger UI at `/docs`, spec at `/openapi.json` (`openapi.json`).
+The whole of `shlf.bid`, behind Cloudflare: the home page with the app download, book,
+author and series pages, the JSON API and AVIF covers. The app loads covers from it when
+"Fast covers" is on (Android 12+). API docs: Swagger UI at `/docs`, spec at
+`/openapi.json` (`openapi.json`).
 
 | Part | Holds |
 | --- | --- |
@@ -10,7 +11,8 @@ Swagger UI at `/docs`, spec at `/openapi.json` (`openapi.json`).
 | `src/library.rs` | Loaded release: unified works, author index, similar books |
 | `src/release.rs` | Mirrors the newest `catalogue-*` release's website database into `SHELF_DATA` |
 | `src/lab.rs` | Research export: work and author facts merged into pages and API |
-| `src/pages.rs`, `templates/` | HTML pages (askama) |
+| `src/pages.rs`, `templates/` | HTML pages (askama), home page FAQ |
+| `static/`, `build.rs` | CSS, scripts, fonts, images; minified, hashed and served from `/s/` |
 | `src/v1.rs` | JSON API |
 | `src/http.rs` | Canonical URLs, cache and security headers, ETag, assets |
 | `src/images.rs` | Cover fetch, trim, AVIF encode, disk cache |
@@ -33,11 +35,9 @@ into `SHELF_DATA/next/books.bin`, checked against its `sha256` → loaded → at
 `SHELF_DATA/catalogue`. A broken download keeps the old data. Before the first load
 everything but `/health` answers 503.
 
-Until a release carries `books.json`, the newest release with `manifest.json` is mirrored
-as before (segments of every chain, ranks, `works.bin`, `extras.bin`, `people.bin`;
-unchanged files hard-linked, new ones SHA-256 checked) and the indexes below are derived
-at load. Once one does, releases without it are passed over. The sidecars are optional:
-without them works stand alone and pages drop extras.
+Older releases without `books.json` still load from their `manifest.json` files (segments,
+ranks, `works.bin`, `extras.bin`, `people.bin`); the indexes below are then derived at
+load. The sidecars are optional: without them works stand alone and pages drop extras.
 
 ### `books.bin`
 
@@ -67,11 +67,10 @@ file and `parts`, the release asset names to join in order: `["books.bin"]`, or
 `books.bin.0`, `books.bin.1`, … of at most 1.9 GB each when the file is larger (GitHub
 caps an asset at 2 GB).
 
-Author bios come from Open Library author records, most of them English. The translations stage of
-`builder run` writes
-`bios-<language>.jsonl` for `tooling/translate.py`: per catalogue the authors it credits
-whose bio is written in another language, most read first, without those
-`bios-<language>.bin` already holds. Bios whose language cannot be told are left as they
+Author bios come from Open Library author records, most of them English. The
+translations stage of `builder run` writes `bios-<language>.jsonl` for
+`tooling/translate.py`: per catalogue the authors it credits whose bio is written in
+another language, most read first, without those `bios-<language>.bin` already holds. Bios whose language cannot be told are left as they
 are. `builder web` stores a translation only for such a bio and only when it reads as the
 catalogue's language. `/a/{author}/{language}` and `/api/v1/authors/{id}?language=` show
 it in place of the bio, marked "Translated biography." and `"translated": true`.
@@ -86,8 +85,8 @@ original language, setting, characters, awards) show under the description, tran
 illustrators and other-language titles join "Other languages and details", descriptions
 and bios fill missing languages, author facts go into the header with pseudonyms in the
 alias line, and `link` facts join the external links. JSON-LD and `/api/v1/works/{id}`,
-`/api/v1/authors/{id}` carry the same merged fields. The
-export's hash is part of every ETag.
+`/api/v1/authors/{id}` carry the same merged fields. The export's hash is part of every
+ETag.
 
 Ids: works are unified ids (`works.bin`); `/b/{work}` shows one member,
 `/b/{work}/{language}` a chosen one. Old ids and aliases answer 301. Authors are segment
@@ -114,16 +113,17 @@ English.
 Series: the member's catalogue series (else one its title names, else `LANGUAGES` order),
 gaps filled from the other catalogues' series of the work when every shared volume sits
 at the same position; a series with gaps only fills holes up to the end of the longest
-gap-free one (a catalogue numbering Heroes of Olympus on from Percy Jackson). Volumes shown in the
-page language where present. Rows show
-`Series #n`, tags add those only other members carry.
+gap-free one (a catalogue numbering Heroes of Olympus on from Percy Jackson). Volumes
+show in the page language where present. Rows show `Series #n`, tags add those only other
+members carry.
 
 ## Routes
 
 | Path | Answer |
 | --- | --- |
-| `/books/sitemap.xml`, `/books/sitemap/{language}-{n}.xml` | Sitemap index and one file per 15,000 books of a language, most read first, with their authors, series and covers |
-| `/` | App download, counts, search, 12 popular books (daily), app screenshots, recent books, series starters, highest rated, languages; `/books` 301s here |
+| `/` | App download, counts, search, 12 popular books (daily), app screenshots, recent books, series starters, highest rated, languages, FAQ; `/books` 308s here |
+| `/api`, `/lost-books` | API overview, article |
+| `/sitemap.xml`, `/sitemap/{language}-{n}.xml` | Sitemap index and one file per 15,000 books of a language, most read first, with their authors, series and covers; `pages.xml` lists `/`, `/api`, `/docs`, `/lost-books`; the old `/books/sitemap…` URLs 308 here |
 | `/s?q=&p=` | Unified search; ISBN → 303 |
 | `/b/{work}[/{language}]` | Book: cover, description, tags, links, translators, illustrators, editors, narrators, other languages, lab facts, series, more by author, similar, editions |
 | `/a/{author}[/{language}]?p=` | Author: dates, other names, bio, authority links (Open Library, VIAF, GND, ISNI, LoC, BNE, Wikidata), lab facts, books not in the catalogue, books |
@@ -132,6 +132,7 @@ page language where present. Rows show
 | `/suggest?q=` | Search suggestions as JSON, for the page script |
 | `/b/{work}/{language}/{160,320,640}.avif` | Book cover, 2:3: catalogue work id, cover from the loaded release's segments (aliases followed) |
 | `/a/{author}/{96,192}.avif` | Open Library author photo, square |
+| `/robots.txt`, `/health`, `/s/{hash}.{ext}` | Robots with the sitemap, load check, assets |
 | `/api/v1/…` | `search`, `suggest`, `works`, `works/{id}`, `similar/{id}`, `recommend`, `random`, `authors`, `authors/{id}`, `authors/{id}/works`, `series`, `series/{id}`, `isbn`, `isbn/{isbn}`, `isbn/{isbn}/check`, `languages`, `tags`, `catalogue/{language}` (see `openapi.json`) |
 
 The API is open: no key, `Authorization` is ignored. Cloudflare rate limits it per IP
@@ -167,7 +168,5 @@ cargo test
 SHELF_LISTEN=127.0.0.1:8080 target/release/server
 ```
 
-`books.bin` for 19 languages is ≈ 840 MB and loads in ≈ 0.15 s on 16 cores (the release
-layout: ≈ 0.7 s); RSS ≈ 0.6 GB after loading, ≈ 1.2 GB once block caches fill. Pages
-answer in 0.2–36 ms.
-Deployment: `deploy/deploy-shelf-books.sh [purge]` in the server repository.
+`books.bin` of 32 languages is ≈ 1 GB. Deployment: `deploy/deploy-shelf-books.sh` in
+the server repository, then purge `shlf.bid` at Cloudflare.

@@ -575,6 +575,18 @@ async fn pages_render_the_catalogue() {
     let app = app();
     let books = redirect(&app, "/books").await;
     assert_eq!(books, (StatusCode::PERMANENT_REDIRECT, "/".to_string()));
+    for (from, to) in [
+        ("/books/sitemap.xml", "/sitemap.xml"),
+        ("/books/sitemap/en-0.xml", "/sitemap/en-0.xml"),
+    ] {
+        assert_eq!(
+            redirect(&app, from).await,
+            (StatusCode::PERMANENT_REDIRECT, to.to_string())
+        );
+    }
+    assert!(
+        page(&app, "/robots.txt").await.contains("Sitemap: https://shlf.bid/sitemap.xml")
+    );
     let home = page(&app, "/").await;
     assert!(home.contains("href=https://dl.shlf.bid/latest/shelf.apk>Download APK</a>"));
     assert!(home.contains("<link rel=canonical href=https://shlf.bid/>"));
@@ -753,9 +765,9 @@ async fn pages_carry_search_engine_metadata() {
     );
     assert!(harry.contains("hreflang=de href=\"https://shlf.bid/series/10/de\""));
     assert!(page(&app, "/s?q=dune").await.contains("content=noindex"));
-    let index = page(&app, "/books/sitemap.xml").await;
-    assert!(index.contains("<loc>https://shlf.bid/books/sitemap/de-0.xml</loc>"));
-    let english = page(&app, "/books/sitemap/en-0.xml").await;
+    let index = page(&app, "/sitemap.xml").await;
+    assert!(index.contains("<loc>https://shlf.bid/sitemap/de-0.xml</loc>"));
+    let english = page(&app, "/sitemap/en-0.xml").await;
     for link in ["/l/en", "/b/10/en", "/b/12/en", "/a/100/en", "/series/10/en"] {
         let entry = format!("<loc>https://shlf.bid{link}</loc>");
         assert_eq!(english.matches(&entry).count(), 1, "{link}");
@@ -767,9 +779,9 @@ async fn pages_carry_search_engine_metadata() {
         <image:loc>https://shlf.bid/b/10/en/320.avif</image:loc></image:image>";
     assert!(english.contains(cover));
     assert!(english.contains("<image:loc>https://shlf.bid/a/100/192.avif</image:loc>"));
-    let missing = send(&app, get("/books/sitemap/xx-0.xml")).await;
+    let missing = send(&app, get("/sitemap/xx-0.xml")).await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-    for missing in ["/books/sitemap/en-1.xml", "/books/sitemap/en.xml"] {
+    for missing in ["/sitemap/en-1.xml", "/sitemap/en.xml"] {
         let response = send(&app, get(missing)).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{missing}");
     }
@@ -788,9 +800,9 @@ async fn lost_books_page_renders_and_home_links_to_it() {
     let image = send(&app, get(assets::BERLIN_BOOK_BURNING)).await;
     assert_eq!(image.headers()[header::CONTENT_TYPE], "image/webp");
     assert!(page(&app, "/").await.contains("<a href=/lost-books>"));
-    let index = page(&app, "/books/sitemap.xml").await;
-    assert!(index.contains("<loc>https://shlf.bid/books/sitemap/pages.xml</loc>"));
-    let pages = page(&app, "/books/sitemap/pages.xml").await;
+    let index = page(&app, "/sitemap.xml").await;
+    assert!(index.contains("<loc>https://shlf.bid/sitemap/pages.xml</loc>"));
+    let pages = page(&app, "/sitemap/pages.xml").await;
     assert!(pages.contains("<loc>https://shlf.bid/lost-books</loc>"));
     assert!(pages.contains("<loc>https://shlf.bid/</loc>"));
 }
@@ -1037,8 +1049,8 @@ async fn website_database_answers_like_the_release() {
     let (release, database) = (release_app(), app());
     let uris = [
         "/",
-        "/books/sitemap.xml",
-        "/books/sitemap/en-0.xml",
+        "/sitemap.xml",
+        "/sitemap/en-0.xml",
         "/s?q=harry+potter",
         "/s?q=9780747532699",
         "/b/10",
@@ -1539,7 +1551,7 @@ async fn every_generated_series_link_resolves() {
             found.map(|rest| format!("/series/{}", rest.split('>').next().unwrap())),
         );
     }
-    let sitemap = page(&app, "/books/sitemap/sv-0.xml").await;
+    let sitemap = page(&app, "/sitemap/sv-0.xml").await;
     let found = sitemap.split("https://shlf.bid/series/").skip(1);
     links
         .extend(found.map(|rest| format!("/series/{}", rest.split('<').next().unwrap())));
