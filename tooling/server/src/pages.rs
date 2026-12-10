@@ -20,6 +20,48 @@ use std::hash::{BuildHasher, RandomState};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub const APK: &str = "https://dl.shlf.bid/latest/shelf.apk";
+pub const FAQ: &[(&str, &str)] = &[
+    (
+        "Is Shelf really free?",
+        "Yes. No ads, no in-app purchases, no subscription. Open source under MIT.",
+    ),
+    (
+        "Do I need internet?",
+        "No. English comes built in, other languages download once. Covers load online \
+        only if you allow it.",
+    ),
+    (
+        "How do I install the APK?",
+        "Download the APK, open it and allow your browser to install apps. Or get Shelf \
+        from F-Droid or Obtainium, which also keep it up to date.",
+    ),
+    (
+        "Can I switch from Goodreads?",
+        "Yes. Import shelves, ratings and read dates from a Goodreads or StoryGraph CSV.",
+    ),
+    (
+        "Which file formats can it read and play?",
+        "Ebooks in EPUB, MOBI, AZW3, PDF, FB2, DOCX, ODT, RTF, HTML, TXT and Markdown, \
+        comics in CBZ, CBR, CB7 and CBT, and audiobooks in MP3, M4B, M4A, AAC, OGG, \
+        Opus, FLAC and WAV.",
+    ),
+    (
+        "Which languages?",
+        "The app is translated into 35 languages, from English and Deutsch to 한국어, \
+        日本語, 中文 and తెలుగు. Book catalogues are available in many of them.",
+    ),
+    (
+        "Can I back up my library?",
+        "Yes. Daily backups to a folder you choose, CSV export, and highlights and notes \
+        as Markdown.",
+    ),
+    (
+        "Is there an iPhone version?",
+        "No, Shelf is for Android 8 or newer. The catalogue and book pages on this site \
+        work in any browser.",
+    ),
+];
 const RESULTS_PER_PAGE: usize = 20;
 const LIST_PER_PAGE: usize = 50;
 const MAX_PAGE: usize = 50;
@@ -115,6 +157,7 @@ struct LanguageLink {
 #[derive(Template)]
 #[template(path = "home.html")]
 struct Home {
+    data: String,
     works: String,
     authors: String,
     release: String,
@@ -270,7 +313,7 @@ fn breadcrumbs(page: &BookPage) -> String {
     let language = (language_name(&page.code), format!("/l/{}", page.code));
     let series =
         page.series.as_ref().map(|shelf| (shelf.name.as_str(), shelf.link.clone()));
-    let trail = [Some(("Books", "/books".to_string())), Some(language), series]
+    let trail = [Some(("Books", "/".to_string())), Some(language), series]
         .into_iter()
         .flatten()
         .chain([(page.title.as_str(), page.link.clone())]);
@@ -676,6 +719,56 @@ fn rating_rank(library: &Library, member: Member) -> Option<u32> {
     Some((found.rating * 100.0) as u32)
 }
 
+fn home_data() -> String {
+    let screenshots = [
+        crate::assets::APP_SEARCH,
+        crate::assets::APP_READ,
+        crate::assets::APP_LISTEN,
+        crate::assets::APP_TRACK,
+        crate::assets::APP_SCAN,
+    ]
+    .map(|path| format!("https://shlf.bid{path}"));
+    linked_data(json!({"@graph": [
+        {
+            "@type": "MobileApplication",
+            "name": "Shelf",
+            "url": "https://shlf.bid/",
+            "description": "Free, open source book app for Android: book tracker, ebook \
+                reader and audiobook player with an offline catalogue of millions of books.",
+            "applicationCategory": "BookApplication",
+            "operatingSystem": "Android 8.0 or newer",
+            "license": "https://opensource.org/licenses/MIT",
+            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+            "downloadUrl": APK,
+            "image": format!("https://shlf.bid{}", crate::assets::THUMBNAIL),
+            "screenshot": screenshots,
+            "sameAs": [
+                "https://github.com/tn3w/Shelf",
+                "https://f-droid.org/packages/dev.tn3w.shelf/",
+                "https://www.wikidata.org/wiki/Q142381561",
+            ],
+        },
+        {
+            "@type": "WebSite",
+            "name": "Shelf",
+            "url": "https://shlf.bid/",
+            "potentialAction": {
+                "@type": "SearchAction",
+                "target": "https://shlf.bid/s?q={search_term_string}",
+                "query-input": "required name=search_term_string",
+            },
+        },
+        {
+            "@type": "FAQPage",
+            "mainEntity": FAQ.iter().map(|(question, answer)| json!({
+                "@type": "Question",
+                "name": question,
+                "acceptedAnswer": {"@type": "Answer", "text": answer},
+            })).collect::<Vec<_>>(),
+        },
+    ]}))
+}
+
 pub async fn home(State(app): Shared) -> Response {
     let day = today();
     let page = blocking(&app, move |library| {
@@ -687,6 +780,7 @@ pub async fn home(State(app): Shared) -> Response {
         });
         let books = library.most_read();
         let home = Home {
+            data: home_data(),
             works: millions(library.work_count),
             authors: millions(library.author_count),
             release: library.release.clone(),
@@ -1707,7 +1801,11 @@ fn sitemap_chunk(file: &str) -> Option<(String, usize)> {
 /// language page.
 pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {
     if file == "pages.xml" {
-        return sitemap_xml("url", [("/lost-books".to_string(), None)].into_iter());
+        let pages = ["/", "/api", "/docs", "/lost-books"];
+        return sitemap_xml(
+            "url",
+            pages.map(|page| (page.to_string(), None)).into_iter(),
+        );
     }
     let Some((code, chunk)) = sitemap_chunk(&file) else { return not_found() };
     let page = blocking(&app, move |library| {

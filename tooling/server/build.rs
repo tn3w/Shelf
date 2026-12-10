@@ -112,6 +112,7 @@ fn main() {
         let stem = path.file_stem().and_then(|value| value.to_str()).expect("file stem");
         match path.extension().and_then(|value| value.to_str()) {
             Some("webp") => assets.push(built(stem, "webp", "image/webp", bytes.clone())),
+            Some("jpg") => assets.push(built(stem, "jpg", "image/jpeg", bytes.clone())),
             Some("avif") => assets.push(built(stem, "avif", "image/avif", bytes.clone())),
             Some("woff2") => {
                 assets.push(built(stem, "woff2", "font/woff2", bytes.clone()))

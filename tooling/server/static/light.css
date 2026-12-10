@@ -1,10 +1,4 @@
 @font-face {
-  font-family: Wordmark;
-  font-display: swap;
-  src: url(wordmark.woff2) format("woff2");
-}
-
-@font-face {
   font-family: "Bricolage Grotesque";
   font-weight: 700;
   font-display: swap;
@@ -66,11 +60,5 @@ h2 {
       rgb(43 36 32 / 0) 74%,
       rgb(43 36 32 / 0.6)
     );
-  }
-}
-
-@media (max-width: 480px) {
-  :root {
-    --image: url(library_phone.avif);
   }
 }
