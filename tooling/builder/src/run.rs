@@ -9,7 +9,8 @@
 //! 2. `pool`: merged sidecars and manifest, `works.bin`, the QA report, and what language
 //!    versions lend each other: description requests and themes.
 //! 3. `translations`: `translate.py` over the description requests, then the author bios
-//!    most read first, model loaded once, within `--translate-minutes`.
+//!    most read first, model loaded once, within `--translate-minutes` or until the local
+//!    time `--translate-until` (HH:MM), each language job getting an even share.
 //! 4. `release`: `<work>/out/<release>/`, patched with translations and pooled themes.
 //!    Publishing starts here: the directory holds exactly the files of a release.
 //! 5. `web`: `<work>/out/<release>-web/`, `books.bin` and `books.json` for the website;
@@ -47,6 +48,7 @@ struct Run {
     rebase: bool,
     parallel: usize,
     minutes: u32,
+    until: String,
 }
 
 pub fn timed<T>(label: &str, work: impl FnOnce() -> T) -> T {
@@ -105,6 +107,7 @@ fn options(arguments: &[String]) -> Run {
         rebase: false,
         parallel: PARALLEL_LANGUAGES,
         minutes: TRANSLATE_MINUTES,
+        until: String::new(),
     };
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
@@ -115,6 +118,7 @@ fn options(arguments: &[String]) -> Run {
             "--parallel" => run.parallel = number(value(&mut arguments)),
             "--work" => run.work = PathBuf::from(value(&mut arguments)),
             "--translate-minutes" => run.minutes = number(value(&mut arguments)) as u32,
+            "--translate-until" => run.until = value(&mut arguments),
             _ => crate::usage(),
         }
     }
@@ -430,8 +434,11 @@ fn translate(run: &Run, stage: &Path) {
         .arg(run.work.join("cache/translations.jsonl"))
         .args(["--chunk", "128"])
         .args(["--threads", &threads.to_string()])
-        .args(["--minutes", &run.minutes.to_string()])
         .env("HF_HUB_OFFLINE", "1");
+    match run.until.is_empty() {
+        true => command.args(["--minutes", &run.minutes.to_string()]),
+        false => command.args(["--until", &run.until]),
+    };
     run_checked(&mut command);
 }
 
@@ -467,7 +474,8 @@ fn release(run: &Run, output: &Path) {
 }
 
 /// `builder run <data dir> [--languages a,b] [--release YYYY-MM-DD[-N]] [--rebase]
-/// [--threads <count>] [--parallel <languages>] [--work <dir>] [--translate-minutes <n>]`
+/// [--threads <count>] [--parallel <languages>] [--work <dir>] [--translate-minutes <n>]
+/// [--translate-until <HH:MM>]`
 pub fn command(arguments: &[String]) {
     if arguments.is_empty() {
         crate::usage()

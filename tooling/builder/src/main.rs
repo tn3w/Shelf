@@ -62,7 +62,7 @@ fn usage() -> ! {
         "usage: builder run <data dir> [--languages en,de,...] \
          [--release YYYY-MM-DD[-N]] \
          [--rebase] [--threads <count>] [--parallel <languages>] [--work <dir>] \
-         [--translate-minutes <minutes>]\n       \
+         [--translate-minutes <minutes>] [--translate-until <HH:MM>]\n       \
          builder union <extract dir> <union>=<dump>...\n       \
          builder survey <library>=<file>[,<file>]...\n       \
          builder fetch <data dir> [--only <name>,...] [--dry-run] \
