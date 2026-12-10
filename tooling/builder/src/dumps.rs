@@ -491,6 +491,11 @@ static LATEST_YEAR: LazyLock<u16> = LazyLock::new(|| {
     1971 + years as u16
 });
 
+fn work_year(years: &[u16], birth: u16) -> u16 {
+    let possible = |year: &&u16| **year > 0 && (birth == 0 || **year >= birth + 10);
+    years.iter().filter(possible).min().copied().unwrap_or(0)
+}
+
 pub fn year_of(text: &str) -> u16 {
     text.split(|character: char| !character.is_ascii_digit())
         .filter(|digits| digits.len() == 4)
@@ -1554,10 +1559,10 @@ fn book_from(id: u32, work: &Value, context: &Context) -> Option<Book> {
         .iter()
         .chain(&claimed)
         .any(|&score| score >= catalog::DESCRIPTION_MIN_SCORE);
-    let year = match (year_of(text(work, "first_publish_date")), facts.first_year) {
-        (0, year) | (year, 0) => year,
-        (published, edition) => published.min(edition),
-    };
+    let birth = authors.first().and_then(|&author| context.authors.get(author));
+    let birth = birth.map_or(0, |author| author.birth);
+    let published = year_of(text(work, "first_publish_date"));
+    let year = work_year(&[published, facts.first_year], birth);
     Some(Book {
         work: id,
         title: title.to_string(),
@@ -1651,6 +1656,14 @@ pub fn works(source: &str, replay: &Path, context: &Context) -> Works {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn work_years_before_the_author_could_write_ignored() {
+        assert_eq!(work_year(&[1927, 1732], 1873), 1927);
+        assert_eq!(work_year(&[0, 1732], 1873), 0);
+        assert_eq!(work_year(&[1927, 1925], 1873), 1925);
+        assert_eq!(work_year(&[1732, 0], 0), 1732);
+    }
+
     use super::*;
 
     fn printed(isbns: &[u32], year: u16, publisher: &str) -> Edition {
