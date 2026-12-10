@@ -3,6 +3,7 @@ use crate::dumps::{
     self, Authors, Book, FLAG_ISBN, FLAG_PUBLISHER, FLAG_READABLE, LibraryCover,
 };
 use crate::dumps::{Facts, Isbns, Signal, Titles};
+use crate::inventaire;
 use crate::linked;
 use crate::marc::{self, Marc};
 use crate::parallel;
@@ -299,6 +300,7 @@ pub enum Source {
     SwissIt,
     Hnm,
     Banq,
+    Inventaire,
 }
 
 pub const DNB_COVER: u8 = 1;
@@ -306,7 +308,7 @@ const DIGAR_COVER: u8 = 2;
 const ISBN_COVER: u8 = 3;
 const BOOKBITES_COVER: u8 = 4;
 
-const NAMES: [(&str, Source); 32] = [
+const NAMES: [(&str, Source); 33] = [
     ("dnb", Source::Dnb),
     ("erb", Source::Erb),
     ("libris", Source::Libris),
@@ -339,9 +341,10 @@ const NAMES: [(&str, Source); 32] = [
     ("swiss_it", Source::SwissIt),
     ("hnm", Source::Hnm),
     ("banq", Source::Banq),
+    ("inventaire", Source::Inventaire),
 ];
 
-pub const ID_RANGES: [(Source, u32, u32); 32] = [
+pub const ID_RANGES: [(Source, u32, u32); 33] = [
     (Source::Dnb, 0, MAX_DNB_ID),
     (Source::Libris, 200_000_000, LOCAL_IDS),
     (Source::Bnp, 300_000_000, LOCAL_IDS),
@@ -374,6 +377,7 @@ pub const ID_RANGES: [(Source, u32, u32); 32] = [
     (Source::B3kat, EXTENDED_IDS + 300_000_000, LOCAL_IDS),
     (Source::K10plus, EXTENDED_IDS + 400_000_000, 40_000_000),
     (Source::Loc, EXTENDED_IDS + 440_000_000, 10_000_000),
+    (Source::Inventaire, EXTENDED_IDS + 470_000_000, 10_000_000),
 ];
 
 pub const SHARED_LANGUAGES: [&str; 14] =
@@ -422,7 +426,7 @@ impl Source {
             Source::Nbt => "nl",
             Source::Hnm => "hu",
             Source::B3kat | Source::K10plus => "de",
-            Source::Loc | Source::Harvard | Source::Columbia => "en",
+            Source::Loc | Source::Harvard | Source::Columbia | Source::Inventaire => "en",
         };
         crate::language_index(code)
     }
@@ -451,6 +455,7 @@ impl Source {
                 shared
             }
             Source::Loc => shared && language != Source::LocIt.language(),
+            Source::Inventaire => true,
             _ => language == self.language(),
         }
     }
@@ -464,7 +469,7 @@ impl Source {
             Source::LocZh,
             Source::Loc,
         ];
-        let static_dumps = [Source::Bnb, Source::Ndl];
+        let static_dumps = [Source::Bnb, Source::Ndl, Source::Inventaire];
         congress.contains(&self) || static_dumps.contains(&self) || self.is_union()
     }
 
@@ -483,6 +488,7 @@ impl Source {
             Source::Nlk => linked::NLK_SEPARATOR,
             Source::Libris | Source::Bnb | Source::Nbt => b"\n",
             Source::Cinii | Source::Ncl | Source::Ndl | Source::Banq => b"\n",
+            Source::Inventaire => b"\n",
         }
     }
 
@@ -526,7 +532,7 @@ impl Source {
             }
             Source::Hnm => marc::marc21_record(&Marc::xml(text()?), self, &marc::PLAIN),
             Source::Banq => linked::banq_record(&windows_1252(bytes)),
-            Source::Libris | Source::Bnb | Source::Nbt => None,
+            Source::Libris | Source::Bnb | Source::Nbt | Source::Inventaire => None,
         }
     }
 
@@ -1770,6 +1776,7 @@ fn load_source(sources: &[Source], location: &str) -> Vec<Record> {
         Source::Libris => linked::libris_records(location),
         Source::Bnb => linked::bnb_records(location),
         Source::Nbt => linked::nbt_records(location),
+        Source::Inventaire => inventaire::records(location),
         Source::Bne => marc::bne_records(location),
         source => {
             let mut records = Vec::new();

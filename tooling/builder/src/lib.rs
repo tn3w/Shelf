@@ -4,6 +4,7 @@ pub mod dumps;
 pub mod enrichment;
 pub mod fetch;
 pub mod indic;
+pub mod inventaire;
 pub mod libraries;
 pub mod linked;
 pub mod marc;

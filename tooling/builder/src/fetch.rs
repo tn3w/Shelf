@@ -137,6 +137,9 @@ const NETHERLANDS: &[(&str, &str)] = &[(
 const PORTUGAL: &[(&str, &str)] =
     &[("catalogo.marcxchange.zip", "https://opendata.bnportugal.gov.pt/docs/")];
 
+const INVENTAIRE: &[(&str, &str)] =
+    &[("entities.ndjson.gz", "https://dumps.inventaire.io/inv/latest/")];
+
 const GUTENBERG_HOSTS: &[(&str, &str)] = &[
     (GUTENBERG_ARCHIVE, "https://www.gutenberg.org/cache/epub/feeds/"),
     (GUTENBERG_ARCHIVE, "https://gutenberg.pglaf.org/cache/epub/feeds/"),
@@ -195,7 +198,7 @@ const ESTONIA: &[(&str, &str)] =
     &[("ERB_eestikeelne_raamat.zip", "https://data.digar.ee/erb/")];
 const CZECHIA: &[(&str, &str)] = &[("nkc.xml.gz", "https://aleph.nkp.cz/data/")];
 
-pub static SOURCES: [Source; 23] = [
+pub static SOURCES: [Source; 24] = [
     source("previous", "previous", Locate::Release("catalogue-")),
     source("openlibrary", "dumps", Locate::Fixed(OPEN_LIBRARY)),
     source("model", MODEL_PATH, Locate::Fixed(MODEL)),
@@ -213,6 +216,7 @@ pub static SOURCES: [Source; 23] = [
     source("banq", "dumps/banq", QUEBEC),
     source("bnf", "dumps/bnf", FRANCE),
     source("ncl", "dumps/ncl.jsonl", TAIWAN),
+    source("inventaire", "dumps/inventaire", Locate::Fixed(INVENTAIRE)),
     mirrored(
         source("fennica", "dumps", FENNICA),
         Mirror::Linked(r"Fennica-bib-\d+\.zip"),
@@ -241,11 +245,12 @@ const UNIONS: [(&str, &str); 4] = [
     ("harvard", r"static/harvard/\d{8}_\d{3}\.bib\.xml\.gz"),
     ("columbia", r"dumps/columbia/extract-\d+\.xml\.gz"),
 ];
+const INVENTAIRE_DUMP: &str = r"dumps/inventaire/entities\.ndjson\.gz";
 const SWISS: &str = r"static/swissbook\.xml\.gz";
 const SWEDISH: &[&str] =
     &[r"dumps/libris-instances\.ndjsonld\.gz", r"dumps/libris-persons\.ndjsonld\.gz"];
 
-const LIBRARIES: [(&str, &str, &[&str]); 29] = [
+const LIBRARIES: [(&str, &str, &[&str]); 34] = [
     ("en", "bnb", &[r"dumps/sources/BNBLODBooks_201805_nt\.zip"]),
     ("de", "dnb", &[r"dumps/dnb-all_lds\.rdf\.gz"]),
     ("fr", "bnf", &[r"dumps/bnf/.+\.zip"]),
@@ -275,6 +280,11 @@ const LIBRARIES: [(&str, &str, &[&str]); 29] = [
     ("zh", "loc_zh", &[CONGRESS]),
     ("zh", "ncl", &[r"dumps/ncl\.jsonl"]),
     ("nl", "nbt", &[r"dumps/nbt\.trig\.gz"]),
+    ("en", "inventaire", &[INVENTAIRE_DUMP]),
+    ("de", "inventaire", &[INVENTAIRE_DUMP]),
+    ("fr", "inventaire", &[INVENTAIRE_DUMP]),
+    ("es", "inventaire", &[INVENTAIRE_DUMP]),
+    ("it", "inventaire", &[INVENTAIRE_DUMP]),
 ];
 const ONE_FILE_PER_LIBRARY: &str = "bnf";
 
