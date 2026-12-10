@@ -204,6 +204,7 @@ Packs include ISBNs of editions in their language; older apps ignore them.
 <tr><td><a href="https://ndlsearch.ndl.go.jp/help/api/specifications">NDL</a> full OAI-PMH dump (DC-NDL), filtered once by <code>tooling/ndl.py</code></td><td>Japanese literature (NDC 9xx, 726.1 comics, 726.6 picture books) with ISBN, series, volumes, translators, original titles and languages</td><td>NDL Public Data License 1.0</td></tr>
 <tr><td><a href="https://opendata.swiss/en/dataset/swiss-book-2001">Swiss Book</a> (Swiss National Library, OAI-PMH MARC21, harvested by <code>tooling/oai.py</code>)</td><td>German, French and Italian editions published in Switzerland, ISBNs, series, GND genres</td><td>open, no restrictions</td></tr>
 <tr><td><a href="http://client.asp.hunteka.hu/mnm-oai/repositories/mnmkvt-bib?verb=Identify">Hungarian National Museum library</a> (OAI-PMH MARC21, <code>tooling/oai.py</code>)</td><td>the few Hungarian literary books of a history library (008/33 only)</td><td>CC0</td></tr>
+<tr><td><a href="https://data.norge.no/en/datasets/d1da7028-d509-3478-86ad-ea65b2089993">Norwegian national bibliography</a> (National Library of Norway via Sikt Bibsys, OAI-PMH MARC21 set <code>norbok</code>, <code>tooling/oai.py</code>)</td><td>Norwegian (Bokmål, Nynorsk) editions, ISBNs, series, ntsf genres, original titles</td><td>NLOD 2.0, Nasjonalbiblioteket</td></tr>
 <tr><td><a href="https://www.donneesquebec.ca/recherche/dataset/documents_publies_quebec">BAnQ Documents publiés au Québec</a> (CSV, Windows-1252)</td><td>French editions from Quebec legal deposit, ISBNs, genres, Dewey labels</td><td>CC BY 4.0</td></tr>
 <tr><td><a href="https://data.bibliotheken.nl/id/dataset/nbt">KB NBT</a> Nederlandse Bibliografie Totaal</td><td>Dutch editions, series, volumes, ISBNs, genres, original titles, publishers, translators</td><td>ODC-By 1.0, KB</td></tr>
 <tr><td><a href="https://www.wikidata.org">Wikidata</a> via <a href="https://qlever.dev">QLever</a></td><td>work Q ids, labels, original language, main subjects and genres (themes), series names per language and volume numbers, OL ids, author GND/VIAF/ISNI (sidecars, author guard)</td><td>CC0</td></tr>
@@ -213,7 +214,7 @@ Packs include ISBNs of editions in their language; older apps ignore them.
 One library per catalogue: DNB → de, ERB → et, BnF → fr, LIBRIS → sv, BN → pl, NKP → cs,
 NLK → ko, Fennica → fi, BNB → en (joins only, adds no works), BNE → es, CiNii and NDL → ja,
 Swiss Book → de, fr, it (`swiss_de`, `swiss_fr`, `swiss_it`, same file filtered by 008/35),
-HNM → hu, BAnQ → fr, LNB →
+HNM → hu, NB (Norwegian national bibliography) → no, BAnQ → fr, LNB →
 lv (`lnb_lv`) and ru (`lnb_ru`, same files, 008 `rus`), BNP → pt, Library of Congress →
 pt, ru, it, hi, zh (`loc_pt`/`loc_ru`/`loc_it`/`loc_hi`/`loc_zh`, same 43 files filtered by
 008/35; `loc_zh` reads vernacular 880 fields and counts LC classes PL2250–3299 and PZ as
@@ -286,6 +287,7 @@ install the languages that use them.
 | Swiss Book de, fr, it | 875 M, 879 M, 883 M | 4 M, 4 M, 2 M | MMS id hash |
 | HNM | 885 M | 1 M | `MNMKVT` number hash |
 | BAnQ | 886 M | 5 M | ISBN hash (one CSV row per record and ISBN) |
+| NB Norway | 891 M | 9 M | MMS id hash |
 | BNE | 900 M | 100 M | Alma MMS sequence (`99` + n + check + `8606`) − 10⁹ |
 | ERB | 1,000 M | 20 M | `b` number |
 | CiNii | 1,020 M | 27 M | NCID prefix slot + 7 digits (`NCID_RANGES`, 12.8 M NCIDs) |
@@ -504,7 +506,7 @@ every input (`fetch::layout`); `--dry-run` only reports what would change.
 | `dumps/` | Open Library dumps, national library dumps, `wikidata/` (TSVs), `gutenberg.rdf.gz` |
 | `dumps/b3kat/`, `dumps/k10plus/`, `dumps/columbia/` | the union catalogue dumps `builder union` filters (Harvard comes from `static/harvard/`) |
 | `dumps/sources/` | kept on disk, never refreshed: BNB 2018, Library of Congress 2016, BNE and CiNii parts, fallback copies |
-| `static/` | dumps placed by hand: `harvard/*.bib.xml.gz`, `ndl.jsonl.gz`, `swissbook.xml.gz`, `hnm.xml.gz` |
+| `static/` | dumps placed by hand: `harvard/*.bib.xml.gz`, `ndl.jsonl.gz`, `swissbook.xml.gz`, `hnm.xml.gz`, `norbok.xml.gz` |
 | `previous/` | the release before: `state-*.bin`, `translations-*.bin`, `works.bin`, `manifest.json` and every segment that manifest lists |
 | `venv/`, `models/nllb-200-3.3B/` | Python with `ctranslate2`, `transformers` and `cloudflare-skip`, the int8 model; without them translation is skipped |
 | `<work>/union/` | the union extracts and their parts |
@@ -541,14 +543,15 @@ BNE and CiNii parts into `dumps/`. Two dumps are placed by hand in `static/`: Ha
 (`HARVARD_NAME=… HARVARD_EMAIL=… python3 tooling/harvard.py <data dir>/static/harvard`
 answers the Dataverse guestbook and downloads the 67 files in parallel) and NDL
 (`python3 tooling/ndl.py <data dir>/static/ndl.jsonl.gz` streams the 113 GB, 26 k file
-dump once and keeps ~0.4 M literary books). Swiss Book and HNM answer OAI-PMH slowly
+dump once and keeps ~0.4 M literary books). Swiss Book, HNM and NB Norway answer OAI-PMH slowly
 (1–35 s a page), so they are harvested apart from the build, in parallel date windows
 (HNM takes ~2 h with 16):
 `python3 tooling/oai.py <base> <prefix> <data dir>/static/<name>.xml.gz [--set <set>]
 [--parallel <windows>]`
 (Swiss Book: `https://helveticat.nb.admin.ch/view/oai/41SNL_51_INST/request marc21 …
 --set swissbook`; HNM: `http://client.asp.hunteka.hu/mnm-oai/repositories/mnmkvt-bib
-MARC21 …`). Refresh all four by hand.
+MARC21 …`; NB Norway: `https://bibsys.alma.exlibrisgroup.com/view/oai/47BIBSYS_NETWORK/request
+marc21 … --set norbok`). Refresh all five by hand.
 
 Flavors, set in `distributions` (`app/build.gradle.kts`):
 

@@ -250,7 +250,7 @@ const SWISS: &str = r"static/swissbook\.xml\.gz";
 const SWEDISH: &[&str] =
     &[r"dumps/libris-instances\.ndjsonld\.gz", r"dumps/libris-persons\.ndjsonld\.gz"];
 
-const LIBRARIES: [(&str, &str, &[&str]); 34] = [
+const LIBRARIES: [(&str, &str, &[&str]); 35] = [
     ("en", "bnb", &[r"dumps/sources/BNBLODBooks_201805_nt\.zip"]),
     ("de", "dnb", &[r"dumps/dnb-all_lds\.rdf\.gz"]),
     ("fr", "bnf", &[r"dumps/bnf/.+\.zip"]),
@@ -269,6 +269,7 @@ const LIBRARIES: [(&str, &str, &[&str]); 34] = [
     ("fr", "swiss_fr", &[SWISS]),
     ("it", "swiss_it", &[SWISS]),
     ("hu", "hnm", &[r"static/hnm\.xml\.gz"]),
+    ("no", "nb", &[r"static/norbok\.xml\.gz"]),
     ("fr", "banq", &[r"dumps/banq/extract_notice_scp_\d{8}\.csv"]),
     ("lv", "lnb_lv", &[LATVIAN]),
     ("pt", "bn_pt", &[r"dumps/catalogo\.marcxchange\.zip"]),

@@ -275,6 +275,43 @@ pub const FENNICA: Profile = Profile {
     ..PLAIN
 };
 
+pub const NB: Profile = Profile {
+    literature: &["romaner", "noveller", "fortellinger", "skjønnlitteratur", "dikt"],
+    skipped: &[
+        "lærebøker",
+        "arbeidsbøker",
+        "fargeleggingsbøker",
+        "aktivitetsbøker",
+        "kokebøker",
+        "kalendere",
+        "sangbøker",
+        "avhandlinger",
+    ],
+    subjects: &[
+        ("romaner", "fiction"),
+        ("fortellinger", "fiction"),
+        ("noveller", "fiction / short stories"),
+        ("kriminalromaner", "fiction / mystery & detective"),
+        ("spenningsromaner", "fiction / thrillers"),
+        ("fantasy", "fiction / fantasy"),
+        ("science fiction", "fiction / science fiction"),
+        ("kjærlighetsromaner", "fiction / romance"),
+        ("historiske romaner", "fiction / historical"),
+        ("grøsser", "fiction / horror"),
+        ("humor", "humor"),
+        ("tegneserier", "comics & graphic novels"),
+        ("dikt", "poetry"),
+        ("skuespill", "drama"),
+        ("eventyr", "fairy tales"),
+        ("bildebøker", "picture books"),
+        ("memoarer", "memoir"),
+        ("erindringer", "memoir"),
+    ],
+    kids: &["barnebøker", "bildebøker", "barnelitteratur"],
+    teens: &["ungdomsromaner", "ungdomslitteratur"],
+    ..PLAIN
+};
+
 pub const BNE: Profile = Profile {
     literature: &[
         "novelas",
