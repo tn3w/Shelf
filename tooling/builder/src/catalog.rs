@@ -315,6 +315,21 @@ const BAD_TITLE_PREFIXES: &[&str] = &[
     "bibliography of",
     "abstracts of",
     "statistical",
+    "summary of ",
+    "summary and analysis of",
+    "summary & analysis of",
+    "study guide for ",
+    "study guide to ",
+    "fiche de lecture",
+    "guía de lectura de",
+];
+const STUDY_AIDS: &[&str] = &[
+    "lektürehilfe",
+    "lektüreschlüssel",
+    "königs erläuterungen",
+    "interpretationshilfe",
+    "sparknotes",
+    "cliffsnotes",
 ];
 
 const COLLECTION_MARKERS: &[&str] = &[
@@ -737,7 +752,8 @@ pub fn is_bad_title(title: &str) -> bool {
         return true;
     }
     let listed = BAD_TITLE_PREFIXES.iter().any(|prefix| lowered.starts_with(prefix));
-    listed || is_collection_title(&lowered)
+    let study_aid = STUDY_AIDS.iter().any(|marker| lowered.contains(marker));
+    listed || study_aid || is_collection_title(&lowered)
 }
 
 fn is_collection_title(lowered: &str) -> bool {
@@ -2372,6 +2388,21 @@ mod tests {
             assert!(is_bad_title(title), "{title}");
         }
         assert!(!is_bad_title("Der Hobbit"));
+    }
+
+    #[test]
+    fn literature_study_aids_rejected() {
+        for title in [
+            "Summary of Quiet by Susan Cain",
+            "Fiche de lecture Les Hauts de Hurlevent",
+            "Guía de lectura de Platero y yo",
+            "Lektürehilfen Wolfgang Herrndorf Tschick",
+            "Auerhaus. Königs Erläuterungen",
+            "Study Guide for Principles of Microeconomics",
+        ] {
+            assert!(is_bad_title(title), "{title}");
+        }
+        assert!(!is_bad_title("A Summary of Days"));
     }
 
     #[test]
