@@ -8,6 +8,7 @@ private const val FACET_LIMIT = 5
 
 enum class LibrarySort(@StringRes val label: Int) {
     Added(R.string.sort_added),
+    Read(R.string.sort_read),
     Title(R.string.title),
     Author(R.string.author),
     Rating(R.string.sort_rating),
@@ -97,10 +98,13 @@ private val Saved.searchText
 private val Saved.since
     get() = added.takeIf { it > 0 } ?: updated
 
-fun List<Saved>.sorted(sort: LibrarySort): List<Saved> {
+fun List<Saved>.sorted(sort: LibrarySort, lastRead: (Int) -> Long = { 0 }): List<Saved> {
     val byTitle = compareBy<Saved> { sortableTitle(it.title) }
     val comparator: Comparator<Saved> = when (sort) {
         LibrarySort.Added -> compareByDescending { it.since }
+
+        LibrarySort.Read -> compareByDescending<Saved> { lastRead(it.work) }
+            .thenByDescending { it.since }
 
         LibrarySort.Title -> byTitle
 

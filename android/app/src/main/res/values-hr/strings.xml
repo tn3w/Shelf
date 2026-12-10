@@ -320,6 +320,7 @@
     <string name="sort_added">Nedavno dodano</string>
     <string name="sort_rating">Moja ocjena</string>
     <string name="sort_finished">Nedavno pročitano</string>
+    <string name="sort_read">Nedavno otvoreno</string>
     <string name="relevance">Relevantnost</string>
     <string name="newest">Najnovije</string>
     <string name="oldest">Najstarije</string>
@@ -509,6 +510,7 @@
     <string name="log_page">Zabilježi stranicu</string>
     <string name="current_page">Trenutna stranica</string>
     <string name="page_number">Stranica %d</string>
+    <string name="back_to_page">Natrag na stranicu %d</string>
     <string name="log_page_hint">Nove stranice računaju se u dnevni cilj, niz i statistiku.</string>
     <string name="listen">Slušaj</string>
     <string name="play">Reproduciraj</string>

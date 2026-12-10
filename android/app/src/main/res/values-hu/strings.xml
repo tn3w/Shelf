@@ -310,6 +310,7 @@
     <string name="sort_added">Legutóbb hozzáadott</string>
     <string name="sort_rating">Saját értékelés</string>
     <string name="sort_finished">Legutóbb befejezett</string>
+    <string name="sort_read">Legutóbb olvasott</string>
     <string name="relevance">Relevancia</string>
     <string name="newest">Legújabb</string>
     <string name="oldest">Legrégebbi</string>
@@ -494,6 +495,7 @@
     <string name="log_page">Oldal rögzítése</string>
     <string name="current_page">Jelenlegi oldal</string>
     <string name="page_number">%d. oldal</string>
+    <string name="back_to_page">Vissza a(z) %d. oldalra</string>
     <string name="log_page_hint">Az új oldalak beleszámítanak a napi célodba, a sorozatodba és a statisztikádba.</string>
     <string name="listen">Meghallgatás</string>
     <string name="play">Lejátszás</string>

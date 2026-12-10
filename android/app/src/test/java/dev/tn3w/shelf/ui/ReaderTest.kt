@@ -93,6 +93,15 @@ class ReaderTest {
     }
 
     @Test
+    fun jumpsRememberWhereReadingLeftOff() {
+        val first = null.then(from = 12, to = 80)
+        assertEquals(Jump(12, 80), first)
+        assertEquals(Jump(12, 3), first.then(from = 80, to = 3))
+        assertEquals(Jump(85, 3), first.then(from = 85, to = 3))
+        assertEquals(first, first.then(from = 80, to = 80))
+    }
+
+    @Test
     fun wideMiddleOpensMenuAndEdgesTurnPages() {
         assertEquals(TapAction.Previous, tapAction(50f, 1000, menuShown = false))
         assertEquals(TapAction.Menu, tapAction(300f, 1000, menuShown = false))

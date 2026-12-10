@@ -316,6 +316,7 @@
     <string name="sort_added">Ostatnio dodane</string>
     <string name="sort_rating">Moja ocena</string>
     <string name="sort_finished">Ostatnio przeczytane</string>
+    <string name="sort_read">Ostatnio otwierane</string>
     <string name="relevance">Trafność</string>
     <string name="newest">Najnowsze</string>
     <string name="oldest">Najstarsze</string>
@@ -525,6 +526,7 @@
     <string name="log_page">Zapisz stronę</string>
     <string name="current_page">Bieżąca strona</string>
     <string name="page_number">Strona %d</string>
+    <string name="back_to_page">Wróć do strony %d</string>
     <string name="log_page_hint">Nowe strony liczą się do dziennego celu, serii i statystyk.</string>
     <string name="listen">Słuchaj</string>
     <string name="play">Odtwarzaj</string>

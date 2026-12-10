@@ -360,6 +360,7 @@
     <string name="sort_added">Adicionados recentemente</string>
     <string name="sort_rating">A minha avaliação</string>
     <string name="sort_finished">Lidos recentemente</string>
+    <string name="sort_read">Abertos recentemente</string>
     <string name="relevance">Relevância</string>
     <string name="newest">Mais recentes</string>
     <string name="oldest">Mais antigos</string>
@@ -502,6 +503,7 @@
     <string name="log_page">Registar página</string>
     <string name="current_page">Página atual</string>
     <string name="page_number">Página %d</string>
+    <string name="back_to_page">Voltar à página %d</string>
     <string name="log_page_hint">As novas páginas contam para o seu objetivo diário, sequência e estatísticas.</string>
     <string name="listen">Ouvir</string>
     <string name="play">Reproduzir</string>

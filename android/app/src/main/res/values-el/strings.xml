@@ -310,6 +310,7 @@
     <string name="sort_added">Πρόσφατες προσθήκες</string>
     <string name="sort_rating">Η βαθμολογία μου</string>
     <string name="sort_finished">Πρόσφατα ολοκληρωμένα</string>
+    <string name="sort_read">Πρόσφατα διαβασμένα</string>
     <string name="relevance">Συνάφεια</string>
     <string name="newest">Νεότερα</string>
     <string name="oldest">Παλαιότερα</string>
@@ -494,6 +495,7 @@
     <string name="log_page">Καταγραφή σελίδας</string>
     <string name="current_page">Τρέχουσα σελίδα</string>
     <string name="page_number">Σελίδα %d</string>
+    <string name="back_to_page">Πίσω στη σελίδα %d</string>
     <string name="log_page_hint">Οι νέες σελίδες μετρούν για τον ημερήσιο στόχο, το σερί και τα στατιστικά σου.</string>
     <string name="listen">Ακρόαση</string>
     <string name="play">Αναπαραγωγή</string>

@@ -320,6 +320,7 @@
     <string name="sort_added">Adăugate recent</string>
     <string name="sort_rating">Nota mea</string>
     <string name="sort_finished">Terminate recent</string>
+    <string name="sort_read">Citite recent</string>
     <string name="relevance">Relevanță</string>
     <string name="newest">Cele mai noi</string>
     <string name="oldest">Cele mai vechi</string>
@@ -509,6 +510,7 @@
     <string name="log_page">Înregistrează pagina</string>
     <string name="current_page">Pagina curentă</string>
     <string name="page_number">Pagina %d</string>
+    <string name="back_to_page">Înapoi la pagina %d</string>
     <string name="log_page_hint">Paginile noi contează pentru obiectivul zilnic, serie și statistici.</string>
     <string name="listen">Ascultă</string>
     <string name="play">Redă</string>

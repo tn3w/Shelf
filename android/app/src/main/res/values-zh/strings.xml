@@ -300,6 +300,7 @@
     <string name="sort_added">最近添加</string>
     <string name="sort_rating">我的评分</string>
     <string name="sort_finished">最近读完</string>
+    <string name="sort_read">最近阅读</string>
     <string name="relevance">相关度</string>
     <string name="newest">最新</string>
     <string name="oldest">最早</string>
@@ -479,6 +480,7 @@
     <string name="log_page">记录页码</string>
     <string name="current_page">当前页</string>
     <string name="page_number">第 %d 页</string>
+    <string name="back_to_page">返回第 %d 页</string>
     <string name="log_page_hint">新读的页数会计入每日目标、连续记录和统计。</string>
     <string name="listen">收听</string>
     <string name="play">播放</string>

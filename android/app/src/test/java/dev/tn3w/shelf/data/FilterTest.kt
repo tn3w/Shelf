@@ -53,6 +53,13 @@ class FilterTest {
     }
 
     @Test
+    fun readSortListsLastReadFirstThenRecentlyAdded() {
+        val lastRead = mapOf(3 to 100L, 1 to 200L)
+        val sorted = entries.sorted(LibrarySort.Read) { lastRead[it] ?: 0 }
+        assertEquals(listOf(1, 3, 4, 2), sorted.works())
+    }
+
+    @Test
     fun lentFilterKeepsLentBooksAndSearchFindsBorrower() {
         val lent = entries.map { if (it.work == 4) it.lent("Anna", now = 60) else it }
         assertEquals(listOf(4), lent.filtered("", lent = true).works())

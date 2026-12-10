@@ -289,6 +289,7 @@
     <string name="sort_added">최근 추가</string>
     <string name="sort_rating">내 평점</string>
     <string name="sort_finished">최근 다 읽음</string>
+    <string name="sort_read">최근 읽은 책</string>
     <string name="relevance">관련성</string>
     <string name="newest">최신순</string>
     <string name="oldest">오래된순</string>
@@ -480,6 +481,7 @@
     <string name="log_page">페이지 기록</string>
     <string name="current_page">현재 페이지</string>
     <string name="page_number">%d페이지</string>
+    <string name="back_to_page">%d페이지로 돌아가기</string>
     <string name="log_page_hint">새로 읽은 페이지는 일일 목표, 연속 기록, 통계에 반영됩니다.</string>
     <string name="listen">듣기</string>
     <string name="play">재생</string>

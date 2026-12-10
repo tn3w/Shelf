@@ -307,6 +307,7 @@
     <string name="sort_added">Ajoutés récemment</string>
     <string name="sort_rating">Ma note</string>
     <string name="sort_finished">Terminés récemment</string>
+    <string name="sort_read">Lus récemment</string>
     <string name="relevance">Pertinence</string>
     <string name="newest">Plus récents</string>
     <string name="oldest">Plus anciens</string>
@@ -510,6 +511,7 @@
     <string name="log_page">Noter la page</string>
     <string name="current_page">Page actuelle</string>
     <string name="page_number">Page %d</string>
+    <string name="back_to_page">Retour à la page %d</string>
     <string name="log_page_hint">Les nouvelles pages comptent pour votre objectif quotidien, votre série et vos statistiques.</string>
     <string name="listen">Écouter</string>
     <string name="play">Démarrer</string>

@@ -298,6 +298,7 @@
     <string name="sort_added">Nyligen tillagda</string>
     <string name="sort_rating">Mitt betyg</string>
     <string name="sort_finished">Nyligen lästa</string>
+    <string name="sort_read">Nyligen öppnade</string>
     <string name="relevance">Relevans</string>
     <string name="newest">Nyast</string>
     <string name="oldest">Äldst</string>
@@ -495,6 +496,7 @@
     <string name="log_page">Logga sida</string>
     <string name="current_page">Aktuell sida</string>
     <string name="page_number">Sida %d</string>
+    <string name="back_to_page">Tillbaka till sida %d</string>
     <string name="log_page_hint">Nya sidor räknas mot ditt dagliga mål, din svit och din statistik.</string>
     <string name="listen">Lyssna</string>
     <string name="play">Spela upp</string>

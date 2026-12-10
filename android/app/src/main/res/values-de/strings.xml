@@ -298,6 +298,7 @@
     <string name="sort_added">Zuletzt hinzugefügt</string>
     <string name="sort_rating">Meine Bewertung</string>
     <string name="sort_finished">Zuletzt beendet</string>
+    <string name="sort_read">Zuletzt gelesen</string>
     <string name="relevance">Relevanz</string>
     <string name="newest">Neueste</string>
     <string name="oldest">Älteste</string>
@@ -495,6 +496,7 @@
     <string name="log_page">Seite eintragen</string>
     <string name="current_page">Aktuelle Seite</string>
     <string name="page_number">Seite %d</string>
+    <string name="back_to_page">Zurück zu Seite %d</string>
     <string name="log_page_hint">Neue Seiten zählen zu deinem Tagesziel, deiner Serie und deiner Statistik.</string>
     <string name="listen">Vorlesen</string>
     <string name="play">Wiedergabe</string>

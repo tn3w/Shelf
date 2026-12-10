@@ -310,6 +310,7 @@
     <string name="sort_added">Nylig lagt til</string>
     <string name="sort_rating">Min vurdering</string>
     <string name="sort_finished">Nylig lest ferdig</string>
+    <string name="sort_read">Nylig lest</string>
     <string name="relevance">Relevans</string>
     <string name="newest">Nyeste</string>
     <string name="oldest">Eldste</string>
@@ -494,6 +495,7 @@
     <string name="log_page">Registrer side</string>
     <string name="current_page">Nåværende side</string>
     <string name="page_number">Side %d</string>
+    <string name="back_to_page">Tilbake til side %d</string>
     <string name="log_page_hint">Nye sider teller med i dagsmålet, rekken og statistikken din.</string>
     <string name="listen">Lytt</string>
     <string name="play">Spill av</string>

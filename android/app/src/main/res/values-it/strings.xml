@@ -321,6 +321,7 @@
     <string name="sort_added">Aggiunti di recente</string>
     <string name="sort_rating">Il mio voto</string>
     <string name="sort_finished">Finiti di recente</string>
+    <string name="sort_read">Letti di recente</string>
     <string name="relevance">Pertinenza</string>
     <string name="newest">Più recenti</string>
     <string name="oldest">Meno recenti</string>
@@ -510,6 +511,7 @@
     <string name="log_page">Segna pagina</string>
     <string name="current_page">Pagina attuale</string>
     <string name="page_number">Pagina %d</string>
+    <string name="back_to_page">Torna a pagina %d</string>
     <string name="log_page_hint">Le nuove pagine contano per l’obiettivo giornaliero, la serie e le statistiche.</string>
     <string name="listen">Ascolta</string>
     <string name="play">Riproduci</string>

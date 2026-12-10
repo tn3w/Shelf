@@ -310,6 +310,7 @@
     <string name="sort_added">हाल ही में जोड़ी गई</string>
     <string name="sort_rating">मेरी रेटिंग</string>
     <string name="sort_finished">हाल ही में पूरी की गई</string>
+    <string name="sort_read">हाल ही में पढ़ी गई</string>
     <string name="relevance">प्रासंगिकता</string>
     <string name="newest">सबसे नई</string>
     <string name="oldest">सबसे पुरानी</string>
@@ -494,6 +495,7 @@
     <string name="log_page">पेज दर्ज करें</string>
     <string name="current_page">वर्तमान पेज</string>
     <string name="page_number">पेज %d</string>
+    <string name="back_to_page">पेज %d पर वापस</string>
     <string name="log_page_hint">नए पेज आपके दैनिक लक्ष्य, सिलसिले और आंकड़ों में गिने जाते हैं।</string>
     <string name="listen">सुनें</string>
     <string name="play">चलाएं</string>

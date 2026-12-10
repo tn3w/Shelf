@@ -310,6 +310,7 @@
     <string name="sort_added">Наскоро добавени</string>
     <string name="sort_rating">Моята оценка</string>
     <string name="sort_finished">Наскоро прочетени</string>
+    <string name="sort_read">Наскоро отваряни</string>
     <string name="relevance">Уместност</string>
     <string name="newest">Най-нови</string>
     <string name="oldest">Най-стари</string>
@@ -494,6 +495,7 @@
     <string name="log_page">Записване на страница</string>
     <string name="current_page">Текуща страница</string>
     <string name="page_number">Страница %d</string>
+    <string name="back_to_page">Обратно към страница %d</string>
     <string name="log_page_hint">Новите страници се броят към дневната цел, поредицата и статистиката ти.</string>
     <string name="listen">Слушане</string>
     <string name="play">Пускане</string>
