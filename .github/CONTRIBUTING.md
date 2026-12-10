@@ -162,7 +162,7 @@ real-time scanning (`--tune`, `--rematch` rescores stored lines without OCR).
 
 <table>
 <tr><th width="1%">Type</th><th width="1%">Contents</th></tr>
-<tr><td>Languages</td><td>English · Deutsch · Français · Español · Eesti · Svenska · Polski · Čeština · 한국어 · Suomi · 日本語 · Latviešu · Português · Русский · Italiano</td></tr>
+<tr><td>Languages</td><td>English · Deutsch · Français · Español · Eesti · Svenska · Polski · Čeština · 한국어 · Suomi · 日本語 · Latviešu · Português · Русский · Italiano · 中文 · Nederlands · Dansk · Norsk · Magyar · Română · Türkçe · Hrvatski · Català · Ελληνικά · Українська · Български · Српски · العربية · עברית · తెలుగు · हिन्दी</td></tr>
 <tr><td>Genre packs</td><td>fantasy · scifi · mystery · romance</td></tr>
 <tr><td>More packs</td><td>kids · young-adult · nonfiction · general</td></tr>
 </table>
