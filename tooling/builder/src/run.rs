@@ -302,6 +302,18 @@ fn build(run: &Run, output: &Path) {
     });
 }
 
+/// Links the segments `manifest.json` in `view` lists from earlier releases into `view`.
+fn completed(view: &Path, previous: &Path) {
+    let manifest = std::fs::read_to_string(view.join("manifest.json")).expect("manifest");
+    let manifest: Value = serde_json::from_str(&manifest).expect("manifest json");
+    for entry in manifest["segments"].as_array().into_iter().flatten() {
+        let file = format!("{}.bin", entry["id"].as_str().unwrap_or_default());
+        if !view.join(&file).exists() {
+            link(&previous.join(&file), &view.join(&file));
+        }
+    }
+}
+
 /// The release as readers open it: this build's files, the earlier segments its
 /// manifest still lists, merged sidecars and `works.bin`.
 fn pool(run: &Run, stage: &Path) {
@@ -317,13 +329,7 @@ fn pool(run: &Run, stage: &Path) {
     }
     let manifest = release::merged_manifest(&build, &codes);
     std::fs::write(view.join("manifest.json"), &manifest).expect("write manifest");
-    let manifest: Value = serde_json::from_str(&manifest).expect("manifest json");
-    for entry in manifest["segments"].as_array().into_iter().flatten() {
-        let file = format!("{}.bin", entry["id"].as_str().unwrap_or_default());
-        if !view.join(&file).exists() {
-            link(&previous.join(&file), &view.join(&file));
-        }
-    }
+    completed(&view, &previous);
     for (kind, magic) in SIDECARS {
         let inputs = codes.iter().map(|code| build.join(format!("{kind}-{code}.bin")));
         let inputs: Vec<PathBuf> = inputs.collect();
@@ -487,7 +493,7 @@ pub fn command(arguments: &[String]) {
 }
 
 /// Keeps this run's translated bios for the next run, then writes `books.bin` and its
-/// `books.json` from the release.
+/// `books.json` from the release with the earlier segments its manifest lists.
 fn web(run: &Run, output: &Path) {
     let translations = run.stage("translations");
     std::fs::create_dir_all(run.bios()).expect("create bios directory");
@@ -501,9 +507,15 @@ fn web(run: &Run, output: &Path) {
         std::fs::copy(&path, &partial).expect("copy bios");
         std::fs::rename(&partial, &kept).expect("keep bios");
     }
-    let database = output.join("books.bin");
-    let built = web::build(&run.output(), &database, &run.bios());
+    let view = output.join("release");
+    emptied(&view);
+    for path in files(&run.output()) {
+        link(&path, &view.join(file_name(&path)));
+    }
+    completed(&view, &run.previous());
+    let built = web::build(&view, &output.join("books.bin"), &run.bios());
     built.unwrap_or_else(|error| panic!("web database: {error}"));
+    std::fs::remove_dir_all(&view).expect("remove release view");
 }
 
 #[cfg(test)]
@@ -515,6 +527,27 @@ mod tests {
             std::env::temp_dir().join(format!("run-{name}-{}", std::process::id()));
         emptied(&directory);
         directory
+    }
+
+    #[test]
+    fn delta_releases_borrow_their_earlier_segments() {
+        let directory = scratch("completed");
+        let (view, previous) = (directory.join("view"), directory.join("previous"));
+        emptied(&view);
+        emptied(&previous);
+        let manifest = r#"{"segments": [{"id": "en-core-2026-12-09"},
+            {"id": "en-core-2026-12-09-1"}]}"#;
+        std::fs::write(view.join("manifest.json"), manifest).unwrap();
+        std::fs::write(view.join("en-core-2026-12-09-1.bin"), "new").unwrap();
+        std::fs::write(previous.join("en-core-2026-12-09.bin"), "old").unwrap();
+        std::fs::write(previous.join("en-core-2026-11-05.bin"), "gone").unwrap();
+
+        completed(&view, &previous);
+        let read = |name: &str| std::fs::read_to_string(view.join(name)).unwrap();
+        assert_eq!(read("en-core-2026-12-09.bin"), "old");
+        assert_eq!(read("en-core-2026-12-09-1.bin"), "new");
+        assert!(!view.join("en-core-2026-11-05.bin").exists());
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
