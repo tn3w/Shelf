@@ -363,8 +363,7 @@ async fn long_queries_are_cut_before_searching() {
 #[tokio::test]
 async fn the_api_is_open_and_old_tokens_are_ignored() {
     let app = app();
-    for open in ["/books", "/b/10", "/a/100/en", "/health", "/robots.txt", assets::STYLE]
-    {
+    for open in ["/", "/b/10", "/a/100/en", "/health", "/robots.txt", assets::STYLE] {
         assert_eq!(send(&app, get(open)).await.status(), StatusCode::OK, "{open}");
     }
     assert_eq!(send(&app, get("/api/v1/search?q=dune")).await.status(), StatusCode::OK);
@@ -465,7 +464,7 @@ async fn responses_carry_the_cache_table() {
     assert_eq!(header_of(&unchanged, header::ETAG), etag);
     let other = send(&app, get("/b/12")).await;
     assert_ne!(header_of(&other, header::ETAG), etag);
-    let home = send(&app, get("/books")).await;
+    let home = send(&app, get("/")).await;
     assert_eq!(
         header_of(&home, header::CACHE_CONTROL),
         "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800"
@@ -521,12 +520,11 @@ async fn variants_redirect_to_one_url() {
         ("/s?q=dune&x=1&p=1", "/s?q=dune&p=1"),
         ("/b/10?", "/b/10"),
         ("/b/010/en/160.avif?w=1", "/b/10/en/160.avif"),
-        ("//books?x=1", "/books"),
+        ("//?x=1", "/"),
         ("///b/10", "/b/10"),
         ("/b/10/en/", "/b/10/en"),
-        ("/books/", "/books"),
         ("/b/10/en?p=3&language=de", "/b/10/en"),
-        ("/books?p=2", "/books"),
+        ("/?p=2", "/"),
         ("/a/100/en?p=0", "/a/100/en"),
     ] {
         let response = send(&app, get(from)).await;
@@ -575,16 +573,30 @@ async fn variants_redirect_to_one_url() {
 #[tokio::test]
 async fn pages_render_the_catalogue() {
     let app = app();
-    let root = redirect(&app, "/").await;
-    assert_eq!(root, (StatusCode::PERMANENT_REDIRECT, "/books".to_string()));
-    let home = page(&app, "/books").await;
+    let books = redirect(&app, "/books").await;
+    assert_eq!(books, (StatusCode::PERMANENT_REDIRECT, "/".to_string()));
+    let home = page(&app, "/").await;
+    assert!(home.contains("href=https://dl.shlf.bid/latest/shelf.apk>Download APK</a>"));
+    assert!(home.contains("<link rel=canonical href=https://shlf.bid/>"));
+    assert!(home.contains("\"MobileApplication\"") && home.contains(assets::APP_SCAN));
+    assert!(
+        home.contains("\"FAQPage\"") && home.contains("<summary>Do I need internet?")
+    );
+    assert!(
+        home.contains(&format!("og:image content=https://shlf.bid{}", assets::THUMBNAIL))
+    );
+    let description =
+        home.split("name=description content=\"").nth(1).unwrap_or_default();
+    assert!(description.find('"').is_some_and(|end| end <= 160), "{description}");
     assert!(
         home.contains("<a href=/l/en lang=en title=\"English\"><b>English</b> <small>")
     );
     assert!(home.contains("title=\"German\"><b>Deutsch</b> <small>"));
     assert!(home.contains("languages") && home.contains("Popular today"));
     assert!(home.contains("Recent books") && home.contains("id=light"));
-    assert!(home.contains("Shelf Books</a>") && home.contains(assets::THEME));
+    assert!(
+        home.contains("<a class=brand href=/>Shelf</a>") && home.contains(assets::THEME)
+    );
     assert!(home.contains("<footer>") && home.contains("href=/random"));
     assert!(home.contains("9 books") && home.contains("/b/10/en/160.avif"));
     let results = page(&app, "/s?q=dune").await;
@@ -775,11 +787,12 @@ async fn lost_books_page_renders_and_home_links_to_it() {
     assert!(lost.contains(assets::BERLIN_BOOK_BURNING));
     let image = send(&app, get(assets::BERLIN_BOOK_BURNING)).await;
     assert_eq!(image.headers()[header::CONTENT_TYPE], "image/webp");
-    assert!(page(&app, "/books").await.contains("<a href=/lost-books>"));
+    assert!(page(&app, "/").await.contains("<a href=/lost-books>"));
     let index = page(&app, "/books/sitemap.xml").await;
     assert!(index.contains("<loc>https://shlf.bid/books/sitemap/pages.xml</loc>"));
     let pages = page(&app, "/books/sitemap/pages.xml").await;
     assert!(pages.contains("<loc>https://shlf.bid/lost-books</loc>"));
+    assert!(pages.contains("<loc>https://shlf.bid/</loc>"));
 }
 
 #[tokio::test]
@@ -925,7 +938,7 @@ async fn covers_follow_aliases_and_library_sources() {
 #[tokio::test]
 async fn nothing_is_cached_before_a_catalogue_loads() {
     let app = app_with(None, &scratch("images"));
-    for path in ["/books", "/b/10", "/api/v1/works/10", "/b/10/en/160.avif"] {
+    for path in ["/", "/b/10", "/api/v1/works/10", "/b/10/en/160.avif"] {
         let response = send(&app, get(path)).await;
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE, "{path}");
         assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store", "{path}");
@@ -1023,7 +1036,7 @@ async fn real_release_pages() {
 async fn website_database_answers_like_the_release() {
     let (release, database) = (release_app(), app());
     let uris = [
-        "/books",
+        "/",
         "/books/sitemap.xml",
         "/books/sitemap/en-0.xml",
         "/s?q=harry+potter",

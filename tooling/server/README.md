@@ -123,7 +123,7 @@ page language where present. Rows show
 | Path | Answer |
 | --- | --- |
 | `/books/sitemap.xml`, `/books/sitemap/{language}-{n}.xml` | Sitemap index and one file per 15,000 books of a language, most read first, with their authors, series and covers |
-| `/books` | Counts, search, 12 popular books (daily), recent books, series starters, highest rated, languages |
+| `/` | App download, counts, search, 12 popular books (daily), app screenshots, recent books, series starters, highest rated, languages; `/books` 301s here |
 | `/s?q=&p=` | Unified search; ISBN → 303 |
 | `/b/{work}[/{language}]` | Book: cover, description, tags, links, translators, illustrators, editors, narrators, other languages, lab facts, series, more by author, similar, editions |
 | `/a/{author}[/{language}]?p=` | Author: dates, other names, bio, authority links (Open Library, VIAF, GND, ISNI, LoC, BNE, Wikidata), lab facts, books not in the catalogue, books |

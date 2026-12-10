@@ -29,6 +29,7 @@
   --body: Figtree, system-ui, sans-serif;
   --heavy: 500;
   --radius: 14px;
+  --card: calc(var(--radius) + 4px);
   --gutter: clamp(16px, 5vw, 72px);
   --wide: calc(81.9rem + 34px);
   --image: url(library_dark_wide.avif);
@@ -77,9 +78,10 @@ form,
 .row,
 .head,
 nav,
-.links {
+.links,
+.actions,
+footer {
   display: flex;
-  gap: 1rem;
 }
 
 header {
@@ -96,7 +98,8 @@ body > header {
 
 .brand,
 h1,
-h2 {
+h2,
+.app h3 {
   font-family: var(--display);
   font-weight: var(--heavy);
   line-height: 1.1;
@@ -104,6 +107,7 @@ h2 {
 }
 
 .brand {
+  margin-right: auto;
   color: inherit;
   font-size: 28px;
 }
@@ -113,14 +117,20 @@ h2 {
   font-size: 15px;
 }
 
-.links a {
+.links a,
+footer a {
   color: var(--muted);
+}
+
+.picks a,
+.languages a,
+.suggest a {
+  color: inherit;
 }
 
 form {
   position: relative;
   flex: 1;
-  gap: 0;
   max-width: 520px;
   border: var(--stroke) solid color-mix(in srgb, var(--text) 80%, transparent);
   border-radius: var(--radius);
@@ -134,8 +144,7 @@ input {
   border: 0;
   background: none;
   color: inherit;
-  font: inherit;
-  font-size: 15px;
+  font: 15px var(--body);
   outline: 0;
 }
 
@@ -161,14 +170,6 @@ form button {
   cursor: pointer;
 }
 
-.brand {
-  margin-right: auto;
-  font-family: Wordmark, Fraunces, Georgia, serif;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-
 .button {
   display: inline-flex;
   padding: 11px 20px;
@@ -180,31 +181,34 @@ form button {
   transform: translateY(-2px);
 }
 
-.theme {
+.button.go {
+  padding: 15px 28px;
+  border-color: var(--go);
+  background: var(--go);
+  color: var(--go-ink);
+  font-size: 17px;
+}
+
+.theme,
+.moon {
   display: none;
 }
 
 [data-theme] .theme {
   display: grid;
   flex: none;
+  padding: 0;
   place-items: center;
   width: 42px;
   height: 42px;
-  padding: 0;
 }
 
 .theme svg {
   width: 20px;
-  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.moon {
-  display: none;
 }
 
 .hero {
@@ -234,16 +238,22 @@ form button {
 
 .lede {
   max-width: 56ch;
-  margin: clamp(8px, 1.2vw, 16px) 0 0;
+  margin: 12px 0 0;
   color: var(--muted);
   font-size: clamp(15px, 1.15vw, 18px);
   text-wrap: balance;
 }
 
 .copy form {
-  flex: none;
   width: min(520px, 100%);
-  margin: clamp(10px, 1.3vw, 20px) 0 0;
+  margin-top: 16px;
+}
+
+.actions {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 24px;
 }
 
 .picks {
@@ -251,9 +261,8 @@ form button {
   width: min(100%, var(--wide));
   padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: calc(var(--radius) + 4px);
+  border-radius: var(--card);
   background: var(--panel);
-  backdrop-filter: blur(14px);
   text-align: left;
 }
 
@@ -263,6 +272,70 @@ form button {
   font: 600 12px var(--body);
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: clamp(12px, 2vw, 28px);
+  margin-bottom: 3rem;
+}
+
+.app figure {
+  margin: 0;
+}
+
+.app img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--card);
+}
+
+.app h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.15rem;
+}
+
+.get,
+.faq {
+  margin-top: 3rem;
+}
+
+.get {
+  padding: clamp(20px, 4vw, 48px);
+  border: 1px solid var(--line);
+  border-radius: var(--card);
+  background: var(--tint);
+  text-align: center;
+}
+
+.get h2 {
+  margin-top: 0;
+  font-size: clamp(28px, 3vw, 40px);
+}
+
+.get code {
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.faq details {
+  margin: 0;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.faq summary {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.faq p {
+  margin: 0.5rem 0 0;
 }
 
 h1 {
@@ -276,9 +349,14 @@ h2 {
 }
 
 .muted,
+.sub,
+.faq p,
+.app figcaption,
 small,
 dt,
-th {
+th,
+.lost figcaption,
+.lost cite {
   color: var(--muted);
   font-size: 0.9rem;
 }
@@ -286,7 +364,6 @@ th {
 .sub {
   margin: 0 0 0.8rem;
   font-size: 1.15rem;
-  color: var(--muted);
 }
 
 img,
@@ -319,14 +396,14 @@ i {
   margin: 1.5rem 0;
 }
 
+.head p {
+  margin: 0.3rem 0;
+}
+
 .head img {
   align-self: flex-start;
   width: min(11rem, 36vw);
   height: auto;
-}
-
-.head p {
-  margin: 0.3rem 0;
 }
 
 dl {
@@ -340,17 +417,12 @@ dd {
   margin: 0;
 }
 
-details {
-  margin: 1rem 0;
-}
-
 summary {
   color: var(--link);
   cursor: pointer;
 }
 
-.tags span,
-.tag {
+.tags span {
   display: inline-block;
   margin: 0 0.3rem 0.3rem 0;
   padding: 0 0.6rem;
@@ -367,9 +439,6 @@ summary {
   justify-content: space-between;
   gap: 0 0.9rem;
   overflow: hidden;
-}
-
-.shelf a {
   font-size: 0.85rem;
   line-height: 1.3;
 }
@@ -390,8 +459,12 @@ summary {
   -webkit-line-clamp: 2;
 }
 
-.picks a {
-  color: inherit;
+.shelf small {
+  display: block;
+  overflow: hidden;
+  font-size: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 body > .shelf,
@@ -431,16 +504,6 @@ nav {
   text-align: center;
 }
 
-.center svg {
-  max-width: 100%;
-  height: auto;
-}
-
-.center form {
-  max-width: 20rem;
-  margin: 1rem auto;
-}
-
 .suggest {
   position: absolute;
   top: 100%;
@@ -460,20 +523,18 @@ nav {
   display: none;
 }
 
-.suggest a {
+.suggest a,
+.suggest small {
   display: block;
+}
+
+.suggest a {
   padding: 0.35rem 1.1rem;
-  color: inherit;
 }
 
 .suggest a:hover {
   text-decoration: none;
   background: var(--tint);
-}
-
-.suggest small {
-  display: block;
-  font-size: 0.8rem;
 }
 
 .languages {
@@ -482,33 +543,17 @@ nav {
   gap: 0.5rem 2rem;
 }
 
-.languages a {
-  color: inherit;
-}
-
-.shelf small {
-  display: block;
-  overflow: hidden;
-  font-size: inherit;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 ul,
 ol {
   padding: 0;
   list-style: none;
 }
 
-.ranked li {
-  counter-increment: rank;
-}
-
 .ranked li::before {
+  counter-increment: rank;
   content: counter(rank);
   min-width: 1.6rem;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .stats,
@@ -517,17 +562,12 @@ ol {
 }
 
 footer {
-  display: flex;
   flex-wrap: wrap;
   gap: 0.4rem 1.5rem;
   margin-block: 3rem 1rem;
   padding-top: 1rem;
   font-size: 0.9rem;
   border-top: 1px solid var(--line);
-}
-
-footer a {
-  color: var(--muted);
 }
 
 .banner {
@@ -538,10 +578,6 @@ footer a {
   border-radius: var(--radius);
 }
 
-.lost figure {
-  margin: 1.5rem 0;
-}
-
 .lost img {
   width: 100%;
   height: auto;
@@ -549,27 +585,37 @@ footer a {
   object-fit: contain;
 }
 
-.lost figcaption,
-.lost cite {
-  font-size: 0.85rem;
-  color: var(--muted);
+.lost figure,
+.lost blockquote {
+  margin: 1.5rem 0;
 }
 
 .lost blockquote {
-  margin: 0;
   padding: 0.5rem 1rem;
   border-left: 3px solid var(--line);
 }
 
-.lost li {
-  margin-bottom: 0.3rem;
-  font-size: 0.9rem;
+@media (min-width: 641px) {
+  header:has(form) .brand {
+    margin-right: 0;
+  }
+
+  header form {
+    margin-right: auto;
+  }
 }
 
 @media (max-width: 1100px) {
   .links,
   .shelf a:nth-child(n + 9) {
     display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .app {
+    grid-template-columns: repeat(5, min(60vw, 240px));
+    overflow-x: auto;
   }
 }
 
@@ -603,14 +649,12 @@ footer a {
     justify-items: start;
   }
 
+  .actions {
+    justify-content: start;
+  }
+
   .copy form {
     width: 100%;
-  }
-}
-
-@media (max-width: 480px) {
-  :root {
-    --image: url(library_dark_phone.avif);
   }
 }
 

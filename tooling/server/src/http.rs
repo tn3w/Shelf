@@ -31,7 +31,8 @@ const ROBOTS: &str = "User-agent: GPTBot\n\
     Disallow: /\n\n\
     User-agent: *\n\
     Content-Signal: search=yes, ai-train=no\n\
-    Disallow: /api/\nDisallow: /s?\nDisallow: /random\nDisallow: /suggest\n";
+    Disallow: /api/\nDisallow: /s?\nDisallow: /random\nDisallow: /suggest\n\n\
+    Sitemap: https://shlf.bid/books/sitemap.xml\n";
 
 #[derive(Serialize)]
 struct Detail {

@@ -634,20 +634,15 @@ failures are translations kept as separate Open Library or library works without
 Wikidata, votes or shared authority (refused, not merged) and per-language join errors
 (e.g. et «Kolm musketäri» on the Alice OL work). unify ≈ 16 s, qa ≈ 90 s.
 
-## Website
-
-`.github/site/` holds the sources of https://shlf.bid.
-
 ## Project
 
 <table>
 <tr><th width="1%">Path</th><th width="1%">Role</th></tr>
 <tr><td><code>android/</code></td><td>App</td></tr>
 <tr><td><code>tooling/builder/</code></td><td>Catalogue builder (Rust)</td></tr>
-<tr><td><code>tooling/server/</code></td><td>Book pages, API, AVIF covers at <code>shlf.bid</code> (<a href="../tooling/server/README.md">README</a>)</td></tr>
+<tr><td><code>tooling/server/</code></td><td>Website, book pages, API, AVIF covers at <code>shlf.bid</code> (<a href="../tooling/server/README.md">README</a>)</td></tr>
 <tr><td><code>tooling/qa/</code></td><td>Matching and search eval sets</td></tr>
 <tr><td><code>tooling/</code></td><td>Screenshots, thumbnail, translation, promo, scanner model</td></tr>
-<tr><td><code>.github/site/</code></td><td>Static website</td></tr>
 </table>
 
 ## Translate

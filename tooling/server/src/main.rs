@@ -188,8 +188,8 @@ async fn missing(uri: Uri) -> Response {
 
 pub fn router(app: Arc<App>) -> Router {
     let content = Router::new()
-        .route("/", get(|| async { Redirect::permanent("/books") }))
-        .route("/books", get(pages::home))
+        .route("/", get(pages::home))
+        .route("/books", get(|| async { Redirect::permanent("/") }))
         .route("/books/sitemap.xml", get(pages::sitemaps))
         .route("/books/sitemap/{file}", get(pages::sitemap))
         .route("/api", get(pages::api))
