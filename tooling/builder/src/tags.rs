@@ -647,18 +647,26 @@ fn is_supported(tag: u8, count: u16, fiction: u16, rich: bool) -> bool {
 
 fn select_supported(mut support: Vec<(u8, u16)>, fiction: u16, rich: bool) -> Vec<u8> {
     support.retain(|&(found, count)| is_supported(found, count, fiction, rich));
-    let top = support.first().map_or(0, |entry| entry.1);
+    let is_form = |found: u8| matches!(slug(found), "fiction" | "nonfiction");
+    let ranked = support.iter().find(|&&(found, _)| !is_form(found));
+    let top = ranked.map_or(0, |entry| entry.1);
     let floor = (RELATIVE_FLOOR * top as f32).ceil() as u16;
     support.retain(|&(found, count)| {
         let exempt = matches!(slug(found), "fiction" | "classics") || is_specific(found);
         exempt || count >= floor
     });
-    let strong: Vec<u8> = support
+    let mut strong: Vec<u8> = support
         .iter()
         .filter(|&&(found, count)| count >= 2 || is_specific(found))
         .map(|&(found, _)| found)
         .collect();
     if strong.len() >= 2 {
+        let has_genre = strong.iter().any(|&found| category(found) == Genre);
+        let genre = support.iter().find(|&&(found, _)| category(found) == Genre);
+        strong.extend(genre.filter(|_| fiction > 0 && !has_genre).map(|entry| entry.0));
+        let kept = |found: u8| category(found) == Audience || slug(found) == "fiction";
+        let weak = support.iter().map(|entry| entry.0).filter(|&found| kept(found));
+        strong.extend(weak.filter(|found| !strong.contains(found)).collect::<Vec<_>>());
         return strong.into_iter().take(MAX_TAGS).collect();
     }
     let fill = strong.len().clamp(WEAK_TAG_FILL, MAX_TAGS);
@@ -934,6 +942,38 @@ mod tests {
         let story = chosen_themes(&[tag("fantasy")], &candidates);
         assert_eq!(story.len(), MAX_THEMES);
         assert_eq!(story[0], school);
+    }
+
+    fn slugs_of(subjects: &[&str]) -> Vec<&'static str> {
+        let found = confident_tags(subjects.iter().copied(), &Classes::default(), 1);
+        found.into_iter().map(slug).collect()
+    }
+
+    #[test]
+    fn many_fiction_headings_keep_a_lone_genre_and_audience() {
+        let boxcar = [
+            "Fiction",
+            "Orphans, fiction",
+            "Bees, fiction",
+            "Brothers and sisters, fiction",
+            "Mystery and detective stories",
+            "Children's fiction",
+        ];
+        assert!(slugs_of(&boxcar).contains(&"mystery"));
+        let war = ["Juvenile fiction", "Fiction", "History", "Israel-Arab War, 1973"];
+        let found = slugs_of(&war);
+        assert!(found.contains(&"historical-fiction") && found.contains(&"childrens"));
+    }
+
+    #[test]
+    fn lc_fiction_headings_name_their_genre() {
+        let war = slugs_of(&["World War, 1939-1945", "Fiction"]);
+        assert!(war.contains(&"war-fiction"));
+        assert!(slugs_of(&["Humorous stories", "Fiction"]).contains(&"humor"));
+        let study = slugs_of(&["History and criticism", "Fiction", "Novelists"]);
+        assert!(!study.contains(&"historical-fiction"));
+        assert!(slugs_of(&["International law"]).contains(&"law"));
+        assert!(slugs_of(&["Foreign relations", "Poland"]).contains(&"politics"));
     }
 
     fn pack(slugs: &[&str]) -> &'static str {

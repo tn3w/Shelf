@@ -607,7 +607,14 @@
         "ar": "غموض",
         "he": "מסתורין"
       },
-      "include": ["mystery", "mysteries", "detective", "whodunit", "sleuth"],
+      "include": [
+        "mystery",
+        "mysteries",
+        "detective",
+        "whodunit",
+        "sleuth",
+        "private investigators"
+      ],
       "exclude": ["film", "motion picture", "television", "video game"]
     },
     {
@@ -857,8 +864,9 @@
         "ar": "روايات تاريخية",
         "he": "רומנים היסטוריים"
       },
-      "include": ["fiction, historical", "historical fiction"],
-      "exclude": []
+      "include": ["fiction, historical", "historical fiction", "biographical fiction"],
+      "motifs": ["history", "middle ages", "kings and rulers", "knights and knighthood"],
+      "exclude": ["history and criticism", "criticism and interpretation"]
     },
     {
       "slug": "literary-fiction",
@@ -897,7 +905,15 @@
         "ar": "أدب رفيع",
         "he": "ספרות יפה"
       },
-      "include": ["fiction, literary", "literary fiction", "domestic fiction"],
+      "include": [
+        "fiction, literary",
+        "literary fiction",
+        "domestic fiction",
+        "psychological fiction",
+        "fiction, psychological",
+        "fiction, family life",
+        "fiction, coming of age"
+      ],
       "exclude": []
     },
     {
@@ -1025,7 +1041,14 @@
         "ar": "روايات حربية",
         "he": "רומנים מלחמתיים"
       },
-      "include": ["war stories", "fiction, war"],
+      "include": ["war stories", "fiction, war", "war fiction"],
+      "motifs": [
+        "world war, 1939-1945",
+        "world war, 1914-1918",
+        "vietnam war",
+        "holocaust, jewish",
+        "soldiers"
+      ],
       "exclude": []
     },
     {
@@ -1065,7 +1088,15 @@
         "ar": "فكاهة",
         "he": "הומור"
       },
-      "include": ["humor", "humour", "comedy", "satire", "wit and humor"],
+      "include": [
+        "humor",
+        "humour",
+        "comedy",
+        "satire",
+        "wit and humor",
+        "humorous stories",
+        "humorous fiction"
+      ],
       "exclude": ["film", "motion picture", "television", "video game"]
     },
     {
@@ -1571,7 +1602,18 @@
         "ar": "علوم",
         "he": "מדע"
       },
-      "include": ["science", "physics", "chemistry", "biology", "astronomy", "evolution"],
+      "include": [
+        "science",
+        "physics",
+        "chemistry",
+        "biology",
+        "astronomy",
+        "evolution",
+        "geology",
+        "botany",
+        "paleontology",
+        "zoology"
+      ],
       "exclude": ["science fiction", "history and criticism", "study and teaching"]
     },
     {
@@ -1611,7 +1653,20 @@
         "ar": "طبيعة",
         "he": "טבע"
       },
-      "include": ["natural history", "ecology", "environment", "animals", "birds"],
+      "include": [
+        "natural history",
+        "ecology",
+        "environment",
+        "animals",
+        "birds",
+        "gardening",
+        "horticulture",
+        "ornamental plants",
+        "forests and forestry",
+        "trees",
+        "flowers",
+        "wildlife"
+      ],
       "exclude": []
     },
     {
@@ -1691,7 +1746,15 @@
         "ar": "تكنولوجيا",
         "he": "טכנולוגיה"
       },
-      "include": ["computer", "programming", "engineering", "internet", "software"],
+      "include": [
+        "computer",
+        "programming",
+        "engineering",
+        "internet",
+        "software",
+        "data processing",
+        "technological innovations"
+      ],
       "exclude": []
     },
     {
@@ -1954,7 +2017,18 @@
         "ar": "صحة ولياقة",
         "he": "בריאות וכושר"
       },
-      "include": ["health", "fitness", "diet", "nutrition", "medicine", "exercise"],
+      "include": [
+        "health",
+        "fitness",
+        "diet",
+        "nutrition",
+        "medicine",
+        "exercise",
+        "surgery",
+        "nursing",
+        "cancer",
+        "therapeutics"
+      ],
       "exclude": []
     },
     {
@@ -2131,7 +2205,15 @@
         "ar": "موسيقى",
         "he": "מוזיקה"
       },
-      "include": ["music", "songs", "jazz", "rock music", "composers"],
+      "include": [
+        "music",
+        "songs",
+        "jazz",
+        "rock music",
+        "composers",
+        "operas",
+        "librettos"
+      ],
       "exclude": []
     },
     {
@@ -2211,7 +2293,20 @@
         "ar": "اقتصاد",
         "he": "כלכלה"
       },
-      "include": ["economics", "economic conditions", "capitalism", "economic policy"],
+      "include": [
+        "economics",
+        "economic conditions",
+        "capitalism",
+        "economic policy",
+        "commerce",
+        "prices",
+        "taxation",
+        "banks and banking",
+        "labor unions",
+        "wages",
+        "economic development",
+        "industries"
+      ],
       "exclude": []
     },
     {
@@ -2251,7 +2346,21 @@
         "ar": "سياسة",
         "he": "פוליטיקה"
       },
-      "include": ["politics and government", "political science", "democracy"],
+      "include": [
+        "politics and government",
+        "political science",
+        "democracy",
+        "foreign relations",
+        "world politics",
+        "international relations",
+        "elections",
+        "communism",
+        "socialism",
+        "local government",
+        "national security",
+        "government policy",
+        "political activity"
+      ],
       "exclude": []
     },
     {
@@ -2432,7 +2541,20 @@
         "ar": "قانون",
         "he": "משפט"
       },
-      "include": ["law and legislation", "constitutional law", "courts", "legal"],
+      "include": [
+        "law and legislation",
+        "constitutional law",
+        "courts",
+        "legal",
+        "criminal law",
+        "civil law",
+        "international law",
+        "commercial law",
+        "corporation law",
+        "civil procedure",
+        "criminal procedure",
+        "trials, litigation"
+      ],
       "exclude": []
     },
     {
@@ -2512,7 +2634,14 @@
         "ar": "تعليم",
         "he": "חינוך"
       },
-      "include": ["education", "study and teaching", "textbooks"],
+      "include": [
+        "education",
+        "study and teaching",
+        "textbooks",
+        "universities and colleges",
+        "teachers",
+        "vocational guidance"
+      ],
       "exclude": []
     },
     {
@@ -16544,6 +16673,24 @@
   ],
   "bisac": {
     "fiction": ["fiction"],
+    "fiction, psychological": ["literary-fiction"],
+    "fiction, family life": ["literary-fiction"],
+    "fiction, coming of age": ["literary-fiction"],
+    "fiction, biographical": ["historical-fiction"],
+    "comics & graphic novels, science fiction": ["science-fiction"],
+    "comics & graphic novels, fantasy": ["fantasy"],
+    "comics & graphic novels, horror": ["horror"],
+    "comics & graphic novels, crime & mystery": ["mystery"],
+    "juvenile fiction, mysteries & detective stories": ["mystery"],
+    "juvenile fiction, action & adventure": ["adventure"],
+    "juvenile fiction, humorous stories": ["humor"],
+    "juvenile fiction, historical": ["historical-fiction"],
+    "young adult fiction, mysteries & detective stories": ["mystery"],
+    "young adult fiction, thrillers & suspense": ["thriller"],
+    "young adult fiction, historical": ["historical-fiction"],
+    "young adult fiction, action & adventure": ["adventure"],
+    "young adult fiction, horror": ["horror"],
+    "young adult fiction, humorous stories": ["humor"],
     "fiction, romance": ["romance"],
     "fiction, romance, contemporary": ["contemporary-romance"],
     "fiction, romance, historical": ["historical-romance"],

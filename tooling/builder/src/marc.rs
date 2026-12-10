@@ -181,6 +181,9 @@ pub const BNP: Profile = Profile {
         ("wiersze", "poetry"),
         ("dramat", "drama"),
         ("baśń", "fairy tales"),
+        ("bajki", "fairy tales"),
+        ("komiks historyczny", "fiction / historical"),
+        ("manga", "comics & graphic novels"),
         ("baśni", "fairy tales"),
         ("książki obrazkowe", "picture books"),
     ],
@@ -208,9 +211,15 @@ pub const NKP: Profile = Profile {
         ("napínav", "fiction / thrillers"),
         ("fantasy", "fiction / fantasy"),
         ("vědeckofantast", "fiction / science fiction"),
+        ("vědecko-fantast", "fiction / science fiction"),
         ("sci-fi", "fiction / science fiction"),
         ("milostn", "fiction / romance"),
         ("historické romány", "fiction / historical"),
+        ("historické povídky", "fiction / historical"),
+        ("historické příběhy", "fiction / historical"),
+        ("kriminální", "fiction / mystery & detective"),
+        ("romantické", "fiction / romance"),
+        ("válečné", "war stories"),
         ("horor", "fiction / horror"),
         ("dobrodružn", "fiction / action & adventure"),
         ("psychologick", "fiction / literary"),
@@ -302,6 +311,27 @@ pub const BNE: Profile = Profile {
         ("novelas de terror", "fiction / horror"),
         ("novelas de aventuras", "fiction / action & adventure"),
         ("novelas de suspense", "fiction / thrillers"),
+        ("novelas de amor", "fiction / romance"),
+        ("novelas de acción y aventuras", "fiction / action & adventure"),
+        ("novelas psicológicas", "fiction / literary"),
+        ("novelas sociales", "fiction / literary"),
+        ("novelas del oeste", "fiction / westerns"),
+        ("novelas de guerra", "war stories"),
+        ("cuentos fantásticos", "fiction / fantasy"),
+        ("cómics fantásticos", "fiction / fantasy"),
+        ("cómics de terror", "fiction / horror"),
+        ("cómics del oeste", "fiction / westerns"),
+        ("cómics de detectives", "fiction / mystery & detective"),
+        ("cómics negros", "fiction / crime"),
+        ("cómics de amor", "fiction / romance"),
+        ("cómics históricos", "fiction / historical"),
+        ("cómics de guerra", "war stories"),
+        ("cómics del espacio", "fiction / science fiction"),
+        ("cómics distópicos", "fiction / dystopian"),
+        ("cómics de espionaje", "fiction / thrillers"),
+        ("cómics de acción y aventuras", "fiction / action & adventure"),
+        ("cómics de humor", "humor"),
+        ("mangas", "comics & graphic novels"),
         ("novelas de espionaje", "fiction / thrillers"),
         ("thrillers", "fiction / thrillers"),
         ("cuentos", "fiction / short stories"),
@@ -321,8 +351,9 @@ pub const BNE: Profile = Profile {
         "cuentos infantiles",
         "libros infantiles",
         "álbumes ilustrados",
+        "infantiles",
     ],
-    teens: &["literatura juvenil", "novelas juveniles"],
+    teens: &["juvenil"],
     ..PLAIN
 };
 
@@ -359,6 +390,10 @@ pub const LNB_LV: Profile = Profile {
         ("kriminālromāni", "fiction / mystery & detective"),
         ("trilleri", "fiction / thrillers"),
         ("fantāzij", "fiction / fantasy"),
+        ("fantastiskā proza", "fiction / fantasy"),
+        ("spriedzes proza", "fiction / thrillers"),
+        ("vēsturiskā proza", "fiction / historical"),
+        ("romantiskā proza", "fiction / romance"),
         ("fantastika", "fiction / science fiction"),
         ("mīlas", "fiction / romance"),
         ("vēsturiskie romāni", "fiction / historical"),
@@ -563,6 +598,44 @@ const BN_PT_SUBJECTS: [(&str, &str); 13] = [
     ("humor", "humor"),
 ];
 
+const GENRE_FORMS: &[(&str, &str)] = &[
+    ("detective and mystery", "fiction / mystery & detective"),
+    ("mystery and detective", "fiction / mystery & detective"),
+    ("mystery fiction", "fiction / mystery & detective"),
+    ("crime fiction", "fiction / crime"),
+    ("noir fiction", "fiction / crime"),
+    ("thrillers", "fiction / thrillers"),
+    ("suspense fiction", "fiction / thrillers"),
+    ("spy fiction", "fiction / thrillers"),
+    ("spy stories", "fiction / thrillers"),
+    ("science fiction", "fiction / science fiction"),
+    ("fantasy fiction", "fiction / fantasy"),
+    ("paranormal fiction", "fiction / fantasy"),
+    ("romance fiction", "fiction / romance"),
+    ("love stories", "fiction / romance"),
+    ("historical fiction", "fiction / historical"),
+    ("horror fiction", "fiction / horror"),
+    ("horror tales", "fiction / horror"),
+    ("ghost stories", "fiction / horror"),
+    ("adventure fiction", "fiction / action & adventure"),
+    ("adventure stories", "fiction / action & adventure"),
+    ("sea stories", "fiction / action & adventure"),
+    ("western stories", "fiction / westerns"),
+    ("western fiction", "fiction / westerns"),
+    ("war fiction", "war stories"),
+    ("war stories", "war stories"),
+    ("dystopia", "fiction / dystopian"),
+    ("psychological fiction", "fiction / literary"),
+    ("domestic fiction", "fiction / literary"),
+    ("humorous fiction", "humor"),
+    ("humorous stories", "humor"),
+    ("graphic novels", "comics & graphic novels"),
+    ("comic books, strips", "comics & graphic novels"),
+    ("comics", "comics & graphic novels"),
+    ("picture books", "picture books"),
+    ("fairy tales", "fairy tales"),
+];
+
 const UDC_FORMS: [(&str, &str); 5] = [
     ("-1", "poetry"),
     ("-2", "drama"),
@@ -765,7 +838,8 @@ fn genre_terms(marc: &Marc) -> Vec<String> {
     let stated = fields.filter(|field| !about_person || field.get('8').is_none());
     let terms = stated.flat_map(|field| field.subfields.iter());
     let terms = terms.filter(|(code, _)| *code == 'a');
-    terms.map(|&(_, term)| genre_term(term)).collect()
+    let forms = ["650", "651", "655"].iter().flat_map(|tag| marc.values(tag, 'v'));
+    terms.map(|&(_, term)| term).chain(forms).map(genre_term).collect()
 }
 
 fn subtitle_words(marc: &Marc) -> Vec<String> {
@@ -1135,7 +1209,11 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
     let form_names = subtitle_words(marc);
     let named = |(word, _): &&(&str, &str)| form_names.iter().any(|name| name == word);
     let mapped = mapped.chain(profile.forms.iter().filter(named));
-    let mut subjects: Vec<&'static str> = mapped.map(|&(_, subject)| subject).collect();
+    let shared = GENRE_FORMS.iter().filter(|(stem, _)| has(&[stem]));
+    let mut subjects: Vec<&'static str> =
+        mapped.chain(shared).map(|&(_, subject)| subject).collect();
+    let udc = udc_forms(udc_codes(marc));
+    subjects.extend(udc.into_iter().filter(|&form| form != "juvenile fiction"));
     let dewey = dewey_subject(marc);
     let biography = fixed.get(34).copied().unwrap_or(' ');
     let life_story = LIFE_STORY_FORMS.contains(biography)
@@ -1291,9 +1369,9 @@ fn unimarc_name(marc: &Marc) -> String {
     }
 }
 
-fn udc_forms(marc: &Marc) -> Vec<&'static str> {
+fn udc_forms<'a>(codes: impl Iterator<Item = &'a str>) -> Vec<&'static str> {
     let literary = |class: &&str| class.starts_with("821");
-    let classes: Vec<&str> = marc.values("675", 'a').filter(literary).collect();
+    let classes: Vec<&str> = codes.filter(literary).collect();
     let listed = |suffix: &str| classes.iter().any(|class| class.contains(suffix));
     let forms = UDC_FORMS.iter().filter(|(suffix, _)| listed(suffix));
     forms.map(|&(_, subject)| subject).collect()
@@ -1321,7 +1399,7 @@ pub fn unimarc_record(marc: &Marc, profile: &Unimarc) -> Option<Record> {
     let source = profile.source;
     let coded: Vec<char> = marc.first("100", 'a').chars().collect();
     let literature = marc.first("105", 'a').chars().nth(11).unwrap_or('y');
-    let forms = udc_forms(marc);
+    let forms = udc_forms(marc.values("675", 'a'));
     if marc.leader.get(6..8) != Some("am") || marc.first("101", 'a') != profile.language {
         return None;
     }

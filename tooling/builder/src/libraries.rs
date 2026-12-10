@@ -4460,6 +4460,17 @@ mod tests {
     }
 
     #[test]
+    fn udc_forms_and_english_genre_headings_name_the_genre() {
+        let title = ("245", &[('a', "Den afrikanske farm")][..]);
+        let poems = danish(&[title, ("080", &[('a', "821.113.4-1")])]);
+        assert_eq!(poems.subjects, ["poetry"]);
+        let heading = [('a', "Murder"), ('v', "Detective and mystery fiction.")];
+        let mystery = danish(&[title, ("650", &heading)]);
+        assert!(!mystery.joins_only);
+        assert!(mystery.subjects.contains(&"fiction / mystery & detective"));
+    }
+
+    #[test]
     fn union_catalogue_records_land_in_the_language_of_the_record() {
         let title = ("245", &[('a', "Den afrikanske farm"), ('b', "roman")][..]);
         let record = danish(&[title]);
