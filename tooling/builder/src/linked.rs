@@ -1172,11 +1172,12 @@ fn is_ndc_life_story(class: &str) -> bool {
     biography || narrative
 }
 
-fn ndl_title(full: &str, volume: &str) -> String {
+fn ndl_title(full: &str, volume: &str) -> (String, bool) {
     let main = full.split(" = ").next().unwrap_or(full);
     let main = main.split(" : ").next().unwrap_or(main);
     let numbered = main.strip_suffix(volume).and_then(|main| main.strip_suffix(". "));
-    clean(numbered.filter(|_| !volume.is_empty()).unwrap_or(main))
+    let numbered = numbered.filter(|_| !volume.is_empty());
+    (clean(numbered.unwrap_or(main)), numbered.is_some())
 }
 
 pub fn ndl_record(line: &str) -> Option<Record> {
@@ -1221,7 +1222,8 @@ pub fn ndl_record(line: &str) -> Option<Record> {
         .find_map(|description| description.strip_prefix("原タイトル: "))
         .map(|title| clean(title.split(" (").next().unwrap_or(title)));
     let volume = first("volume");
-    let series = clean(first("series"));
+    let (title, numbered) = ndl_title(first("title"), volume);
+    let series = if numbered { title.clone() } else { clean(first("series")) };
     let source = Source::Ndl;
     let id = first("id");
     Some(Record {
@@ -1230,7 +1232,7 @@ pub fn ndl_record(line: &str) -> Option<Record> {
         identifier: format!("ndl:{id}"),
         language: source.language(),
         isbns: isbn_keys(texts(&value["isbns"]).into_iter()),
-        title: ndl_title(first("title"), volume),
+        title,
         original: original.unwrap_or_default(),
         original_language: first("originals").to_string(),
         volume: first_number(volume)
@@ -1561,6 +1563,20 @@ pub mod tests {
         let comics = ndl_record(&comics).expect("record");
         assert_eq!((comics.format, comics.classes.comics), (COMIC, 1));
         assert!(ndl_record(&NDL_NOVEL.replace("jpn", "eng")).is_none());
+    }
+
+    #[test]
+    fn ndl_numbered_titles_are_their_own_series() {
+        let manga = NDL_NOVEL
+            .replace(
+                "ハリー・ポッターと賢者の石 = Harry Potter. 1",
+                "ジオブリーダーズ. 13",
+            )
+            .replace("静山社ペガサス文庫", "コミック ; 821. YKコミックス")
+            .replace(r#""volume": ["1"]"#, r#""volume": ["13"]"#);
+        let record = ndl_record(&manga).expect("record");
+        assert_eq!(record.title, "ジオブリーダーズ");
+        assert_eq!((record.series.as_str(), record.volume), ("ジオブリーダーズ", 13));
     }
 
     #[test]
