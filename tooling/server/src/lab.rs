@@ -1,5 +1,5 @@
 use crate::library::language_name;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::io::BufRead;
@@ -43,23 +43,23 @@ pub const WORK_FIELDS: [(&str, &str); 26] = [
     ("link", ""),
 ];
 
-pub const AUTHOR_FIELDS: [(&str, &str); 16] = [
-    ("bio", ""),
-    ("born", "Born"),
-    ("birthplace", "Birthplace"),
-    ("died", "Died"),
-    ("deathplace", "Place of death"),
-    ("nationality", "Nationality"),
-    ("occupation", "Occupations"),
-    ("education", "Education"),
-    ("writing_language", "Writes in"),
-    ("movement", "Movement"),
-    ("influence", "Influences"),
-    ("pseudonym", "Pseudonyms"),
-    ("legal_name", "Legal name"),
-    ("award", "Awards"),
-    ("missing_work", ""),
-    ("link", ""),
+const AUTHOR_FIELDS: [&str; 16] = [
+    "bio",
+    "born",
+    "birthplace",
+    "died",
+    "deathplace",
+    "nationality",
+    "occupation",
+    "education",
+    "writing_language",
+    "movement",
+    "influence",
+    "pseudonym",
+    "legal_name",
+    "award",
+    "missing_work",
+    "link",
 ];
 
 const CHIP_FIELDS: [&str; 3] = ["tag", "theme", "tone"];
@@ -85,9 +85,7 @@ struct Line {
     sources: Vec<String>,
 }
 
-#[derive(Clone, Serialize)]
 pub struct Fact {
-    #[serde(skip)]
     pub field: &'static str,
     pub value: String,
     pub detail: String,
@@ -136,12 +134,12 @@ fn short(text: Option<String>) -> Option<String> {
 }
 
 fn fact(line: Line) -> Option<(bool, u32, Fact)> {
-    let fields: &[(&'static str, &str)] = match line.kind.as_str() {
-        "work" => &WORK_FIELDS,
-        "author" => &AUTHOR_FIELDS,
-        _ => return None,
-    };
-    let (field, _) = fields.iter().find(|(known, _)| *known == line.field)?;
+    let named = |field: &&'static str| *field == line.field;
+    let field = match line.kind.as_str() {
+        "work" => WORK_FIELDS.into_iter().map(|(field, _)| field).find(named),
+        "author" => AUTHOR_FIELDS.into_iter().find(named),
+        _ => None,
+    }?;
     let id: u32 = line.id.parse().ok().filter(|&id| id > 0)?;
     let value = line.value.trim().to_string();
     if value.is_empty() || value.chars().count() > MAX_TEXT {
