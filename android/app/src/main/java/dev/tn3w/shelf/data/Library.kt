@@ -715,7 +715,12 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
     ): Boolean {
         val written = withContext(Dispatchers.IO) {
             val target = bookFile(name).apply { parentFile?.mkdirs() }
-            runSuspendCatching { replaceFile(target) { write(it) } }.isSuccess
+            val checked = bookFile("checking-$name")
+            runSuspendCatching {
+                write(checked)
+                check(opens(checked)) { "cannot open $name" }
+                check(checked.renameTo(target)) { "cannot replace $name" }
+            }.also { checked.delete() }.isSuccess
         }
         if (!written) return false
         withContext(Dispatchers.IO) {

@@ -492,6 +492,8 @@ private fun fictionBookMetadata(input: InputStream): Metadata? {
     )
 }
 
+fun opens(file: File) = runCatching { openDocument(file).close() }.isSuccess
+
 fun openDocument(file: File): Document = when (val format = formatOf(file)) {
     "zip" -> openZip(file)
     "pdf" -> PdfDocument(file.also(::replaceJpegIccProfiles))

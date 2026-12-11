@@ -77,6 +77,16 @@ class DocumentTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
+    fun rejectsFilesThatCannotBeOpened() {
+        val broken = folder.newFile("broken.epub").apply { writeText("not a zip") }
+        val unknown = folder.newFile("book.xyz").apply { writeText("text") }
+        val readable = epub(folder.newFile("book.epub"), "<p>Hello</p>")
+        assertFalse(opens(broken))
+        assertFalse(opens(unknown))
+        assertTrue(opens(readable))
+    }
+
+    @Test
     fun epubKeepsImagesBesideAndInsideParagraphs() {
         val body = """
             <h1>Chapter One</h1>

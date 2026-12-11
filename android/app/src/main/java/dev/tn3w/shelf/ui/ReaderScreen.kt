@@ -558,10 +558,22 @@ private fun BoxScope.BrightnessBadge(brightness: Float) {
 }
 
 @Composable
-private fun OpenFailed(navigator: Navigator) {
+private fun rememberTextImport(state: ReaderState): () -> Unit {
+    val picker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+        val book = state.book
+        if (uri != null && book != null) state.viewModel.importText(book, uri)
+    }
+    return { picker.launch(arrayOf("*/*")) }
+}
+
+@Composable
+private fun OpenFailed(state: ReaderState) {
+    val import = rememberTextImport(state)
     Column(Modifier.windowInsetsPadding(WindowInsets.systemBars)) {
-        BackBar(navigator::back)
-        EmptyState(Icons.Rounded.ErrorOutline, stringResource(R.string.open_failed))
+        BackBar(state.navigator::back)
+        val failed = stringResource(R.string.open_failed)
+        val action = stringResource(R.string.import_book)
+        EmptyAction(Icons.Rounded.ErrorOutline, failed, action, import)
     }
 }
 
@@ -569,12 +581,9 @@ private fun OpenFailed(navigator: Navigator) {
 private fun AudioReader(state: ReaderState) {
     val viewModel = state.viewModel
     val hasAudio by viewModel.hasAudio.collectAsStateWithLifecycle()
-    if (!hasAudio) return OpenFailed(state.navigator)
+    if (!hasAudio) return OpenFailed(state)
     val askNotifications = rememberNotificationRequest()
-    val picker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
-        val book = state.book
-        if (uri != null && book != null) viewModel.importText(book, uri)
-    }
+    val import = rememberTextImport(state)
     val start = { viewModel.listen(state.title) { null } }
     LaunchedEffect(state.title) {
         if (state.title.isNotEmpty() && viewModel.shouldResumeAudio()) start()
@@ -586,7 +595,7 @@ private fun AudioReader(state: ReaderState) {
         onStart = { askNotifications(start) },
         onBack = state.navigator::back,
         onSettings = { state.navigator.settings(SettingsPage.Listening) },
-        onImport = { picker.launch(arrayOf("*/*")) },
+        onImport = import,
     )
 }
 
@@ -845,7 +854,7 @@ private fun TextReader(
         }
         val pagination = pages ?: return@BoxWithConstraints Loading()
         val current = pagination.pages
-        if (current.isEmpty()) return@BoxWithConstraints OpenFailed(state.navigator)
+        if (current.isEmpty()) return@BoxWithConstraints OpenFailed(state)
         if (!pagination.complete) {
             if (position.listened) return@BoxWithConstraints Loading()
             val page = current[current.indexAt(position.section, position.offset)]
