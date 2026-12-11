@@ -276,6 +276,7 @@ fn finished(
         kid: u16::from(kid),
         teen: u16::from(traits.teen),
         young_picture: u16::from(picture),
+        ..Classes::default()
     };
     let base = match () {
         _ if traits.teen => Some("young adult fiction"),

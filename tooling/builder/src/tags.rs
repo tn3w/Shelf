@@ -92,6 +92,103 @@ const YOUNG_TAGS: [&str; 2] = ["picture-book", "middle-grade"];
 const HISTORY_TAGS: [&str; 3] = ["history", "biography", "war-history"];
 const YOUNG_SUBJECT_TAGS: [&str; 3] = ["childrens", "picture-book", "middle-grade"];
 
+const DEWEY_TOPICS: &[(&str, &str)] = &[
+    ("004", "technology"),
+    ("005", "technology"),
+    ("006", "technology"),
+    ("03", "reference"),
+    ("1", "philosophy"),
+    ("13", "spirituality"),
+    ("15", "psychology"),
+    ("158", "self-help"),
+    ("2", "religion"),
+    ("30", "society"),
+    ("32", "politics"),
+    ("33", "economics"),
+    ("34", "law"),
+    ("35", "politics"),
+    ("355", "war-history"),
+    ("36", "society"),
+    ("364", "society"),
+    ("37", "education"),
+    ("38", "economics"),
+    ("39", "society"),
+    ("398", "folklore"),
+    ("4", "language"),
+    ("5", "science"),
+    ("51", "mathematics"),
+    ("577", "nature"),
+    ("58", "nature"),
+    ("59", "nature"),
+    ("6", "technology"),
+    ("61", "health"),
+    ("635", "nature"),
+    ("636", "nature"),
+    ("639", "nature"),
+    ("64", ""),
+    ("641", "cooking"),
+    ("649", "parenting"),
+    ("65", "business"),
+    ("7", "art"),
+    ("78", "music"),
+    ("791", ""),
+    ("793", ""),
+    ("794", ""),
+    ("795", ""),
+    ("796", "sports"),
+    ("797", "sports"),
+    ("798", "sports"),
+    ("799", "sports"),
+    ("9", "history"),
+    ("91", "travel"),
+    ("92", "biography"),
+    ("929", "history"),
+    ("94053", "war-history"),
+    ("94054", "war-history"),
+    ("97370", "war-history"),
+];
+
+const UDC_TOPICS: &[(&str, &str)] = &[
+    ("004", "technology"),
+    ("03", "reference"),
+    ("1", "philosophy"),
+    ("13", "spirituality"),
+    ("159", "psychology"),
+    ("2", "religion"),
+    ("30", "society"),
+    ("31", "society"),
+    ("32", "politics"),
+    ("33", "economics"),
+    ("34", "law"),
+    ("35", "politics"),
+    ("355", "war-history"),
+    ("36", "society"),
+    ("37", "education"),
+    ("39", "society"),
+    ("398", "folklore"),
+    ("5", "science"),
+    ("51", "mathematics"),
+    ("58", "nature"),
+    ("59", "nature"),
+    ("6", "technology"),
+    ("61", "health"),
+    ("635", "nature"),
+    ("641", "cooking"),
+    ("65", "business"),
+    ("7", "art"),
+    ("64", ""),
+    ("641", "cooking"),
+    ("78", "music"),
+    ("79", ""),
+    ("796", "sports"),
+    ("80", "language"),
+    ("81", "language"),
+    ("91", "travel"),
+    ("929", "biography"),
+    ("93", "history"),
+    ("94", "history"),
+];
+
 const BAD_SUBJECTS: &[&str] = &[
     "periodicals",
     "government publications",
@@ -357,6 +454,8 @@ pub struct Classes {
     pub kid: u16,
     pub teen: u16,
     pub young_picture: u16,
+    #[serde(default)]
+    pub topic: Option<u8>,
 }
 
 impl Classes {
@@ -370,6 +469,7 @@ impl Classes {
         self.kid = self.kid.saturating_add(other.kid);
         self.teen = self.teen.saturating_add(other.teen);
         self.young_picture = self.young_picture.saturating_add(other.young_picture);
+        self.topic = self.topic.or(other.topic);
     }
 
     fn share(&self, count: u16) -> f32 {
@@ -397,10 +497,34 @@ fn class_number(code: &str, prefix: &str) -> Option<u32> {
     rest[..digits].parse().ok()
 }
 
+fn class_topic(code: &str, topics: &[(&str, &str)]) -> Option<u8> {
+    let code = code.trim().trim_start_matches(['[', '(']);
+    let digits: String = code
+        .chars()
+        .take_while(|character| *character != ':')
+        .filter(char::is_ascii_digit)
+        .collect();
+    if !code.starts_with(|character: char| character.is_ascii_digit()) {
+        return None;
+    }
+    let matching = topics.iter().filter(|(prefix, _)| digits.starts_with(prefix));
+    let longest = matching.max_by_key(|(prefix, _)| prefix.len());
+    longest.filter(|(_, slug)| !slug.is_empty()).map(|&(_, slug)| tag(slug))
+}
+
+pub fn dewey_topic(code: &str) -> Option<u8> {
+    class_topic(code, DEWEY_TOPICS)
+}
+
+pub fn udc_topic(code: &str) -> Option<u8> {
+    class_topic(code, UDC_TOPICS)
+}
+
 pub fn classes_of(edition: &Value) -> Classes {
     let mut classes = Classes::default();
     for code in lowercase_strings(edition, "dewey_decimal_class") {
         classes.classified += 1;
+        classes.topic = classes.topic.or(dewey_topic(&code));
         classes.picture += u16::from(code == "[e]" || code == "e");
         classes.juvenile += u16::from(code == "[fic]" || code.starts_with('j'));
         classes.comics += u16::from(code.starts_with("741.5"));
@@ -705,6 +829,9 @@ pub fn confident_tags<'a>(
         fitting.for_each(|found| support.add(found, MOTIF_WEIGHT));
     }
     class_tags(classes).into_iter().for_each(|found| support.add(found, CLASS_WEIGHT));
+    if support.of("fiction") == 0 {
+        classes.topic.into_iter().for_each(|found| support.add(found, CLASS_WEIGHT));
+    }
     for found in reader_tags(classes, &reader) {
         support.add(found, BAND_WEIGHT);
     }
@@ -844,6 +971,19 @@ mod tests {
                 assert!(rule.labels.contains_key(language), "{} {language}", rule.slug);
             }
         }
+    }
+
+    #[test]
+    fn class_topics_tag_only_nonfiction() {
+        let classes = Classes { topic: dewey_topic("944.04"), ..Classes::default() };
+        let history = confident_tags(["France"].into_iter(), &classes, 1);
+        assert!(history.contains(&tag("history")));
+        let novel = confident_tags(["France -- Fiction"].into_iter(), &classes, 1);
+        assert!(!novel.contains(&tag("history")));
+        assert_eq!(dewey_topic("641.5945").map(slug), Some("cooking"));
+        assert_eq!(dewey_topic("Fic"), None);
+        assert_eq!(dewey_topic("793.932"), None);
+        assert_eq!(udc_topic("-053.2"), None);
     }
 
     #[test]

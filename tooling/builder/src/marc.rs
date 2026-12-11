@@ -998,6 +998,11 @@ fn is_text_class(classes: Vec<&str>) -> bool {
         && classes.iter().any(|class| BKL_TEXTS.contains(class))
 }
 
+fn class_topic(marc: &Marc) -> Option<u8> {
+    let dewey = marc.values("082", 'a').find_map(tags::dewey_topic);
+    dewey.or_else(|| udc_codes(marc).find_map(tags::udc_topic))
+}
+
 fn udc_codes<'a>(marc: &'a Marc) -> impl Iterator<Item = &'a str> {
     marc.values("080", 'a').chain(marc.values("081", 'a'))
 }
@@ -1056,6 +1061,7 @@ fn classes(reader: &Reader) -> Classes {
         kid: u16::from(reader.kid),
         teen: u16::from(reader.teen),
         young_picture: u16::from(reader.picture),
+        ..Classes::default()
     }
 }
 
@@ -1331,7 +1337,7 @@ pub fn marc21_record(marc: &Marc, source: Source, profile: &Profile) -> Option<R
         year: dumps::year_of(&year),
         format: marc_format(marc, source, &terms, reader.comics),
         price: libraries::price_of(marc.first("020", 'c')),
-        classes: classes(&reader),
+        classes: Classes { topic: class_topic(marc), ..classes(&reader) },
         subjects: finished(subjects, &reader),
         themes: themes(marc, &MARC21_HEADINGS),
         digar: digar(marc),

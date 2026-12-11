@@ -1555,6 +1555,7 @@ impl<'a> Fields<'a> {
             kid: u16::from(reader.kid),
             teen: u16::from(reader.teen),
             young_picture: u16::from(reader.picture),
+            ..Classes::default()
         };
         Some(Record {
             source: Source::Dnb,
@@ -4558,6 +4559,44 @@ mod tests {
         assert_eq!(picture.classes.picture, 1);
         let latvian = danish(&[title, ("081", &[('a', "821.174-3")])]);
         assert!(!latvian.joins_only);
+    }
+
+    #[test]
+    fn dewey_and_udc_ranges_name_the_topic() {
+        let title = ("245", &[('a', "Den afrikanske farm")][..]);
+        let topic = |field| danish(&[title, field]).classes.topic.map(tags::slug);
+        assert_eq!(topic(("082", &[('a', "944.04")])), Some("history"));
+        assert_eq!(topic(("082", &[('a', "[320.973]")])), Some("politics"));
+        assert_eq!(topic(("082", &[('a', "940.5318")])), Some("war-history"));
+        assert_eq!(topic(("080", &[('a', "94(474.5)")])), Some("history"));
+        assert_eq!(topic(("080", &[('a', "159.9:316.6")])), Some("psychology"));
+        assert_eq!(topic(("082", &[('a', "813.54")])), None);
+        assert_eq!(topic(("080", &[('a', "821.111-31")])), None);
+    }
+
+    #[test]
+    fn nkp_and_bne_genre_terms_name_the_genre() {
+        let czech = "200101s2020    xr            000 1 cze d";
+        let genre = |term| {
+            let fields: &[(&str, &[(char, &str)])] = &[
+                ("020", &[('a', "9788025712344")]),
+                ("245", &[('a', "Noc v lese")]),
+                ("655", &[('a', term)]),
+            ];
+            Source::Nkp.parse(marc("nkc20203212345", czech, fields).as_bytes())
+        };
+        let subjects = |term| genre(term).expect("record").subjects;
+        assert!(subjects("kriminální romány").contains(&"fiction / mystery & detective"));
+        assert!(subjects("válečné romány").contains(&"war stories"));
+        let comic = binary_marc(&[
+            ("001", "991061093353708606".to_string()),
+            ("008", "250220s2024    sp     |||||| 000 f spa| ".to_string()),
+            ("020", subfields(&[('a', "978-84-1058-105-0")])),
+            ("245", subfields(&[('a', "La casa oscura")])),
+            ("655", subfields(&[('a', "Cómics de terror")])),
+        ]);
+        let record = marc::bne_record(&comic, &Persons::new()).expect("record");
+        assert!(record.subjects.contains(&"fiction / horror"));
     }
 
     #[test]
