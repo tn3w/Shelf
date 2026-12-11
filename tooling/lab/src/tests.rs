@@ -519,3 +519,21 @@ fn drops_fantlab_translators_of_non_cyrillic_editions() {
     std::fs::remove_file(path).ok();
     assert_eq!(values, ["Юрий Соколов"]);
 }
+
+#[test]
+fn requeued_targets_keep_their_facts_in_the_export() {
+    let db = Db::open(":memory:");
+    db.connection()
+        .execute_batch(
+            "INSERT INTO queue (kind, id, label, priority, done, version)
+                 VALUES ('author', '1', 'A', 1, NULL, 8), ('author', '2', 'B', 1, NULL, 0);
+             INSERT INTO facts VALUES ('author', '1', 'bio', 'Deutsche Biografie', '',
+                 NULL, 'de', 1, '[]', 5);",
+        )
+        .unwrap();
+    let ids: Vec<String> =
+        db.exported().into_iter().map(|(target, _)| target.id).collect();
+    assert_eq!(ids, ["1"]);
+    let lines = crate::export::lines(&db);
+    assert!(lines.iter().any(|line| line["value"] == "Deutsche Biografie"));
+}

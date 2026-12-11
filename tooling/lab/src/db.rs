@@ -293,8 +293,8 @@ impl Db {
         let connection = self.connection();
         let mut statement = connection
             .prepare(
-                "SELECT kind, id, label, item FROM queue WHERE done IS NOT NULL
-                 AND version > 1 ORDER BY kind, id",
+                "SELECT kind, id, label, item FROM queue WHERE version > 1
+                 ORDER BY kind, id",
             )
             .expect("prepare exported");
         statement
