@@ -18,6 +18,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::cmp::Reverse;
 use std::hash::{BuildHasher, RandomState};
+use std::ops::Range;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -551,8 +552,23 @@ fn page_links(base: &str, page: usize, more: bool) -> (Option<String>, Option<St
     ((page > 0).then(|| link(page - 1)), more.then(|| link(page + 1)))
 }
 
-fn paged(base: String, page: usize) -> String {
-    if page == 0 { base } else { format!("{base}?p={page}") }
+struct Pager {
+    shown: Range<usize>,
+    link: String,
+    previous: Option<String>,
+    next: Option<String>,
+}
+
+/// The slice page `page` of a `total` long list shows, `None` past the last page.
+fn pager(base: &str, page: usize, total: usize) -> Option<Pager> {
+    let start = page * LIST_PER_PAGE;
+    if page > 0 && start >= total {
+        return None;
+    }
+    let end = total.min(start + LIST_PER_PAGE);
+    let (previous, next) = page_links(base, page, end < total);
+    let link = if page == 0 { base.to_string() } else { format!("{base}?p={page}") };
+    Some(Pager { shown: start..end, link, previous, next })
 }
 
 /// `rel=alternate` links: one `(language, path)` per catalogue language.
@@ -560,13 +576,7 @@ fn alternates<'a>(
     base: &str,
     codes: impl Iterator<Item = &'a str>,
 ) -> Vec<(String, String)> {
-    let mut found: Vec<(String, String)> = Vec::new();
-    for code in codes {
-        if !found.iter().any(|(known, _)| known == code) {
-            found.push((code.to_string(), format!("{base}/{code}")));
-        }
-    }
-    found
+    codes.map(|code| (code.to_string(), format!("{base}/{code}"))).collect()
 }
 
 fn author_series(
@@ -1370,13 +1380,7 @@ async fn author_page(
         let codes = languages.iter().map(|&language| code_of(language));
         let alternates = alternates(&format!("/a/{number}"), codes);
         let series = author_series(library, &author.works, page_code);
-        let shown = works.iter().skip(page * LIST_PER_PAGE).take(LIST_PER_PAGE);
-        let shown: Vec<Member> = shown.copied().collect();
-        if page > 0 && shown.is_empty() {
-            return moved(base);
-        }
-        let more = (page + 1) * LIST_PER_PAGE < total;
-        let (previous, next) = page_links(&base, page, more);
+        let Some(pager) = pager(&base, page, total) else { return moved(base) };
         let mut identifiers = author.person.identifiers;
         if photo_path(number, PHOTO).is_some() {
             identifiers.insert(0, format!("ol:OL{number}A"));
@@ -1387,7 +1391,6 @@ async fn author_page(
             (0, died) => format!("Died {died}"),
             (born, died) => format!("{born}–{died}"),
         };
-        let link = paged(base.clone(), page);
         let facts = lab.author(number);
         let stored = library.bio(number, &author.person.bio, page_code);
         let native = lab::text_in(facts, "bio", page_code);
@@ -1413,7 +1416,7 @@ async fn author_page(
             books: books(total),
             alternates,
             series,
-            link,
+            link: pager.link,
             data,
             name: author.name,
             dates,
@@ -1426,9 +1429,9 @@ async fn author_page(
             others: author_others(library, number, facts, page_code),
             photo: photo_path(number, PHOTO).unwrap_or_default(),
             links,
-            rows: rows(library, &shown),
-            previous,
-            next,
+            rows: rows(library, &works[pager.shown]),
+            previous: pager.previous,
+            next: pager.next,
         })
     });
     respond(found.await)
@@ -1668,20 +1671,16 @@ async fn series_page(
         };
         let base = format!("/series/{id}/{}", library.code(member));
         let total = series.members.len();
-        let shown = series.members.iter().skip(page * LIST_PER_PAGE).take(LIST_PER_PAGE);
-        let shown: Vec<Member> = shown.copied().collect();
-        if page > 0 && shown.is_empty() {
+        let Some(Pager { shown, link, previous, next }) = pager(&base, page, total)
+        else {
             return moved(base);
-        }
-        let more = (page + 1) * LIST_PER_PAGE < total;
-        let (previous, next) = page_links(&base, page, more);
-        let positions = series.positions.iter().skip(page * LIST_PER_PAGE);
-        let mut shown_rows = rows(library, &shown);
-        for (row, position) in shown_rows.iter_mut().zip(positions) {
+        };
+        let offset = &series.positions[shown.start..];
+        let mut shown_rows = rows(library, &series.members[shown]);
+        for (row, position) in shown_rows.iter_mut().zip(offset) {
             row.detail = format!("#{position} · {}", row.detail);
         }
         let authors = series_authors(library, &series.members);
-        let link = paged(base, page);
         let by = authors.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>();
         let by = match by.is_empty() {
             true => String::new(),
@@ -1691,7 +1690,6 @@ async fn series_page(
         let titles = shown_rows.iter().take(SUMMARY_TITLES);
         let titles: Vec<&str> = titles.map(|row| row.title.as_str()).collect();
         let summary = format!("{note}: {}", titles.join(", "));
-        let offset = series.positions.get(page * LIST_PER_PAGE..).unwrap_or_default();
         let data = series_data(&series.name, &link, &authors, &shown_rows, offset);
         render(SeriesPage {
             books: books(total),
@@ -1848,17 +1846,17 @@ pub async fn catalogue(
     let found = blocking(&app, move |library| {
         let Some(language) = library.language(&code) else { return not_found() };
         let popular = library.pool(language);
-        let shown = popular.iter().skip(page * LIST_PER_PAGE).take(LIST_PER_PAGE);
+        let base = format!("/l/{code}");
+        let Some(Pager { shown, link, previous, next }) =
+            pager(&base, page, popular.len())
+        else {
+            return moved(base);
+        };
         let shown: Vec<Member> =
-            shown.map(|&(work, _)| Member { language, work }).collect();
-        if page > 0 && shown.is_empty() {
-            return moved(format!("/l/{code}"));
-        }
-        let more = (page + 1) * LIST_PER_PAGE < popular.len();
-        let (previous, next) = page_links(&format!("/l/{code}"), page, more);
+            popular[shown].iter().map(|&(work, _)| Member { language, work }).collect();
         let total = library.catalogues[language].work_count();
         render(ListPage {
-            link: paged(format!("/l/{code}"), page),
+            link,
             kind: format!("popular {} books", language_name(&code)),
             name: native_name(&code).to_string(),
             note: format!(
@@ -1873,4 +1871,21 @@ pub async fn catalogue(
         })
     });
     respond(found.await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pages_slice_the_list_and_link_their_neighbours() {
+        let first = pager("/l/en", 0, 120).unwrap();
+        assert_eq!((first.shown, first.link.as_str()), (0..50, "/l/en"));
+        assert_eq!((first.previous, first.next.as_deref()), (None, Some("/l/en?p=1")));
+        let last = pager("/l/en", 2, 120).unwrap();
+        assert_eq!((last.shown, last.link.as_str()), (100..120, "/l/en?p=2"));
+        assert_eq!((last.previous.as_deref(), last.next), (Some("/l/en?p=1"), None));
+        assert!(pager("/l/en", 3, 120).is_none());
+        assert!(pager("/l/en", 0, 0).is_some_and(|empty| empty.shown.is_empty()));
+    }
 }
