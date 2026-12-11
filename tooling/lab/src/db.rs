@@ -36,6 +36,8 @@ DELETE FROM facts WHERE field != 'missing_work' AND evidence LIKE '%wikidata.org
 DELETE FROM facts WHERE rowid NOT IN (
     SELECT min(rowid) FROM facts
     GROUP BY kind, id, field, language, lower(trim(value)), detail);
+DELETE FROM facts WHERE field = 'translator' AND evidence LIKE '%fantlab.ru%'
+    AND detail NOT IN ('ru', 'uk', 'be', 'bg');
 ";
 
 const RUNEBERG_FIX: &str = "runeberg_occupations_fixed";
@@ -45,6 +47,14 @@ UPDATE queue SET done = NULL, attempts = 0, claimed = NULL
         WHERE kind = 'author' AND evidence LIKE '%runeberg.org/authors/%');
 DELETE FROM facts WHERE field = 'occupation' AND evidence LIKE '%runeberg.org/authors/%';
 DELETE FROM pages WHERE url LIKE '%runeberg.org/authors/%';
+";
+
+const LABELS_FIX: &str = "rule_labels_remapped";
+const LABELS_RESET: &str = "
+UPDATE queue SET done = NULL, attempts = 0, claimed = NULL
+    WHERE EXISTS (SELECT 1 FROM facts f WHERE f.kind = queue.kind AND f.id = queue.id
+        AND f.field IN ('tag', 'theme', 'tone', 'content_note'));
+DELETE FROM labels;
 ";
 
 const RERUN_AFTER: i64 = 90 * 86400;
@@ -116,6 +126,7 @@ impl Db {
         let db = Db(Mutex::new(connection));
         crate::wikidata::schema(&db);
         db.forget_runeberg_occupations();
+        db.remap_labels();
         db
     }
 
@@ -125,6 +136,14 @@ impl Db {
         }
         self.connection().execute_batch(RUNEBERG_RESET).expect("runeberg reset");
         self.set_state(RUNEBERG_FIX, now());
+    }
+
+    pub(crate) fn remap_labels(&self) {
+        if self.state(LABELS_FIX) > 0 {
+            return;
+        }
+        self.connection().execute_batch(LABELS_RESET).expect("labels reset");
+        self.set_state(LABELS_FIX, now());
     }
 
     pub(crate) fn connection(&self) -> std::sync::MutexGuard<'_, Connection> {

@@ -2,7 +2,7 @@ use crate::db::{Db, Fact};
 use crate::parse::Raw;
 use crate::research::{
     Context, award_stem, known, lead, map_label, merge, missing_languages, normalize,
-    plain, plan, resolve, single_values, slug, title_key, unknown_labels,
+    plain, plan, resolve, single_values, slug, summary_lead, title_key, unknown_labels,
 };
 use crate::web::{fetchable, matching_links, robots};
 use serde_json::{Value, json};
@@ -458,4 +458,64 @@ fn forgets_runeberg_occupations_once_and_requeues_their_authors() {
     assert_eq!(count("SELECT count(*) FROM facts WHERE value = 'writer'"), 1);
     assert_eq!(count("SELECT count(*) FROM pages"), 0);
     assert_eq!(count("SELECT count(*) FROM queue WHERE done IS NULL"), 1);
+}
+
+#[test]
+fn skips_wikipedia_disambiguation_pages() {
+    let extract =
+        "Cristo si è fermato a Eboli kan verwijzen naar: een roman of een film.";
+    let page = json!({"type": "disambiguation", "extract": extract});
+    assert_eq!(summary_lead(&page), None);
+    let article = json!({"type": "standard", "extract": extract});
+    assert!(summary_lead(&article).is_some());
+}
+
+#[test]
+fn remaps_labels_once_and_requeues_their_targets() {
+    let db = Db::open(":memory:");
+    db.connection()
+        .execute_batch(
+            "INSERT INTO queue (kind, id, label, priority, done)
+                 VALUES ('work', '1', 'A', 1, 5), ('work', '2', 'B', 1, 5);
+             INSERT INTO facts VALUES ('work', '1', 'tag', 'nature', '',
+                 NULL, '', 1, '[]', 5);
+             INSERT INTO labels VALUES ('genre', 'наш мир земля', 'tag', 'nature');
+             DELETE FROM state;",
+        )
+        .unwrap();
+    db.remap_labels();
+    db.connection().execute_batch("UPDATE queue SET done = 6 WHERE id = '1'").unwrap();
+    db.remap_labels();
+    let connection = db.connection();
+    let count =
+        |sql: &str| connection.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
+    assert_eq!(count("SELECT count(*) FROM labels"), 0);
+    assert_eq!(count("SELECT count(*) FROM queue WHERE done = 6"), 1);
+    assert_eq!(count("SELECT count(*) FROM queue WHERE id = '2' AND done = 5"), 1);
+}
+
+#[test]
+fn drops_fantlab_translators_of_non_cyrillic_editions() {
+    let path = std::env::temp_dir().join(format!("lab-{}.db", std::process::id()));
+    let path = path.to_str().unwrap();
+    let insert =
+        "INSERT INTO facts VALUES ('work', '1', 'translator', ?1, ?2, NULL, '', 1,
+        '[{\"url\":\"https://api.fantlab.ru/work/1/extended\"}]', 5)";
+    {
+        let db = Db::open(path);
+        let connection = db.connection();
+        connection.execute(insert, ["Гёнюль Суверен", "tr"]).unwrap();
+        connection.execute(insert, ["Юрий Соколов", "ru"]).unwrap();
+    }
+    let db = Db::open(path);
+    let values: Vec<String> = db
+        .connection()
+        .prepare("SELECT value FROM facts")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    std::fs::remove_file(path).ok();
+    assert_eq!(values, ["Юрий Соколов"]);
 }

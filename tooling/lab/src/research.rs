@@ -783,6 +783,13 @@ pub fn lead(extract: &str) -> Option<String> {
     (text.len() >= 40 && plain(&text)).then_some(text)
 }
 
+pub fn summary_lead(summary: &Value) -> Option<String> {
+    if summary["type"] == "disambiguation" {
+        return None;
+    }
+    lead(summary["extract"].as_str()?)
+}
+
 async fn wikipedia_text(
     web: &Web,
     language: &str,
@@ -791,7 +798,7 @@ async fn wikipedia_text(
     let page = encode(&title.replace(' ', "_"));
     let url = format!("https://{language}.wikipedia.org/api/rest_v1/page/summary/{page}");
     let summary = web.json(&url).await?;
-    let text = lead(summary["extract"].as_str()?)?;
+    let text = summary_lead(&summary)?;
     let link = summary["content_urls"]["desktop"]["page"].as_str().unwrap_or(&url);
     Some((text, link.to_string()))
 }

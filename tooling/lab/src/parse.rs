@@ -423,6 +423,8 @@ fn isfdb_pseudonyms(elements: &[ElementRef]) -> Vec<Raw> {
         .collect()
 }
 
+const CYRILLIC_LANGUAGES: [&str; 4] = ["ru", "uk", "be", "bg"];
+
 pub fn fantlab_work(json: &str) -> Vec<Raw> {
     let Ok(work) = serde_json::from_str::<Value>(json) else {
         return Vec::new();
@@ -434,6 +436,9 @@ pub fn fantlab_work(json: &str) -> Vec<Raw> {
 
     for language in items(&work, "translations") {
         let code = language["lang_code"].as_str().unwrap_or("");
+        if !CYRILLIC_LANGUAGES.contains(&code) {
+            continue;
+        }
         for translation in items(language, "translations") {
             for translator in items(translation, "translators") {
                 let name = translator["name"].as_str().unwrap_or("");
@@ -661,7 +666,9 @@ mod tests {
     fn parse_fantlab_work() {
         let json = r#"{"work_name": "Дюна", "work_year": 1965,
             "translations": [{"lang_code": "ru", "translations": [
-                {"translators": [{"name": "Юрий Соколов"}]}]}],
+                {"translators": [{"name": "Юрий Соколов"}]}]},
+                {"lang_code": "tr", "translations": [
+                {"translators": [{"name": "Гёнюль Суверен"}]}]}],
             "classificatory": {"genre_group": [{"genre": [
                 {"label": "Фантастика", "percent": 1.0,
                  "genre": [{"label": "Ислам", "percent": 0.3}]}]}]},
@@ -672,6 +679,7 @@ mod tests {
         let title = rows.iter().find(|row| row.field == "title_translation").unwrap();
         assert_eq!((title.value.as_str(), title.detail.as_str()), ("Дюна", "ru"));
         assert!(has(&rows, "translator", "Юрий Соколов", "ru"));
+        assert!(!rows.iter().any(|row| row.value == "Гёнюль Суверен"));
         assert!(has(&rows, "label", "Фантастика", "genre"));
         assert!(!has(&rows, "label", "Ислам", "genre"));
         assert!(has(&rows, "award", "Hugo Award", "won"));
