@@ -370,7 +370,10 @@ fn build_language(job: &Job) -> Option<Vec<Published>> {
         catalog::candidates(job.books, job.titles, job.authors, language, previous)
     });
     localize(job, &mut entries);
-    eprintln!("{code}: {} candidates", entries.len());
+    let merged = catalog::merge_duplicates(&mut entries, job.books, job.isbns, language);
+    eprintln!("{code}: {} candidates, {} duplicates merged", entries.len(), merged.len());
+    let aliases = libraries::with_merges(job.aliases, &merged);
+    let job = &Job { aliases: &aliases, ..*job };
     let (limit, core_limit, merged) =
         timed(&format!("{code} fit"), || fit(job, &entries));
     if job.previous.is_some_and(|previous| release::previous_merged(previous) != merged) {

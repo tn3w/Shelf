@@ -1,7 +1,7 @@
 use crate::dumps::{
     Authors, Book, FLAG_COVER, FLAG_ISBN, FLAG_PUBLISHER, FLAG_READABLE, FLAG_SCAN,
 };
-use crate::dumps::{Facts, Signal, TitleRecord, Titles};
+use crate::dumps::{Facts, Isbns, Signal, TitleRecord, Titles};
 use crate::indic::indic_script;
 use crate::libraries::{self, is_open_library};
 use crate::parallel;
@@ -1998,6 +1998,57 @@ pub fn candidates(
     entries
 }
 
+fn shares_most_isbns(left: &[u32], right: &[u32]) -> bool {
+    let (small, large) =
+        if left.len() <= right.len() { (left, right) } else { (right, left) };
+    let shared = small.iter().filter(|isbn| large.binary_search(isbn).is_ok()).count();
+    shared * 2 > small.len()
+}
+
+pub fn merge_duplicates(
+    entries: &mut Vec<Entry>,
+    books: &[Book],
+    isbns: &Isbns,
+    language: usize,
+) -> Vec<(u32, u32)> {
+    let work = |entry: &Entry| books[entry.book].work;
+    let subtitle = |entry: &Entry| libraries::match_key(&books[entry.book].subtitle);
+    let duplicate = |kept: &Entry, entry: &Entry| {
+        let volumes = [kept.series_position, entry.series_position];
+        let subtitles = [subtitle(kept), subtitle(entry)];
+        let editions = [kept, entry].map(|entry| isbns.of(work(entry), language));
+        (volumes.contains(&0) || volumes[0] == volumes[1])
+            && (subtitles.iter().any(String::is_empty) || subtitles[0] == subtitles[1])
+            && shares_most_isbns(editions[0], editions[1])
+    };
+    let mut groups: HashMap<(String, u32), Vec<usize>> = HashMap::new();
+    let mut aliases = Vec::new();
+    let mut dropped = vec![false; entries.len()];
+    for (index, entry) in entries.iter().enumerate() {
+        let Some(&author) = books[entry.book].authors.first() else {
+            continue;
+        };
+        let title = libraries::spaceless_key(&entry.title);
+        if title.is_empty() {
+            continue;
+        }
+        let kept = groups.entry((title, author)).or_default();
+        match kept.iter().find(|&&other| duplicate(&entries[other], entry)) {
+            Some(&other) => {
+                dropped[index] = true;
+                aliases.push((work(entry), work(&entries[other])));
+            }
+            None => kept.push(index),
+        }
+    }
+    let mut index = 0;
+    entries.retain(|_| {
+        index += 1;
+        !dropped[index - 1]
+    });
+    aliases
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2761,5 +2812,58 @@ mod tests {
         assert_eq!(tokenize("בְּרֵאשִׁית: סיפור"), ["בראשית", "סיפור"]);
         assert_eq!(tokenize("Її Тіні, ґанок"), ["її", "тіні", "ґанок"]);
         assert_eq!(tokenize("На Дрини ћуприја"), ["на", "дрини", "ћуприја"]);
+    }
+
+    #[test]
+    fn duplicates_sharing_most_isbns_merge_into_the_first() {
+        let book = |work, subtitle: &str| Book {
+            work,
+            subtitle: subtitle.to_string(),
+            authors: vec![7],
+            ..Book::default()
+        };
+        let books = [
+            book(10, ""),
+            book(11, ""),
+            book(12, "Wolves of the Calla"),
+            book(13, "The Gunslinger"),
+            book(14, ""),
+            book(15, ""),
+        ];
+        let entry = |book, title: &str, series_position| Entry {
+            book,
+            title: title.to_string(),
+            series_position,
+            ..Entry::default()
+        };
+        let mut entries = vec![
+            entry(0, "L'enfer", 0),
+            entry(1, "L' enfer", 0),
+            entry(2, "La tour sombre", 0),
+            entry(3, "La Tour Sombre", 0),
+            entry(4, "Retribution", 2),
+            entry(5, "Retribution", 3),
+        ];
+        let english = 0;
+        let isbns = Isbns::from_rows(vec![
+            (10, english, 1),
+            (10, english, 2),
+            (10, english, 3),
+            (11, english, 2),
+            (11, english, 3),
+            (12, english, 4),
+            (13, english, 4),
+            (14, english, 5),
+            (15, english, 5),
+        ]);
+        let merged = merge_duplicates(&mut entries, &books, &isbns, 0);
+        assert_eq!(merged, [(11, 10)]);
+        assert_eq!(entries.len(), 5);
+        let mut entries = vec![entry(0, "L'enfer", 0), entry(1, "L'enfer", 0)];
+        let isbns =
+            Isbns::from_rows(vec![(10, english, 1), (10, english, 2), (11, english, 2)]);
+        assert!(merge_duplicates(&mut entries, &books, &isbns, 1).is_empty());
+        let isbns = Isbns::from_rows(vec![(10, english, 1), (11, english, 2)]);
+        assert!(merge_duplicates(&mut entries, &books, &isbns, 0).is_empty());
     }
 }

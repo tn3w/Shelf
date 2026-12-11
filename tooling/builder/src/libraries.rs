@@ -1275,6 +1275,10 @@ pub fn match_key(title: &str) -> String {
     }
 }
 
+pub fn spaceless_key(title: &str) -> String {
+    tokenize(&folded(title)).concat()
+}
+
 pub fn name_key(name: &str) -> String {
     let mut words = tokenize(&folded(name));
     words.sort_unstable();
@@ -1821,6 +1825,16 @@ pub fn aliases(
         .map(|(&from, &to)| (from, resolve(to)))
         .filter(|&(from, to)| from != to && !is_live(from))
         .collect()
+}
+
+pub fn with_merges(aliases: &[(u32, u32)], merged: &[(u32, u32)]) -> Vec<(u32, u32)> {
+    let targets: HashMap<u32, u32> = merged.iter().copied().collect();
+    let moved =
+        aliases.iter().map(|&(from, to)| (from, *targets.get(&to).unwrap_or(&to)));
+    let mut all: Vec<(u32, u32)> = merged.iter().copied().chain(moved).collect();
+    all.sort_by_key(|&(from, _)| from);
+    all.dedup_by_key(|&mut (from, _)| from);
+    all
 }
 
 fn load_source(sources: &[Source], location: &str) -> Vec<Record> {
@@ -3478,6 +3492,12 @@ mod tests {
         drop_publisher_series(&mut records);
         let kept: Vec<u16> = records.iter().map(|record| record.volume).collect();
         assert_eq!(kept, [0, 0, 0, 1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn merges_redirect_older_aliases() {
+        let merged = with_merges(&[(3, 11), (4, 20)], &[(11, 10)]);
+        assert_eq!(merged, [(3, 10), (4, 20), (11, 10)]);
     }
 
     #[test]
