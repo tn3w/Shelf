@@ -67,6 +67,7 @@ pub struct Library {
     author_aliases: HashMap<u32, u32>,
     author_groups: HashMap<u32, Vec<u32>>,
     popular: Vec<Vec<(u32, Vec<u8>)>>,
+    norms: Vec<Vec<f64>>,
     most_read: OnceLock<Vec<(Member, Book)>>,
     isbns: Vec<Vec<(u32, u32)>>,
     weights: Vec<Vec<f64>>,
@@ -222,6 +223,7 @@ impl Library {
             author_aliases: site.works.authors.iter().copied().collect(),
             author_groups: author_groups(&site.works),
             popular: site.index.popular,
+            norms: Vec::new(),
             most_read: OnceLock::new(),
             isbns: site.index.isbns,
             weights: site.index.weights,
@@ -246,7 +248,20 @@ impl Library {
         let merged: usize =
             library.members.values().map(|m| m.len().saturating_sub(1)).sum();
         library.work_count = total.saturating_sub(merged);
+        library.norms = library.tag_norms();
         library
+    }
+
+    fn tag_norms(&self) -> Vec<Vec<f64>> {
+        let norm = |language: usize, tags: &[u8]| {
+            let squares = tags.iter().map(|&tag| self.squared_weight(language, tag));
+            squares.sum::<f64>().sqrt()
+        };
+        let languages = self.popular.iter().enumerate();
+        let norms = languages.map(|(language, works)| {
+            works.iter().map(|(_, tags)| norm(language, tags)).collect()
+        });
+        norms.collect()
     }
 
     pub fn language(&self, code: &str) -> Option<usize> {
@@ -524,32 +539,42 @@ impl Library {
         }
     }
 
-    /// An author over all catalogues and alias numbers; works most read first, each shown
-    /// in `wanted` language, else the first catalogue language that has it; with `wanted`,
-    /// books in that language lead.
-    /// Catalogue languages that credit the author or one of their aliases.
-    pub fn author_languages(&self, number: u32) -> Vec<usize> {
-        let number = self.author_of(number);
+    /// The author's number and its aliases.
+    fn credited(&self, number: u32) -> Vec<u32> {
         let mut numbers = vec![number];
         numbers.extend(self.author_groups.get(&number).into_iter().flatten());
-        let mut languages: Vec<usize> = numbers
-            .iter()
-            .flat_map(|&credited| {
-                let start = self.authors.partition_point(|entry| entry.number < credited);
-                let entries = self.authors[start..].iter();
-                entries.take_while(move |entry| entry.number == credited)
-            })
-            .map(|entry| entry.language as usize)
-            .collect();
+        numbers
+    }
+
+    /// Index entries of every number in `numbers`.
+    fn entries<'a>(
+        &'a self,
+        numbers: &'a [u32],
+    ) -> impl Iterator<Item = &'a AuthorEntry> {
+        numbers.iter().flat_map(|&credited| {
+            let start = self.authors.partition_point(|entry| entry.number < credited);
+            let entries = self.authors[start..].iter();
+            entries.take_while(move |entry| entry.number == credited)
+        })
+    }
+
+    /// Catalogue languages that credit the author or one of their aliases.
+    pub fn author_languages(&self, number: u32) -> Vec<usize> {
+        let numbers = self.credited(self.author_of(number));
+        let entries = self.entries(&numbers);
+        let mut languages: Vec<usize> =
+            entries.map(|entry| entry.language as usize).collect();
         languages.sort_unstable();
         languages.dedup();
         languages
     }
 
+    /// An author over all catalogues and alias numbers; works most read first, each shown
+    /// in `wanted` language, else the first catalogue language that has it; with `wanted`,
+    /// books in that language lead.
     pub fn author(&self, number: u32, wanted: Option<usize>) -> Option<Author> {
         let number = self.author_of(number);
-        let mut numbers = vec![number];
-        numbers.extend(self.author_groups.get(&number).into_iter().flatten());
+        let numbers = self.credited(number);
         let mut author = Author {
             number,
             name: String::new(),
@@ -557,26 +582,16 @@ impl Library {
             person: Person::default(),
             works: Vec::new(),
         };
-        for &credited in &numbers {
-            let start = self.authors.partition_point(|entry| entry.number < credited);
-            let entries =
-                self.authors[start..].iter().take_while(|entry| entry.number == credited);
-            for entry in entries {
-                let catalogue = &self.catalogues[entry.language as usize];
-                let record =
-                    catalogue.segments[entry.segment as usize].author(entry.slot);
-                let preferred = wanted.unwrap_or(0);
-                if author.name.is_empty() || entry.language as usize == preferred {
-                    author.name = record.name;
-                }
-                author.born = author.born.max(record.born);
-                let works =
-                    catalogue.visible_works(entry.segment as usize, &record.works);
-                let language = entry.language as usize;
-                author
-                    .works
-                    .extend(works.into_iter().map(|work| Member { language, work }));
+        for entry in self.entries(&numbers) {
+            let language = entry.language as usize;
+            let catalogue = &self.catalogues[language];
+            let record = catalogue.segments[entry.segment as usize].author(entry.slot);
+            if author.name.is_empty() || language == wanted.unwrap_or(0) {
+                author.name = record.name;
             }
+            author.born = author.born.max(record.born);
+            let works = catalogue.visible_works(entry.segment as usize, &record.works);
+            author.works.extend(works.into_iter().map(|work| Member { language, work }));
         }
         if author.works.is_empty() {
             return None;
@@ -612,10 +627,6 @@ impl Library {
         let index = catalogue.works().binary_search(&member.work).ok()?;
         let score = f64::from(catalogue.scores()[index]);
         Some(Popularity { score, ..stats_at(&self.stats[member.language], index) })
-    }
-
-    pub fn popular(&self, language: usize) -> Vec<u32> {
-        self.popular[language].iter().map(|(work, _)| *work).collect()
     }
 
     /// The most read works of a language with their tag ids, most read first.
@@ -709,11 +720,10 @@ impl Library {
         let own_norm = own.iter().sum::<f64>().sqrt();
         let mut scored: Vec<(f64, u32)> = self.popular[language]
             .iter()
-            .filter(|(work, _)| *work != member.work)
-            .filter_map(|(work, tags)| {
+            .zip(&self.norms[language])
+            .filter(|((work, _), _)| *work != member.work)
+            .filter_map(|((work, tags), norm)| {
                 let common: f64 = tags.iter().map(|&tag| own[tag as usize]).sum();
-                let squares = tags.iter().map(|&tag| self.squared_weight(language, tag));
-                let norm = squares.sum::<f64>().sqrt();
                 let similarity = common / (own_norm * norm).max(f64::EPSILON);
                 let popularity = catalogue.popularity(*work);
                 let score =

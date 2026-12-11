@@ -924,8 +924,8 @@ pub async fn random(State(app): Shared) -> Response {
             return not_found();
         }
         let language = seed % library.catalogues.len();
-        let popular = library.popular(language);
-        let Some(&work) =
+        let popular = library.pool(language);
+        let Some(&(work, _)) =
             popular.get((seed >> 16) % popular.len().clamp(1, RANDOM_DEPTH))
         else {
             return not_found();
@@ -1847,9 +1847,10 @@ pub async fn catalogue(
     let page = params.p.min(MAX_PAGE);
     let found = blocking(&app, move |library| {
         let Some(language) = library.language(&code) else { return not_found() };
-        let popular = library.popular(language);
+        let popular = library.pool(language);
         let shown = popular.iter().skip(page * LIST_PER_PAGE).take(LIST_PER_PAGE);
-        let shown: Vec<Member> = shown.map(|&work| Member { language, work }).collect();
+        let shown: Vec<Member> =
+            shown.map(|&(work, _)| Member { language, work }).collect();
         if page > 0 && shown.is_empty() {
             return moved(format!("/l/{code}"));
         }
