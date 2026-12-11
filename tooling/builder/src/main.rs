@@ -26,7 +26,7 @@ use translations::{Request, Translations};
 const GROUPS: [&[&str]; 4] = [
     &["en"],
     &["fr", "es", "pt", "nl"],
-    &["de", "pl", "sv", "fi", "cs", "et", "lv", "ru"],
+    &["de", "pl", "sv", "fi", "cs", "et", "lv", "lt", "ru"],
     &[
         "ja", "zh", "ko", "hi", "te", "it", "da", "no", "hu", "ro", "tr", "hr", "ca",
         "el", "uk", "bg", "sr", "ar", "he",

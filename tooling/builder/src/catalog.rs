@@ -445,7 +445,7 @@ const PRINT_ON_DEMAND: &[&str] = &[
 pub const TARGET_CODES: [&str; LANGUAGE_COUNT] = [
     "eng", "ger", "fre", "spa", "est", "swe", "pol", "cze", "kor", "fin", "jpn", "lav",
     "por", "rus", "ita", "tel", "hin", "chi", "dut", "dan", "nor", "hun", "rum", "tur",
-    "hrv", "cat", "gre", "ukr", "bul", "srp", "ara", "heb",
+    "hrv", "cat", "gre", "ukr", "bul", "srp", "ara", "heb", "lit",
 ];
 
 const LANGUAGE_CODES: [&str; 35] = [

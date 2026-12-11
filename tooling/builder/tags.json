@@ -35,7 +35,8 @@
         "bg": "Художествена литература",
         "sr": "Белетристика",
         "ar": "أدب روائي",
-        "he": "סיפורת"
+        "he": "סיפורת",
+        "lt": "Grožinė literatūra"
       },
       "include": ["fiction", "novel", "stories", "tales"],
       "exclude": [
@@ -83,7 +84,8 @@
         "bg": "Нехудожествена литература",
         "sr": "Публицистика",
         "ar": "كتب غير روائية",
-        "he": "עיון"
+        "he": "עיון",
+        "lt": "Negrožinė literatūra"
       },
       "include": ["nonfiction", "non-fiction"],
       "exclude": []
@@ -123,7 +125,8 @@
         "bg": "Любовни романи",
         "sr": "Љубавни романи",
         "ar": "روايات رومانسية",
-        "he": "רומנים רומנטיים"
+        "he": "רומנים רומנטיים",
+        "lt": "Meilės romanai"
       },
       "include": ["romance", "love stories", "man-woman relationship", "chick lit"],
       "exclude": [
@@ -171,7 +174,8 @@
         "bg": "Любовни романи от епохата на Регентството",
         "sr": "Љубавни романи из доба Регентства",
         "ar": "رومانسية عصر الوصاية",
-        "he": "רומנטיקה מתקופת הריג'נסי"
+        "he": "רומנטיקה מתקופת הריג'נסי",
+        "lt": "Regentystės meilės romanai"
       },
       "include": ["regency"],
       "exclude": []
@@ -211,7 +215,8 @@
         "bg": "Съвременни любовни романи",
         "sr": "Савремени љубавни романи",
         "ar": "رومانسية معاصرة",
-        "he": "רומנטיקה עכשווית"
+        "he": "רומנטיקה עכשווית",
+        "lt": "Šiuolaikiniai meilės romanai"
       },
       "include": ["romance, contemporary", "contemporary romance"],
       "exclude": []
@@ -251,7 +256,8 @@
         "bg": "Исторически любовни романи",
         "sr": "Историјски љубавни романи",
         "ar": "رومانسية تاريخية",
-        "he": "רומנטיקה היסטורית"
+        "he": "רומנטיקה היסטורית",
+        "lt": "Istoriniai meilės romanai"
       },
       "include": ["romance, historical", "historical romance"],
       "exclude": []
@@ -291,7 +297,8 @@
         "bg": "Фентъзи",
         "sr": "Фантастика",
         "ar": "فانتازيا",
-        "he": "פנטזיה"
+        "he": "פנטזיה",
+        "lt": "Fantastika"
       },
       "include": ["fantasy", "sword and sorcery", "magic fiction"],
       "motifs": [
@@ -351,7 +358,8 @@
         "bg": "Епично фентъзи",
         "sr": "Епска фантастика",
         "ar": "فانتازيا ملحمية",
-        "he": "פנטזיה אפית"
+        "he": "פנטזיה אפית",
+        "lt": "Epinė fantastika"
       },
       "include": ["fantasy, epic", "epic fantasy", "heroic fantasy"],
       "exclude": []
@@ -391,7 +399,8 @@
         "bg": "Градско фентъзи",
         "sr": "Урбана фантастика",
         "ar": "فانتازيا حضرية",
-        "he": "פנטזיה אורבנית"
+        "he": "פנטזיה אורבנית",
+        "lt": "Miesto fantastika"
       },
       "include": ["fantasy, urban", "urban fantasy"],
       "exclude": []
@@ -431,7 +440,8 @@
         "bg": "Паранормално",
         "sr": "Паранормално",
         "ar": "خوارق",
-        "he": "על-טבעי"
+        "he": "על-טבעי",
+        "lt": "Paranormalūs romanai"
       },
       "include": ["paranormal"],
       "motifs": ["vampires", "werewolves", "witches", "ghosts", "demonology", "angels"],
@@ -472,7 +482,8 @@
         "bg": "Научна фантастика",
         "sr": "Научна фантастика",
         "ar": "خيال علمي",
-        "he": "מדע בדיוני"
+        "he": "מדע בדיוני",
+        "lt": "Mokslinė fantastika"
       },
       "include": ["science fiction", "sci-fi"],
       "motifs": [
@@ -525,7 +536,8 @@
         "bg": "Космическа опера",
         "sr": "Свемирска опера",
         "ar": "أوبرا الفضاء",
-        "he": "אופרת חלל"
+        "he": "אופרת חלל",
+        "lt": "Kosminė opera"
       },
       "include": ["space opera"],
       "exclude": []
@@ -565,7 +577,8 @@
         "bg": "Антиутопии",
         "sr": "Дистопије",
         "ar": "ديستوبيا",
-        "he": "דיסטופיה"
+        "he": "דיסטופיה",
+        "lt": "Distopijos"
       },
       "include": ["dystopia", "dystopian", "post-apocalyptic", "apocalyptic"],
       "exclude": []
@@ -605,7 +618,8 @@
         "bg": "Мистерии",
         "sr": "Мистерије",
         "ar": "غموض",
-        "he": "מסתורין"
+        "he": "מסתורין",
+        "lt": "Detektyvai"
       },
       "include": [
         "mystery",
@@ -652,7 +666,8 @@
         "bg": "Уютни мистерии",
         "sr": "Лагане мистерије",
         "ar": "غموض خفيف",
-        "he": "מסתורין קליל"
+        "he": "מסתורין קליל",
+        "lt": "Jaukūs detektyvai"
       },
       "include": ["cozy", "women sleuths"],
       "exclude": []
@@ -692,7 +707,8 @@
         "bg": "Трилъри",
         "sr": "Трилери",
         "ar": "إثارة وتشويق",
-        "he": "מותחנים"
+        "he": "מותחנים",
+        "lt": "Trileriai"
       },
       "include": ["thriller", "suspense", "spy stories"],
       "motifs": [
@@ -740,7 +756,8 @@
         "bg": "Криминални романи",
         "sr": "Крими романи",
         "ar": "روايات بوليسية",
-        "he": "ספרות פשע"
+        "he": "ספרות פשע",
+        "lt": "Kriminaliniai romanai"
       },
       "include": ["crime", "noir"],
       "motifs": ["murder", "gangsters", "criminals", "police"],
@@ -781,7 +798,8 @@
         "bg": "Истински престъпления",
         "sr": "Истинити злочини",
         "ar": "جرائم حقيقية",
-        "he": "פשע אמיתי"
+        "he": "פשע אמיתי",
+        "lt": "Tikri nusikaltimai"
       },
       "include": ["true crime", "serial killers", "criminal investigation"],
       "exclude": []
@@ -821,7 +839,8 @@
         "bg": "Хорър",
         "sr": "Хорор",
         "ar": "رعب",
-        "he": "אימה"
+        "he": "אימה",
+        "lt": "Siaubo literatūra"
       },
       "include": ["horror", "ghost stories"],
       "motifs": ["monsters", "zombies", "haunted houses"],
@@ -862,7 +881,8 @@
         "bg": "Исторически романи",
         "sr": "Историјски романи",
         "ar": "روايات تاريخية",
-        "he": "רומנים היסטוריים"
+        "he": "רומנים היסטוריים",
+        "lt": "Istoriniai romanai"
       },
       "include": ["fiction, historical", "historical fiction", "biographical fiction"],
       "motifs": ["history", "middle ages", "kings and rulers", "knights and knighthood"],
@@ -903,7 +923,8 @@
         "bg": "Литературна проза",
         "sr": "Књижевна проза",
         "ar": "أدب رفيع",
-        "he": "ספרות יפה"
+        "he": "ספרות יפה",
+        "lt": "Literatūrinė proza"
       },
       "include": [
         "fiction, literary",
@@ -951,7 +972,8 @@
         "bg": "Приключения",
         "sr": "Авантуре",
         "ar": "مغامرات",
-        "he": "הרפתקאות"
+        "he": "הרפתקאות",
+        "lt": "Nuotykiai"
       },
       "include": ["adventure", "sea stories"],
       "motifs": [
@@ -998,7 +1020,8 @@
         "bg": "Уестърни",
         "sr": "Вестерни",
         "ar": "غرب أمريكي",
-        "he": "מערבונים"
+        "he": "מערבונים",
+        "lt": "Vesternai"
       },
       "include": ["western stories", "fiction, westerns"],
       "motifs": ["cowboys", "frontier and pioneer life", "outlaws"],
@@ -1039,7 +1062,8 @@
         "bg": "Военни романи",
         "sr": "Ратни романи",
         "ar": "روايات حربية",
-        "he": "רומנים מלחמתיים"
+        "he": "רומנים מלחמתיים",
+        "lt": "Karo istorijos"
       },
       "include": ["war stories", "fiction, war", "war fiction"],
       "motifs": [
@@ -1086,7 +1110,8 @@
         "bg": "Хумор",
         "sr": "Хумор",
         "ar": "فكاهة",
-        "he": "הומור"
+        "he": "הומור",
+        "lt": "Humoras"
       },
       "include": [
         "humor",
@@ -1134,7 +1159,8 @@
         "bg": "Комикси",
         "sr": "Стрипови",
         "ar": "قصص مصورة",
-        "he": "קומיקס"
+        "he": "קומיקס",
+        "lt": "Grafiniai romanai"
       },
       "include": ["comic books", "graphic novel", "manga", "cartoons"],
       "exclude": []
@@ -1174,7 +1200,8 @@
         "bg": "Поезия",
         "sr": "Поезија",
         "ar": "شعر",
-        "he": "שירה"
+        "he": "שירה",
+        "lt": "Poezija"
       },
       "include": ["poetry", "poems", "verse"],
       "exclude": [
@@ -1222,7 +1249,8 @@
         "bg": "Драма",
         "sr": "Драма",
         "ar": "مسرح",
-        "he": "מחזות"
+        "he": "מחזות",
+        "lt": "Drama ir pjesės"
       },
       "include": ["drama", "plays", "tragedies", "comedies"],
       "exclude": ["film", "motion picture", "television", "video game"]
@@ -1262,7 +1290,8 @@
         "bg": "Разкази",
         "sr": "Приповетке",
         "ar": "قصص قصيرة",
-        "he": "סיפורים קצרים"
+        "he": "סיפורים קצרים",
+        "lt": "Apsakymai"
       },
       "include": ["short stories", "fiction, short stories", "anthologies"],
       "exclude": []
@@ -1302,7 +1331,8 @@
         "bg": "Книжки с картинки",
         "sr": "Сликовнице",
         "ar": "كتب مصورة",
-        "he": "ספרי תמונות"
+        "he": "ספרי תמונות",
+        "lt": "Paveikslėlių knygos"
       },
       "include": ["picture books", "board books", "toy and movable books"],
       "exclude": []
@@ -1342,7 +1372,8 @@
         "bg": "Детски книги",
         "sr": "Дечје књиге",
         "ar": "كتب الأطفال",
-        "he": "ספרי ילדים"
+        "he": "ספרי ילדים",
+        "lt": "Vaikų knygos"
       },
       "include": ["juvenile", "children's", "childrens", "for children", "easy reader"],
       "exclude": ["juvenile delinquency", "juvenile justice", "juvenile courts"]
@@ -1382,7 +1413,8 @@
         "bg": "Деца 9–12 години",
         "sr": "Деца 9–12 година",
         "ar": "أطفال 9–12",
-        "he": "ילדים 9–12"
+        "he": "ילדים 9–12",
+        "lt": "Paauglių knygos"
       },
       "include": ["children: grades 4-6", "children: grades 3-4", "middle grade"],
       "exclude": []
@@ -1422,7 +1454,8 @@
         "bg": "Юношеска литература",
         "sr": "За младе",
         "ar": "يافعون",
-        "he": "נוער"
+        "he": "נוער",
+        "lt": "Jaunimo literatūra"
       },
       "include": [
         "young adult",
@@ -1472,7 +1505,8 @@
         "bg": "Биографии",
         "sr": "Биографије",
         "ar": "سير",
-        "he": "ביוגרפיות"
+        "he": "ביוגרפיות",
+        "lt": "Biografijos"
       },
       "include": ["biography", "autobiography", "memoir", "personal narratives"],
       "exclude": []
@@ -1512,7 +1546,8 @@
         "bg": "История",
         "sr": "Историја",
         "ar": "تاريخ",
-        "he": "היסטוריה"
+        "he": "היסטוריה",
+        "lt": "Istorija"
       },
       "include": ["history", "historiography", "antiquities", "civilization", "histoire"],
       "exclude": [
@@ -1560,7 +1595,8 @@
         "bg": "Военна история",
         "sr": "Војна историја",
         "ar": "تاريخ عسكري",
-        "he": "היסטוריה צבאית"
+        "he": "היסטוריה צבאית",
+        "lt": "Karo istorija"
       },
       "include": ["world war", "military history", "civil war", "battles"],
       "exclude": []
@@ -1600,7 +1636,8 @@
         "bg": "Наука",
         "sr": "Наука",
         "ar": "علوم",
-        "he": "מדע"
+        "he": "מדע",
+        "lt": "Mokslas"
       },
       "include": [
         "science",
@@ -1651,7 +1688,8 @@
         "bg": "Природа",
         "sr": "Природа",
         "ar": "طبيعة",
-        "he": "טבע"
+        "he": "טבע",
+        "lt": "Gamta"
       },
       "include": [
         "natural history",
@@ -1704,7 +1742,8 @@
         "bg": "Математика",
         "sr": "Математика",
         "ar": "رياضيات",
-        "he": "מתמטיקה"
+        "he": "מתמטיקה",
+        "lt": "Matematika"
       },
       "include": ["mathematics", "algebra", "geometry", "calculus", "statistics"],
       "exclude": []
@@ -1744,7 +1783,8 @@
         "bg": "Технологии",
         "sr": "Технологија",
         "ar": "تكنولوجيا",
-        "he": "טכנולוגיה"
+        "he": "טכנולוגיה",
+        "lt": "Technologijos"
       },
       "include": [
         "computer",
@@ -1792,7 +1832,8 @@
         "bg": "Психология",
         "sr": "Психологија",
         "ar": "علم النفس",
-        "he": "פסיכולוגיה"
+        "he": "פסיכולוגיה",
+        "lt": "Psichologija"
       },
       "include": ["psychology", "psychoanalysis", "mental health", "emotions"],
       "exclude": []
@@ -1832,7 +1873,8 @@
         "bg": "Философия",
         "sr": "Филозофија",
         "ar": "فلسفة",
-        "he": "פילוסופיה"
+        "he": "פילוסופיה",
+        "lt": "Filosofija"
       },
       "include": ["philosophy", "ethics", "metaphysics", "philosophers"],
       "exclude": []
@@ -1872,7 +1914,8 @@
         "bg": "Религия",
         "sr": "Религија",
         "ar": "دين",
-        "he": "דת"
+        "he": "דת",
+        "lt": "Religija"
       },
       "include": [
         "religion",
@@ -1929,7 +1972,8 @@
         "bg": "Духовност",
         "sr": "Духовност",
         "ar": "روحانيات",
-        "he": "רוחניות"
+        "he": "רוחניות",
+        "lt": "Dvasingumas"
       },
       "include": ["spiritual", "meditation", "mysticism", "new age"],
       "exclude": []
@@ -1969,7 +2013,8 @@
         "bg": "Самопомощ",
         "sr": "Самопомоћ",
         "ar": "تطوير الذات",
-        "he": "עזרה עצמית"
+        "he": "עזרה עצמית",
+        "lt": "Savipagalba"
       },
       "include": [
         "self-help",
@@ -2015,7 +2060,8 @@
         "bg": "Здраве и фитнес",
         "sr": "Здравље и фитнес",
         "ar": "صحة ولياقة",
-        "he": "בריאות וכושר"
+        "he": "בריאות וכושר",
+        "lt": "Sveikata ir sportas"
       },
       "include": [
         "health",
@@ -2066,7 +2112,8 @@
         "bg": "Готварство",
         "sr": "Кување",
         "ar": "طبخ",
-        "he": "בישול"
+        "he": "בישול",
+        "lt": "Kulinarija"
       },
       "include": ["cooking", "cookery", "cookbook", "recipes", "baking"],
       "exclude": []
@@ -2106,7 +2153,8 @@
         "bg": "Пътешествия",
         "sr": "Путовања",
         "ar": "سفر",
-        "he": "טיולים"
+        "he": "טיולים",
+        "lt": "Kelionės"
       },
       "include": ["travel", "description and travel", "voyages", "guidebooks"],
       "exclude": []
@@ -2146,7 +2194,8 @@
         "bg": "Изкуство",
         "sr": "Уметност",
         "ar": "فن",
-        "he": "אמנות"
+        "he": "אמנות",
+        "lt": "Menas"
       },
       "include": [
         "art",
@@ -2203,7 +2252,8 @@
         "bg": "Музика",
         "sr": "Музика",
         "ar": "موسيقى",
-        "he": "מוזיקה"
+        "he": "מוזיקה",
+        "lt": "Muzika"
       },
       "include": [
         "music",
@@ -2251,7 +2301,8 @@
         "bg": "Бизнес",
         "sr": "Пословање",
         "ar": "أعمال",
-        "he": "עסקים"
+        "he": "עסקים",
+        "lt": "Verslas"
       },
       "include": ["business", "management", "marketing", "entrepreneurship", "finance"],
       "exclude": []
@@ -2291,7 +2342,8 @@
         "bg": "Икономика",
         "sr": "Економија",
         "ar": "اقتصاد",
-        "he": "כלכלה"
+        "he": "כלכלה",
+        "lt": "Ekonomika"
       },
       "include": [
         "economics",
@@ -2344,7 +2396,8 @@
         "bg": "Политика",
         "sr": "Политика",
         "ar": "سياسة",
-        "he": "פוליטיקה"
+        "he": "פוליטיקה",
+        "lt": "Politika"
       },
       "include": [
         "politics and government",
@@ -2398,7 +2451,8 @@
         "bg": "Общество",
         "sr": "Друштво",
         "ar": "مجتمع",
-        "he": "חברה"
+        "he": "חברה",
+        "lt": "Visuomenė"
       },
       "include": [
         "social conditions",
@@ -2449,7 +2503,8 @@
         "bg": "Фолклор и митология",
         "sr": "Фолклор и митологија",
         "ar": "فولكلور وأساطير",
-        "he": "פולקלור ומיתולוגיה"
+        "he": "פולקלור ומיתולוגיה",
+        "lt": "Tautosaka ir mitologija"
       },
       "include": ["folklore", "fairy tales", "mythology", "legends", "folk literature"],
       "exclude": []
@@ -2489,7 +2544,8 @@
         "bg": "Класика",
         "sr": "Класици",
         "ar": "كلاسيكيات",
-        "he": "קלאסיקות"
+        "he": "קלאסיקות",
+        "lt": "Klasika"
       },
       "include": [
         "american literature",
@@ -2539,7 +2595,8 @@
         "bg": "Право",
         "sr": "Право",
         "ar": "قانون",
-        "he": "משפט"
+        "he": "משפט",
+        "lt": "Teisė"
       },
       "include": [
         "law and legislation",
@@ -2592,7 +2649,8 @@
         "bg": "Справочници",
         "sr": "Приручници",
         "ar": "مراجع",
-        "he": "ספרי עיון ויעץ"
+        "he": "ספרי עיון ויעץ",
+        "lt": "Žinynai"
       },
       "include": ["dictionaries", "handbooks, manuals", "encyclopedias", "atlases"],
       "exclude": []
@@ -2632,7 +2690,8 @@
         "bg": "Образование",
         "sr": "Образовање",
         "ar": "تعليم",
-        "he": "חינוך"
+        "he": "חינוך",
+        "lt": "Švietimas"
       },
       "include": [
         "education",
@@ -2679,7 +2738,8 @@
         "bg": "Родителство",
         "sr": "Родитељство",
         "ar": "تربية الأبناء",
-        "he": "הורות"
+        "he": "הורות",
+        "lt": "Tėvystė"
       },
       "include": ["parenting", "child rearing", "pregnancy", "motherhood"],
       "exclude": []
@@ -2719,7 +2779,8 @@
         "bg": "Спорт",
         "sr": "Спорт",
         "ar": "رياضة",
-        "he": "ספורט"
+        "he": "ספורט",
+        "lt": "Sportas"
       },
       "include": ["sports", "baseball", "football", "basketball", "olympics"],
       "exclude": []
@@ -2759,7 +2820,8 @@
         "bg": "Езици",
         "sr": "Језик",
         "ar": "لغات",
-        "he": "שפות"
+        "he": "שפות",
+        "lt": "Kalba"
       },
       "include": [
         "linguistics",
@@ -2805,7 +2867,8 @@
         "bg": "Литературна критика",
         "sr": "Књижевна критика",
         "ar": "نقد أدبي",
-        "he": "ביקורת ספרות"
+        "he": "ביקורת ספרות",
+        "lt": "Literatūros kritika"
       },
       "include": ["history and criticism", "criticism and interpretation"],
       "exclude": []
@@ -2845,7 +2908,8 @@
         "bg": "Бестселъри",
         "sr": "Бестселери",
         "ar": "الأكثر مبيعاً",
-        "he": "רבי-מכר"
+        "he": "רבי-מכר",
+        "lt": "Perkamiausios"
       },
       "include": ["new york times bestseller", "bestseller"],
       "exclude": []
@@ -2885,7 +2949,8 @@
         "bg": "Наградени",
         "sr": "Награђивани",
         "ar": "حائزة على جوائز",
-        "he": "עטורי פרסים"
+        "he": "עטורי פרסים",
+        "lt": "Kritikų įvertintos"
       },
       "include": ["new york times reviewed", "award", "prize winner", "notable book"],
       "exclude": []
@@ -2927,7 +2992,8 @@
         "bg": "Вампири",
         "sr": "Вампири",
         "ar": "مصاصو دماء",
-        "he": "ערפדים"
+        "he": "ערפדים",
+        "lt": "Vampyrai"
       },
       "include": [
         "vampir",
@@ -2986,7 +3052,8 @@
         "bg": "Върколаци",
         "sr": "Вукодлаци",
         "ar": "مستذئبون",
-        "he": "אנשי זאב"
+        "he": "אנשי זאב",
+        "lt": "Vilkolakiai"
       },
       "include": [
         "werwolf",
@@ -3061,7 +3128,8 @@
         "bg": "Превръщенци",
         "sr": "Мењолици",
         "ar": "متحولون",
-        "he": "משני צורה"
+        "he": "משני צורה",
+        "lt": "Pavidalą keičiantys"
       },
       "include": [
         "shapeshifting",
@@ -3135,7 +3203,8 @@
         "bg": "Дракони",
         "sr": "Змајеви",
         "ar": "تنانين",
-        "he": "דרקונים"
+        "he": "דרקונים",
+        "lt": "Drakonai"
       },
       "include": [
         "drache",
@@ -3202,7 +3271,8 @@
         "bg": "Вещици",
         "sr": "Вештице",
         "ar": "ساحرات",
-        "he": "מכשפות"
+        "he": "מכשפות",
+        "lt": "Raganos"
       },
       "include": [
         "hexe",
@@ -3268,7 +3338,8 @@
         "bg": "Магьосници и магия",
         "sr": "Чаробњаци и магија",
         "ar": "سحرة وسحر",
-        "he": "קוסמים וקסם"
+        "he": "קוסמים וקסם",
+        "lt": "Burtininkai ir magija"
       },
       "include": [
         "wizards",
@@ -3362,7 +3433,8 @@
         "bg": "Призраци",
         "sr": "Духови",
         "ar": "أشباح",
-        "he": "רוחות רפאים"
+        "he": "רוחות רפאים",
+        "lt": "Vaiduokliai"
       },
       "include": [
         "ghost stories",
@@ -3444,7 +3516,8 @@
         "bg": "Демони",
         "sr": "Демони",
         "ar": "شياطين",
-        "he": "שדים"
+        "he": "שדים",
+        "lt": "Demonai"
       },
       "include": [
         "demonology",
@@ -3517,7 +3590,8 @@
         "bg": "Ангели",
         "sr": "Анђели",
         "ar": "ملائكة",
-        "he": "מלאכים"
+        "he": "מלאכים",
+        "lt": "Angelai"
       },
       "include": [
         "ange",
@@ -3591,7 +3665,8 @@
         "bg": "Феи",
         "sr": "Виле",
         "ar": "جنيات",
-        "he": "פיות"
+        "he": "פיות",
+        "lt": "Fėjos"
       },
       "include": [
         "fairy",
@@ -3661,7 +3736,8 @@
         "bg": "Русалки",
         "sr": "Сирене",
         "ar": "حوريات البحر",
-        "he": "בתולות ים"
+        "he": "בתולות ים",
+        "lt": "Undinės"
       },
       "include": [
         "mermaid",
@@ -3730,7 +3806,8 @@
         "bg": "Еднорози",
         "sr": "Једнорози",
         "ar": "وحيد القرن الأسطوري",
-        "he": "חדי-קרן"
+        "he": "חדי-קרן",
+        "lt": "Vienaragiai"
       },
       "include": [
         "unicorn",
@@ -3798,7 +3875,8 @@
         "bg": "Зомбита",
         "sr": "Зомбији",
         "ar": "زومبي",
-        "he": "זומבים"
+        "he": "זומבים",
+        "lt": "Zombiai"
       },
       "include": [
         "zombie",
@@ -3852,7 +3930,8 @@
         "bg": "Чудовища",
         "sr": "Чудовишта",
         "ar": "وحوش",
-        "he": "מפלצות"
+        "he": "מפלצות",
+        "lt": "Pabaisos"
       },
       "include": [
         "monster",
@@ -3910,7 +3989,8 @@
         "bg": "Митични същества",
         "sr": "Митска бића",
         "ar": "مخلوقات أسطورية",
-        "he": "יצורים מיתיים"
+        "he": "יצורים מיתיים",
+        "lt": "Mitinės būtybės"
       },
       "include": [
         "animals mythical",
@@ -3976,7 +4056,8 @@
         "bg": "Супергерои",
         "sr": "Суперјунаци",
         "ar": "أبطال خارقون",
-        "he": "גיבורי-על"
+        "he": "גיבורי-על",
+        "lt": "Superherojai"
       },
       "include": [
         "superhero",
@@ -4038,7 +4119,8 @@
         "bg": "Извънземни",
         "sr": "Ванземаљци",
         "ar": "كائنات فضائية",
-        "he": "חייזרים"
+        "he": "חייזרים",
+        "lt": "Ateiviai"
       },
       "include": [
         "extraterrestrial beings",
@@ -4101,7 +4183,8 @@
         "bg": "Роботи",
         "sr": "Роботи",
         "ar": "روبوتات",
-        "he": "רובוטים"
+        "he": "רובוטים",
+        "lt": "Robotai"
       },
       "include": [
         "robot",
@@ -4160,7 +4243,8 @@
         "bg": "Изкуствен интелект",
         "sr": "Вештачка интелигенција",
         "ar": "ذكاء اصطناعي",
-        "he": "בינה מלאכותית"
+        "he": "בינה מלאכותית",
+        "lt": "Dirbtinis intelektas"
       },
       "include": [
         "machine learning",
@@ -4221,7 +4305,8 @@
         "bg": "Пътуване във времето",
         "sr": "Путовање кроз време",
         "ar": "السفر عبر الزمن",
-        "he": "מסע בזמן"
+        "he": "מסע בזמן",
+        "lt": "Kelionės laiku"
       },
       "include": [
         "zeitreise",
@@ -4284,7 +4369,8 @@
         "bg": "Изследване на космоса",
         "sr": "Истраживање свемира",
         "ar": "استكشاف الفضاء",
-        "he": "חקר החלל"
+        "he": "חקר החלל",
+        "lt": "Kosmoso tyrinėjimai"
       },
       "include": [
         "space flight",
@@ -4356,7 +4442,8 @@
         "bg": "Паралелни светове",
         "sr": "Паралелни светови",
         "ar": "عوالم موازية",
-        "he": "עולמות מקבילים"
+        "he": "עולמות מקבילים",
+        "lt": "Paraleliniai pasauliai"
       },
       "include": [
         "parallel universes",
@@ -4416,7 +4503,8 @@
         "bg": "Алтернативна история",
         "sr": "Алтернативна историја",
         "ar": "تاريخ بديل",
-        "he": "היסטוריה חלופית"
+        "he": "היסטוריה חלופית",
+        "lt": "Alternatyvi istorija"
       },
       "include": [
         "alternative histories",
@@ -4475,7 +4563,8 @@
         "bg": "Постапокалипсис",
         "sr": "Постапокалипса",
         "ar": "ما بعد نهاية العالم",
-        "he": "פוסט-אפוקליפסה"
+        "he": "פוסט-אפוקליפסה",
+        "lt": "Postapokalipsė"
       },
       "include": [
         "end of the world",
@@ -4540,7 +4629,8 @@
         "bg": "Пандемии",
         "sr": "Пандемије",
         "ar": "أوبئة",
-        "he": "מגפות"
+        "he": "מגפות",
+        "lt": "Pandemijos"
       },
       "include": [
         "epidemics",
@@ -4607,7 +4697,8 @@
         "bg": "Виртуална реалност",
         "sr": "Виртуелна стварност",
         "ar": "واقع افتراضي",
-        "he": "מציאות מדומה"
+        "he": "מציאות מדומה",
+        "lt": "Virtuali realybė"
       },
       "include": [
         "litrpg",
@@ -4667,7 +4758,8 @@
         "bg": "Генно инженерство",
         "sr": "Генетички инжењеринг",
         "ar": "هندسة وراثية",
-        "he": "הנדסה גנטית"
+        "he": "הנדסה גנטית",
+        "lt": "Genų inžinerija"
       },
       "include": [
         "cloning",
@@ -4729,7 +4821,8 @@
         "bg": "Свръхестествени способности",
         "sr": "Натприродне моћи",
         "ar": "قوى خارقة",
-        "he": "כוחות על-חושיים"
+        "he": "כוחות על-חושיים",
+        "lt": "Ekstrasensinės galios"
       },
       "include": [
         "telepathy",
@@ -4796,7 +4889,8 @@
         "bg": "Безсмъртие",
         "sr": "Бесмртност",
         "ar": "خلود",
-        "he": "אלמוות"
+        "he": "אלמוות",
+        "lt": "Nemirtingumas"
       },
       "include": [
         "immortality",
@@ -4853,7 +4947,8 @@
         "bg": "Прераждане",
         "sr": "Реинкарнација",
         "ar": "تناسخ",
-        "he": "גלגול נשמות"
+        "he": "גלגול נשמות",
+        "lt": "Reinkarnacija"
       },
       "include": [
         "isekai",
@@ -4911,7 +5006,8 @@
         "bg": "Частни детективи",
         "sr": "Приватни детективи",
         "ar": "محققون خاصون",
-        "he": "חוקרים פרטיים"
+        "he": "חוקרים פרטיים",
+        "lt": "Privatūs detektyvai"
       },
       "include": [
         "private investigators",
@@ -4972,7 +5068,8 @@
         "bg": "Полиция",
         "sr": "Полиција",
         "ar": "شرطة",
-        "he": "משטרה"
+        "he": "משטרה",
+        "lt": "Policija"
       },
       "include": [
         "police procedural",
@@ -5039,7 +5136,8 @@
         "bg": "Шпиони и шпионаж",
         "sr": "Шпијуни и шпијунажа",
         "ar": "جواسيس وتجسس",
-        "he": "מרגלים וריגול"
+        "he": "מרגלים וריגול",
+        "lt": "Šnipai ir šnipinėjimas"
       },
       "include": [
         "spies",
@@ -5115,7 +5213,8 @@
         "bg": "Пирати",
         "sr": "Гусари",
         "ar": "قراصنة",
-        "he": "פיראטים"
+        "he": "פיראטים",
+        "lt": "Piratai"
       },
       "include": [
         "piracy",
@@ -5184,7 +5283,8 @@
         "bg": "Рицари",
         "sr": "Витезови",
         "ar": "فرسان",
-        "he": "אבירים"
+        "he": "אבירים",
+        "lt": "Riteriai"
       },
       "include": [
         "knights and knighthood",
@@ -5246,7 +5346,8 @@
         "bg": "Самураи и нинджи",
         "sr": "Самураји и нинџе",
         "ar": "ساموراي ونينجا",
-        "he": "סמוראים ונינג'ות"
+        "he": "סמוראים ונינג'ות",
+        "lt": "Samurajai ir nindzės"
       },
       "include": [
         "samurai",
@@ -5306,7 +5407,8 @@
         "bg": "Викинги",
         "sr": "Викинзи",
         "ar": "فايكنغ",
-        "he": "ויקינגים"
+        "he": "ויקינגים",
+        "lt": "Vikingai"
       },
       "include": [
         "viking",
@@ -5370,7 +5472,8 @@
         "bg": "Каубои",
         "sr": "Каубоји",
         "ar": "رعاة البقر",
-        "he": "בוקרים"
+        "he": "בוקרים",
+        "lt": "Kaubojai"
       },
       "include": [
         "cowboy",
@@ -5435,7 +5538,8 @@
         "bg": "Наемни убийци",
         "sr": "Плаћене убице",
         "ar": "قتلة مأجورون",
-        "he": "מתנקשים"
+        "he": "מתנקשים",
+        "lt": "Samdomi žudikai"
       },
       "include": [
         "hit men",
@@ -5496,7 +5600,8 @@
         "bg": "Крадци и обири",
         "sr": "Лопови и пљачке",
         "ar": "لصوص وسرقات",
-        "he": "גנבים ושודים"
+        "he": "גנבים ושודים",
+        "lt": "Apiplėšimai ir vagys"
       },
       "include": [
         "thieves",
@@ -5575,7 +5680,8 @@
         "bg": "Серийни убийци",
         "sr": "Серијске убице",
         "ar": "قتلة متسلسلون",
-        "he": "רוצחים סדרתיים"
+        "he": "רוצחים סדרתיים",
+        "lt": "Serijiniai žudikai"
       },
       "include": [
         "serial murderers",
@@ -5636,7 +5742,8 @@
         "bg": "Мафия",
         "sr": "Мафија",
         "ar": "مافيا",
-        "he": "מאפיה"
+        "he": "מאפיה",
+        "lt": "Mafija ir organizuotas nusikalstamumas"
       },
       "include": [
         "organized crime",
@@ -5696,7 +5803,8 @@
         "bg": "Кралски особи",
         "sr": "Краљевске породице",
         "ar": "ملوك وأمراء",
-        "he": "בני מלוכה"
+        "he": "בני מלוכה",
+        "lt": "Karališkoji šeima"
       },
       "include": [
         "kings and rulers",
@@ -5792,7 +5900,8 @@
         "bg": "Сираци",
         "sr": "Сирочад",
         "ar": "أيتام",
-        "he": "יתומים"
+        "he": "יתומים",
+        "lt": "Našlaičiai"
       },
       "include": [
         "orphan",
@@ -5864,7 +5973,8 @@
         "bg": "Близнаци",
         "sr": "Близанци",
         "ar": "توائم",
-        "he": "תאומים"
+        "he": "תאומים",
+        "lt": "Dvyniai"
       },
       "include": [
         "zwilling",
@@ -5930,7 +6040,8 @@
         "bg": "Братя и сестри",
         "sr": "Браћа и сестре",
         "ar": "إخوة وأخوات",
-        "he": "אחים ואחיות"
+        "he": "אחים ואחיות",
+        "lt": "Broliai ir seserys"
       },
       "include": [
         "brothers and sisters",
@@ -6014,7 +6125,8 @@
         "bg": "Бащи",
         "sr": "Очеви",
         "ar": "آباء",
-        "he": "אבות"
+        "he": "אבות",
+        "lt": "Tėvai"
       },
       "include": [
         "fathers and sons",
@@ -6098,7 +6210,8 @@
         "bg": "Майки",
         "sr": "Мајке",
         "ar": "أمهات",
-        "he": "אימהות"
+        "he": "אימהות",
+        "lt": "Motinos"
       },
       "include": [
         "mothers and daughters",
@@ -6177,7 +6290,8 @@
         "bg": "Баби и дядовци",
         "sr": "Баке и деке",
         "ar": "أجداد",
-        "he": "סבים וסבתות"
+        "he": "סבים וסבתות",
+        "lt": "Seneliai"
       },
       "include": [
         "grandmothers",
@@ -6257,7 +6371,8 @@
         "bg": "Осиновяване",
         "sr": "Усвајање",
         "ar": "تبنٍّ",
-        "he": "אימוץ"
+        "he": "אימוץ",
+        "lt": "Įvaikinimas"
       },
       "include": [
         "adopted children",
@@ -6326,7 +6441,8 @@
         "bg": "Доведени семейства",
         "sr": "Породице са пасторцима",
         "ar": "أسر مركبة",
-        "he": "משפחות משולבות"
+        "he": "משפחות משולבות",
+        "lt": "Patėviai ir pamotės"
       },
       "include": [
         "stepmothers",
@@ -6397,7 +6513,8 @@
         "bg": "Развод",
         "sr": "Развод",
         "ar": "طلاق",
-        "he": "גירושין"
+        "he": "גירושין",
+        "lt": "Skyrybos"
       },
       "include": [
         "children of divorced parents",
@@ -6458,7 +6575,8 @@
         "bg": "Брак",
         "sr": "Брак",
         "ar": "زواج",
-        "he": "נישואין"
+        "he": "נישואין",
+        "lt": "Santuoka"
       },
       "include": [
         "married people",
@@ -6524,7 +6642,8 @@
         "bg": "Приятелство",
         "sr": "Пријатељство",
         "ar": "صداقة",
-        "he": "חברות"
+        "he": "חברות",
+        "lt": "Draugystė"
       },
       "include": [
         "friends",
@@ -6601,7 +6720,8 @@
         "bg": "Учители",
         "sr": "Учитељи",
         "ar": "معلمون",
-        "he": "מורים"
+        "he": "מורים",
+        "lt": "Mokytojai"
       },
       "include": [
         "teacher-student relationships",
@@ -6674,7 +6794,8 @@
         "bg": "Лекари и медицина",
         "sr": "Лекари и медицина",
         "ar": "أطباء وطب",
-        "he": "רופאים ורפואה"
+        "he": "רופאים ורפואה",
+        "lt": "Gydytojai ir medicina"
       },
       "include": [
         "physicians",
@@ -6752,7 +6873,8 @@
         "bg": "Адвокати и процеси",
         "sr": "Адвокати и суђења",
         "ar": "محامون ومحاكمات",
-        "he": "עורכי דין ומשפטים"
+        "he": "עורכי דין ומשפטים",
+        "lt": "Advokatai ir teismai"
       },
       "include": [
         "lawyers",
@@ -6825,7 +6947,8 @@
         "bg": "Журналисти",
         "sr": "Новинари",
         "ar": "صحفيون",
-        "he": "עיתונאים"
+        "he": "עיתונאים",
+        "lt": "Žurnalistai"
       },
       "include": [
         "reporters",
@@ -6890,7 +7013,8 @@
         "bg": "Художници",
         "sr": "Уметници",
         "ar": "فنانون",
-        "he": "אמנים"
+        "he": "אמנים",
+        "lt": "Menininkai"
       },
       "include": [
         "painters",
@@ -6960,7 +7084,8 @@
         "bg": "Музиканти",
         "sr": "Музичари",
         "ar": "موسيقيون",
-        "he": "מוזיקאים"
+        "he": "מוזיקאים",
+        "lt": "Muzikantai"
       },
       "include": [
         "rock musicians",
@@ -7028,7 +7153,8 @@
         "bg": "Писатели",
         "sr": "Писци",
         "ar": "كتّاب",
-        "he": "סופרים"
+        "he": "סופרים",
+        "lt": "Rašytojai"
       },
       "include": [
         "novelists",
@@ -7100,7 +7226,8 @@
         "bg": "Учени",
         "sr": "Научници",
         "ar": "علماء",
-        "he": "מדענים"
+        "he": "מדענים",
+        "lt": "Mokslininkai"
       },
       "include": [
         "scientist",
@@ -7173,7 +7300,8 @@
         "bg": "Войници",
         "sr": "Војници",
         "ar": "جنود",
-        "he": "חיילים"
+        "he": "חיילים",
+        "lt": "Kariai"
       },
       "include": [
         "soldier",
@@ -7234,7 +7362,8 @@
         "bg": "Готвачи и ресторанти",
         "sr": "Кувари и ресторани",
         "ar": "طهاة ومطاعم",
-        "he": "שפים ומסעדות"
+        "he": "שפים ומסעדות",
+        "lt": "Virėjai ir restoranai"
       },
       "include": [
         "cooks",
@@ -7305,7 +7434,8 @@
         "bg": "Бежанци",
         "sr": "Избеглице",
         "ar": "لاجئون",
-        "he": "פליטים"
+        "he": "פליטים",
+        "lt": "Pabėgėliai"
       },
       "include": [
         "refugee",
@@ -7376,7 +7506,8 @@
         "bg": "Имигранти",
         "sr": "Имигранти",
         "ar": "مهاجرون",
-        "he": "מהגרים"
+        "he": "מהגרים",
+        "lt": "Imigrantai"
       },
       "include": [
         "emigration and immigration",
@@ -7462,7 +7593,8 @@
         "bg": "Робство",
         "sr": "Ропство",
         "ar": "عبودية",
-        "he": "עבדות"
+        "he": "עבדות",
+        "lt": "Vergovė"
       },
       "include": [
         "slaves",
@@ -7531,7 +7663,8 @@
         "bg": "Холокост",
         "sr": "Холокауст",
         "ar": "الهولوكوست",
-        "he": "שואה"
+        "he": "שואה",
+        "lt": "Holokaustas"
       },
       "include": [
         "concentration camps",
@@ -7593,7 +7726,8 @@
         "bg": "Расизъм",
         "sr": "Расизам",
         "ar": "عنصرية",
-        "he": "גזענות"
+        "he": "גזענות",
+        "lt": "Rasizmas"
       },
       "include": [
         "race relations",
@@ -7659,7 +7793,8 @@
         "bg": "Феминизъм",
         "sr": "Феминизам",
         "ar": "نسوية",
-        "he": "פמיניזם"
+        "he": "פמיניזם",
+        "lt": "Feminizmas"
       },
       "include": [
         "women's rights",
@@ -7723,7 +7858,8 @@
         "bg": "ЛГБТК+",
         "sr": "ЛГБТК+",
         "ar": "مجتمع الميم",
-        "he": "להט\"ב"
+        "he": "להט\"ב",
+        "lt": "LGBTQ+"
       },
       "include": [
         "gay men",
@@ -7792,7 +7928,8 @@
         "bg": "Увреждания",
         "sr": "Инвалидитет",
         "ar": "إعاقة",
-        "he": "מוגבלות"
+        "he": "מוגבלות",
+        "lt": "Negalia"
       },
       "include": [
         "people with disabilities",
@@ -7865,7 +8002,8 @@
         "bg": "Аутизъм",
         "sr": "Аутизам",
         "ar": "توحد",
-        "he": "אוטיזם"
+        "he": "אוטיזם",
+        "lt": "Autizmas"
       },
       "include": [
         "autism spectrum disorders",
@@ -7921,7 +8059,8 @@
         "bg": "Психични заболявания",
         "sr": "Душевне болести",
         "ar": "أمراض نفسية",
-        "he": "מחלות נפש"
+        "he": "מחלות נפש",
+        "lt": "Psichikos ligos"
       },
       "include": [
         "mental illness",
@@ -8005,7 +8144,8 @@
         "bg": "Зависимост",
         "sr": "Зависност",
         "ar": "إدمان",
-        "he": "התמכרות"
+        "he": "התמכרות",
+        "lt": "Priklausomybės"
       },
       "include": [
         "drug abuse",
@@ -8077,7 +8217,8 @@
         "bg": "Самоубийство",
         "sr": "Самоубиство",
         "ar": "انتحار",
-        "he": "התאבדות"
+        "he": "התאבדות",
+        "lt": "Savižudybė"
       },
       "include": [
         "suicidal behavior",
@@ -8134,7 +8275,8 @@
         "bg": "Насилие и малтретиране",
         "sr": "Злостављање и насиље",
         "ar": "إساءة وعنف",
-        "he": "התעללות ואלימות"
+        "he": "התעללות ואלימות",
+        "lt": "Smurtas ir prievarta"
       },
       "include": [
         "child abuse",
@@ -8213,7 +8355,8 @@
         "bg": "Тормоз в училище",
         "sr": "Вршњачко насиље",
         "ar": "تنمر",
-        "he": "בריונות"
+        "he": "בריונות",
+        "lt": "Patyčios"
       },
       "include": [
         "bullies",
@@ -8271,7 +8414,8 @@
         "bg": "Скръб и загуба",
         "sr": "Туга и губитак",
         "ar": "حزن وفقد",
-        "he": "אבל ואובדן"
+        "he": "אבל ואובדן",
+        "lt": "Gedulas ir netektis"
       },
       "include": [
         "grief",
@@ -8331,7 +8475,8 @@
         "bg": "Смърт",
         "sr": "Смрт",
         "ar": "موت",
-        "he": "מוות"
+        "he": "מוות",
+        "lt": "Mirtis"
       },
       "include": [
         "dying",
@@ -8402,7 +8547,8 @@
         "bg": "Рак",
         "sr": "Рак",
         "ar": "سرطان",
-        "he": "סרטן"
+        "he": "סרטן",
+        "lt": "Vėžys"
       },
       "include": [
         "cancer patients",
@@ -8471,7 +8617,8 @@
         "bg": "Деменция",
         "sr": "Деменција",
         "ar": "خرف",
-        "he": "דמנציה"
+        "he": "דמנציה",
+        "lt": "Demencija"
       },
       "include": [
         "alzheimer's disease",
@@ -8530,7 +8677,8 @@
         "bg": "Стареене",
         "sr": "Старење",
         "ar": "شيخوخة",
-        "he": "הזדקנות"
+        "he": "הזדקנות",
+        "lt": "Senatvė"
       },
       "include": [
         "aging",
@@ -8601,7 +8749,8 @@
         "bg": "Бременност и раждане",
         "sr": "Трудноћа и порођај",
         "ar": "حمل وولادة",
-        "he": "היריון ולידה"
+        "he": "היריון ולידה",
+        "lt": "Nėštumas ir gimdymas"
       },
       "include": [
         "pregnancy",
@@ -8668,7 +8817,8 @@
         "bg": "Съзряване",
         "sr": "Одрастање",
         "ar": "بلوغ ونضج",
-        "he": "התבגרות"
+        "he": "התבגרות",
+        "lt": "Brendimas"
       },
       "include": [
         "coming of age",
@@ -8737,7 +8887,8 @@
         "bg": "Идентичност",
         "sr": "Идентитет",
         "ar": "هوية",
-        "he": "זהות"
+        "he": "זהות",
+        "lt": "Tapatybė"
       },
       "include": [
         "identity psychology",
@@ -8809,7 +8960,8 @@
         "bg": "Самота",
         "sr": "Усамљеност",
         "ar": "وحدة",
-        "he": "בדידות"
+        "he": "בדידות",
+        "lt": "Vienatvė"
       },
       "include": [
         "solitude",
@@ -8873,7 +9025,8 @@
         "bg": "Отмъщение",
         "sr": "Освета",
         "ar": "انتقام",
-        "he": "נקמה"
+        "he": "נקמה",
+        "lt": "Kerštas"
       },
       "include": [
         "vergeltung",
@@ -8933,7 +9086,8 @@
         "bg": "Оцеляване",
         "sr": "Преживљавање",
         "ar": "نجاة",
-        "he": "הישרדות"
+        "he": "הישרדות",
+        "lt": "Išlikimas"
       },
       "include": [
         "survival skills",
@@ -9005,7 +9159,8 @@
         "bg": "Отвличане",
         "sr": "Отмица",
         "ar": "اختطاف",
-        "he": "חטיפה"
+        "he": "חטיפה",
+        "lt": "Pagrobimai"
       },
       "include": [
         "abduction",
@@ -9075,7 +9230,8 @@
         "bg": "Изчезнали хора",
         "sr": "Нестале особе",
         "ar": "مفقودون",
-        "he": "נעדרים"
+        "he": "נעדרים",
+        "lt": "Dingę žmonės"
       },
       "include": [
         "missing children",
@@ -9137,7 +9293,8 @@
         "bg": "Конспирации",
         "sr": "Завере",
         "ar": "مؤامرات",
-        "he": "קונספירציות"
+        "he": "קונספירציות",
+        "lt": "Sąmokslai"
       },
       "include": [
         "conspiracy",
@@ -9201,7 +9358,8 @@
         "bg": "Тайни общества",
         "sr": "Тајна друштва",
         "ar": "جمعيات سرية",
-        "he": "אגודות סתרים"
+        "he": "אגודות סתרים",
+        "lt": "Slaptosios draugijos"
       },
       "include": [
         "freemasons",
@@ -9267,7 +9425,8 @@
         "bg": "Секти",
         "sr": "Секте",
         "ar": "طوائف",
-        "he": "כתות"
+        "he": "כתות",
+        "lt": "Kultai ir sektos"
       },
       "include": [
         "cults",
@@ -9334,7 +9493,8 @@
         "bg": "Тероризъм",
         "sr": "Тероризам",
         "ar": "إرهاب",
-        "he": "טרור"
+        "he": "טרור",
+        "lt": "Terorizmas"
       },
       "include": [
         "terrorists",
@@ -9391,7 +9551,8 @@
         "bg": "Революции",
         "sr": "Револуције",
         "ar": "ثورات",
-        "he": "מהפכות"
+        "he": "מהפכות",
+        "lt": "Revoliucijos"
       },
       "include": [
         "revolutionaries",
@@ -9467,7 +9628,8 @@
         "bg": "Затвори",
         "sr": "Затвори",
         "ar": "سجون",
-        "he": "בתי כלא"
+        "he": "בתי כלא",
+        "lt": "Kalėjimai"
       },
       "include": [
         "prisoners",
@@ -9535,7 +9697,8 @@
         "bg": "Училищен живот",
         "sr": "Школски живот",
         "ar": "الحياة المدرسية",
-        "he": "חיי בית ספר"
+        "he": "חיי בית ספר",
+        "lt": "Mokyklos gyvenimas"
       },
       "include": [
         "schools",
@@ -9613,7 +9776,8 @@
         "bg": "Студентски живот",
         "sr": "Студентски живот",
         "ar": "الحياة الجامعية",
-        "he": "חיי סטודנטים"
+        "he": "חיי סטודנטים",
+        "lt": "Studentų gyvenimas"
       },
       "include": [
         "universities and colleges",
@@ -9682,7 +9846,8 @@
         "bg": "Първа световна война",
         "sr": "Први светски рат",
         "ar": "الحرب العالمية الأولى",
-        "he": "מלחמת העולם הראשונה"
+        "he": "מלחמת העולם הראשונה",
+        "lt": "Pirmasis pasaulinis karas"
       },
       "include": [
         "world war 1914-1918",
@@ -9747,7 +9912,8 @@
         "bg": "Втора световна война",
         "sr": "Други светски рат",
         "ar": "الحرب العالمية الثانية",
-        "he": "מלחמת העולם השנייה"
+        "he": "מלחמת העולם השנייה",
+        "lt": "Antrasis pasaulinis karas"
       },
       "include": [
         "world war 1939-1945",
@@ -9812,7 +9978,8 @@
         "bg": "Американска гражданска война",
         "sr": "Амерички грађански рат",
         "ar": "الحرب الأهلية الأمريكية",
-        "he": "מלחמת האזרחים האמריקאית"
+        "he": "מלחמת האזרחים האמריקאית",
+        "lt": "Amerikos pilietinis karas"
       },
       "include": [
         "civil war 1861-1865",
@@ -9870,7 +10037,8 @@
         "bg": "Студена война",
         "sr": "Хладни рат",
         "ar": "الحرب الباردة",
-        "he": "המלחמה הקרה"
+        "he": "המלחמה הקרה",
+        "lt": "Šaltasis karas"
       },
       "include": [
         "cold war",
@@ -9926,7 +10094,8 @@
         "bg": "Виетнамска война",
         "sr": "Вијетнамски рат",
         "ar": "حرب فيتنام",
-        "he": "מלחמת וייטנאם"
+        "he": "מלחמת וייטנאם",
+        "lt": "Vietnamo karas"
       },
       "include": [
         "vietnam war 1961-1975",
@@ -9985,7 +10154,8 @@
         "bg": "Средновековие",
         "sr": "Средњи век",
         "ar": "العصور الوسطى",
-        "he": "ימי הביניים"
+        "he": "ימי הביניים",
+        "lt": "Viduramžiai"
       },
       "include": [
         "medieval",
@@ -10045,7 +10215,8 @@
         "bg": "Античност",
         "sr": "Антика",
         "ar": "العالم القديم",
-        "he": "העולם העתיק"
+        "he": "העולם העתיק",
+        "lt": "Senovės pasaulis"
       },
       "include": [
         "civilization ancient",
@@ -10114,7 +10285,8 @@
         "bg": "Ренесанс",
         "sr": "Ренесанса",
         "ar": "عصر النهضة",
-        "he": "רנסנס"
+        "he": "רנסנס",
+        "lt": "Renesansas"
       },
       "include": [
         "renaissance",
@@ -10169,7 +10341,8 @@
         "bg": "Викторианска епоха",
         "sr": "Викторијанско доба",
         "ar": "العصر الفيكتوري",
-        "he": "התקופה הוויקטוריאנית"
+        "he": "התקופה הוויקטוריאנית",
+        "lt": "Viktorijos epocha"
       },
       "include": [
         "victoria 1837-1901",
@@ -10228,7 +10401,8 @@
         "bg": "Англия на Тюдорите",
         "sr": "Енглеска Тјудора",
         "ar": "إنجلترا في عهد تيودور",
-        "he": "אנגליה של בית טיודור"
+        "he": "אנגליה של בית טיודור",
+        "lt": "Tiudorų Anglija"
       },
       "include": [
         "tudors 1485-1603",
@@ -10289,7 +10463,8 @@
         "bg": "Френска революция",
         "sr": "Француска револуција",
         "ar": "الثورة الفرنسية",
-        "he": "המהפכה הצרפתית"
+        "he": "המהפכה הצרפתית",
+        "lt": "Prancūzijos revoliucija"
       },
       "include": [
         "revolution 1789-1799",
@@ -10348,7 +10523,8 @@
         "bg": "Американска революция",
         "sr": "Америчка револуција",
         "ar": "الثورة الأمريكية",
-        "he": "המהפכה האמריקאית"
+        "he": "המהפכה האמריקאית",
+        "lt": "Amerikos revoliucija"
       },
       "include": [
         "revolution 1775-1783",
@@ -10406,7 +10582,8 @@
         "bg": "Пионери заселници",
         "sr": "Пионири",
         "ar": "رواد وحياة التخوم",
-        "he": "חלוצים"
+        "he": "חלוצים",
+        "lt": "Pionieriai ir pasienis"
       },
       "include": [
         "frontier and pioneer life",
@@ -10465,7 +10642,8 @@
         "bg": "Голямата депресия",
         "sr": "Велика депресија",
         "ar": "الكساد الكبير",
-        "he": "השפל הגדול"
+        "he": "השפל הגדול",
+        "lt": "Didžioji depresija"
       },
       "include": [
         "depressions 1929",
@@ -10523,7 +10701,8 @@
         "bg": "Колониализъм",
         "sr": "Колонијализам",
         "ar": "استعمار",
-        "he": "קולוניאליזם"
+        "he": "קולוניאליזם",
+        "lt": "Kolonializmas"
       },
       "include": [
         "imperialism",
@@ -10594,7 +10773,8 @@
         "bg": "Еврейски живот",
         "sr": "Јеврејски живот",
         "ar": "الحياة اليهودية",
-        "he": "חיים יהודיים"
+        "he": "חיים יהודיים",
+        "lt": "Žydų gyvenimas"
       },
       "include": [
         "jews",
@@ -10665,7 +10845,8 @@
         "bg": "Коледа",
         "sr": "Божић",
         "ar": "عيد الميلاد",
-        "he": "חג המולד"
+        "he": "חג המולד",
+        "lt": "Kalėdos"
       },
       "include": [
         "santa claus",
@@ -10739,7 +10920,8 @@
         "bg": "Хелоуин",
         "sr": "Ноћ вештица",
         "ar": "هالوين",
-        "he": "ליל כל הקדושים"
+        "he": "ליל כל הקדושים",
+        "lt": "Helovinas"
       },
       "include": [
         "halloween",
@@ -10786,7 +10968,8 @@
         "bg": "Великден",
         "sr": "Ускрс",
         "ar": "عيد الفصح",
-        "he": "פסחא"
+        "he": "פסחא",
+        "lt": "Velykos"
       },
       "include": [
         "easter eggs",
@@ -10854,7 +11037,8 @@
         "bg": "Рождени дни",
         "sr": "Рођендани",
         "ar": "أعياد ميلاد",
-        "he": "ימי הולדת"
+        "he": "ימי הולדת",
+        "lt": "Gimtadieniai"
       },
       "include": [
         "birthday",
@@ -10921,7 +11105,8 @@
         "bg": "Време за сън",
         "sr": "Време за спавање",
         "ar": "وقت النوم",
-        "he": "שעת שינה"
+        "he": "שעת שינה",
+        "lt": "Prieš miegą"
       },
       "include": [
         "bedtime stories",
@@ -10989,7 +11174,8 @@
         "bg": "Числа и азбука",
         "sr": "Бројеви и азбука",
         "ar": "أرقام وحروف",
-        "he": "מספרים ואותיות"
+        "he": "מספרים ואותיות",
+        "lt": "Skaičiai ir abėcėlė"
       },
       "include": [
         "counting",
@@ -11080,7 +11266,8 @@
         "bg": "Емоции",
         "sr": "Осећања",
         "ar": "مشاعر",
-        "he": "רגשות"
+        "he": "רגשות",
+        "lt": "Jausmai ir emocijos"
       },
       "include": [
         "feelings",
@@ -11152,7 +11339,8 @@
         "bg": "Кучета",
         "sr": "Пси",
         "ar": "كلاب",
-        "he": "כלבים"
+        "he": "כלבים",
+        "lt": "Šunys"
       },
       "include": [
         "dog",
@@ -11224,7 +11412,8 @@
         "bg": "Котки",
         "sr": "Мачке",
         "ar": "قطط",
-        "he": "חתולים"
+        "he": "חתולים",
+        "lt": "Katės"
       },
       "include": [
         "cat",
@@ -11287,7 +11476,8 @@
         "bg": "Коне",
         "sr": "Коњи",
         "ar": "خيول",
-        "he": "סוסים"
+        "he": "סוסים",
+        "lt": "Arkliai"
       },
       "include": [
         "horse",
@@ -11369,7 +11559,8 @@
         "bg": "Вълци",
         "sr": "Вукови",
         "ar": "ذئاب",
-        "he": "זאבים"
+        "he": "זאבים",
+        "lt": "Vilkai"
       },
       "include": [
         "loup",
@@ -11438,7 +11629,8 @@
         "bg": "Мечки",
         "sr": "Медведи",
         "ar": "دببة",
-        "he": "דובים"
+        "he": "דובים",
+        "lt": "Lokiai"
       },
       "include": [
         "bear",
@@ -11511,7 +11703,8 @@
         "bg": "Лисици",
         "sr": "Лисице",
         "ar": "ثعالب",
-        "he": "שועלים"
+        "he": "שועלים",
+        "lt": "Lapės"
       },
       "include": [
         "räv",
@@ -11581,7 +11774,8 @@
         "bg": "Зайци",
         "sr": "Зечеви",
         "ar": "أرانب",
-        "he": "ארנבים"
+        "he": "ארנבים",
+        "lt": "Triušiai"
       },
       "include": [
         "rabbit",
@@ -11649,7 +11843,8 @@
         "bg": "Мишки и плъхове",
         "sr": "Мишеви и пацови",
         "ar": "فئران وجرذان",
-        "he": "עכברים וחולדות"
+        "he": "עכברים וחולדות",
+        "lt": "Pelės ir žiurkės"
       },
       "include": [
         "mouse",
@@ -11724,7 +11919,8 @@
         "bg": "Птици",
         "sr": "Птице",
         "ar": "طيور",
-        "he": "ציפורים"
+        "he": "ציפורים",
+        "lt": "Paukščiai"
       },
       "include": [
         "bird watching",
@@ -11791,7 +11987,8 @@
         "bg": "Големи котки",
         "sr": "Велике мачке",
         "ar": "سنوريات كبيرة",
-        "he": "חתולים גדולים"
+        "he": "חתולים גדולים",
+        "lt": "Didžiosios katės"
       },
       "include": [
         "lions",
@@ -11868,7 +12065,8 @@
         "bg": "Китове и делфини",
         "sr": "Китови и делфини",
         "ar": "حيتان ودلافين",
-        "he": "לווייתנים ודולפינים"
+        "he": "לווייתנים ודולפינים",
+        "lt": "Banginiai ir delfinai"
       },
       "include": [
         "whales",
@@ -11934,7 +12132,8 @@
         "bg": "Акули",
         "sr": "Ајкуле",
         "ar": "أسماك القرش",
-        "he": "כרישים"
+        "he": "כרישים",
+        "lt": "Rykliai"
       },
       "include": [
         "shark",
@@ -11993,7 +12192,8 @@
         "bg": "Слонове",
         "sr": "Слонови",
         "ar": "فيلة",
-        "he": "פילים"
+        "he": "פילים",
+        "lt": "Drambliai"
       },
       "include": [
         "elephant",
@@ -12052,7 +12252,8 @@
         "bg": "Насекоми",
         "sr": "Инсекти",
         "ar": "حشرات",
-        "he": "חרקים"
+        "he": "חרקים",
+        "lt": "Vabzdžiai"
       },
       "include": [
         "butterflies",
@@ -12129,7 +12330,8 @@
         "bg": "Динозаври",
         "sr": "Диносауруси",
         "ar": "ديناصورات",
-        "he": "דינוזאורים"
+        "he": "דינוזאורים",
+        "lt": "Dinozaurai"
       },
       "include": [
         "dinosaur",
@@ -12190,7 +12392,8 @@
         "bg": "Домашни любимци",
         "sr": "Кућни љубимци",
         "ar": "حيوانات أليفة",
-        "he": "חיות מחמד"
+        "he": "חיות מחמד",
+        "lt": "Naminiai gyvūnai"
       },
       "include": [
         "pet",
@@ -12253,7 +12456,8 @@
         "bg": "Море и океан",
         "sr": "Море и океан",
         "ar": "بحر ومحيط",
-        "he": "ים ואוקיינוס"
+        "he": "ים ואוקיינוס",
+        "lt": "Jūra ir vandenynas"
       },
       "include": [
         "sea stories",
@@ -12345,7 +12549,8 @@
         "bg": "Корабокрушения",
         "sr": "Бродоломи",
         "ar": "حطام السفن",
-        "he": "ספינות טרופות"
+        "he": "ספינות טרופות",
+        "lt": "Laivų katastrofos"
       },
       "include": [
         "shipwreck survival",
@@ -12409,7 +12614,8 @@
         "bg": "Острови",
         "sr": "Острва",
         "ar": "جزر",
-        "he": "איים"
+        "he": "איים",
+        "lt": "Salos"
       },
       "include": [
         "insel",
@@ -12473,7 +12679,8 @@
         "bg": "Планини",
         "sr": "Планине",
         "ar": "جبال",
-        "he": "הרים"
+        "he": "הרים",
+        "lt": "Kalnai"
       },
       "include": [
         "mountaineering",
@@ -12543,7 +12750,8 @@
         "bg": "Арктика и Антарктика",
         "sr": "Арктик и Антарктик",
         "ar": "القطبان الشمالي والجنوبي",
-        "he": "הארקטי והאנטארקטי"
+        "he": "הארקטי והאנטארקטי",
+        "lt": "Arktis ir Antarktis"
       },
       "include": [
         "arctic regions",
@@ -12610,7 +12818,8 @@
         "bg": "Пустини",
         "sr": "Пустиње",
         "ar": "صحارى",
-        "he": "מדבריות"
+        "he": "מדבריות",
+        "lt": "Dykumos"
       },
       "include": [
         "desert",
@@ -12684,7 +12893,8 @@
         "bg": "Джунгли и тропически гори",
         "sr": "Џунгле и прашуме",
         "ar": "أدغال وغابات مطيرة",
-        "he": "ג'ונגלים ויערות גשם"
+        "he": "ג'ונגלים ויערות גשם",
+        "lt": "Džiunglės ir atogrąžų miškai"
       },
       "include": [
         "rain forests",
@@ -12752,7 +12962,8 @@
         "bg": "Гори",
         "sr": "Шуме",
         "ar": "غابات",
-        "he": "יערות"
+        "he": "יערות",
+        "lt": "Miškai ir giraitės"
       },
       "include": [
         "forests and forestry",
@@ -12824,7 +13035,8 @@
         "bg": "Живот във фермата",
         "sr": "Живот на фарми",
         "ar": "حياة المزرعة",
-        "he": "חיי חווה"
+        "he": "חיי חווה",
+        "lt": "Ūkio gyvenimas"
       },
       "include": [
         "farm life",
@@ -12894,7 +13106,8 @@
         "bg": "Пътешествия с кола",
         "sr": "Путовања колима",
         "ar": "رحلات الطريق",
-        "he": "מסעות דרכים"
+        "he": "מסעות דרכים",
+        "lt": "Kelionės keliais"
       },
       "include": [
         "automobile travel",
@@ -12954,7 +13167,8 @@
         "bg": "Влакове и железници",
         "sr": "Возови и железнице",
         "ar": "قطارات وسكك حديدية",
-        "he": "רכבות ומסילות"
+        "he": "רכבות ומסילות",
+        "lt": "Traukiniai ir geležinkeliai"
       },
       "include": [
         "railroads",
@@ -13026,7 +13240,8 @@
         "bg": "Авиация",
         "sr": "Ваздухопловство",
         "ar": "طيران",
-        "he": "תעופה"
+        "he": "תעופה",
+        "lt": "Aviacija ir skrydžiai"
       },
       "include": [
         "aeronautics",
@@ -13107,7 +13322,8 @@
         "bg": "Автомобили и състезания",
         "sr": "Аутомобили и трке",
         "ar": "سيارات وسباقات",
-        "he": "מכוניות ומרוצים"
+        "he": "מכוניות ומרוצים",
+        "lt": "Automobiliai ir lenktynės"
       },
       "include": [
         "automobiles",
@@ -13179,7 +13395,8 @@
         "bg": "Превозни средства",
         "sr": "Возила",
         "ar": "مركبات",
-        "he": "כלי רכב"
+        "he": "כלי רכב",
+        "lt": "Transporto priemonės"
       },
       "include": [
         "trucks",
@@ -13256,7 +13473,8 @@
         "bg": "Футбол",
         "sr": "Фудбал",
         "ar": "كرة القدم",
-        "he": "כדורגל"
+        "he": "כדורגל",
+        "lt": "Futbolas"
       },
       "include": [
         "football soccer",
@@ -13313,7 +13531,8 @@
         "bg": "Бойни изкуства",
         "sr": "Борилачке вештине",
         "ar": "فنون قتالية",
-        "he": "אמנויות לחימה"
+        "he": "אמנויות לחימה",
+        "lt": "Kovos menai"
       },
       "include": [
         "karate",
@@ -13379,7 +13598,8 @@
         "bg": "Шах",
         "sr": "Шах",
         "ar": "شطرنج",
-        "he": "שחמט"
+        "he": "שחמט",
+        "lt": "Šachmatai"
       },
       "include": [
         "chess",
@@ -13442,7 +13662,8 @@
         "bg": "Танц и балет",
         "sr": "Плес и балет",
         "ar": "رقص وباليه",
-        "he": "מחול ובלט"
+        "he": "מחול ובלט",
+        "lt": "Šokis ir baletas"
       },
       "include": [
         "ballet",
@@ -13517,7 +13738,8 @@
         "bg": "Театър",
         "sr": "Позориште",
         "ar": "مسرح",
-        "he": "תיאטרון"
+        "he": "תיאטרון",
+        "lt": "Teatras"
       },
       "include": [
         "theatre",
@@ -13579,7 +13801,8 @@
         "bg": "Кино и Холивуд",
         "sr": "Филм и Холивуд",
         "ar": "سينما وهوليوود",
-        "he": "קולנוע והוליווד"
+        "he": "קולנוע והוליווד",
+        "lt": "Kinas ir Holivudas"
       },
       "include": [
         "motion picture industry",
@@ -13648,7 +13871,8 @@
         "bg": "Мода",
         "sr": "Мода",
         "ar": "أزياء",
-        "he": "אופנה"
+        "he": "אופנה",
+        "lt": "Mada"
       },
       "include": [
         "fashion design",
@@ -13705,7 +13929,8 @@
         "bg": "Градини",
         "sr": "Вртови",
         "ar": "حدائق",
-        "he": "גנים"
+        "he": "גנים",
+        "lt": "Sodai"
       },
       "include": [
         "gardening",
@@ -13776,7 +14001,8 @@
         "bg": "Книги и библиотеки",
         "sr": "Књиге и библиотеке",
         "ar": "كتب ومكتبات",
-        "he": "ספרים וספריות"
+        "he": "ספרים וספריות",
+        "lt": "Knygos ir bibliotekos"
       },
       "include": [
         "books and reading",
@@ -13857,7 +14083,8 @@
         "bg": "Търсене на съкровища",
         "sr": "Потрага за благом",
         "ar": "البحث عن الكنوز",
-        "he": "חיפוש אוצרות"
+        "he": "חיפוש אוצרות",
+        "lt": "Lobių paieškos"
       },
       "include": [
         "buried treasure",
@@ -13924,7 +14151,8 @@
         "bg": "Ваканции",
         "sr": "Одмори",
         "ar": "عطلات",
-        "he": "חופשות"
+        "he": "חופשות",
+        "lt": "Atostogos"
       },
       "include": [
         "summer vacations",
@@ -13984,7 +14212,8 @@
         "bg": "Туризъм и къмпинг",
         "sr": "Планинарење и камповање",
         "ar": "تنزه وتخييم",
-        "he": "טיולים רגליים וקמפינג"
+        "he": "טיולים רגליים וקמפינג",
+        "lt": "Žygiai ir stovyklavimas"
       },
       "include": [
         "hiking",
@@ -14049,7 +14278,8 @@
         "bg": "Риболов и лов",
         "sr": "Риболов и лов",
         "ar": "صيد أسماك وقنص",
-        "he": "דיג וציד"
+        "he": "דיג וציד",
+        "lt": "Žvejyba ir medžioklė"
       },
       "include": [
         "fishing",
@@ -14131,7 +14361,8 @@
         "bg": "Ръкоделие",
         "sr": "Рукотворине",
         "ar": "حرف يدوية",
-        "he": "מלאכת יד"
+        "he": "מלאכת יד",
+        "lt": "Rankdarbiai"
       },
       "include": [
         "handicraft",
@@ -14207,7 +14438,8 @@
         "bg": "Еволюция",
         "sr": "Еволуција",
         "ar": "تطور",
-        "he": "אבולוציה"
+        "he": "אבולוציה",
+        "lt": "Evoliucija"
       },
       "include": [
         "evolution biology",
@@ -14270,7 +14502,8 @@
         "bg": "Генетика и ДНК",
         "sr": "Генетика и ДНК",
         "ar": "علم الوراثة",
-        "he": "גנטיקה ו-DNA"
+        "he": "גנטיקה ו-DNA",
+        "lt": "Genetika ir DNR"
       },
       "include": [
         "dna",
@@ -14332,7 +14565,8 @@
         "bg": "Мозък и невронаука",
         "sr": "Мозак и неуронаука",
         "ar": "الدماغ وعلم الأعصاب",
-        "he": "המוח ומדעי המוח"
+        "he": "המוח ומדעי המוח",
+        "lt": "Smegenys ir neuromokslas"
       },
       "include": [
         "brain",
@@ -14402,7 +14636,8 @@
         "bg": "Физика",
         "sr": "Физика",
         "ar": "فيزياء",
-        "he": "פיזיקה"
+        "he": "פיזיקה",
+        "lt": "Fizika"
       },
       "include": [
         "quantum theory",
@@ -14474,7 +14709,8 @@
         "bg": "Астрономия и космос",
         "sr": "Астрономија и свемир",
         "ar": "فلك وفضاء",
-        "he": "אסטרונומיה וחלל"
+        "he": "אסטרונומיה וחלל",
+        "lt": "Astronomija ir kosmosas"
       },
       "include": [
         "astronomy",
@@ -14542,7 +14778,8 @@
         "bg": "Растения и дървета",
         "sr": "Биљке и дрвеће",
         "ar": "نباتات وأشجار",
-        "he": "צמחים ועצים"
+        "he": "צמחים ועצים",
+        "lt": "Augalai ir medžiai"
       },
       "include": [
         "plants",
@@ -14633,7 +14870,8 @@
         "bg": "Изменение на климата",
         "sr": "Климатске промене",
         "ar": "تغير المناخ",
-        "he": "שינויי אקלים"
+        "he": "שינויי אקלים",
+        "lt": "Klimato kaita"
       },
       "include": [
         "climatic changes",
@@ -14698,7 +14936,8 @@
         "bg": "Опазване на околната среда",
         "sr": "Заштита животне средине",
         "ar": "حماية البيئة",
-        "he": "איכות הסביבה"
+        "he": "איכות הסביבה",
+        "lt": "Aplinkosauga"
       },
       "include": [
         "environmental protection",
@@ -14766,7 +15005,8 @@
         "bg": "Природни бедствия",
         "sr": "Природне катастрофе",
         "ar": "كوارث طبيعية",
-        "he": "אסונות טבע"
+        "he": "אסונות טבע",
+        "lt": "Stichinės nelaimės"
       },
       "include": [
         "earthquakes",
@@ -14841,7 +15081,8 @@
         "bg": "Хранене и диети",
         "sr": "Исхрана",
         "ar": "تغذية",
-        "he": "תזונה"
+        "he": "תזונה",
+        "lt": "Mityba ir dietos"
       },
       "include": [
         "diet",
@@ -14919,7 +15160,8 @@
         "bg": "Фитнес и тренировки",
         "sr": "Фитнес и вежбање",
         "ar": "لياقة وتمارين",
-        "he": "כושר ואימונים"
+        "he": "כושר ואימונים",
+        "lt": "Fitnesas ir mankšta"
       },
       "include": [
         "physical fitness",
@@ -14994,7 +15236,8 @@
         "bg": "Осъзнатост и медитация",
         "sr": "Свесност и медитација",
         "ar": "يقظة ذهنية وتأمل",
-        "he": "מיינדפולנס ומדיטציה"
+        "he": "מיינדפולנס ומדיטציה",
+        "lt": "Sąmoningumas ir meditacija"
       },
       "include": [
         "meditation",
@@ -15055,7 +15298,8 @@
         "bg": "Продуктивност и навици",
         "sr": "Продуктивност и навике",
         "ar": "إنتاجية وعادات",
-        "he": "פרודוקטיביות והרגלים"
+        "he": "פרודוקטיביות והרגלים",
+        "lt": "Produktyvumas ir įpročiai"
       },
       "include": [
         "time management",
@@ -15134,7 +15378,8 @@
         "bg": "Лидерство",
         "sr": "Лидерство",
         "ar": "قيادة",
-        "he": "מנהיגות"
+        "he": "מנהיגות",
+        "lt": "Lyderystė"
       },
       "include": [
         "führungskompetenz",
@@ -15191,7 +15436,8 @@
         "bg": "Предприемачество",
         "sr": "Предузетништво",
         "ar": "ريادة الأعمال",
-        "he": "יזמות"
+        "he": "יזמות",
+        "lt": "Verslumas ir startuoliai"
       },
       "include": [
         "entrepreneurship",
@@ -15260,7 +15506,8 @@
         "bg": "Инвестиции и лични финанси",
         "sr": "Улагање и личне финансије",
         "ar": "استثمار ومالية شخصية",
-        "he": "השקעות וכספים אישיים"
+        "he": "השקעות וכספים אישיים",
+        "lt": "Investavimas ir asmeniniai finansai"
       },
       "include": [
         "investments",
@@ -15333,7 +15580,8 @@
         "bg": "Маркетинг и продажби",
         "sr": "Маркетинг и продаја",
         "ar": "تسويق ومبيعات",
-        "he": "שיווק ומכירות"
+        "he": "שיווק ומכירות",
+        "lt": "Rinkodara ir pardavimai"
       },
       "include": [
         "marketing",
@@ -15392,7 +15640,8 @@
         "bg": "Програмиране",
         "sr": "Програмирање",
         "ar": "برمجة",
-        "he": "תכנות"
+        "he": "תכנות",
+        "lt": "Programavimas ir programinė įranga"
       },
       "include": [
         "computer programming",
@@ -15472,7 +15721,8 @@
         "bg": "Интернет и социални мрежи",
         "sr": "Интернет и друштвене мреже",
         "ar": "الإنترنت ووسائل التواصل",
-        "he": "אינטרנט ורשתות חברתיות"
+        "he": "אינטרנט ורשתות חברתיות",
+        "lt": "Internetas ir socialiniai tinklai"
       },
       "include": [
         "internet",
@@ -15537,7 +15787,8 @@
         "bg": "Фотография",
         "sr": "Фотографија",
         "ar": "تصوير فوتوغرافي",
-        "he": "צילום"
+        "he": "צילום",
+        "lt": "Fotografija"
       },
       "include": [
         "photographers",
@@ -15597,7 +15848,8 @@
         "bg": "Архитектура",
         "sr": "Архитектура",
         "ar": "عمارة",
-        "he": "אדריכלות"
+        "he": "אדריכלות",
+        "lt": "Architektūra"
       },
       "include": [
         "architects",
@@ -15666,7 +15918,8 @@
         "bg": "Живопис",
         "sr": "Сликарство",
         "ar": "رسم",
-        "he": "ציור"
+        "he": "ציור",
+        "lt": "Tapyba"
       },
       "include": [
         "painting",
@@ -15729,7 +15982,8 @@
         "bg": "Археология",
         "sr": "Археологија",
         "ar": "علم الآثار",
-        "he": "ארכיאולוגיה"
+        "he": "ארכיאולוגיה",
+        "lt": "Archeologija"
       },
       "include": [
         "archaeologists",
@@ -15791,7 +16045,8 @@
         "bg": "Стоицизъм",
         "sr": "Стоицизам",
         "ar": "رواقية",
-        "he": "סטואיות"
+        "he": "סטואיות",
+        "lt": "Stoicizmas"
       },
       "include": [
         "stoics",
@@ -15849,7 +16104,8 @@
         "bg": "Екзистенциализъм",
         "sr": "Егзистенцијализам",
         "ar": "وجودية",
-        "he": "אקזיסטנציאליזם"
+        "he": "אקזיסטנציאליזם",
+        "lt": "Egzistencializmas"
       },
       "include": [
         "existential psychology",
@@ -15908,7 +16164,8 @@
         "bg": "Артурови легенди",
         "sr": "Артуријанске легенде",
         "ar": "أساطير الملك آرثر",
-        "he": "אגדות המלך ארתור"
+        "he": "אגדות המלך ארתור",
+        "lt": "Artūro legendos"
       },
       "include": [
         "arthurian romances",
@@ -15973,7 +16230,8 @@
         "bg": "Киберпънк",
         "sr": "Сајберпанк",
         "ar": "سايبربانك",
-        "he": "סייברפאנק"
+        "he": "סייברפאנק",
+        "lt": "Kiberpankas"
       },
       "include": [
         "cyberpunk",
@@ -16022,7 +16280,8 @@
         "bg": "Стиймпънк",
         "sr": "Стимпанк",
         "ar": "ستيمبانك",
-        "he": "סטימפאנק"
+        "he": "סטימפאנק",
+        "lt": "Garų pankas"
       },
       "include": [
         "steampunk",
@@ -16071,7 +16330,8 @@
         "bg": "Готически романи",
         "sr": "Готски романи",
         "ar": "روايات قوطية",
-        "he": "רומנים גותיים"
+        "he": "רומנים גותיים",
+        "lt": "Gotikinė literatūra"
       },
       "include": [
         "gothic fiction",
@@ -16132,7 +16392,8 @@
         "bg": "Психологически романи",
         "sr": "Психолошки романи",
         "ar": "روايات نفسية",
-        "he": "רומנים פסיכולוגיים"
+        "he": "רומנים פסיכולוגיים",
+        "lt": "Psichologinė proza"
       },
       "include": [
         "psychological fiction",
@@ -16196,7 +16457,8 @@
         "bg": "Семейни саги",
         "sr": "Породичне саге",
         "ar": "ملاحم عائلية",
-        "he": "סאגות משפחתיות"
+        "he": "סאגות משפחתיות",
+        "lt": "Šeimos sagos"
       },
       "include": [
         "family sagas",
@@ -16261,7 +16523,8 @@
         "bg": "Политически романи",
         "sr": "Политички романи",
         "ar": "روايات سياسية",
-        "he": "רומנים פוליטיים"
+        "he": "רומנים פוליטיים",
+        "lt": "Politinė proza"
       },
       "include": [
         "fiction political",
@@ -16321,7 +16584,8 @@
         "bg": "Християнска проза",
         "sr": "Хришћанска проза",
         "ar": "أدب مسيحي",
-        "he": "סיפורת נוצרית"
+        "he": "סיפורת נוצרית",
+        "lt": "Krikščioniškoji literatūra"
       },
       "include": [
         "fiction christian",
@@ -16379,7 +16643,8 @@
         "bg": "Утопии",
         "sr": "Утопије",
         "ar": "يوتوبيا",
-        "he": "אוטופיות"
+        "he": "אוטופיות",
+        "lt": "Utopijos"
       },
       "include": [
         "utopian fiction",
@@ -16434,7 +16699,8 @@
         "bg": "Писма и дневници",
         "sr": "Писма и дневници",
         "ar": "رسائل ويوميات",
-        "he": "מכתבים ויומנים"
+        "he": "מכתבים ויומנים",
+        "lt": "Laiškai ir dienoraščiai"
       },
       "include": [
         "epistolary fiction",
@@ -16501,7 +16767,8 @@
         "bg": "Приказки",
         "sr": "Бајке",
         "ar": "حكايات خرافية",
-        "he": "אגדות"
+        "he": "אגדות",
+        "lt": "Pasakos"
       },
       "include": [
         "fairy tales",
@@ -16561,7 +16828,8 @@
         "bg": "Митология",
         "sr": "Митологија",
         "ar": "أساطير",
-        "he": "מיתולוגיה"
+        "he": "מיתולוגיה",
+        "lt": "Mitologija"
       },
       "include": [
         "mythology",
@@ -16635,7 +16903,8 @@
         "bg": "Аристокрация",
         "sr": "Племство",
         "ar": "أرستقراطية",
-        "he": "אצולה"
+        "he": "אצולה",
+        "lt": "Aristokratija"
       },
       "include": [
         "aristocracy",

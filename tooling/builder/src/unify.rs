@@ -98,7 +98,7 @@ pub struct Stats {
 struct Clusters {
     of: Vec<usize>,
     members: Vec<Vec<usize>>,
-    languages: Vec<u32>,
+    languages: Vec<u64>,
 }
 
 impl Clusters {
@@ -106,7 +106,7 @@ impl Clusters {
         Clusters {
             of: (0..nodes.len()).collect(),
             members: (0..nodes.len()).map(|node| vec![node]).collect(),
-            languages: nodes.iter().map(|node| 1 << node.language).collect(),
+            languages: nodes.iter().map(|node| 1u64 << node.language).collect(),
         }
     }
 
@@ -131,7 +131,7 @@ impl Clusters {
         true
     }
 
-    fn languages_of(&self, node: usize) -> u32 {
+    fn languages_of(&self, node: usize) -> u64 {
         self.languages[self.of[node]]
     }
 
@@ -160,7 +160,7 @@ impl Clusters {
         for (target, mut sources) in by_target {
             sources.sort_unstable_by_key(|&source| self.of[source]);
             sources.dedup_by_key(|source| self.of[*source]);
-            let (mut once, mut twice) = (0u32, 0u32);
+            let (mut once, mut twice) = (0u64, 0u64);
             for &source in &sources {
                 let languages = self.languages_of(source);
                 twice |= once & languages;
@@ -222,7 +222,7 @@ fn wikidata_merges(nodes: &[Node], clusters: &mut Clusters, stats: &mut Stats) {
     for group in by_item.values().filter(|group| group.len() > 1) {
         let masks = group.iter().map(|&node| clusters.languages_of(node));
         let union = masks.clone().fold(0, |union, mask| union | mask);
-        if masks.map(u32::count_ones).sum::<u32>() != union.count_ones() {
+        if masks.map(u64::count_ones).sum::<u32>() != union.count_ones() {
             stats.ambiguous += 1;
             continue;
         }

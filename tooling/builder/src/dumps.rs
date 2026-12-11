@@ -797,7 +797,7 @@ impl WorkFacts {
     }
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Facts {
     pub editions: u16,
     pub language_editions: [u16; LANGUAGE_COUNT],
@@ -805,6 +805,19 @@ pub struct Facts {
     pub first_year: u16,
     pub flags: u8,
     pub classes: Classes,
+}
+
+impl Default for Facts {
+    fn default() -> Facts {
+        Facts {
+            editions: 0,
+            language_editions: [0; LANGUAGE_COUNT],
+            languages: 0,
+            first_year: 0,
+            flags: 0,
+            classes: Classes::default(),
+        }
+    }
 }
 
 impl Facts {
@@ -1312,12 +1325,22 @@ fn edition_from(
 }
 
 /// Titles, ISBNs and printings of the editions in one group of languages.
-#[derive(Default)]
 struct Collected {
     built: Built,
     titles: Titles,
     isbns: Vec<(u32, u8, u32)>,
     imprints: Imprints,
+}
+
+impl Default for Collected {
+    fn default() -> Collected {
+        Collected {
+            built: [false; LANGUAGE_COUNT],
+            titles: Titles::default(),
+            isbns: Vec::new(),
+            imprints: Imprints::default(),
+        }
+    }
 }
 
 impl Collected {
@@ -1408,7 +1431,6 @@ pub fn editions(
     (facts, shapes, collected)
 }
 
-#[derive(Default)]
 pub struct Book {
     pub work: u32,
     pub title: String,
@@ -1427,6 +1449,30 @@ pub struct Book {
     pub claim: Option<Box<Claim>>,
     pub library_cover: Option<LibraryCover>,
     pub main_language: Option<usize>,
+}
+
+impl Default for Book {
+    fn default() -> Book {
+        Book {
+            work: 0,
+            title: String::new(),
+            subtitle: String::new(),
+            authors: Vec::new(),
+            tags: Vec::new(),
+            themes: Vec::new(),
+            description: String::new(),
+            description_language: None,
+            covers: Vec::new(),
+            year: 0,
+            editions: 0,
+            signal: Signal::default(),
+            scores: [0.0; LANGUAGE_COUNT],
+            eligible: [false; LANGUAGE_COUNT],
+            claim: None,
+            library_cover: None,
+            main_language: None,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]

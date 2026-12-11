@@ -38,6 +38,7 @@ NLLB_CODES = {
     "fi": "fin_Latn",
     "ja": "jpn_Jpan",
     "lv": "lvs_Latn",
+    "lt": "lit_Latn",
     "ru": "rus_Cyrl",
     "te": "tel_Telu",
     "hi": "hin_Deva",

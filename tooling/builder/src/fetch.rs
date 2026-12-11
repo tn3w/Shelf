@@ -239,6 +239,7 @@ pub static SOURCES: [Source; 24] = [
 
 const CONGRESS: &str = r"dumps/sources/BooksAll\.2016\.part\d+\.utf8\.gz";
 const LATVIAN: &str = r"dumps/lnb-bk_[a-z0-9_]+\.xml";
+const LITHUANIAN: &str = r"static/lnb_lt\.jsonl\.gz";
 const UNIONS: [(&str, &str); 4] = [
     ("b3kat", r"dumps/b3kat/(b3kat_export_\d{4}_\d{2})_teil\d+\.xml\.gz"),
     ("k10plus", r"dumps/k10plus/SA-MARC-verbund-\d+\.xml\.gz"),
@@ -250,7 +251,7 @@ const SWISS: &str = r"static/swissbook\.xml\.gz";
 const SWEDISH: &[&str] =
     &[r"dumps/libris-instances\.ndjsonld\.gz", r"dumps/libris-persons\.ndjsonld\.gz"];
 
-const LIBRARIES: [(&str, &str, &[&str]); 36] = [
+const LIBRARIES: [(&str, &str, &[&str]); 38] = [
     ("en", "bnb", &[r"dumps/sources/BNBLODBooks_201805_nt\.zip"]),
     ("de", "dnb", &[r"dumps/dnb-all_lds\.rdf\.gz"]),
     ("fr", "bnf", &[r"dumps/bnf/.+\.zip"]),
@@ -276,6 +277,8 @@ const LIBRARIES: [(&str, &str, &[&str]); 36] = [
     ("pt", "bn_pt", &[r"dumps/catalogo\.marcxchange\.zip"]),
     ("pt", "loc_pt", &[CONGRESS]),
     ("ru", "lnb_ru", &[LATVIAN]),
+    ("lt", "lnb_lt", &[LITHUANIAN]),
+    ("ru", "lnb_lt_ru", &[LITHUANIAN]),
     ("ru", "loc_ru", &[CONGRESS]),
     ("it", "loc_it", &[CONGRESS]),
     ("hi", "loc_hi", &[CONGRESS]),

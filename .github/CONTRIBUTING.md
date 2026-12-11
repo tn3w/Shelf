@@ -206,6 +206,7 @@ Packs include ISBNs of editions in their language; older apps ignore them.
 <tr><td><a href="http://client.asp.hunteka.hu/mnm-oai/repositories/mnmkvt-bib?verb=Identify">Hungarian National Museum library</a> (OAI-PMH MARC21, <code>tooling/oai.py</code>)</td><td>the few Hungarian literary books of a history library (008/33 only)</td><td>CC0</td></tr>
 <tr><td><a href="https://data.norge.no/en/datasets/d1da7028-d509-3478-86ad-ea65b2089993">Norwegian national bibliography</a> (National Library of Norway via Sikt Bibsys, OAI-PMH MARC21 set <code>norbok</code>, <code>tooling/oai.py</code>)</td><td>Norwegian (Bokmål, Nynorsk) editions, ISBNs, series, ntsf genres, original titles</td><td>NLOD 2.0, Nasjonalbiblioteket</td></tr>
 <tr><td><a href="https://labs.onb.ac.at/en/dataset/catalogue/">ÖNB</a> catalogue (Austrian National Library, OAI-PMH MARC21 set <code>FULLMARC</code>, <code>tooling/oai.py</code>)</td><td>German editions held in Austria, ISBNs, series, GND genres</td><td>CC0, ÖNB Labs</td></tr>
+<tr><td><a href="https://data.gov.lt/datasets/2625/">LIBIS bibliographic records</a> (National Library of Lithuania, data.gov.lt JSON API, UDC 821 and 929 books paged once by <code>tooling/lnb.py</code>)</td><td>Lithuanian and Russian printed literature with ISBNs, series, UDC forms, audience</td><td>CC BY-NC 4.0, LNB</td></tr>
 <tr><td><a href="https://www.donneesquebec.ca/recherche/dataset/documents_publies_quebec">BAnQ Documents publiés au Québec</a> (CSV, Windows-1252)</td><td>French editions from Quebec legal deposit, ISBNs, genres, Dewey labels</td><td>CC BY 4.0</td></tr>
 <tr><td><a href="https://data.bibliotheken.nl/id/dataset/nbt">KB NBT</a> Nederlandse Bibliografie Totaal</td><td>Dutch editions, series, volumes, ISBNs, genres, original titles, publishers, translators</td><td>ODC-By 1.0, KB</td></tr>
 <tr><td><a href="https://www.wikidata.org">Wikidata</a> via <a href="https://qlever.dev">QLever</a></td><td>work Q ids, labels, original language, main subjects and genres (themes), series names per language and volume numbers, OL ids, author GND/VIAF/ISNI (sidecars, author guard)</td><td>CC0</td></tr>
@@ -215,7 +216,7 @@ Packs include ISBNs of editions in their language; older apps ignore them.
 One library per catalogue: DNB → de, ERB → et, BnF → fr, LIBRIS → sv, BN → pl, NKP → cs,
 NLK → ko, Fennica → fi, BNB → en (joins only, adds no works), BNE → es, CiNii and NDL → ja,
 Swiss Book → de, fr, it (`swiss_de`, `swiss_fr`, `swiss_it`, same file filtered by 008/35),
-HNM → hu, NB (Norwegian national bibliography) → no, ÖNB → de, BAnQ → fr, LNB →
+HNM → hu, NB (Norwegian national bibliography) → no, ÖNB → de, LIBIS → lt (`lnb_lt`) and ru (`lnb_lt_ru`, same file), BAnQ → fr, LNB →
 lv (`lnb_lv`) and ru (`lnb_ru`, same files, 008 `rus`), BNP → pt, Library of Congress →
 pt, ru, it, hi, zh (`loc_pt`/`loc_ru`/`loc_it`/`loc_hi`/`loc_zh`, same 43 files filtered by
 008/35; `loc_zh` reads vernacular 880 fields and counts LC classes PL2250–3299 and PZ as
@@ -309,6 +310,7 @@ install the languages that use them.
 | K10plus (extended) | 2³¹ + 400 M | 40 M | language slot (1 M) + PPN hash |
 | LoC shared (extended) | 2³¹ + 440 M | 10 M | language slot (0.25 M) + LCCN hash |
 | ÖNB (extended) | 2³¹ + 480 M | 10 M | MMS id hash |
+| LIBIS lt, ru (extended) | 2³¹ + 490 M, 2³¹ + 495 M | 5 M each | record code hash |
 
 Free: 891 M … 900 M below 2³¹ − 10⁹; extended ranges have 50 M left below 10⁹ (2³¹ + 450 M …). Slotted ranges give each of up to 40 languages its own share (`slot_id`), so one hashed id never names works in two catalogues. Hashed ids that collide are probed to the next free id in the
 range (sorted by record id, so stable).
@@ -513,7 +515,7 @@ every input (`fetch::layout`); `--dry-run` only reports what would change.
 | `dumps/` | Open Library dumps, national library dumps, `wikidata/` (TSVs), `gutenberg.rdf.gz` |
 | `dumps/b3kat/`, `dumps/k10plus/`, `dumps/columbia/` | the union catalogue dumps `builder union` filters (Harvard comes from `static/harvard/`) |
 | `dumps/sources/` | kept on disk, never refreshed: BNB 2018, Library of Congress 2016, BNE and CiNii parts, fallback copies |
-| `static/` | dumps placed by hand: `harvard/*.bib.xml.gz`, `ndl.jsonl.gz`, `swissbook.xml.gz`, `hnm.xml.gz`, `norbok.xml.gz`, `onb.xml.gz` |
+| `static/` | dumps placed by hand: `harvard/*.bib.xml.gz`, `ndl.jsonl.gz`, `swissbook.xml.gz`, `hnm.xml.gz`, `norbok.xml.gz`, `onb.xml.gz`, `lnb_lt.jsonl.gz` |
 | `previous/` | the release before: `state-*.bin`, `translations-*.bin`, `works.bin`, `manifest.json` and every segment that manifest lists |
 | `venv/`, `models/nllb-200-3.3B/` | Python with `ctranslate2`, `transformers` and `cloudflare-skip`, the int8 model; without them translation is skipped |
 | `<work>/union/` | the union extracts and their parts |
@@ -559,7 +561,8 @@ dump once and keeps ~0.4 M literary books). Swiss Book, HNM, NB Norway and ÖNB 
 --set swissbook`; HNM: `http://client.asp.hunteka.hu/mnm-oai/repositories/mnmkvt-bib
 MARC21 …`; NB Norway: `https://bibsys.alma.exlibrisgroup.com/view/oai/47BIBSYS_NETWORK/request
 marc21 … --set norbok`; ÖNB: `https://eu02.alma.exlibrisgroup.com/view/oai/43ACC_ONB/request
-marc21 … --set FULLMARC`). Refresh all six by hand.
+marc21 … --set FULLMARC`). LIBIS pages in ~5 min:
+`python3 tooling/lnb.py <data dir>/static/lnb_lt.jsonl.gz`. Refresh all seven by hand.
 
 Flavors, set in `distributions` (`app/build.gradle.kts`):
 

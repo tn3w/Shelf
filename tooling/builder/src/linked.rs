@@ -1328,9 +1328,130 @@ pub fn banq_record(line: &str) -> Option<Record> {
     .filter(|record| !record.title.is_empty() && !record.isbns.is_empty())
 }
 
+const LIBIS_FORMS: [(&str, &str); 6] = [
+    ("-1", "poetry"),
+    ("-2", "drama"),
+    ("-31", "fiction"),
+    ("-32", "fiction / short stories"),
+    ("-93", "juvenile fiction"),
+    ("-94", BIOGRAPHY),
+];
+const LIBIS_KIDS: [&str; 3] = ["vaikams", "ikimokykliniam", "pradinėms"];
+
+pub fn libis_record(line: &str, source: Source) -> Option<Record> {
+    let value: Value = serde_json::from_str(line).ok()?;
+    let field = |key: &str| text(&value[key]);
+    let language = if source == Source::LnbLt { "lit" } else { "rus" };
+    if field("leidinio_kalba") != language || field("leidinio_forma") != "Spausdintinis" {
+        return None;
+    }
+    let title = field("leidinio_pavadinimas");
+    if is_volume_title(title) {
+        return None;
+    }
+
+    let codes: Vec<&str> = field("leidinio_udk").split("; ").collect();
+    let literature = |code: &&&str| code.starts_with("821") && !code.contains(".09");
+    let literary: Vec<&str> = codes.iter().filter(literature).copied().collect();
+    let life_story =
+        codes.iter().any(|code| code.starts_with("929") || code.contains("-94"));
+    let forms = LIBIS_FORMS
+        .iter()
+        .filter(|(suffix, _)| literary.iter().any(|code| code.contains(suffix)));
+    let subjects: Vec<&'static str> = forms.map(|&(_, subject)| subject).collect();
+    let audience = field("leidinio_auditorija");
+    let traits = Traits {
+        kid: LIBIS_KIDS.iter().any(|stem| audience.contains(stem)),
+        teen: audience.starts_with("jaunimui"),
+        fiction: literary.iter().any(|code| code.contains("-3")),
+    };
+    let (subjects, classes) = finished(subjects, &traits);
+
+    let (series, volume) = libis_series(field("iraso_pavadinimas"));
+    let name = normalized_name(field("leidinio_autorius"));
+    let code = field("iraso_kodas");
+    Some(Record {
+        source,
+        id: source.local_id(code),
+        identifier: format!("libis:{code}"),
+        language: source.language(),
+        isbns: isbn_keys(field("leidinio_isbn").split("; ")),
+        title: clean(title),
+        volume,
+        series,
+        author: source.author_id(&name),
+        name,
+        year: dumps::year_of(field("publikavimo_metai")),
+        classes,
+        subjects,
+        joins_only: literary.is_empty() && !life_story,
+        ..Record::default()
+    })
+    .filter(|record| !record.title.is_empty() && !record.isbns.is_empty())
+}
+
+fn is_volume_title(title: &str) -> bool {
+    title.split_once(". ").is_some_and(|(head, rest)| {
+        head.chars().count() <= 3
+            && rest.starts_with(|letter: char| letter.is_ascii_digit())
+    })
+}
+
+fn libis_series(description: &str) -> (String, u16) {
+    let Some((_, rest)) = description.split_once(" – (") else {
+        return (String::new(), 0);
+    };
+    let inner = rest.split(')').next().unwrap_or_default();
+    let (name, number) = inner.split_once(" ; ").unwrap_or((inner, ""));
+    let volume = first_number(number).filter(|volume| (1..=MAX_VOLUME).contains(volume));
+    (clean(name), volume.unwrap_or_default())
+}
+
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    fn libis_line(language: &str, udc: &str, title: &str) -> String {
+        serde_json::json!({
+            "iraso_kodas": "C1B0000123456",
+            "iraso_pavadinimas": format!(
+                "{title} / Jurga Ivanauskaitė. – Vilnius : Tyto alba, 2019. – 284 p.. \
+                 – (Lietuvos romanas ; 7). – ISBN 978-609-466-412-0. – UDK {udc}"
+            ),
+            "leidinio_tipas": "Knyga",
+            "leidinio_forma": "Spausdintinis",
+            "leidinio_pavadinimas": title,
+            "leidinio_autorius": "Jurga Ivanauskaitė",
+            "publikavimo_metai": "2019",
+            "leidinio_kalba": language,
+            "leidinio_auditorija": "suaugusiems, bendra",
+            "leidinio_isbn": "978-609-466-412-0",
+            "leidinio_udk": udc,
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn libis_keeps_lithuanian_literature_in_its_language() {
+        let line = libis_line("lit", "821.172-31", "Ragana ir lietus");
+        let record = libis_record(&line, Source::LnbLt).expect("novel");
+        assert_eq!(record.title, "Ragana ir lietus");
+        assert_eq!(record.language, crate::language_index("lt"));
+        assert_eq!((record.series.as_str(), record.volume), ("Lietuvos romanas", 7));
+        assert_eq!(record.year, 2019);
+        assert!(record.subjects.contains(&"fiction") && !record.joins_only);
+
+        let memoir = libis_line("lit", "821.172-94", "Atsiminimai");
+        assert!(!libis_record(&memoir, Source::LnbLt).expect("memoir").joins_only);
+        let criticism = libis_line("lit", "821.172.09", "Recenzijos");
+        assert!(libis_record(&criticism, Source::LnbLt).expect("join").joins_only);
+        let volume = libis_line("lit", "821.172-1", "D. 1");
+        assert!(libis_record(&volume, Source::LnbLt).is_none());
+        assert!(libis_record(&line, Source::LnbLtRu).is_none());
+        let russian = libis_line("rus", "821.161.1-31", "Белая гвардия");
+        let record = libis_record(&russian, Source::LnbLtRu).expect("russian");
+        assert_eq!(record.language, crate::language_index("ru"));
+    }
 
     fn triples(resource: &str, lines: &[(&str, &str)]) -> String {
         let subject = format!("<{BNB_RESOURCE}{resource}>");

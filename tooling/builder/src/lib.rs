@@ -22,10 +22,10 @@ pub mod union;
 pub mod web;
 pub mod works;
 
-pub const LANGUAGES: [&str; 32] = [
+pub const LANGUAGES: [&str; 33] = [
     "en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko", "fi", "ja", "lv", "pt", "ru",
     "it", "te", "hi", "zh", "nl", "da", "no", "hu", "ro", "tr", "hr", "ca", "el", "uk",
-    "bg", "sr", "ar", "he",
+    "bg", "sr", "ar", "he", "lt",
 ];
 pub const LANGUAGE_COUNT: usize = LANGUAGES.len();
 pub type Built = [bool; LANGUAGE_COUNT];

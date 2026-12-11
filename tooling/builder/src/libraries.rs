@@ -303,6 +303,8 @@ pub enum Source {
     Inventaire,
     Nb,
     Onb,
+    LnbLt,
+    LnbLtRu,
 }
 
 pub const DNB_COVER: u8 = 1;
@@ -310,7 +312,7 @@ const DIGAR_COVER: u8 = 2;
 const ISBN_COVER: u8 = 3;
 const BOOKBITES_COVER: u8 = 4;
 
-const NAMES: [(&str, Source); 35] = [
+const NAMES: [(&str, Source); 37] = [
     ("dnb", Source::Dnb),
     ("erb", Source::Erb),
     ("libris", Source::Libris),
@@ -346,9 +348,11 @@ const NAMES: [(&str, Source); 35] = [
     ("inventaire", Source::Inventaire),
     ("nb", Source::Nb),
     ("onb", Source::Onb),
+    ("lnb_lt", Source::LnbLt),
+    ("lnb_lt_ru", Source::LnbLtRu),
 ];
 
-pub const ID_RANGES: [(Source, u32, u32); 35] = [
+pub const ID_RANGES: [(Source, u32, u32); 37] = [
     (Source::Dnb, 0, MAX_DNB_ID),
     (Source::Libris, 200_000_000, LOCAL_IDS),
     (Source::Bnp, 300_000_000, LOCAL_IDS),
@@ -384,6 +388,8 @@ pub const ID_RANGES: [(Source, u32, u32); 35] = [
     (Source::Loc, EXTENDED_IDS + 440_000_000, 10_000_000),
     (Source::Inventaire, EXTENDED_IDS + 470_000_000, 10_000_000),
     (Source::Onb, EXTENDED_IDS + 480_000_000, 10_000_000),
+    (Source::LnbLt, EXTENDED_IDS + 490_000_000, 5_000_000),
+    (Source::LnbLtRu, EXTENDED_IDS + 495_000_000, 5_000_000),
 ];
 
 pub const SHARED_LANGUAGES: [&str; 14] =
@@ -424,8 +430,9 @@ impl Source {
             Source::Bne => "es",
             Source::Cinii | Source::Ndl => "ja",
             Source::LnbLv => "lv",
+            Source::LnbLt => "lt",
             Source::BnPt | Source::LocPt => "pt",
-            Source::LnbRu | Source::LocRu => "ru",
+            Source::LnbRu | Source::LnbLtRu | Source::LocRu => "ru",
             Source::LocIt | Source::SwissIt => "it",
             Source::LocHi => "hi",
             Source::LocZh | Source::Ncl => "zh",
@@ -499,6 +506,7 @@ impl Source {
             Source::Nlk => linked::NLK_SEPARATOR,
             Source::Libris | Source::Bnb | Source::Nbt => b"\n",
             Source::Cinii | Source::Ncl | Source::Ndl | Source::Banq => b"\n",
+            Source::LnbLt | Source::LnbLtRu => b"\n",
             Source::Inventaire => b"\n",
         }
     }
@@ -543,6 +551,7 @@ impl Source {
             Source::Cinii => linked::cinii_record(text()?),
             Source::Ncl => linked::ncl_record(text()?),
             Source::Ndl => linked::ndl_record(text()?),
+            Source::LnbLt | Source::LnbLtRu => linked::libis_record(text()?, self),
             Source::SwissDe | Source::SwissFr | Source::SwissIt | Source::Onb => {
                 marc::marc21_record(&Marc::xml(text()?), self, &marc::UNION)
             }

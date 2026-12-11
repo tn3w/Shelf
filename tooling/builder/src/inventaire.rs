@@ -8,7 +8,7 @@ const EDITION: &str = "wd:Q3331189";
 const WORK: &str = "wd:Q47461344";
 const NAMED: [&str; 3] = ["wd:Q5", "wd:Q277759", "wd:Q2085381"];
 const WIKIDATA: &str = "wd:";
-const LANGUAGES: [(&str, &str); 34] = [
+const LANGUAGES: [(&str, &str); 35] = [
     ("Q1860", "en"),
     ("Q188", "de"),
     ("Q150", "fr"),
@@ -21,6 +21,7 @@ const LANGUAGES: [(&str, &str); 34] = [
     ("Q1412", "fi"),
     ("Q5287", "ja"),
     ("Q9078", "lv"),
+    ("Q9083", "lt"),
     ("Q5146", "pt"),
     ("Q7737", "ru"),
     ("Q652", "it"),
