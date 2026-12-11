@@ -350,6 +350,7 @@ private val STOPWORDS = mapOf(
     "fi" to "ja oli että ei hän se on mutta kun niin jo vain kuin tai".split(' '),
     "et" to "ja on ei see oli et kui aga mis ta nii ka veel siis".split(' '),
     "lv" to "un ir ka tas es viņš viņa bet kā ar uz par nav arī bija".split(' '),
+    "lt" to "ir kad yra tai jis ji bet su už ne kaip buvo jau tik".split(' '),
     "ru" to "и в не на что он она с как но это все был его".split(' '),
 )
 private val SCRIPTS = mapOf(

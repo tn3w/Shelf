@@ -30,7 +30,7 @@ private val PLURAL_FORMS = mapOf(
     listOf("one", "many", "other") to listOf("fr", "es", "pt", "it", "ca"),
     listOf("one", "few", "other") to listOf("ro", "hr", "sr"),
     listOf("one", "two", "other") to listOf("he"),
-    listOf("one", "few", "many", "other") to listOf("pl", "cs", "ru", "uk"),
+    listOf("one", "few", "many", "other") to listOf("pl", "cs", "ru", "uk", "lt"),
     listOf("zero", "one", "two", "few", "many", "other") to listOf("ar"),
     listOf("zero", "one", "other") to listOf("lv"),
     listOf("other") to listOf("ko", "ja", "zh"),

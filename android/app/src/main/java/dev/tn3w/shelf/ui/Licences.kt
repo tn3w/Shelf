@@ -102,6 +102,13 @@ private val SOURCES = listOf(
         "lv",
         "ru",
     ),
+    CatalogueSource(
+        "National Library of Lithuania (LIBIS)",
+        R.string.provides_editions,
+        "CC BY-NC 4.0",
+        "https://data.gov.lt/datasets/2625/",
+        setOf("lt", "ru"),
+    ),
     nationalLibrary(
         "National Library of Portugal (BNP)",
         "https://opendata.bnportugal.gov.pt/",

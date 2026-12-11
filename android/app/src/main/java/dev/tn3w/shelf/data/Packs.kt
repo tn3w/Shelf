@@ -27,7 +27,7 @@ val LANGUAGES =
         "en", "de", "fr", "es", "et", "sv", "pl", "cs", "ko",
         "fi", "ja", "lv", "zh", "nl", "ru", "pt", "it", "te", "hi",
         "da", "no", "hu", "ro", "tr", "hr", "ca", "el", "uk", "bg",
-        "sr", "ar", "he",
+        "sr", "ar", "he", "lt",
     )
 val APP_LANGUAGES = LANGUAGES + listOf("ta", "kn", "ml")
 private val REGIONS = mapOf("pt" to listOf("pt-PT"))
