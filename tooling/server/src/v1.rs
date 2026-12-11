@@ -2,7 +2,10 @@ use crate::http::{ApiError, NO_STORE, with_cache};
 use crate::images::{Shape, cover_url, isbn10};
 use crate::lab::{self, Fact};
 use crate::library::{Choice, Library, Member, isbn_key, language_name};
-use crate::pages::{cover_path, hit_member, is_named, moved, photo_path};
+use crate::pages::{
+    COVER, MAX_PAGE, PHOTO, RANDOM_DEPTH, cover_path, extend, hit_member, is_named,
+    moved, photo_path,
+};
 use crate::{App, blocking, number};
 use axum::Json;
 use axum::extract::{Path, Query, State};
@@ -18,7 +21,6 @@ use std::sync::Arc;
 const SITE: &str = "https://shlf.bid";
 const DEFAULT_LIMIT: usize = 20;
 const MAX_LIMIT: usize = 50;
-const MAX_PAGE: usize = 50;
 const MAX_IDS: usize = 50;
 const MAX_SEEDS: usize = 10;
 const SUGGEST_WORKS: usize = 6;
@@ -29,10 +31,7 @@ const NAME_HITS: usize = 50;
 const NAME_LIMIT: usize = 5;
 const MAX_NAMES: usize = 20;
 const RANK_DAMPING: f64 = 10.0;
-const RANDOM_DEPTH: usize = 1000;
 const RANDOM_TRIES: usize = 200;
-const COVER: u32 = 320;
-const PHOTO: u32 = 192;
 
 type Shared = State<Arc<App>>;
 
@@ -850,14 +849,7 @@ fn author_body(
         "bios": bios,
         "links": link_refs(facts),
     });
-    let filled = |value: &Value| match value {
-        Value::Null => false,
-        Value::Array(items) => !items.is_empty(),
-        _ => true,
-    };
-    if let (Value::Object(body), Value::Object(more)) = (&mut body, more) {
-        body.extend(more.into_iter().filter(|(_, value)| filled(value)));
-    }
+    extend(&mut body, more);
     Ok(body)
 }
 

@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use std::cmp::Reverse;
 use std::hash::{BuildHasher, RandomState};
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const APK: &str = "https://dl.shlf.bid/latest/shelf.apk";
@@ -66,7 +66,7 @@ pub const FAQ: &[(&str, &str)] = &[
 ];
 const RESULTS_PER_PAGE: usize = 20;
 const LIST_PER_PAGE: usize = 50;
-const MAX_PAGE: usize = 50;
+pub const MAX_PAGE: usize = 50;
 const MAX_SEARCH_PAGE: usize = 11;
 const SHELF_BOOKS: usize = 12;
 const AUTHOR_SERIES_WORKS: usize = 100;
@@ -78,10 +78,10 @@ const SUMMARY_TITLES: usize = 6;
 const DAILY_PICKS: usize = 12;
 const SEARCH_AUTHORS: usize = 3;
 const AUTHOR_HITS: usize = 20;
-const RANDOM_DEPTH: usize = 1000;
+pub const RANDOM_DEPTH: usize = 1000;
 const THUMBNAIL: u32 = 160;
-const COVER: u32 = 320;
-const PHOTO: u32 = 192;
+pub const COVER: u32 = 320;
+pub const PHOTO: u32 = 192;
 const SMALL_PHOTO: u32 = 96;
 const FORMATS: [(u8, &str); 6] = [
     (1, "Hardcover"),
@@ -159,7 +159,7 @@ struct LanguageLink {
 #[derive(Template)]
 #[template(path = "home.html")]
 struct Home {
-    data: String,
+    data: &'static str,
     works: String,
     authors: String,
     release: String,
@@ -176,7 +176,7 @@ struct ApiPage {
     works: String,
     authors: String,
     languages: usize,
-    data: String,
+    data: &'static str,
 }
 
 #[derive(Template)]
@@ -304,7 +304,7 @@ pub struct ListParams {
 /// JSON-LD for a `<script>` block: `<` escaped so text can't close the tag.
 fn linked_data(mut data: Value) -> String {
     if let Value::Object(fields) = &mut data {
-        fields.retain(|_, value| !matches!(value, Value::Null) && *value != json!(""));
+        fields.retain(|_, value| !value.is_null() && value.as_str() != Some(""));
         fields.insert("@context".into(), json!("https://schema.org"));
     }
     data.to_string().replace('<', "\\u003c")
@@ -342,7 +342,7 @@ fn audience(value: &str) -> Value {
     json!({"@type": "PeopleAudience", "audienceType": value, "suggestedMinAge": age})
 }
 
-fn extend(data: &mut Value, extra: Value) {
+pub fn extend(data: &mut Value, extra: Value) {
     let (Value::Object(fields), Value::Object(extra)) = (data, extra) else { return };
     let filled = |value: &Value| match value {
         Value::Null => false,
@@ -443,9 +443,6 @@ fn book_data(
         "isPartOf": series,
         "aggregateRating": rating,
     });
-    if let Value::Object(fields) = &mut data {
-        fields.retain(|_, value| !value.is_null() && *value != json!(""));
-    }
     extend(&mut data, book_lab_data(facts, page));
     linked_data(data)
 }
@@ -729,7 +726,7 @@ fn rating_rank(library: &Library, member: Member) -> Option<u32> {
     Some((found.rating * 100.0) as u32)
 }
 
-fn home_data() -> String {
+static HOME_DATA: LazyLock<String> = LazyLock::new(|| {
     let screenshots = [
         crate::assets::APP_SEARCH,
         crate::assets::APP_READ,
@@ -777,7 +774,7 @@ fn home_data() -> String {
             })).collect::<Vec<_>>(),
         },
     ]}))
-}
+});
 
 pub async fn home(State(app): Shared) -> Response {
     let day = today();
@@ -790,7 +787,7 @@ pub async fn home(State(app): Shared) -> Response {
         });
         let books = library.most_read();
         let home = Home {
-            data: home_data(),
+            data: &HOME_DATA,
             works: millions(library.work_count),
             authors: millions(library.author_count),
             release: library.release.clone(),
@@ -807,30 +804,20 @@ pub async fn home(State(app): Shared) -> Response {
     respond(page.await)
 }
 
-pub async fn api(State(app): Shared) -> Response {
-    let page = blocking(&app, |library| {
-        let data = linked_data(json!({
-            "@type": "WebAPI",
-            "name": "Shelf Book API",
-            "url": "https://shlf.bid/api",
-            "documentation": "https://shlf.bid/docs",
-            "description": "Free book API without API key: search books, authors, \
-                series, ISBNs, covers and similar books as JSON.",
-            "isAccessibleForFree": true,
-            "provider": {"@type": "Organization", "name": "Shelf", "url": "https://shlf.bid/"},
-        }));
-        let page = ApiPage {
-            works: millions(library.work_count),
-            authors: millions(library.author_count),
-            languages: library.catalogues.len(),
-            data,
-        };
-        with_cache(render(page), CACHE_DAILY)
-    });
-    respond(page.await)
-}
+static API_DATA: LazyLock<String> = LazyLock::new(|| {
+    linked_data(json!({
+        "@type": "WebAPI",
+        "name": "Shelf Book API",
+        "url": "https://shlf.bid/api",
+        "documentation": "https://shlf.bid/docs",
+        "description": "Free book API without API key: search books, authors, \
+            series, ISBNs, covers and similar books as JSON.",
+        "isAccessibleForFree": true,
+        "provider": {"@type": "Organization", "name": "Shelf", "url": "https://shlf.bid/"},
+    }))
+});
 
-pub async fn lost_books() -> Response {
+static LOST_PAGE: LazyLock<String> = LazyLock::new(|| {
     let data = linked_data(json!({
         "@type": "Article",
         "headline": "How books get lost",
@@ -839,7 +826,24 @@ pub async fn lost_books() -> Response {
         "inLanguage": "en",
         "publisher": {"@type": "Organization", "name": "Shelf", "url": "https://shlf.bid/"},
     }));
-    render(LostPage { data })
+    LostPage { data }.render().unwrap_or_default()
+});
+
+pub async fn api(State(app): Shared) -> Response {
+    let page = blocking(&app, |library| {
+        let page = ApiPage {
+            works: millions(library.work_count),
+            authors: millions(library.author_count),
+            languages: library.catalogues.len(),
+            data: &API_DATA,
+        };
+        with_cache(render(page), CACHE_DAILY)
+    });
+    respond(page.await)
+}
+
+pub async fn lost_books() -> Response {
+    Html(LOST_PAGE.as_str()).into_response()
 }
 
 /// Every query word starts a word of `name`: "j rowl" names J. K. Rowling.
