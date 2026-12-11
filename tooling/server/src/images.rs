@@ -572,16 +572,9 @@ pub mod tests {
     fn urls_match_the_app() {
         let book = |cover, library_cover| Book {
             work: 1,
-            title: String::new(),
-            subtitle: String::new(),
-            alternate: String::new(),
-            authors: Vec::new(),
-            year: 0,
             cover,
-            tags: Vec::new(),
-            themes: Vec::new(),
             library_cover,
-            language: String::new(),
+            ..Book::default()
         };
         let library = |source, key: &str| {
             cover_url(&book(0, Some(LibraryCover { source, key: key.to_string() })))
@@ -675,16 +668,9 @@ pub mod tests {
     fn books_fall_back_from_catalogue_cover_to_isbns_and_work() {
         let book = |work, cover, library_cover| Book {
             work,
-            title: String::new(),
-            subtitle: String::new(),
-            alternate: String::new(),
-            authors: Vec::new(),
-            year: 0,
             cover,
-            tags: Vec::new(),
-            themes: Vec::new(),
             library_cover,
-            language: String::new(),
+            ..Book::default()
         };
         let isbns = ["9780747532699".to_string()];
         let opened = book_sources(&book(5, 42, None), &isbns);

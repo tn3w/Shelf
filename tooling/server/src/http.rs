@@ -5,7 +5,7 @@ use axum::extract::{Path, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use serde::Serialize;
+use serde_json::json;
 use std::sync::Arc;
 
 pub const NO_STORE: &str = "no-store";
@@ -34,26 +34,19 @@ const ROBOTS: &str = "User-agent: GPTBot\n\
     Disallow: /api/\nDisallow: /s?\nDisallow: /random\nDisallow: /suggest\n\n\
     Sitemap: https://shlf.bid/sitemap.xml\n";
 
-#[derive(Serialize)]
-struct Detail {
+pub struct ApiError {
+    status: StatusCode,
     code: &'static str,
     message: String,
 }
 
-#[derive(Serialize)]
-pub struct ApiError {
-    #[serde(skip)]
-    status: StatusCode,
-    error: Detail,
-}
-
 impl ApiError {
-    pub fn new(
+    fn new(
         status: StatusCode,
         code: &'static str,
         message: impl Into<String>,
     ) -> ApiError {
-        ApiError { status, error: Detail { code, message: message.into() } }
+        ApiError { status, code, message: message.into() }
     }
 
     pub fn not_found(what: &str) -> ApiError {
@@ -72,7 +65,8 @@ impl ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        (self.status, Json(self)).into_response()
+        let error = json!({"error": {"code": self.code, "message": self.message}});
+        (self.status, Json(error)).into_response()
     }
 }
 

@@ -946,7 +946,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Book {
     pub work: u32,
     pub title: String,
