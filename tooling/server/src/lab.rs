@@ -190,8 +190,7 @@ impl Lab {
             let items = if is_work { &mut lab.works } else { &mut lab.authors };
             add(items.entry(id).or_default(), fact);
         }
-        let digest = hash.finalize();
-        lab.version = digest[..4].iter().map(|byte| format!("{byte:02x}")).collect();
+        lab.version = crate::hex(&hash.finalize()[..4]);
         lab
     }
 

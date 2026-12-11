@@ -126,8 +126,7 @@ async fn download(
         }
     }
     file.flush().await.map_err(|error| error.to_string())?;
-    let digest: String =
-        hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+    let digest = crate::hex(&hash.finalize());
     if sha256.is_some_and(|expected| expected != digest) {
         return Err(format!("{}: checksum mismatch", target.display()));
     }
@@ -171,7 +170,7 @@ pub async fn mirror(
     let manifest_url = published.asset(MANIFEST).ok_or("no manifest")?;
     download(client, &[manifest_url], &next.join(MANIFEST), None).await?;
     let manifest = read_json(&next.join(MANIFEST)).await?;
-    let entries = manifest["segments"].as_array().cloned().unwrap_or_default();
+    let entries = manifest["segments"].as_array().map(Vec::as_slice).unwrap_or_default();
     for (entry, (_, _, id)) in entries.iter().zip(manifest_entries(&manifest)) {
         let name = format!("{id}.bin");
         let size = entry["size"].as_u64();
@@ -264,8 +263,7 @@ mod tests {
     #[tokio::test]
     async fn website_database_parts_are_joined_and_checked() {
         let whole = b"firstsecond";
-        let digest: String =
-            Sha256::digest(whole).iter().map(|byte| format!("{byte:02x}")).collect();
+        let digest = crate::hex(&Sha256::digest(whole));
         for (sha256, valid) in [(digest, true), ("0".repeat(64), false)] {
             let parts = ["books.bin.0", "books.bin.1"];
             let index = serde_json::json!({"sha256": sha256, "parts": parts});

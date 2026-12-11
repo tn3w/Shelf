@@ -54,8 +54,12 @@ pub struct App {
     lab: RwLock<Arc<lab::Lab>>,
 }
 
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 fn short_hash(text: &str) -> String {
-    Sha256::digest(text)[..4].iter().map(|byte| format!("{byte:02x}")).collect()
+    hex(&Sha256::digest(text)[..4])
 }
 
 impl App {

@@ -173,17 +173,13 @@ pub struct Images {
 }
 
 pub fn key(url: &str) -> String {
-    let hash = Sha256::digest(format!("{ENCODER}\n{url}"));
-    hash[..12].iter().map(|byte| format!("{byte:02x}")).collect()
+    crate::hex(&Sha256::digest(format!("{ENCODER}\n{url}"))[..12])
 }
 
 fn is_placeholder(bytes: &[u8]) -> bool {
     let header = &bytes[..bytes.len().min(HEADER_BYTES)];
-    [bytes, header].iter().any(|part| {
-        let hash: String =
-            Sha256::digest(part).iter().map(|byte| format!("{byte:02x}")).collect();
-        PLACEHOLDER_HASHES.contains(&hash.as_str())
-    })
+    let hash = |part: &[u8]| crate::hex(&Sha256::digest(part));
+    [bytes, header].iter().any(|part| PLACEHOLDER_HASHES.contains(&hash(part).as_str()))
 }
 
 fn blank_depth(limit: u32, length: u32, sample: impl Fn(u32, u32) -> u8) -> u32 {
@@ -706,8 +702,7 @@ pub mod tests {
     fn placeholders_match_by_whole_file_or_header() {
         assert!(!is_placeholder(&png(&gradient(200, 300))));
         let header = vec![7u8; HEADER_BYTES];
-        let hash: String =
-            Sha256::digest(&header).iter().map(|byte| format!("{byte:02x}")).collect();
+        let hash = crate::hex(&Sha256::digest(&header));
         assert!(!PLACEHOLDER_HASHES.contains(&hash.as_str()));
     }
 
