@@ -511,8 +511,12 @@ impl Source {
             Source::B3kat | Source::K10plus => {
                 marc::shared_record(Marc::xml(text()?), self, &marc::UNION)
             }
-            Source::LocIt | Source::LocPt | Source::LocHi => {
+            Source::LocIt | Source::LocPt => {
                 marc::marc21_record(&Marc::binary(bytes)?, self, &marc::LOC)
+            }
+            Source::LocHi => {
+                let marc = Marc::binary(bytes)?.vernacular();
+                marc::marc21_record(&marc, self, &marc::LOC).filter(is_native)
             }
             Source::Loc | Source::LocRu => {
                 marc::shared_record(Marc::binary(bytes)?, self, &marc::LOC)
@@ -520,11 +524,10 @@ impl Source {
             Source::Harvard | Source::Columbia => {
                 marc::shared_record(Marc::xml(text()?), self, &marc::AMERICAN)
             }
-            Source::LocZh => marc::marc21_record(
-                &Marc::binary(bytes)?.vernacular(),
-                self,
-                &marc::LOC_ZH,
-            ),
+            Source::LocZh => {
+                let marc = Marc::binary(bytes)?.vernacular();
+                marc::marc21_record(&marc, self, &marc::LOC_ZH).filter(is_native)
+            }
             Source::Bnp => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::BNP),
             Source::Bne => marc::marc21_record(&Marc::binary(bytes)?, self, &marc::BNE),
             Source::Bnf => marc::unimarc_record(&Marc::binary(bytes)?, &marc::BNF),
@@ -574,6 +577,13 @@ impl Source {
         let (base, size) = self.id_range();
         base + (hash(&[key.as_bytes()]) % u64::from(size)) as u32
     }
+}
+
+fn is_native(record: &Record) -> bool {
+    record
+        .title
+        .chars()
+        .any(|character| character.is_alphabetic() && character > '\u{24f}')
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -4421,6 +4431,31 @@ mod tests {
         assert_eq!(record.language, crate::language_index("zh"));
         assert!((EXTENDED..SYNTHETIC).contains(&record.work()));
         assert!(!is_open_library(record.work()));
+    }
+
+    #[test]
+    fn chinese_and_hindi_library_of_congress_drop_romanised_only_titles() {
+        let romanised = |language: &str| {
+            [
+                ("001", "  2012385011".to_string()),
+                ("008", format!("120321s2011    ii            000 1 {language}  ")),
+                ("020", "  \u{1f}a9787020002207".to_string()),
+                ("100", "1 \u{1f}aYu, Hua,\u{1f}d1960-".to_string()),
+                ("245", "10\u{1f}aHuo zhe /\u{1f}cYu Hua zhu.".to_string()),
+            ]
+        };
+        for (source, language) in [(Source::LocZh, "chi"), (Source::LocHi, "hin")] {
+            let fields = romanised(language);
+            let fields: Vec<_> =
+                fields.iter().map(|(tag, value)| (*tag, &**value)).collect();
+            assert!(source.parse(&iso2709(&fields)).is_none());
+        }
+        let mut fields = romanised("hin").to_vec();
+        fields[4].1 = "10\u{1f}6880-02\u{1f}aGodāna /\u{1f}cPremacanda.".to_string();
+        fields.push(("880", "10\u{1f}6245-02/(B\u{1f}aगोदान /\u{1f}cप्रेमचंद.".to_string()));
+        let fields: Vec<_> = fields.iter().map(|(tag, value)| (*tag, &**value)).collect();
+        let record = Source::LocHi.parse(&iso2709(&fields)).expect("record");
+        assert_eq!(record.title, "गोदान");
     }
 
     #[test]
