@@ -157,4 +157,18 @@ class SpeechTest {
         assertEquals("ru", language("Он был здесь и она тоже была здесь. "))
         assertEquals("ja", language("これは日本語の文章です。私は本を読みます。"))
     }
+
+    @Test
+    fun readsFromThePassageHoldingAPosition() {
+        val passages = listOf(
+            Passage("One.", section = 0, offset = 0),
+            Passage("Two.", section = 0, offset = 5),
+            Passage("Three.", section = 1, offset = 0),
+        )
+        assertEquals(0, passages.passageAt(0, 3))
+        assertEquals(1, passages.passageAt(0, 5))
+        assertEquals(1, passages.passageAt(0, 40))
+        assertEquals(2, passages.passageAt(1, 2))
+        assertEquals(0, passages.passageAt(-1, 0))
+    }
 }

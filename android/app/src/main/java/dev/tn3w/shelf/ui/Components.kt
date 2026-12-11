@@ -42,6 +42,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.BitmapImage
 import coil3.Image
 import coil3.compose.AsyncImage
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import dev.tn3w.shelf.Navigator
 import dev.tn3w.shelf.R
 import dev.tn3w.shelf.SimilarKind
@@ -171,6 +174,40 @@ fun coverTone(book: Book?): CoverTone? {
     if (book == null) return null
     val fallback = placeholderColor(book.work).toInt()
     return tones[toneKey(book)] ?: CoverTone(fallback, fallback)
+}
+
+@Composable
+fun learnedCoverTone(book: Book?): CoverTone? {
+    val context = LocalContext.current
+    val source = book?.let { coverSource(it) }
+    LaunchedEffect(source) {
+        if (book == null || source == null ||
+            toneKey(book) in tones
+        ) {
+            return@LaunchedEffect
+        }
+        val request = ImageRequest.Builder(context).data(source).build()
+        val result = context.imageLoader.execute(request) as? SuccessResult
+        result?.let { learnTone(book, it.image) }
+    }
+    return coverTone(book)
+}
+
+@Composable
+private fun coverSource(book: Book): Any? {
+    val settings = loadedSettings()
+    val viewModel = shelfViewModel()
+    val covers by viewModel.library.covers.collectAsStateWithLifecycle(emptyMap())
+    val catalogue = viewModel.loaded.collectAsStateWithLifecycle().value?.catalogue
+    val online =
+        settings?.onlineCovers == true && !settings.isOffline(LocalContext.current)
+    val chosen = covers[book.work]
+    return when {
+        settings == null -> null
+        chosen != null -> viewModel.library.coverModel(chosen)
+        book.isLocal && book.cover != 0 -> viewModel.library.coverFile(book)
+        else -> book.coverUrl("L").takeIf { online } ?: coverRequest(book, catalogue)
+    }
 }
 
 @Composable

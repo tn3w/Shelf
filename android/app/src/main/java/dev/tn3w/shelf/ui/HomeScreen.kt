@@ -55,10 +55,6 @@ class HomeViewModel(app: ShelfApp) : ShelfViewModel(app) {
     }.asState()
     val habit = library.habit.asState()
     val progress = library.progress.asState()
-
-    fun resumeAudio(entry: Saved) = detached {
-        if (app.audiobooks.open(entry.work, entry.title)) app.audiobooks.play()
-    }
 }
 
 @Composable
@@ -78,12 +74,11 @@ fun HomeScreen(navigator: Navigator) {
     val homeRows = rows.orEmpty()
     val uniqueRows = withoutRepeats(listOf(want) + homeRows.map { it.books }).drop(1)
     fun resume(entry: Saved) = scope.launch {
-        if (library.hasFile(progress?.get(entry.work))) {
-            navigator.reader(entry.work, listen = library.isListening(entry.work))
-        } else {
-            if (library.isListening(entry.work)) viewModel.resumeAudio(entry)
-            navigator.book(entry.toBook(), "continue")
+        val listening = library.isListening(entry.work)
+        if (library.hasFile(progress?.get(entry.work)) || listening) {
+            return@launch navigator.reader(entry.work, listen = listening)
         }
+        navigator.book(entry.toBook(), "continue")
     }
 
     LazyColumn(contentPadding = screenInsets()) {

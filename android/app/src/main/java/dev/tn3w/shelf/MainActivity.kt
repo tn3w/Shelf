@@ -227,6 +227,8 @@ class MainViewModel(app: ShelfApp) : ShelfViewModel(app) {
 
     suspend fun hasText(work: Int) = library.hasFile(library.progressOf(work))
 
+    suspend fun hasAudio(work: Int) = work in library.audiobooks.first()
+
     fun consumeInstallConfirmation() = app.confirmInstall(null)
 
     fun dismissUpdate() {
@@ -330,7 +332,7 @@ private suspend fun MainViewModel.show(
     origin: String,
     listen: Boolean = false,
 ) {
-    if (hasText(work)) return navigator.reader(work, listen)
+    if (hasText(work) || (listen && hasAudio(work))) return navigator.reader(work, listen)
     navigator.bookPage(work, origin)
 }
 

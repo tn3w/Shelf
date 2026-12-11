@@ -390,6 +390,10 @@ fun secondsLeft(passages: List<Passage>, from: Int, rate: Float): Long {
     return (characters / (CHARACTERS_PER_SECOND * rate)).toLong()
 }
 
+fun List<Passage>.passageAt(section: Int, offset: Int) =
+    indexOfLast { it.section < section || (it.section == section && it.offset <= offset) }
+        .coerceAtLeast(0)
+
 fun chapterStarts(passages: List<Passage>, chapters: List<Chapter>) = chapters
     .map { chapter -> chapter to passages.indexOfFirst { it.section >= chapter.section } }
     .filter { it.second >= 0 }

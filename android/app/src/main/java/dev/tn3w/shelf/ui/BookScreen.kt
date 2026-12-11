@@ -114,16 +114,12 @@ class BookViewModel(app: ShelfApp, work: Int) : ShelfViewModel(app) {
     fun delete(book: Book, keepShelves: Boolean) =
         detached { library.deleteBook(book.work, keepShelves) }
 
-    val narrator = app.narrator
-    val audiobooks = app.audiobooks
-
-    fun listen(book: Book) = viewModelScope.launch {
-        if (audiobooks.open(book.work, book.title)) audiobooks.play()
-    }
-
-    fun attachAudio(book: Book, shelf: Shelf?, uris: List<Uri>) {
+    fun attachAudio(book: Book, shelf: Shelf?, uris: List<Uri>, then: () -> Unit) {
         if (shelf == null) place(book, Shelf.Reading)
-        audiobooks.attach(book.work, book.title, uris)
+        viewModelScope.launch {
+            app.audiobooks.attach(book.work, book.title, uris).join()
+            if (book.work in library.audiobooks.first()) then()
+        }
     }
 
     fun import(book: Book, uri: Uri) =
@@ -393,19 +389,12 @@ private fun BookHeader(
 ) {
     val audiobooks by viewModel.library.audiobooks.collectAsStateWithLifecycle(emptyMap())
     val hasAudio = book.work in audiobooks
-    var listening by rememberSaveable { mutableStateOf(false) }
     val audioPicker = rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        viewModel.attachAudio(book, shelf, uris)
-        listening = true
+        viewModel.attachAudio(book, shelf, uris) { navigator.reader(book.work) }
     }
     fun listen() {
-        if (hasAudio) {
-            viewModel.listen(book)
-            listening = true
-            return
-        }
-        if (hasFile) return navigator.reader(book.work, listen = true)
+        if (hasAudio || hasFile) return navigator.reader(book.work, listen = true)
         audioPicker.launch(arrayOf("audio/*"))
     }
     val unplaced = if (book.isLocal) Shelf.Reading else null
@@ -468,15 +457,6 @@ private fun BookHeader(
             }
         }
         ShelfPicker(shelf, onSelect = ::place)
-    }
-    if (listening && hasAudio) {
-        ListenSheet(
-            book.work,
-            book.title,
-            viewModel.narrator,
-            viewModel.audiobooks,
-            onSettings = { navigator.settings(SettingsPage.Listening) },
-        ) { listening = false }
     }
 }
 

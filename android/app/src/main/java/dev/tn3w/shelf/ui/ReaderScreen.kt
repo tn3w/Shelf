@@ -19,6 +19,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.annotation.StringRes
 import androidx.compose.animation.*
@@ -47,12 +48,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.*
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
@@ -136,10 +140,14 @@ private class ReaderViewModel(app: ShelfApp, val work: Int, listen: Boolean) :
     var chrome by mutableStateOf(false)
     var showChapters by mutableStateOf(false)
     var showSearch by mutableStateOf(false)
-    var showListen by mutableStateOf(listen)
+    var listenOpen by mutableStateOf(listen)
+    var starting by mutableStateOf(false)
+        private set
     private var resumeAudio = listen
     val narrator = app.narrator
     val audiobooks = app.audiobooks
+    val hasAudio = library.audiobooks.map { work in it }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     var query by mutableStateOf("")
     var pace by mutableStateOf(Pace())
         private set
@@ -224,19 +232,25 @@ private class ReaderViewModel(app: ShelfApp, val work: Int, listen: Boolean) :
         Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
 
     fun listen(title: String, build: suspend () -> Source?) {
-        showListen = true
         viewModelScope.launch {
-            if (audiobooks.open(work, title)) return@launch audiobooks.play()
-            val current = narrator.state.value
-            if (current.work == work && current.busy) return@launch
-            val source = withContext(Dispatchers.Default) { build() }
-            if (source == null) {
-                showListen = false
-                return@launch toast(R.string.no_text)
-            }
-            narrator.open(work, title, source)
-            narrator.play()
+            starting = true
+            start(title, build)
+            starting = false
         }
+    }
+
+    private suspend fun start(title: String, build: suspend () -> Source?) {
+        if (audiobooks.open(work, title)) return audiobooks.play()
+        val current = narrator.state.value
+        if (current.work == work && current.busy) return
+        val source = withContext(Dispatchers.Default) { build() }
+            ?: return toast(R.string.no_text)
+        narrator.open(work, title, source)
+        narrator.play()
+    }
+
+    fun importText(book: Book, uri: Uri) = detached {
+        app.open(work.takeIf { library.importBook(book, uri) })
     }
 
     fun closeSearch() {
@@ -455,7 +469,7 @@ fun ReaderScreen(work: Int, listen: Boolean, navigator: Navigator) {
             ) {
                 when (val current = opened) {
                     null -> Loading()
-                    Opened.Failed -> OpenFailed(navigator)
+                    Opened.Failed -> AudioReader(state)
                     is Opened.Ready -> OpenedReader(state, current, settings)
                 }
             }
@@ -549,6 +563,31 @@ private fun OpenFailed(navigator: Navigator) {
         BackBar(navigator::back)
         EmptyState(Icons.Rounded.ErrorOutline, stringResource(R.string.open_failed))
     }
+}
+
+@Composable
+private fun AudioReader(state: ReaderState) {
+    val viewModel = state.viewModel
+    val hasAudio by viewModel.hasAudio.collectAsStateWithLifecycle()
+    if (!hasAudio) return OpenFailed(state.navigator)
+    val askNotifications = rememberNotificationRequest()
+    val picker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+        val book = state.book
+        if (uri != null && book != null) viewModel.importText(book, uri)
+    }
+    val start = { viewModel.listen(state.title) { null } }
+    LaunchedEffect(state.title) {
+        if (state.title.isNotEmpty() && viewModel.shouldResumeAudio()) start()
+    }
+    ListenScreen(
+        state.book,
+        state.title,
+        viewModel.work,
+        onStart = { askNotifications(start) },
+        onBack = state.navigator::back,
+        onSettings = { state.navigator.settings(SettingsPage.Listening) },
+        onImport = { picker.launch(arrayOf("*/*")) },
+    )
 }
 
 private fun AnnotatedString.Builder.appendBlock(block: Block, layout: PageLayout) {
@@ -712,11 +751,25 @@ private fun spokenRange(page: TextPage, narration: Narration, work: Int): IntRan
     return if (start in 0 until end) start until end else null
 }
 
-private fun AnnotatedString.withSpoken(range: IntRange?, color: Color): AnnotatedString {
-    if (range == null) return this
-    return buildAnnotatedString {
-        append(this@withSpoken)
-        addStyle(SpanStyle(background = color), range.first, range.last + 1)
+private fun DrawScope.spokenMark(
+    layout: TextLayoutResult,
+    range: IntRange,
+    color: Color,
+) {
+    val reach = 4.dp.toPx()
+    val corner = CornerRadius(6.dp.toPx())
+    val first = layout.getLineForOffset(range.first)
+    val last = layout.getLineForOffset(range.last)
+    for (line in first..last) {
+        val start = if (line == first) range.first else layout.getLineStart(line)
+        val end = if (line == last) range.last else layout.getLineEnd(line, true) - 1
+        if (end < start) continue
+        val edges = listOf(layout.getBoundingBox(start), layout.getBoundingBox(end))
+        val left = edges.minOf { it.left } - reach
+        val right = edges.maxOf { it.right } + reach
+        val top = layout.getLineTop(line)
+        val size = Size(right - left, layout.getLineBottom(line) - top)
+        drawRoundRect(color, Offset(left, top), size, corner)
     }
 }
 
@@ -761,6 +814,8 @@ private fun TextReader(
     var position by rememberSaveable(stateSaver = jsonSaver()) {
         mutableStateOf(progress)
     }
+    val docked = if (viewModel.listening()) READER_BAR else 0.dp
+    val bottom = maxOf(margin, docked)
 
     BoxWithConstraints(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars),
@@ -768,12 +823,12 @@ private fun TextReader(
         val side = sideMargin(maxWidth, margin)
         val top = maxOf(margin, READER_BAR)
         val (horizontal, vertical, topPixels) = with(LocalDensity.current) {
-            Triple(side.roundToPx(), margin.roundToPx(), top.roundToPx())
+            Triple(side.roundToPx(), bottom.roundToPx(), top.roundToPx())
         }
         val width = constraints.maxWidth - 2 * horizontal
         val height = constraints.maxHeight - vertical - topPixels
         val scroll = state.scroll
-        val framed = PaddingValues(side, top, side, margin)
+        val framed = PaddingValues(side, top, side, bottom)
         val padding = if (scroll) PaddingValues(horizontal = side) else framed
         val pageHeight = with(LocalDensity.current) { height.toDp() }
         val noteColor = Look.colors.accent
@@ -833,7 +888,8 @@ private fun TextReader(
         )
         LaunchedEffect(pager.currentPage) { annotator.keepOn(pager.currentPage) }
         val narration by viewModel.narrator.state.collectAsStateWithLifecycle()
-        val spokenPage = if (narration.playing && narration.work == viewModel.work) {
+        val narrated = narration.active && narration.work == viewModel.work
+        val spokenPage = if (narrated && narration.playing) {
             current.indexAt(narration.section, narration.offset)
         } else {
             null
@@ -846,6 +902,12 @@ private fun TextReader(
         BackHandler(annotator.selection != null) { annotator.clear() }
         val zoom = remember { mutableStateOf(Zoom()) }
         LaunchedEffect(zoom.value.zoomed) { if (zoom.value.zoomed) annotator.clear() }
+        fun readFrom(index: Int, offset: Offset): Boolean {
+            if (!narrated) return false
+            val (section, at) = annotator.placeAt(index, offset) ?: return false
+            viewModel.narrator.seekTo(section, at)
+            return true
+        }
         fun pageProgress(index: Int): Progress {
             val page = current[index]
             val start =
@@ -876,22 +938,25 @@ private fun TextReader(
             spoken = spokenPage,
             scrollPage = ScrollPage(
                 pageHeight,
-                PaddingValues(top = top, bottom = margin),
+                PaddingValues(top = top, bottom = bottom),
             ),
             save = { index -> pageProgress(index).also { position = it } },
             notes = { onSelect -> NotesTab(state, current, export, onSelect) },
             onTap = { index, offset ->
-                annotator.tap(
+                val at = zoom.value.content(offset)
+                val marked = annotator.tap(
                     index,
-                    zoom.value.content(offset),
+                    at,
                     highlights,
                     onNote = { viewModel.footnote = it },
                 ) { viewModel.editing = Editing(it.created) }
+                marked || readFrom(index, at)
             },
             onListen = {
                 position = pageProgress(pager.currentPage)
                 viewModel.listen(state.title) { sourceOf(document, position) }
             },
+            highlightsSpoken = true,
             zoom = zoom,
             doubleTapZoom = false,
         ) { index ->
@@ -912,7 +977,8 @@ private fun TextReader(
         HighlightEditor(state)
         DefinitionSheet(state)
         FootnoteSheet(viewModel)
-        UndoRemove(viewModel, Modifier.align(Alignment.BottomCenter))
+        val above = Modifier.align(Alignment.BottomCenter).padding(bottom = docked)
+        UndoRemove(viewModel, above)
     }
 }
 
@@ -1023,6 +1089,12 @@ private class Annotator(
         val hit = highlights.at(page.section, page.start + char) ?: return false
         onEdit(hit)
         return true
+    }
+
+    fun placeAt(index: Int, offset: Offset): Pair<Int, Int>? {
+        val char = layouts[index]?.charAt(offset - origin) ?: return null
+        val page = pages[index]
+        return page.section to page.start + char
     }
 
     fun cursor(chosen: TextSelection, start: Boolean): Rect? {
@@ -1150,11 +1222,12 @@ private fun AnnotatedPage(
     val selected = page.part(annotator.selection)
     val narration by viewModel.narrator.state.collectAsStateWithLifecycle()
     val spoken = spokenRange(page, narration, viewModel.work)
-    val spokenColor = Look.colors.accent.copy(alpha = SPOKEN_ALPHA)
-    val text = remember(page, highlights, hits.query, selected, selectionColor, spoken) {
+    val coverAccent = Look.colors.tinted(coverTone(state.book)).accent
+    val spokenColor = coverAccent.copy(alpha = SPOKEN_ALPHA)
+    val text = remember(page, highlights, hits.query, selected, selectionColor) {
         page.marked(highlights, hits.query, selected, selectionColor)
-            .withSpoken(spoken, spokenColor)
     }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     DisposableEffect(annotator, index) { onDispose { annotator.forget(index) } }
     val selection = Modifier.wordSelection(
         { annotator.layouts[index] },
@@ -1169,9 +1242,16 @@ private fun AnnotatedPage(
     Text(
         text,
         style = style,
-        onTextLayout = { annotator.layouts[index] = it },
+        onTextLayout = {
+            annotator.layouts[index] = it
+            layout = it
+        },
         modifier = Modifier.fillMaxWidth()
             .padding(padding)
+            .drawBehind {
+                val shown = layout ?: return@drawBehind
+                spoken?.let { spokenMark(shown, it, spokenColor) }
+            }
             .onGloballyPositioned { annotator.place(index, it.area()) }
             .then(if (selectable) selection else Modifier),
     )
@@ -1385,6 +1465,8 @@ private fun PagedReader(
     val spoken = narration.section.takeIf {
         narration.playing && narration.work == state.viewModel.work
     }
+    val hasAudio by state.viewModel.hasAudio.collectAsStateWithLifecycle()
+    val listening = state.viewModel.listening()
     LaunchedEffect(spoken) {
         spoken?.let { if (it != pager.currentPage) pager.animateScrollToPage(it) }
     }
@@ -1403,6 +1485,9 @@ private fun PagedReader(
     ) {
         val width = constraints.maxWidth
         val height = constraints.maxHeight
+        val docked = if (listening) READER_BAR else 0.dp
+        val dockPixels = with(LocalDensity.current) { docked.roundToPx() }
+        val pageSize = IntSize(width, height - dockPixels)
         Pages(
             pager,
             state.copy(onFontScale = null),
@@ -1410,13 +1495,12 @@ private fun PagedReader(
             marks,
             onSearch = null,
             save = ::progressAt,
-            onListen = (document as? PdfDocument)?.let { pdf ->
-                {
-                    state.viewModel.listen(state.title) {
-                        sourceOf(pdf, progressAt(pager.currentPage))
-                    }
+            onListen = {
+                state.viewModel.listen(state.title) {
+                    val pdf = document as? PdfDocument
+                    pdf?.let { sourceOf(it, progressAt(pager.currentPage)) }
                 }
-            },
+            }.takeIf { document is PdfDocument || hasAudio },
             zoom = zoom,
             rightToLeft = rightToLeft,
             onDirection = {
@@ -1425,7 +1509,9 @@ private fun PagedReader(
             },
         ) {
             val shown = if (it == pager.currentPage) zoom.value else Zoom()
-            DocumentPage(document, it, IntSize(width, height), shown)
+            Box(Modifier.padding(bottom = docked)) {
+                DocumentPage(document, it, pageSize, shown)
+            }
         }
     }
 }
@@ -1554,6 +1640,7 @@ private fun Pages(
     search: (@Composable (onSelect: (Int) -> Unit) -> Unit)? = null,
     onTap: (Int, Offset) -> Boolean = { _, _ -> false },
     onListen: (() -> Unit)? = null,
+    highlightsSpoken: Boolean = false,
     zoom: MutableState<Zoom>? = null,
     doubleTapZoom: Boolean = true,
     rightToLeft: Boolean = false,
@@ -1566,6 +1653,8 @@ private fun Pages(
     val spokenPage by rememberUpdatedState(spoken)
     val askNotifications = rememberNotificationRequest()
     val tapped by rememberUpdatedState(onTap)
+    val heard = heardOf(viewModel.work)
+    val listening = heard != null || viewModel.starting
     val scope = rememberCoroutineScope()
     var chrome by viewModel::chrome
     var showChapters by viewModel::showChapters
@@ -1589,6 +1678,10 @@ private fun Pages(
     }
 
     fun tap(index: Int, offset: Offset, width: Int) {
+        if (listening && viewModel.listenOpen) {
+            viewModel.listenOpen = false
+            return
+        }
         if (tapped(index, offset)) return
         if (state.scroll) {
             chrome = !chrome
@@ -1605,7 +1698,13 @@ private fun Pages(
         if (!chrome && !showChapters && !viewModel.showSearch) focus.requestFocus()
     }
 
-    LaunchedEffect(Unit) { if (viewModel.shouldResumeAudio()) onListen?.invoke() }
+    LaunchedEffect(onListen != null) {
+        if (onListen != null && viewModel.shouldResumeAudio()) onListen()
+    }
+
+    BackHandler(listening && viewModel.listenOpen) { viewModel.listenOpen = false }
+
+    LaunchedEffect(chrome) { if (chrome) viewModel.listenOpen = false }
 
     LaunchedEffect(pager.currentPage) { zoom?.value = Zoom() }
 
@@ -1697,7 +1796,7 @@ private fun Pages(
                 }
             }
         }
-        CoverTheme(coverTone(state.book)) {
+        CoverTheme(learnedCoverTone(state.book)) {
             AnimatedVisibility(
                 chrome,
                 enter = chromeEnter(reduced) { -it / 2 },
@@ -1718,32 +1817,62 @@ private fun Pages(
                     onSearch = onSearch,
                     contents = contents,
                     onContents = { showChapters = true },
-                    onListen = onListen?.let { start -> { askNotifications(start) } },
+                    listening = listening,
+                    onListen = onListen?.let { start ->
+                        {
+                            if (listening) {
+                                chrome = false
+                                viewModel.listenOpen = true
+                            } else {
+                                askNotifications(start)
+                            }
+                        }
+                    },
                     rightToLeft = rightToLeft,
                     onDirection = onDirection,
                 )
             }
-            AnimatedVisibility(
-                chrome,
-                enter = chromeEnter(reduced) { it },
-                exit = chromeExit(reduced) { it },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
-                val page = pager.currentPage
-                ReaderBottomBar(
-                    pager,
-                    chapter?.first,
-                    timeLeft(viewModel.pace, chapters, page, pager.pageCount),
-                    state.onFontScale?.let { { showText = true } },
-                    pageDirection,
-                    jump?.from?.takeIf { it != page },
-                    onReturn = {
-                        jump?.let { scope.launch { pager.scrollToPage(it.from) } }
-                        jump = null
-                    },
-                ) { target ->
-                    jump = jump.then(page, target)
-                    scope.launch { pager.scrollToPage(target) }
+            Column(Modifier.align(Alignment.BottomCenter).imePadding()) {
+                AnimatedVisibility(
+                    chrome,
+                    enter = chromeEnter(reduced) { it },
+                    exit = chromeExit(reduced) { it },
+                ) {
+                    val page = pager.currentPage
+                    ReaderBottomBar(
+                        pager,
+                        chapter?.first,
+                        timeLeft(viewModel.pace, chapters, page, pager.pageCount),
+                        state.onFontScale?.let { { showText = true } },
+                        pageDirection,
+                        jump?.from?.takeIf { it != page },
+                        onReturn = {
+                            jump?.let { scope.launch { pager.scrollToPage(it.from) } }
+                            jump = null
+                        },
+                    ) { target ->
+                        jump = jump.then(page, target)
+                        scope.launch { pager.scrollToPage(target) }
+                    }
+                }
+                AnimatedVisibility(
+                    listening,
+                    enter = chromeEnter(reduced) { it },
+                    exit = chromeExit(reduced) { it },
+                ) {
+                    ListenDock(
+                        viewModel.work,
+                        state.title,
+                        heard,
+                        viewModel.listenOpen,
+                        showSpoken = !highlightsSpoken,
+                        onExpand = { open ->
+                            viewModel.listenOpen = open
+                            if (open) chrome = false
+                        },
+                        onSettings = { state.navigator.settings(SettingsPage.Listening) },
+                        modifier = Modifier.dockFrame(),
+                    )
                 }
             }
             state.onFontScale?.let { scale ->
@@ -1763,15 +1892,6 @@ private fun Pages(
             }
         }
         if (viewModel.showSearch) search?.invoke(::jumpTo)
-        if (viewModel.showListen) {
-            ListenSheet(
-                viewModel.work,
-                state.title,
-                viewModel.narrator,
-                viewModel.audiobooks,
-                onSettings = { state.navigator.settings(SettingsPage.Listening) },
-            ) { viewModel.showListen = false }
-        }
     }
 }
 
@@ -1826,6 +1946,13 @@ private fun Modifier.floating(shape: Shape): Modifier {
 }
 
 @Composable
+private fun Modifier.dockFrame() =
+    fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).floating(Corners.card)
+
+@Composable
+private fun ReaderViewModel.listening() = heardOf(work) != null || starting
+
+@Composable
 private fun rememberNotificationRequest(): (() -> Unit) -> Unit {
     val context = LocalContext.current
     val request = rememberLauncherForActivityResult(RequestPermission()) {}
@@ -1867,6 +1994,7 @@ private fun ReaderTopBar(
     onSearch: (() -> Unit)?,
     contents: SheetTab,
     onContents: () -> Unit,
+    listening: Boolean,
     onListen: (() -> Unit)?,
     rightToLeft: Boolean,
     onDirection: (() -> Unit)?,
@@ -1895,7 +2023,10 @@ private fun ReaderTopBar(
         val search = stringResource(R.string.search_book)
         onSearch?.let { IconAction(Icons.Rounded.Search, search, onClick = it) }
         val listen = stringResource(R.string.listen)
-        onListen?.let { IconAction(Icons.Rounded.Headphones, listen, onClick = it) }
+        onListen?.let {
+            val tint = if (listening) Look.colors.accent else Look.colors.ink
+            IconAction(Icons.Rounded.Headphones, listen, tint = tint, onClick = it)
+        }
         onDirection?.let {
             IconAction(
                 Icons.Rounded.SwapHoriz,
@@ -1929,10 +2060,7 @@ private fun ReaderBottomBar(
 ) {
     var dragging by rememberSaveable { mutableStateOf<Float?>(null) }
     Column(
-        Modifier.fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-            .floating(Corners.card)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.dockFrame().padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         returnTo?.let { page ->
