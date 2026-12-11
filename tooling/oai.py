@@ -10,6 +10,8 @@ import argparse
 import concurrent.futures
 import datetime
 import gzip
+import http.client
+import os
 import re
 import threading
 import time
@@ -34,7 +36,7 @@ def fetch(url):
         try:
             with urllib.request.urlopen(request, timeout=300) as response:
                 return response.read().decode("utf-8")
-        except OSError:
+        except (OSError, http.client.HTTPException):
             time.sleep(30 * (attempt + 1))
     raise RuntimeError(f"OAI page {url} unreachable")
 
@@ -106,7 +108,8 @@ def main():
     earliest = EARLIEST.search(fetch(arguments.base + "?verb=Identify")).group(1)
     start = datetime.datetime.fromisoformat(earliest)
     end = datetime.datetime.now(datetime.UTC).replace(tzinfo=None, microsecond=0)
-    with gzip.open(arguments.output, "wt", encoding="utf-8") as output:
+    partial = arguments.output + ".part"
+    with gzip.open(partial, "wt", encoding="utf-8") as output:
         harvest = Harvest(arguments, output)
         with concurrent.futures.ThreadPoolExecutor(arguments.parallel) as pool:
             pending = {pool.submit(harvest.attempted, start, end)}
@@ -117,6 +120,7 @@ def main():
                 for future in done:
                     halves = future.result()
                     pending |= {pool.submit(harvest.attempted, *half) for half in halves}
+    os.replace(partial, arguments.output)
     print(f"{harvest.kept} records", flush=True)
 
 
