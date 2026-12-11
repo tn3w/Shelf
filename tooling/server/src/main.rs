@@ -98,7 +98,6 @@ impl App {
     }
 }
 
-/// Runs `task` on the blocking pool, `None` until a catalogue is loaded.
 pub async fn blocking<T: Send + 'static>(
     app: &App,
     task: impl FnOnce(&Library) -> T + Send + 'static,
@@ -135,8 +134,6 @@ fn invalid() -> Response {
     with_cache(StatusCode::NOT_FOUND.into_response(), INVALID)
 }
 
-/// `/b/{work}/{language}/{160,320,640}.avif`: the cover the work has in the loaded
-/// release, so apps on any release share one address.
 async fn book_image(
     State(app): State<Arc<App>>,
     Path((work, code, file)): Path<(String, String, String)>,
@@ -156,7 +153,6 @@ async fn book_image(
     }
 }
 
-/// `/a/{author}/{96,192}.avif` is the photo, `/a/{author}/{language}` the author page.
 async fn author_file(
     State(app): State<Arc<App>>,
     Path((author, file)): Path<(String, String)>,
@@ -271,7 +267,6 @@ async fn refresh(app: &App, data: &FilePath) -> Result<(), String> {
     Ok(())
 }
 
-/// Serves the release the mirror installed earlier, when there is one.
 async fn serve_installed(app: &App, data: &FilePath) {
     let installed = data.join("catalogue");
     let usable = ["manifest.json", library::WEB];
@@ -297,9 +292,6 @@ async fn keep_current(app: Arc<App>, data: PathBuf) {
     }
 }
 
-/// Serves the website database at `path`, read again when its modification time
-/// changes; a file that does not open keeps the loaded one, and until the first one
-/// opens the installed release is served.
 async fn keep_local(app: Arc<App>, data: PathBuf, path: PathBuf) {
     let mut loaded = None;
     loop {

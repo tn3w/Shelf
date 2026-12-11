@@ -1,9 +1,3 @@
-//! Finds the newest catalogue release on GitHub and mirrors it into a directory: the
-//! website database (`books.json` and the parts it lists, joined into `books.bin`) of
-//! the newest release that has one. Until one does, the layout `publish` uploads:
-//! manifest.json, the segments it lists (older chain parts live in earlier releases),
-//! works.bin, extras.bin and people.bin.
-
 use crate::images::USER_AGENT;
 use crate::library::WEB;
 use builder::reader::release_order;
@@ -25,7 +19,6 @@ pub struct Published {
     assets: Vec<(String, String)>,
 }
 
-/// Release labels look like `2026-10-31` or `2026-10-31-1`.
 pub fn is_release(label: &str) -> bool {
     !label.is_empty()
         && label.len() <= MAX_RELEASE
@@ -71,16 +64,12 @@ impl Published {
         found.map(|(_, url)| url.as_str())
     }
 
-    /// Whether this replaces the loaded release `current`: a newer one, or the first
-    /// website database while the release layout is loaded (`web` false).
     fn replaces(&self, current: Option<&str>, web: bool) -> bool {
         let newer = |current| release_order(&self.release, current) == Ordering::Greater;
         (self.has(WEB_INDEX) && !web) || current.is_none_or(newer)
     }
 }
 
-/// The newest published catalogue release with a website database, else the newest
-/// with a manifest.
 pub fn pick(releases: &serde_json::Value) -> Option<Published> {
     let found = releases.as_array()?.iter().filter_map(published);
     found.max_by(|a, b| {
@@ -89,8 +78,6 @@ pub fn pick(releases: &serde_json::Value) -> Option<Published> {
     })
 }
 
-/// The newest release, or `None` when `current`, loaded from a website database when
-/// `web`, is already it.
 pub async fn newer(
     client: &reqwest::Client,
     current: Option<&str>,
@@ -106,7 +93,6 @@ pub async fn newer(
     Ok(published.replaces(current, web).then_some(published))
 }
 
-/// Streams `urls` one after another into `target`, checked against `sha256`.
 async fn download(
     client: &reqwest::Client,
     urls: &[&str],
@@ -138,7 +124,6 @@ async fn read_json(path: &Path) -> Result<serde_json::Value, String> {
     serde_json::from_slice(&text).map_err(|error| error.to_string())
 }
 
-/// Joins the parts `books.json` lists into `books.bin`, checked against its SHA-256.
 async fn mirror_web(
     client: &reqwest::Client,
     published: &Published,
@@ -155,7 +140,6 @@ async fn mirror_web(
     download(client, &urls, &next.join(WEB), Some(sha256)).await
 }
 
-/// Fills `next` with `published`, linking segments `current` already holds.
 pub async fn mirror(
     client: &reqwest::Client,
     published: &Published,

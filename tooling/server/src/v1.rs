@@ -53,7 +53,6 @@ pub struct Params {
     isbns: Option<String>,
 }
 
-/// What listed works must match; `None` and `0..=u32::MAX` match everything.
 struct Filter {
     language: Option<String>,
     author: Option<u32>,
@@ -149,7 +148,6 @@ fn filter_of(params: &Params) -> Result<Filter, ApiError> {
     })
 }
 
-/// Comma separated ids, at most `MAX_IDS`.
 fn list_of(name: &str, raw: Option<&str>) -> Result<Vec<String>, ApiError> {
     let items: Vec<String> = raw
         .unwrap_or_default()
@@ -209,7 +207,6 @@ fn images(
     Some(urls.collect())
 }
 
-/// String pairs as objects with the keys `first` and `second`.
 fn objects(pairs: &[(String, String)], [first, second]: [&str; 2]) -> Vec<Value> {
     pairs.iter().map(|(one, two)| json!({ first: one, second: two })).collect()
 }
@@ -245,7 +242,6 @@ fn summaries(library: &Library, members: &[Member]) -> Vec<Value> {
     members.iter().filter_map(|&member| summary_of(library, member)).collect()
 }
 
-/// One page of `items` and whether more follow.
 fn page_of<T>(
     items: impl Iterator<Item = T>,
     page: usize,
@@ -416,7 +412,6 @@ fn elsewhere(choice: Choice, path: &str, code: Option<&str>) -> Response {
     moved(format!("/api/v1/{path}/{to}{query}"))
 }
 
-/// The member of work `id` in language `code`, following one move.
 fn resolve(library: &Library, id: u32, code: Option<&str>) -> Option<Member> {
     match library.choose(id, code) {
         Choice::Member(member) => Some(member),
@@ -432,7 +427,6 @@ fn loaded(found: Option<Response>) -> Response {
     found.unwrap_or_else(|| ApiError::unavailable().into_response())
 }
 
-/// The hit's book in language `code`, else the first catalogue language's.
 fn pick<'a>(
     library: &Library,
     hit: &'a Hit,
@@ -443,7 +437,6 @@ fn pick<'a>(
     Some((Member { language: library.language(code)?, work: book.work }, book))
 }
 
-/// Every book of the catalogue in `code`, else of every catalogue, most popular first.
 fn browse<'a>(
     library: &'a Library,
     code: Option<&str>,
@@ -558,8 +551,6 @@ pub async fn similar(
     Ok(loaded(found.await))
 }
 
-/// Similar books of every seed merged by reciprocal rank: books close to several seeds
-/// lead, one book per author.
 fn recommended(
     library: &Library,
     seeds: &[u32],

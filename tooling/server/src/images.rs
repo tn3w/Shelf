@@ -1,5 +1,3 @@
-//! Downloads covers the way the app does, re-encodes them as AVIF and keeps them on disk.
-
 use builder::reader::Book;
 use image::imageops::FilterType;
 use image::{DynamicImage, GrayImage};
@@ -10,9 +8,7 @@ use std::time::Duration;
 use tokio::sync::{Semaphore, oneshot};
 use tokio::task::JoinSet;
 
-/// Same agent as the app, see `USER_AGENT` in `Network.kt`.
 pub const USER_AGENT: &str = "Shelf (https://github.com/tn3w/Shelf)";
-/// Bump to re-encode every cached image.
 const ENCODER: &str = "1";
 const BOOK_WIDTHS: [u32; 3] = [160, 320, 640];
 const AUTHOR_WIDTHS: [u32; 2] = [96, 192];
@@ -47,8 +43,6 @@ const DIGAR: u8 = 2;
 const ISBN_COVER: u8 = 3;
 const BOOKBITES: u8 = 4;
 
-/// The address the app itself would load, see `Book.coverUrl("L")`: an Open Library
-/// cover id wins over a library cover.
 pub fn cover_url(book: &Book) -> Option<String> {
     if book.cover != 0 {
         return Some(format!("https://covers.openlibrary.org/b/id/{}-L.jpg", book.cover));
@@ -66,7 +60,6 @@ pub fn cover_url(book: &Book) -> Option<String> {
     })
 }
 
-/// The archive.org file an Open Library cover id is stored in, one redirect shorter.
 fn archived(id: u32) -> String {
     let path = if id < 8_000_000 {
         let item = format!("olcovers{}", id / 10_000);
@@ -92,8 +85,6 @@ pub fn isbn10(isbn: &str) -> Option<String> {
     ))
 }
 
-/// Google Books and Amazon by ISBN. Open Library limits ISBN lookups to 100 per address
-/// in five minutes, so it is only asked for catalogue covers.
 fn isbn_covers(isbn: &str) -> Vec<String> {
     let mut urls = vec![format!(
         "https://books.google.com/books/content?vid=ISBN{isbn}\
@@ -105,9 +96,6 @@ fn isbn_covers(isbn: &str) -> Vec<String> {
     urls
 }
 
-/// Sources of a book's cover, best first: the catalogue's cover, then its ISBNs at Google
-/// Books and Amazon, then the Open Library work's first cover. Open Library limits cover
-/// lookups by ISBN or work per address, so the work's cover id comes from its record.
 pub fn book_sources(book: &Book, isbns: &[String]) -> Vec<Vec<String>> {
     let catalogue = match &book.library_cover {
         _ if book.cover != 0 => {
@@ -125,12 +113,10 @@ pub fn book_sources(book: &Book, isbns: &[String]) -> Vec<Vec<String>> {
     tiers.into_iter().filter(|tier: &Vec<String>| !tier.is_empty()).collect()
 }
 
-/// Largest author photo; every width is encoded from it.
 pub fn author_url(number: u32) -> String {
     format!("https://covers.openlibrary.org/a/olid/OL{number}A-L.jpg?default=false")
 }
 
-/// Box an image is scaled to cover, like `ContentScale.Crop` in the app.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Shape {
     Book,
@@ -194,7 +180,6 @@ fn blank_depth(limit: u32, length: u32, sample: impl Fn(u32, u32) -> u8) -> u32 
     (0..limit).take_while(is_blank).count() as u32
 }
 
-/// Cuts white or black scanner margins.
 fn trim_borders(image: DynamicImage) -> DynamicImage {
     let gray = image.to_luma8();
     let (width, height) = gray.dimensions();
@@ -218,8 +203,6 @@ fn contrast(gray: &GrayImage) -> f32 {
     (variance / count).sqrt()
 }
 
-/// Scales down until the image just covers `width` by the shape's height. The aspect
-/// ratio stays, so the app can still pick the front of a wide cover spread.
 fn cover(image: &DynamicImage, shape: Shape, width: u32) -> DynamicImage {
     let height = shape.height(width);
     let scale = f64::max(
@@ -237,14 +220,10 @@ fn cover(image: &DynamicImage, shape: Shape, width: u32) -> DynamicImage {
     )
 }
 
-/// Smaller images get more quality per pixel; their artefacts show more.
 fn quality(width: u32) -> f32 {
     if width <= 200 { 62.0 } else { 56.0 }
 }
 
-/// 8-bit is twice as fast as ravif's default 10-bit at the same size for 8-bit JPEG
-/// sources. Speed 7 keeps files about a fifth smaller than 9 and 10, which matters more
-/// than encode time since every image is encoded once and then served from the edge.
 fn avif(image: &DynamicImage) -> Option<Vec<u8>> {
     use rgb::FromSlice;
     let rgb = image.to_rgb8();
@@ -259,7 +238,6 @@ fn avif(image: &DynamicImage) -> Option<Vec<u8>> {
     Some(encoded.avif_file)
 }
 
-/// Decodes a download, `None` when it is not a real cover.
 fn decode(bytes: &[u8]) -> Option<DynamicImage> {
     if is_placeholder(bytes) {
         return None;
@@ -298,8 +276,6 @@ fn is_recent(path: &Path, lifetime: Duration) -> bool {
     modified.is_ok_and(|time| time.elapsed().is_ok_and(|age| age < lifetime))
 }
 
-/// Encodes `image` at `width`, reusing `previous` when the scaled size is the same, as
-/// for small sources that every larger width leaves unscaled.
 fn encode_reusing(
     image: &DynamicImage,
     shape: Shape,
@@ -316,8 +292,6 @@ fn encode_reusing(
     Some(encoded)
 }
 
-/// Sends the requested width as soon as it is encoded, then stores the shape's other
-/// widths so later sizes of the same cover need no second download.
 fn encode_all(
     image: DynamicImage,
     shape: Shape,
@@ -366,8 +340,6 @@ impl Images {
         self.file(url, &format!("{width}.avif"))
     }
 
-    /// Remembers a source without a usable image, or one that failed, so repeats skip
-    /// the download until the marker is older than its lifetime.
     async fn remember(&self, url: &str, outcome: Outcome) -> Outcome {
         let name = match outcome {
             Outcome::Missing => "absent",
@@ -387,9 +359,6 @@ impl Images {
         failed.then_some(Outcome::Unavailable)
     }
 
-    /// The first usable image of the best tier; tiers start `HEAD_START` apart and the
-    /// rest are dropped once no better tier can still answer. `Err` when none was found
-    /// and a source failed.
     async fn first_found(
         &self,
         tiers: &[Vec<String>],
@@ -431,8 +400,6 @@ impl Images {
         }
     }
 
-    /// The best cover of `sources` as AVIF at `width`, one of the shape's widths, kept
-    /// under the first source.
     pub async fn get(
         &self,
         sources: &[Vec<String>],
@@ -509,7 +476,6 @@ async fn candidate(
     }
 }
 
-/// The first cover id of an Open Library work record, `Err` when it could not be read.
 async fn work_cover(client: &reqwest::Client, url: &str) -> Result<Option<u64>, ()> {
     let request = client.get(url).timeout(SOURCE_TIMEOUT);
     let response = request.send().await.map_err(drop)?;
@@ -522,7 +488,6 @@ async fn work_cover(client: &reqwest::Client, url: &str) -> Result<Option<u64>, 
     Ok(covers.filter_map(serde_json::Value::as_u64).find(|&id| id > 0))
 }
 
-/// `Ok(None)` when the source answered without a usable image.
 async fn download(
     client: &reqwest::Client,
     permits: &Semaphore,

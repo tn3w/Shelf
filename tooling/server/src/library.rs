@@ -1,7 +1,3 @@
-//! One loaded catalogue release, from the website database `books.bin` or the release
-//! layout before it: every language's current chains, ranks, the unified works and
-//! what the `extras` and `people` sidecars and the translated bios carry.
-
 use crate::images::cover_url;
 use builder::reader::Series as ListedSeries;
 use builder::reader::{Book, Catalogue, Data, Description, Facts, Popularity, isbn_of};
@@ -44,8 +40,6 @@ pub struct Author {
     pub works: Vec<Member>,
 }
 
-/// A series across catalogues: volumes by position, each in the wanted language when it
-/// has one; `position` is the asked member's.
 pub struct Series {
     pub name: String,
     pub first: u32,
@@ -76,8 +70,6 @@ pub struct Library {
     pub author_count: usize,
 }
 
-/// Gaps of one member's extras filled from another member: descriptions, titles, ids,
-/// original title, illustrators and the like. Translators and editions stay the member's own.
 fn fill(mut merged: Extras, extras: Extras) -> Extras {
     let add_pairs = |target: &mut Vec<(String, String)>, found: Vec<(String, String)>| {
         for (language, text) in found {
@@ -163,7 +155,6 @@ pub fn shortened(query: &str) -> &str {
     end.map_or(query, |(index, _)| &query[..index])
 }
 
-/// The ISBN key segments use: the first 12 digits of the ISBN-13 minus 978000000000.
 pub fn isbn_key(text: &str) -> Option<u32> {
     let digits: Vec<u32> = text
         .chars()
@@ -197,7 +188,6 @@ pub fn isbn_key(text: &str) -> Option<u32> {
 }
 
 impl Library {
-    /// Opens a website database, a directory holding one or a release directory.
     pub fn open(path: &Path) -> Result<Library, String> {
         let database = path.join(WEB);
         if path.is_file() {
@@ -285,22 +275,18 @@ impl Library {
         self.catalogues[member.language].score(member.work)
     }
 
-    /// Raw rank scores: a book leads in the catalogue where most people read it.
     fn by_popularity(&self, members: &mut [Member]) {
         members.sort_by(|a, b| {
             self.score(*b).total_cmp(&self.score(*a)).then(a.language.cmp(&b.language))
         });
     }
 
-    /// The member shown for a unified work: `wanted` language, else the first catalogue
-    /// in `LANGUAGES` order (English, German, French, …).
     pub fn display(&self, id: u32, wanted: Option<usize>) -> Option<Member> {
         let members = self.members(id);
         let preferred = members.iter().find(|member| Some(member.language) == wanted);
         preferred.or(members.first()).copied()
     }
 
-    /// The members of a unified work in `LANGUAGES` order, or where an old id moved to.
     pub fn find(&self, id: u32) -> Option<Found> {
         let unified = self.unified_of(id);
         if unified != id {
@@ -322,7 +308,6 @@ impl Library {
         Some(Found::Moved(self.unified_of(moved)))
     }
 
-    /// The member in language `code`, else the most popular one.
     pub fn choose(&self, id: u32, code: Option<&str>) -> Choice {
         let members = match self.find(id) {
             Some(Found::Members(members)) => members,
@@ -367,7 +352,6 @@ impl Library {
         self.extras.as_ref()?.extras_of(self.code(member), member.work)
     }
 
-    /// Extras of `member`, gaps filled from the other members of unified work `id`.
     pub fn work_extras(&self, id: u32, member: Member) -> Extras {
         let own = self.extras(member).unwrap_or_default();
         let others = self.members(id).into_iter().filter(|&other| other != member);
@@ -384,7 +368,6 @@ impl Library {
         found.map(|tag| (tag.slug.clone(), tag.label.clone())).collect()
     }
 
-    /// The label `member`'s catalogue gives the tag `slug`.
     pub fn tag_label(&self, member: Member, slug: &str) -> Option<String> {
         let catalogue = &self.catalogues[member.language];
         let (segment, _) = catalogue.locate(member.work)?;
@@ -392,9 +375,6 @@ impl Library {
         tags.iter().find(|tag| tag.slug == slug).map(|tag| tag.label.clone())
     }
 
-    /// Catalogue series holding the unified work of `member`: its own first, then those its
-    /// title names ("Percy Jackson" in "Percy Jackson and the Lightning Thief"), then `LANGUAGES`
-    /// order.
     fn series_sources(&self, member: Member) -> Vec<(Member, ListedSeries)> {
         let title = self.book(member).map(|book| book.title.to_lowercase());
         let members = self.members(self.unified_of(member.work)).into_iter();
@@ -411,7 +391,6 @@ impl Library {
         found
     }
 
-    /// Volumes (position → unified id) of one catalogue series.
     fn volumes(&self, source: Member, series: &ListedSeries) -> BTreeMap<u32, u32> {
         let catalogue = &self.catalogues[source.language];
         let mut volumes = BTreeMap::new();
@@ -423,10 +402,6 @@ impl Library {
         volumes
     }
 
-    /// The series of `member`, gaps filled from the other catalogues' series of its unified
-    /// work when they agree on every shared volume (Harry Potter 1–3 + 4–7). A series
-    /// with gaps only fills holes up to the end of the longest gap-free one: a catalogue
-    /// numbering Heroes of Olympus on from Percy Jackson (2, 4, 6) adds no volume 6.
     pub fn series(&self, member: Member) -> Option<Series> {
         let id = self.unified_of(member.work);
         let sources = self.series_sources(member);
@@ -475,7 +450,6 @@ impl Library {
         })
     }
 
-    /// `Series #n` for result rows, from any catalogue of the unified work.
     pub fn series_label(&self, member: Member) -> Option<String> {
         let (source, listed) = self.series_sources(member).into_iter().next()?;
         let position = self.catalogues[source.language].facts(source.work)?.position;
@@ -487,8 +461,6 @@ impl Library {
         })
     }
 
-    /// The series name in `member`'s language: its own catalogue's when it lists the
-    /// series, else the one most volumes carry there; none when that language has none.
     fn local_series_name<'a>(
         &self,
         member: Member,
@@ -516,7 +488,6 @@ impl Library {
         most.map(|(name, _)| name)
     }
 
-    /// The number an author's pages use: aliases (twin records, library ids) lead to it.
     pub fn author_of(&self, number: u32) -> u32 {
         self.author_aliases.get(&number).copied().unwrap_or(number)
     }
@@ -529,7 +500,6 @@ impl Library {
         merged(records)
     }
 
-    /// The author's bio for pages in `code`: its stored translation, else as written.
     pub fn bio(&self, author: u32, written: &str, code: &str) -> Description {
         let bios = self.bios.as_ref();
         let translated = bios.and_then(|bios| bios.text_of(code, author));
@@ -539,14 +509,12 @@ impl Library {
         }
     }
 
-    /// The author's number and its aliases.
     fn credited(&self, number: u32) -> Vec<u32> {
         let mut numbers = vec![number];
         numbers.extend(self.author_groups.get(&number).into_iter().flatten());
         numbers
     }
 
-    /// Index entries of every number in `numbers`.
     fn entries<'a>(
         &'a self,
         numbers: &'a [u32],
@@ -558,7 +526,6 @@ impl Library {
         })
     }
 
-    /// Catalogue languages that credit the author or one of their aliases.
     pub fn author_languages(&self, number: u32) -> Vec<usize> {
         let numbers = self.credited(self.author_of(number));
         let entries = self.entries(&numbers);
@@ -569,9 +536,6 @@ impl Library {
         languages
     }
 
-    /// An author over all catalogues and alias numbers; works most read first, each shown
-    /// in `wanted` language, else the first catalogue language that has it; with `wanted`,
-    /// books in that language lead.
     pub fn author(&self, number: u32, wanted: Option<usize>) -> Option<Author> {
         let number = self.author_of(number);
         let numbers = self.credited(number);
@@ -629,12 +593,10 @@ impl Library {
         Some(Popularity { score, ..stats_at(&self.stats[member.language], index) })
     }
 
-    /// The most read works of a language with their tag ids, most read first.
     pub fn pool(&self, language: usize) -> &[(u32, Vec<u8>)] {
         &self.popular[language]
     }
 
-    /// Every tag of a language as `(slug, label, category, works)`, most used first.
     pub fn tag_list(&self, language: usize) -> Vec<(String, String, String, u32)> {
         let catalogue = &self.catalogues[language];
         let segments = catalogue.segments.iter();
@@ -654,7 +616,6 @@ impl Library {
         counted
     }
 
-    /// Popular books with covers, a different dozen every day.
     pub fn daily(&self, day: u64, count: usize) -> Vec<Member> {
         let mut seen = HashSet::new();
         let mut candidates = Vec::new();
@@ -686,7 +647,6 @@ impl Library {
             .collect()
     }
 
-    /// The most read books of the first language with covers, most read first.
     pub fn most_read(&self) -> &[(Member, Book)] {
         self.most_read.get_or_init(|| {
             let mut seen = HashSet::new();
@@ -707,8 +667,6 @@ impl Library {
         weight * weight
     }
 
-    /// Most read books of the same language ranked by weighted tag cosine and
-    /// popularity; one per author, not the source's author, no companions or repeats.
     pub fn similar(&self, member: Member, excluded: &[u32], limit: usize) -> Vec<Member> {
         let Some(book) = self.book(member) else { return Vec::new() };
         let language = member.language;

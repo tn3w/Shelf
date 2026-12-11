@@ -295,7 +295,6 @@ pub struct Params {
     p: usize,
 }
 
-/// JSON-LD for a `<script>` block: `<` escaped so text can't close the tag.
 fn linked_data(mut data: Value) -> String {
     if let Value::Object(fields) = &mut data {
         fields.retain(|_, value| !value.is_null() && value.as_str() != Some(""));
@@ -461,8 +460,6 @@ pub fn moved(target: String) -> Response {
     (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, target)]).into_response()
 }
 
-/// The member a page shows, else where the page moved: an old id to its work, a
-/// language the work lacks to the work's own page.
 fn resolve(
     library: &Library,
     base: &str,
@@ -484,7 +481,6 @@ fn books(count: usize) -> String {
     if count == 1 { "1 book".to_string() } else { format!("{count} books") }
 }
 
-/// `/b/{work}/{language}/{width}.avif` when the book has a cover.
 pub fn cover_path(book: &Book, width: u32) -> Option<String> {
     cover_url(book)?;
     Some(format!("/b/{}/{}/{width}.avif", book.work, book.language))
@@ -550,7 +546,6 @@ struct Pager {
     next: Option<String>,
 }
 
-/// The slice page `page` of a `total` long list shows, `None` past the last page.
 fn pager(base: &str, page: usize, total: usize) -> Option<Pager> {
     let start = page * LIST_PER_PAGE;
     if page > 0 && start >= total {
@@ -562,7 +557,6 @@ fn pager(base: &str, page: usize, total: usize) -> Option<Pager> {
     Some(Pager { shown: start..end, link, previous, next })
 }
 
-/// `rel=alternate` links: one `(language, path)` per catalogue language.
 fn alternates<'a>(
     base: &str,
     codes: impl Iterator<Item = &'a str>,
@@ -695,7 +689,6 @@ fn today() -> u64 {
     elapsed.as_secs() / 86_400
 }
 
-/// The `DAILY_PICKS` books with the highest `key`, most read first among equals.
 fn top<K: Ord>(
     library: &Library,
     books: &[(Member, Book)],
@@ -840,7 +833,6 @@ pub async fn lost_books() -> Response {
     Html(LOST_PAGE.as_str()).into_response()
 }
 
-/// Every query word starts a word of `name`: "j rowl" names J. K. Rowling.
 pub fn is_named(words: &[String], name: &str) -> bool {
     let name = tokenize(name);
     words.iter().all(|word| name.iter().any(|part| part.starts_with(word)))
@@ -872,8 +864,6 @@ fn matching_authors(library: &Library, query: &str, hits: &[Hit]) -> Vec<AuthorH
     found
 }
 
-/// The matching book of the first catalogue language, so one result list reads in one
-/// language wherever the books allow it.
 pub fn hit_member<'a>(library: &Library, hit: &'a Hit) -> Option<(Member, &'a Book)> {
     let members = hit.books.iter().filter_map(|book| {
         Some((
@@ -944,7 +934,6 @@ pub async fn random(State(app): Shared) -> Response {
     respond(found.await)
 }
 
-/// The id and the language code of `/{kind}/{id}` or `/{kind}/{id}/{language}`.
 fn id_and_code(segments: Vec<String>) -> Option<(u32, Option<String>)> {
     let mut segments = segments.into_iter();
     Some((number(&segments.next()?)?, segments.next()))
@@ -1031,7 +1020,6 @@ fn language_order(code: &str) -> usize {
     builder::LANGUAGES.iter().position(|known| *known == code).unwrap_or(usize::MAX)
 }
 
-/// Titles other sources give the work in one language: Wikidata labels, then lab facts.
 fn other_titles(extras: &Extras, facts: &[Fact], code: &str) -> Vec<String> {
     let labels = extras.titles.iter().filter(|(known, _)| known == code);
     let mut titles: Vec<String> = labels.map(|(_, title)| title.clone()).collect();
@@ -1051,8 +1039,6 @@ fn distinct<'a>(titles: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
     unique
 }
 
-/// One language's titles without repeats (ignoring case), the page's own title only when
-/// the language has no other.
 fn joined_titles(titles: &[String], catalogue: &str, page_title: &str) -> String {
     let all = titles.iter().map(String::as_str).chain([catalogue]);
     let mut unique = distinct(all);
@@ -1111,8 +1097,6 @@ fn facts(
     facts.into_iter().filter(|(_, value)| !value.is_empty()).collect()
 }
 
-/// The member's tags, then those only other catalogues of the unified work give, all
-/// labelled in the member's language.
 fn tags(
     library: &Library,
     id: u32,
@@ -1179,7 +1163,6 @@ fn joined(parts: &[&str], separator: &str) -> String {
     filled.join(separator)
 }
 
-/// The meta description: headline, description, then overview, genres and stats.
 fn summary(page: &BookPage) -> String {
     let lead = match page.free.is_empty() {
         true => page.headline.clone(),
@@ -1317,7 +1300,6 @@ fn book_view(
     Some(page)
 }
 
-/// `/a/{author}/{language}`: books, author and series names in that catalogue's language.
 pub async fn author(
     State(app): Shared,
     Path(segments): Path<Vec<String>>,
@@ -1716,7 +1698,6 @@ fn sitemap_xml(tag: &str, links: impl Iterator<Item = Entry>) -> Response {
     with_cache((headers, body).into_response(), CACHE_DAILY)
 }
 
-/// `/sitemap.xml`: one sitemap per catalogue language.
 pub async fn sitemaps(State(app): Shared) -> Response {
     let page = blocking(&app, |library| {
         let links = library.catalogues.iter().flat_map(|catalogue| {
@@ -1735,9 +1716,6 @@ fn sitemap_chunk(file: &str) -> Option<(String, usize)> {
     Some((code.to_string(), chunk.parse().ok()?))
 }
 
-/// `/sitemap/{language}-{chunk}.xml`: a slice of a language's books, most read
-/// first, with their covers, first authors and series; the first slice also lists the
-/// language page.
 pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {
     if file == "pages.xml" {
         let pages = ["/", "/api", "/docs", "/lost-books"];
