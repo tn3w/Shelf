@@ -12,7 +12,7 @@ import urllib.request
 BASE = "https://get.data.gov.lt/datasets/gov/lnb/bibliografiniai_irasai/Irasas"
 AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Firefox/140.0"
 CLASSES = ("821", "929")
-PAGE = 5000
+PAGE = 1000
 RETRIES = 6
 DROPPED = ("_type", "_id", "_revision", "_base")
 
