@@ -1345,7 +1345,7 @@ pub fn libis_record(line: &str, source: Source) -> Option<Record> {
     if field("leidinio_kalba") != language || field("leidinio_forma") != "Spausdintinis" {
         return None;
     }
-    let title = field("leidinio_pavadinimas");
+    let (title, glued) = glued_volume(field("leidinio_pavadinimas"));
     if is_volume_title(title) {
         return None;
     }
@@ -1368,6 +1368,7 @@ pub fn libis_record(line: &str, source: Source) -> Option<Record> {
     let (subjects, classes) = finished(subjects, &traits);
 
     let (series, volume) = libis_series(field("iraso_pavadinimas"));
+    let volume = if volume == 0 { glued } else { volume };
     let name = normalized_name(field("leidinio_autorius"));
     let code = field("iraso_kodas");
     Some(Record {
@@ -1388,6 +1389,17 @@ pub fn libis_record(line: &str, source: Source) -> Option<Record> {
         ..Record::default()
     })
     .filter(|record| !record.title.is_empty() && !record.isbns.is_empty())
+}
+
+fn glued_volume(title: &str) -> (&str, u16) {
+    for marker in ["Kn.:", "T.:", "D.:"] {
+        if let Some((head, number)) = title.rsplit_once(marker)
+            && let Ok(volume) = number.trim().parse::<u16>()
+        {
+            return (head.trim_end(), volume.min(MAX_VOLUME));
+        }
+    }
+    (title, 0)
 }
 
 fn is_volume_title(title: &str) -> bool {
@@ -1451,6 +1463,19 @@ pub mod tests {
         let russian = libis_line("rus", "821.161.1-31", "Белая гвардия");
         let record = libis_record(&russian, Source::LnbLtRu).expect("russian");
         assert_eq!(record.language, crate::language_index("ru"));
+    }
+
+    #[test]
+    fn libis_glued_volume_labels_leave_the_title() {
+        assert_eq!(
+            glued_volume("Nihonijos imperatoriusKn.:10"),
+            ("Nihonijos imperatorius", 10)
+        );
+        assert_eq!(glued_volume("FinalasT.: 4"), ("Finalas", 4));
+        assert_eq!(glued_volume("Ragana ir lietus"), ("Ragana ir lietus", 0));
+        let line = libis_line("lit", "821.172-31", "Ragana ir lietusKn.:3");
+        let record = libis_record(&line, Source::LnbLt).expect("novel");
+        assert_eq!((record.title.as_str(), record.volume), ("Ragana ir lietus", 7));
     }
 
     fn triples(resource: &str, lines: &[(&str, &str)]) -> String {
