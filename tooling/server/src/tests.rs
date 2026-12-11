@@ -363,7 +363,7 @@ async fn long_queries_are_cut_before_searching() {
 #[tokio::test]
 async fn the_api_is_open_and_old_tokens_are_ignored() {
     let app = app();
-    for open in ["/", "/b/10", "/a/100/en", "/health", "/robots.txt", assets::STYLE] {
+    for open in ["/", "/b/10", "/a/100/en", "/health", "/robots.txt", assets::THEME] {
         assert_eq!(send(&app, get(open)).await.status(), StatusCode::OK, "{open}");
     }
     assert_eq!(send(&app, get("/api/v1/search?q=dune")).await.status(), StatusCode::OK);
@@ -963,14 +963,14 @@ async fn nothing_is_cached_before_a_catalogue_loads() {
 async fn health_and_assets_need_no_token() {
     let app = app();
     assert_eq!(text_of(send(&app, get("/health")).await).await, RELEASE);
-    for asset in [assets::STYLE, assets::SCRIPT, assets::FAVICON] {
+    for asset in [assets::THEME, assets::SCRIPT, assets::FAVICON] {
         let request = Request::get(asset).header(header::ACCEPT_ENCODING, "gzip, br");
         let response = send(&app, request.body(Body::empty()).unwrap()).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(header_of(&response, header::CONTENT_ENCODING), "br");
         assert!(header_of(&response, header::CACHE_CONTROL).contains("immutable"));
     }
-    let plain = send(&app, get(assets::STYLE)).await;
+    let plain = send(&app, get(assets::THEME)).await;
     assert!(plain.headers().get(header::CONTENT_ENCODING).is_none());
     assert_eq!(send(&app, get("/s/missing.css")).await.status(), StatusCode::NOT_FOUND);
 }

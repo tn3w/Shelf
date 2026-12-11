@@ -122,7 +122,6 @@ fn main() {
                 let text = String::from_utf8_lossy(&css);
                 let name = stem.to_uppercase();
                 let _ = writeln!(inlined, "pub const {name}_TEXT: &str = {text:?};");
-                assets.push(built(stem, "css", "text/css", css));
             }
             Some("js") if stem == "theme" => {
                 assets.push(built(stem, "js", "text/javascript", wrapped(&source)))
