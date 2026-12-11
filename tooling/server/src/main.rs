@@ -160,10 +160,10 @@ async fn book_image(
 async fn author_file(
     State(app): State<Arc<App>>,
     Path((author, file)): Path<(String, String)>,
-    Query(params): Query<pages::ListParams>,
+    query: Query<pages::Params>,
 ) -> Response {
     if !file.ends_with(".avif") {
-        return pages::author_in(app, author, file, params).await;
+        return pages::author(State(app), Path(vec![author, file]), query).await;
     }
     let (Some(author), Some(width)) = (number(&author), width(&file, Shape::Author))
     else {
@@ -209,12 +209,12 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/lost-books", get(pages::lost_books))
         .route("/s", get(pages::search))
         .route("/b/{work}", get(pages::book))
-        .route("/b/{work}/{language}", get(pages::book_in))
+        .route("/b/{work}/{language}", get(pages::book))
         .route("/b/{work}/{language}/{file}", get(book_image))
         .route("/a/{author}", get(pages::author))
         .route("/a/{author}/{file}", get(author_file))
         .route("/series/{id}", get(pages::series))
-        .route("/series/{id}/{language}", get(pages::series_in))
+        .route("/series/{id}/{language}", get(pages::series))
         .route("/l/{language}", get(pages::catalogue))
         .route("/isbn/{isbn}", get(pages::isbn))
         .route("/random", get(pages::random))

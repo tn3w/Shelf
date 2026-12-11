@@ -288,17 +288,10 @@ struct SeriesPage {
     next: Option<String>,
 }
 
-#[derive(Deserialize)]
-pub struct SearchParams {
-    #[serde(default)]
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct Params {
     q: String,
-    #[serde(default)]
-    p: usize,
-}
-
-#[derive(Deserialize)]
-pub struct ListParams {
-    #[serde(default)]
     p: usize,
 }
 
@@ -891,7 +884,7 @@ pub fn hit_member<'a>(library: &Library, hit: &'a Hit) -> Option<(Member, &'a Bo
     members.min_by_key(|(member, _)| member.language)
 }
 
-pub async fn search(State(app): Shared, Query(params): Query<SearchParams>) -> Response {
+pub async fn search(State(app): Shared, Query(params): Query<Params>) -> Response {
     let query = params.q.trim().to_string();
     if query.is_empty() {
         return Redirect::to("/").into_response();
@@ -951,19 +944,14 @@ pub async fn random(State(app): Shared) -> Response {
     respond(found.await)
 }
 
-pub async fn book(State(app): Shared, Path(work): Path<String>) -> Response {
-    book_page(app, work, None).await
+/// The id and the language code of `/{kind}/{id}` or `/{kind}/{id}/{language}`.
+fn id_and_code(segments: Vec<String>) -> Option<(u32, Option<String>)> {
+    let mut segments = segments.into_iter();
+    Some((number(&segments.next()?)?, segments.next()))
 }
 
-pub async fn book_in(
-    State(app): Shared,
-    Path((work, code)): Path<(String, String)>,
-) -> Response {
-    book_page(app, work, Some(code)).await
-}
-
-async fn book_page(app: Arc<App>, raw: String, code: Option<String>) -> Response {
-    let Some(id) = number(&raw) else { return not_found() };
+pub async fn book(State(app): Shared, Path(segments): Path<Vec<String>>) -> Response {
+    let Some((id, code)) = id_and_code(segments) else { return not_found() };
     let lab = app.lab();
     let page = blocking(&app, move |library| {
         let member = match resolve(library, "/b", id, code.as_deref()) {
@@ -1329,31 +1317,13 @@ fn book_view(
     Some(page)
 }
 
+/// `/a/{author}/{language}`: books, author and series names in that catalogue's language.
 pub async fn author(
     State(app): Shared,
-    Path(raw): Path<String>,
-    Query(params): Query<ListParams>,
+    Path(segments): Path<Vec<String>>,
+    Query(params): Query<Params>,
 ) -> Response {
-    author_page(app, raw, None, params).await
-}
-
-/// `/a/{author}/{language}`: books, author and series names in that catalogue's language.
-pub async fn author_in(
-    app: Arc<App>,
-    raw: String,
-    code: String,
-    params: ListParams,
-) -> Response {
-    author_page(app, raw, Some(code), params).await
-}
-
-async fn author_page(
-    app: Arc<App>,
-    raw: String,
-    code: Option<String>,
-    params: ListParams,
-) -> Response {
-    let Some(number) = number(&raw) else { return not_found() };
+    let Some((number, code)) = id_and_code(segments) else { return not_found() };
     let page = params.p.min(MAX_PAGE);
     let lab = app.lab();
     let found = blocking(&app, move |library| {
@@ -1378,16 +1348,13 @@ async fn author_page(
             return not_found();
         };
         let total = author.works.len();
-        let mut works: Vec<(u32, Member)> = author
-            .works
-            .iter()
-            .map(|&member| {
-                let year = library.facts(member).map_or(0, |facts| facts.year);
-                (if year == 0 { u32::MAX } else { year }, member)
-            })
-            .collect();
-        works.sort_by_key(|(year, _)| *year);
-        let works: Vec<Member> = works.into_iter().map(|(_, member)| member).collect();
+        let mut works = author.works.clone();
+        works.sort_by_key(|&member| {
+            match library.facts(member).map(|facts| facts.year) {
+                Some(0) | None => u32::MAX,
+                Some(year) => year,
+            }
+        });
         let codes = languages.iter().map(|&language| code_of(language));
         let alternates = alternates(&format!("/a/{number}"), codes);
         let series = author_series(library, &author.works, page_code);
@@ -1449,20 +1416,8 @@ async fn author_page(
 }
 
 pub fn pretty_date(value: &str) -> String {
-    const MONTHS: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
+    const MONTHS: &str = "January February March April May June July August September \
+        October November December";
     if let Some(rest) = value.strip_prefix('-') {
         let year = rest.split('-').next().unwrap_or(rest).trim_start_matches('0');
         return format!("{year} BC");
@@ -1471,7 +1426,7 @@ pub fn pretty_date(value: &str) -> String {
     let [year, month, day] = parts.as_slice() else { return value.to_string() };
     let month: usize = month.parse().unwrap_or(0);
     let day: u32 = day.parse().unwrap_or(0);
-    match MONTHS.get(month.wrapping_sub(1)) {
+    match MONTHS.split_whitespace().nth(month.wrapping_sub(1)) {
         Some(name) if day > 0 => format!("{day} {name} {year}"),
         _ => value.to_string(),
     }
@@ -1534,22 +1489,13 @@ fn author_details(library: &Library, facts: &[Fact]) -> Vec<Detail> {
     .collect()
 }
 
-const COMPANIONS: [&str; 9] = [
-    "guide",
-    "companion",
-    "handbook",
-    "box set",
-    "boxed set",
-    "collection",
-    "omnibus",
-    "coloring",
-    "journal",
-];
+const COMPANIONS: &str =
+    "guide|companion|handbook|box set|boxed set|collection|omnibus|coloring|journal";
 
 fn missing_works(facts: &[Fact]) -> Vec<Item> {
     let found = lab::all(facts, "missing_work").filter(|fact| {
         let lower = fact.value.to_lowercase();
-        !COMPANIONS.iter().any(|word| lower.contains(word))
+        !COMPANIONS.split('|').any(|word| lower.contains(word))
     });
     found
         .map(|fact| Item {
@@ -1644,27 +1590,10 @@ fn person_lab_data(facts: &[Fact]) -> Value {
 
 pub async fn series(
     State(app): Shared,
-    Path(raw): Path<String>,
-    Query(params): Query<ListParams>,
+    Path(segments): Path<Vec<String>>,
+    Query(params): Query<Params>,
 ) -> Response {
-    series_page(app, raw, None, params).await
-}
-
-pub async fn series_in(
-    State(app): Shared,
-    Path((raw, code)): Path<(String, String)>,
-    Query(params): Query<ListParams>,
-) -> Response {
-    series_page(app, raw, Some(code), params).await
-}
-
-async fn series_page(
-    app: Arc<App>,
-    raw: String,
-    code: Option<String>,
-    params: ListParams,
-) -> Response {
-    let Some(id) = number(&raw) else { return not_found() };
+    let Some((id, code)) = id_and_code(segments) else { return not_found() };
     let page = params.p.min(MAX_PAGE);
     let found = blocking(&app, move |library| {
         let member = match resolve(library, "/series", id, code.as_deref()) {
@@ -1851,7 +1780,7 @@ pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {
 pub async fn catalogue(
     State(app): Shared,
     Path(code): Path<String>,
-    Query(params): Query<ListParams>,
+    Query(params): Query<Params>,
 ) -> Response {
     let page = params.p.min(MAX_PAGE);
     let found = blocking(&app, move |library| {
