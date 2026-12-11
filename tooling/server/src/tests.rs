@@ -1649,3 +1649,30 @@ async fn etags_change_with_lab_data() {
     let after = etag(send(&app, get("/b/12")).await);
     assert!(!before.is_empty() && before != after);
 }
+
+#[test]
+fn author_pages_prefer_a_native_bio_over_english_and_machine_translations() {
+    use crate::pages::chosen_bio;
+    use builder::reader::Description;
+    let english = || Description { text: "English bio.".into(), translated: false };
+    let machine = || Description { text: "Übersetzt.".into(), translated: true };
+    let native = || Some("Deutsche Biografie.".to_string());
+    assert_eq!(
+        chosen_bio(english(), native(), "de"),
+        ("Deutsche Biografie.".into(), false)
+    );
+    assert_eq!(
+        chosen_bio(machine(), native(), "de"),
+        ("Deutsche Biografie.".into(), false)
+    );
+    assert_eq!(chosen_bio(machine(), None, "de"), ("Übersetzt.".into(), true));
+    assert_eq!(
+        chosen_bio(english(), Some("Wiki bio.".into()), "en"),
+        ("English bio.".into(), false)
+    );
+    let empty = Description { text: String::new(), translated: false };
+    assert_eq!(
+        chosen_bio(empty, Some("Wiki bio.".into()), "en"),
+        ("Wiki bio.".into(), false)
+    );
+}

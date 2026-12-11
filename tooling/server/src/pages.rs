@@ -11,6 +11,7 @@ use axum::http::{StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use builder::libraries::is_open_library;
 use builder::reader::Book;
+use builder::reader::Description;
 use builder::search::{Hit, tokenize};
 use builder::sidecar::Extras;
 use serde::Deserialize;
@@ -1394,12 +1395,9 @@ async fn author_page(
         };
         let link = paged(base.clone(), page);
         let facts = lab.author(number);
-        let lab_bio = lab::text_in(facts, "bio", page_code);
         let stored = library.bio(number, &author.person.bio, page_code);
-        let bio = match stored.text.is_empty() {
-            true => lab_bio.clone().unwrap_or_default(),
-            false => stored.text,
-        };
+        let native = lab::text_in(facts, "bio", page_code);
+        let (bio, translated) = chosen_bio(stored, native, page_code);
         let bio = bio.replace("**", "");
         let pseudonyms = lab::values(facts, "pseudonym");
         let names = lab::aliases(&author.name, &author.person.names, &pseudonyms);
@@ -1427,7 +1425,7 @@ async fn author_page(
             dates,
             names,
             bio,
-            translated: stored.translated,
+            translated,
             details: author_details(library, facts),
             missing: missing_works(facts),
             awards: author_awards(facts),
@@ -1468,6 +1466,17 @@ pub fn pretty_date(value: &str) -> String {
     match MONTHS.get(month.wrapping_sub(1)) {
         Some(name) if day > 0 => format!("{day} {name} {year}"),
         _ => value.to_string(),
+    }
+}
+
+pub(crate) fn chosen_bio(
+    stored: Description,
+    native: Option<String>,
+    code: &str,
+) -> (String, bool) {
+    match native {
+        Some(text) if stored.text.is_empty() || code != "en" => (text, false),
+        _ => (stored.text, stored.translated),
     }
 }
 
