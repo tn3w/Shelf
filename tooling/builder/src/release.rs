@@ -465,7 +465,13 @@ fn group_series(chosen: &mut [Chosen]) -> Vec<Series> {
         }
         let candidates = unnumbered.get(&author).map_or(&[][..], Vec::as_slice);
         if let Some(index) = omnibus(chosen, candidates, name) {
-            series.last_mut().expect("pushed").members.push(chosen[index].book.work);
+            let year = chosen[index].book.year;
+            let years = ordered.iter().map(|&member| chosen[member].book.year);
+            let opens =
+                year > 0 && years.filter(|&other| other > 0).all(|other| year < other);
+            let members = &mut series.last_mut().expect("pushed").members;
+            let at = if opens { 0 } else { members.len() };
+            members.insert(at, chosen[index].book.work);
             chosen[index].series = Some((series.len() - 1, 0));
         }
     }
@@ -619,6 +625,30 @@ mod tests {
         assert_eq!(series[0].members, [1, 2, 3, 4]);
         assert_eq!(chosen[3].series, Some((0, 0)));
         assert!(chosen[4].series.is_none());
+    }
+
+    #[test]
+    fn series_named_work_older_than_its_volumes_opens_the_series() {
+        let entry = |title: &str, series: &str, series_position| {
+            let mut entry = Entry::default();
+            entry.title = title.to_string();
+            entry.series = series.to_string();
+            entry.series_position = series_position;
+            entry
+        };
+        let book = |work, year| Book { work, year, authors: vec![7], ..Book::default() };
+        let entries = [
+            entry("Schism", "The November Man", 1),
+            entry("The Shattered Eye", "The November Man", 2),
+            entry("The November Man", "", 0),
+        ];
+        let books = [book(1, 1981), book(2, 1982), book(3, 1979)];
+        let mut chosen: Vec<Chosen> = entries
+            .iter()
+            .zip(&books)
+            .map(|(entry, book)| Chosen { entry, book, pack: CORE, series: None })
+            .collect();
+        assert_eq!(group_series(&mut chosen)[0].members, [3, 1, 2]);
     }
 
     #[test]
