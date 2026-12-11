@@ -37,8 +37,8 @@ const RANDOM_TRIES: usize = 200;
 type Shared = State<Arc<App>>;
 
 #[derive(Deserialize, Default)]
+#[serde(default)]
 pub struct Params {
-    #[serde(default)]
     q: String,
     page: Option<String>,
     limit: Option<String>,
@@ -271,7 +271,10 @@ fn series_ref(library: &Library, member: Member) -> Option<Value> {
 
 fn awards(facts: &[Fact]) -> Vec<Value> {
     let found = lab::all(facts, "award");
-    let award = |fact: &Fact| json!({"name": fact.value, "result": fact.detail, "year": fact.year});
+    let award = |fact: &Fact| {
+        let (name, result, year) = (&fact.value, &fact.detail, fact.year);
+        json!({"name": name, "result": result, "year": year})
+    };
     found.map(award).collect()
 }
 
