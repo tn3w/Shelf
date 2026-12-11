@@ -1,6 +1,6 @@
 use crate::http::{CACHE_DAILY, NO_STORE, with_cache};
 use crate::images::cover_url;
-use crate::lab::{self, Fact, View, WORK_FIELDS};
+use crate::lab::{self, Detail, Fact, Item, View, WORK_FIELDS};
 use crate::library::{
     Choice, Library, Member, Series, isbn_key, language_name, native_name,
 };
@@ -229,7 +229,7 @@ struct BookPage {
     author_rows: Vec<Row>,
     rows: Vec<Row>,
     editions: Vec<EditionRow>,
-    lab: View,
+    details: Vec<Detail>,
 }
 
 #[derive(Template)]
@@ -250,8 +250,8 @@ struct AuthorPage {
     rows: Vec<Row>,
     previous: Option<String>,
     next: Option<String>,
-    details: Vec<lab::Detail>,
-    missing: Vec<lab::Item>,
+    details: Vec<Detail>,
+    missing: Vec<Item>,
     awards: Vec<(String, String)>,
     others: Vec<Other>,
 }
@@ -259,7 +259,6 @@ struct AuthorPage {
 #[derive(Template)]
 #[template(path = "list.html")]
 struct ListPage {
-    alternates: Vec<(String, String)>,
     link: String,
     kind: String,
     name: String,
@@ -1261,17 +1260,13 @@ fn book_view(
     let headline = headline.into_iter().flatten().collect::<Vec<_>>().join(" ");
     let others = others(library, id, member, &extras, lab_facts, &book.title);
     let (others, titled) = others.into_iter().partition(|other| !other.text.is_empty());
+    let author_id = author.as_ref().map(|(number, _)| *number);
+    let view = book_lab(library, lab_facts, &known, book.year as u16, author_id);
     let mut page = BookPage {
         headline,
         summary: String::new(),
         free,
-        lab: book_lab(
-            library,
-            lab_facts,
-            &known,
-            book.year as u16,
-            author.as_ref().map(|a| a.0),
-        ),
+        details: view.details,
         link: book_link(library, member),
         data: String::new(),
         crumbs: String::new(),
@@ -1282,7 +1277,7 @@ fn book_view(
         overview: overview.into_iter().flatten().collect::<Vec<_>>().join(" · "),
         stats: stats(library, member),
         links,
-        tags: Vec::new(),
+        tags: tags(library, id, member, &book, &view.chips),
         facts: facts(&book, &extras, lab_facts, code),
         others,
         titled,
@@ -1296,7 +1291,6 @@ fn book_view(
         series,
         author,
     };
-    page.tags = tags(library, id, member, &book, &page.lab.chips);
     page.data = book_data(library, member, &page, year, lab_facts);
     page.crumbs = breadcrumbs(&page);
     let lead = match page.free.is_empty() {
@@ -1489,11 +1483,10 @@ fn author_link(library: &Library, name: &str) -> String {
         .unwrap_or_default()
 }
 
-fn plain(label: &'static str, texts: Vec<String>) -> Option<lab::Detail> {
+fn plain(label: &'static str, texts: Vec<String>) -> Option<Detail> {
     let items = texts.into_iter().filter(|text| !text.is_empty());
-    let items: Vec<lab::Item> =
-        items.map(|text| lab::Item { text, link: String::new() }).collect();
-    (!items.is_empty()).then_some(lab::Detail { label, items })
+    let items: Vec<Item> = items.map(|text| Item { text, link: String::new() }).collect();
+    (!items.is_empty()).then_some(Detail { label, items })
 }
 
 fn life(facts: &[Fact], date: &str, place: &str) -> Vec<String> {
@@ -1503,15 +1496,15 @@ fn life(facts: &[Fact], date: &str, place: &str) -> Vec<String> {
     vec![joined.join(", ")]
 }
 
-fn author_details(library: &Library, facts: &[Fact]) -> Vec<lab::Detail> {
+fn author_details(library: &Library, facts: &[Fact]) -> Vec<Detail> {
     let described = |field: &str| lab::all(facts, field).map(lab::describe).collect();
-    let influences = lab::all(facts, "influence").map(|fact| lab::Item {
+    let influences = lab::all(facts, "influence").map(|fact| Item {
         text: fact.value.clone(),
         link: author_link(library, &fact.value),
     });
     let influences = influences.collect::<Vec<_>>();
     let influences = (!influences.is_empty())
-        .then_some(lab::Detail { label: "Influences", items: influences });
+        .then_some(Detail { label: "Influences", items: influences });
     [
         plain("Born", life(facts, "born", "birthplace")),
         plain("Died", life(facts, "died", "deathplace")),
@@ -1539,13 +1532,13 @@ const COMPANIONS: [&str; 9] = [
     "journal",
 ];
 
-fn missing_works(facts: &[Fact]) -> Vec<lab::Item> {
+fn missing_works(facts: &[Fact]) -> Vec<Item> {
     let found = lab::all(facts, "missing_work").filter(|fact| {
         let lower = fact.value.to_lowercase();
         !COMPANIONS.iter().any(|word| lower.contains(word))
     });
     found
-        .map(|fact| lab::Item {
+        .map(|fact| Item {
             text: lab::describe(fact),
             link: fact.sources.first().cloned().unwrap_or_default(),
         })
@@ -1864,7 +1857,6 @@ pub async fn catalogue(
         let (previous, next) = page_links(&format!("/l/{code}"), page, more);
         let total = library.catalogues[language].work_count();
         render(ListPage {
-            alternates: Vec::new(),
             link: paged(format!("/l/{code}"), page),
             kind: format!("popular {} books", language_name(&code)),
             name: native_name(&code).to_string(),

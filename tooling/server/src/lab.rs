@@ -118,7 +118,6 @@ pub struct Detail {
 pub struct View {
     pub details: Vec<Detail>,
     pub chips: Vec<String>,
-    pub missing: Vec<String>,
 }
 
 pub fn host(url: &str) -> Option<&str> {
@@ -283,9 +282,6 @@ pub fn view(
         match field {
             _ if CHIP_FIELDS.contains(&field) => {
                 view.chips.extend(items.into_iter().map(|item| item.text))
-            }
-            "missing_work" => {
-                view.missing.extend(items.into_iter().map(|item| item.text))
             }
             _ if !label.is_empty() && !items.is_empty() => {
                 view.details.push(Detail { label, items })
