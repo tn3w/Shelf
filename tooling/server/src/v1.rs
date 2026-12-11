@@ -1,5 +1,5 @@
 use crate::http::{ApiError, NO_STORE, with_cache};
-use crate::images::{Shape, cover_url};
+use crate::images::{Shape, cover_url, isbn10};
 use crate::lab::{self, Fact};
 use crate::library::{Choice, Library, Member, isbn_key, language_name};
 use crate::pages::{cover_path, hit_member, is_named, moved, photo_path};
@@ -197,7 +197,6 @@ pub struct Params {
 }
 
 /// What listed works must match; `None` and `0..=u32::MAX` match everything.
-#[derive(Clone)]
 struct Filter {
     language: Option<String>,
     author: Option<u32>,
@@ -604,12 +603,12 @@ fn browse<'a>(
         .filter_map(|member| Some((member, library.book(member)?)))
 }
 
-pub async fn search(State(app): Shared, Query(params): Query<Params>) -> Response {
-    let checked = paging(&params).and_then(|paging| Ok((paging, filter_of(&params)?)));
-    let ((page, limit), filter) = match checked {
-        Ok(checked) => checked,
-        Err(error) => return error.into_response(),
-    };
+pub async fn search(
+    State(app): Shared,
+    Query(params): Query<Params>,
+) -> Result<Response, ApiError> {
+    let (page, limit) = paging(&params)?;
+    let filter = filter_of(&params)?;
     let query = params.q.trim().to_string();
     let found = blocking(&app, move |library| {
         let wanted = page * limit + 1;
@@ -637,20 +636,16 @@ pub async fn search(State(app): Shared, Query(params): Query<Params>) -> Respons
             "results": results,
         }))
     });
-    reply(found.await)
+    Ok(reply(found.await))
 }
 
 pub async fn work(
     State(app): Shared,
     Path(raw): Path<String>,
     Query(params): Query<Params>,
-) -> Response {
-    let checked = id_of("work id", &raw)
-        .and_then(|id| Ok((id, language_of(params.language.as_deref())?)));
-    let (id, code) = match checked {
-        Ok(checked) => checked,
-        Err(error) => return error.into_response(),
-    };
+) -> Result<Response, ApiError> {
+    let id = id_of("work id", &raw)?;
+    let code = language_of(params.language.as_deref())?;
     let lab = app.lab();
     let found = blocking(&app, move |library| {
         let member = match library.choose(id, code.as_deref()) {
@@ -662,16 +657,15 @@ pub async fn work(
             None => ApiError::not_found("Work").into_response(),
         }
     });
-    loaded(found.await)
+    Ok(loaded(found.await))
 }
 
-pub async fn works(State(app): Shared, Query(params): Query<Params>) -> Response {
-    let checked = ids_of(params.ids.as_deref())
-        .and_then(|ids| Ok((ids, language_of(params.language.as_deref())?)));
-    let (ids, code) = match checked {
-        Ok(checked) => checked,
-        Err(error) => return error.into_response(),
-    };
+pub async fn works(
+    State(app): Shared,
+    Query(params): Query<Params>,
+) -> Result<Response, ApiError> {
+    let ids = ids_of(params.ids.as_deref())?;
+    let code = language_of(params.language.as_deref())?;
     let found = blocking(&app, move |library| {
         let mut missing = Vec::new();
         let mut results = Vec::new();
@@ -685,21 +679,17 @@ pub async fn works(State(app): Shared, Query(params): Query<Params>) -> Response
         }
         Ok(json!({ "results": results, "missing": missing }))
     });
-    reply(found.await)
+    Ok(reply(found.await))
 }
 
 pub async fn similar(
     State(app): Shared,
     Path(raw): Path<String>,
     Query(params): Query<Params>,
-) -> Response {
-    let limit = bounded("limit", params.limit.as_deref(), SIMILAR_LIMIT, MAX_LIMIT);
-    let code = language_of(params.language.as_deref());
-    let checked = id_of("work id", &raw).and_then(|id| Ok((id, limit?, code?)));
-    let (id, limit, code) = match checked {
-        Ok(checked) => checked,
-        Err(error) => return error.into_response(),
-    };
+) -> Result<Response, ApiError> {
+    let id = id_of("work id", &raw)?;
+    let limit = bounded("limit", params.limit.as_deref(), SIMILAR_LIMIT, MAX_LIMIT)?;
+    let code = language_of(params.language.as_deref())?;
     let found = blocking(&app, move |library| {
         let member = match library.choose(id, code.as_deref()) {
             Choice::Member(member) => member,
@@ -708,7 +698,7 @@ pub async fn similar(
         let results = summaries(library, &library.similar(member, &[id], limit));
         compact(json!({ "work": id, "results": results }))
     });
-    loaded(found.await)
+    Ok(loaded(found.await))
 }
 
 /// Similar books of every seed merged by reciprocal rank: books close to several seeds
@@ -749,24 +739,21 @@ fn recommended(
     fresh.take(limit).map(|(_, _, member)| member).collect()
 }
 
-pub async fn recommend(State(app): Shared, Query(params): Query<Params>) -> Response {
-    let limit = bounded("limit", params.limit.as_deref(), SIMILAR_LIMIT, MAX_LIMIT);
-    let code = language_of(params.language.as_deref());
-    let checked = ids_of(params.ids.as_deref()).and_then(|ids| {
-        if ids.len() > MAX_SEEDS {
-            return Err(ApiError::invalid(format!("ids needs 1-{MAX_SEEDS} values")));
-        }
-        Ok((ids, limit?, code?))
-    });
-    let (seeds, limit, code) = match checked {
-        Ok(checked) => checked,
-        Err(error) => return error.into_response(),
-    };
+pub async fn recommend(
+    State(app): Shared,
+    Query(params): Query<Params>,
+) -> Result<Response, ApiError> {
+    let seeds = ids_of(params.ids.as_deref())?;
+    if seeds.len() > MAX_SEEDS {
+        return Err(ApiError::invalid(format!("ids needs 1-{MAX_SEEDS} values")));
+    }
+    let limit = bounded("limit", params.limit.as_deref(), SIMILAR_LIMIT, MAX_LIMIT)?;
+    let code = language_of(params.language.as_deref())?;
     let found = blocking(&app, move |library| {
         let members = recommended(library, &seeds, code.as_deref(), limit);
         Ok(json!({ "seeds": seeds, "results": summaries(library, &members) }))
     });
-    reply(found.await)
+    Ok(reply(found.await))
 }
 
 fn random_member(library: &Library, filter: &Filter, mut seed: u64) -> Option<Member> {
@@ -793,11 +780,11 @@ fn random_member(library: &Library, filter: &Filter, mut seed: u64) -> Option<Me
     None
 }
 
-pub async fn random(State(app): Shared, Query(params): Query<Params>) -> Response {
-    let filter = match filter_of(&params) {
-        Ok(filter) => filter,
-        Err(error) => return error.into_response(),
-    };
+pub async fn random(
+    State(app): Shared,
+    Query(params): Query<Params>,
+) -> Result<Response, ApiError> {
+    let filter = filter_of(&params)?;
     let seed = std::hash::RandomState::new().hash_one(std::time::SystemTime::now());
     let found = blocking(&app, move |library| {
         let member = random_member(library, &filter, seed);
@@ -807,7 +794,7 @@ pub async fn random(State(app): Shared, Query(params): Query<Params>) -> Respons
             None => ApiError::not_found("Matching work").into_response(),
         }
     });
-    loaded(found.await)
+    Ok(loaded(found.await))
 }
 
 fn author_body(
@@ -878,17 +865,13 @@ pub async fn author(
     State(app): Shared,
     Path(raw): Path<String>,
     Query(params): Query<Params>,
-) -> Response {
-    let checked = id_of("author id", &raw)
-        .and_then(|id| Ok((id, language_of(params.language.as_deref())?)));
-    let (id, code) = match checked {
-        Ok(checked) => checked,
-        Err(error) => return error.into_response(),
-    };
+) -> Result<Response, ApiError> {
+    let id = id_of("author id", &raw)?;
+    let code = language_of(params.language.as_deref())?;
     let lab = app.lab();
     let found =
         blocking(&app, move |library| author_body(library, id, code.as_deref(), &lab));
-    reply(found.await)
+    Ok(reply(found.await))
 }
 
 fn sorted(library: &Library, works: Vec<Member>, sort: &str) -> Vec<(Member, Book)> {
@@ -910,19 +893,14 @@ pub async fn author_works(
     State(app): Shared,
     Path(raw): Path<String>,
     Query(params): Query<Params>,
-) -> Response {
+) -> Result<Response, ApiError> {
     let sort = params.sort.clone().unwrap_or_else(|| "popular".to_string());
     if !["popular", "year", "newest", "title"].contains(&sort.as_str()) {
-        let message = "sort must be popular, year, newest or title";
-        return ApiError::invalid(message).into_response();
+        return Err(ApiError::invalid("sort must be popular, year, newest or title"));
     }
-    let checked = id_of("author id", &raw).and_then(|id| {
-        Ok((id, paging(&params)?, language_of(params.language.as_deref())?))
-    });
-    let (id, (page, limit), code) = match checked {
-        Ok(checked) => checked,
-        Err(error) => return error.into_response(),
-    };
+    let id = id_of("author id", &raw)?;
+    let (page, limit) = paging(&params)?;
+    let code = language_of(params.language.as_deref())?;
     let found = blocking(&app, move |library| {
         let wanted = code.as_deref().and_then(|code| library.language(code));
         let author =
@@ -941,7 +919,7 @@ pub async fn author_works(
             "results": results,
         }))
     });
-    reply(found.await)
+    Ok(reply(found.await))
 }
 
 fn named_authors(library: &Library, query: &str, limit: usize) -> Vec<Value> {
@@ -966,17 +944,17 @@ fn named_authors(library: &Library, query: &str, limit: usize) -> Vec<Value> {
     found.collect()
 }
 
-pub async fn authors(State(app): Shared, Query(params): Query<Params>) -> Response {
-    let limit = match bounded("limit", params.limit.as_deref(), NAME_LIMIT, MAX_NAMES) {
-        Ok(limit) => limit,
-        Err(error) => return error.into_response(),
-    };
+pub async fn authors(
+    State(app): Shared,
+    Query(params): Query<Params>,
+) -> Result<Response, ApiError> {
+    let limit = bounded("limit", params.limit.as_deref(), NAME_LIMIT, MAX_NAMES)?;
     let query = params.q.trim().to_string();
     let found = blocking(&app, move |library| {
         let results = named_authors(library, &query, limit);
         Ok(json!({ "query": query, "results": results }))
     });
-    reply(found.await)
+    Ok(reply(found.await))
 }
 
 fn series_body(
@@ -1013,22 +991,18 @@ pub async fn series(
     State(app): Shared,
     Path(raw): Path<String>,
     Query(params): Query<Params>,
-) -> Response {
-    let checked = id_of("series id", &raw)
-        .and_then(|id| Ok((id, language_of(params.language.as_deref())?)));
-    let (id, code) = match checked {
-        Ok(checked) => checked,
-        Err(error) => return error.into_response(),
-    };
+) -> Result<Response, ApiError> {
+    let id = id_of("series id", &raw)?;
+    let code = language_of(params.language.as_deref())?;
     let found = blocking(&app, move |library| series_body(library, id, code.as_deref()));
-    reply(found.await)
+    Ok(reply(found.await))
 }
 
-pub async fn series_search(State(app): Shared, Query(params): Query<Params>) -> Response {
-    let limit = match bounded("limit", params.limit.as_deref(), NAME_LIMIT, MAX_NAMES) {
-        Ok(limit) => limit,
-        Err(error) => return error.into_response(),
-    };
+pub async fn series_search(
+    State(app): Shared,
+    Query(params): Query<Params>,
+) -> Result<Response, ApiError> {
+    let limit = bounded("limit", params.limit.as_deref(), NAME_LIMIT, MAX_NAMES)?;
     let query = params.q.trim().to_string();
     let found = blocking(&app, move |library| {
         let hits = library.search(&query, NAME_HITS);
@@ -1051,19 +1025,7 @@ pub async fn series_search(State(app): Shared, Query(params): Query<Params>) -> 
             });
         Ok(json!({ "query": query, "results": found.collect::<Vec<_>>() }))
     });
-    reply(found.await)
-}
-
-/// ISBN-10 of an ISBN-13 in the 978 range.
-fn isbn10(isbn13: &str) -> Option<String> {
-    let body = isbn13.strip_prefix("978")?.get(..9)?;
-    let digits = body.chars().filter_map(|digit| digit.to_digit(10));
-    let sum: u32 = digits.zip((2..=10).rev()).map(|(digit, weight)| digit * weight).sum();
-    let check = match (11 - sum % 11) % 11 {
-        10 => 'X',
-        digit => char::from_digit(digit, 10)?,
-    };
-    Some(format!("{body}{check}"))
+    Ok(reply(found.await))
 }
 
 fn isbn_body(library: &Library, key: u32) -> Option<Value> {
@@ -1088,11 +1050,11 @@ pub async fn isbn(State(app): Shared, Path(raw): Path<String>) -> Response {
     reply(found.await)
 }
 
-pub async fn isbns(State(app): Shared, Query(params): Query<Params>) -> Response {
-    let inputs = match list_of("isbns", params.isbns.as_deref()) {
-        Ok(inputs) => inputs,
-        Err(error) => return error.into_response(),
-    };
+pub async fn isbns(
+    State(app): Shared,
+    Query(params): Query<Params>,
+) -> Result<Response, ApiError> {
+    let inputs = list_of("isbns", params.isbns.as_deref())?;
     let found = blocking(&app, move |library| {
         let (mut results, mut missing, mut invalid) =
             (Vec::new(), Vec::new(), Vec::new());
@@ -1107,7 +1069,7 @@ pub async fn isbns(State(app): Shared, Query(params): Query<Params>) -> Response
         }
         Ok(json!({ "results": results, "missing": missing, "invalid": invalid }))
     });
-    reply(found.await)
+    Ok(reply(found.await))
 }
 
 pub async fn isbn_check(Path(raw): Path<String>) -> Response {
@@ -1181,11 +1143,11 @@ pub async fn languages(State(app): Shared) -> Response {
     reply(found.await)
 }
 
-pub async fn tags(State(app): Shared, Query(params): Query<Params>) -> Response {
-    let code = match language_of(params.language.as_deref()) {
-        Ok(code) => code.unwrap_or_else(|| "en".to_string()),
-        Err(error) => return error.into_response(),
-    };
+pub async fn tags(
+    State(app): Shared,
+    Query(params): Query<Params>,
+) -> Result<Response, ApiError> {
+    let code = language_of(params.language.as_deref())?.unwrap_or_else(|| "en".into());
     let found = blocking(&app, move |library| {
         let language =
             library.language(&code).ok_or_else(|| ApiError::not_found("Language"))?;
@@ -1195,23 +1157,18 @@ pub async fn tags(State(app): Shared, Query(params): Query<Params>) -> Response 
         });
         Ok(json!({ "language": code, "tags": tags.collect::<Vec<_>>() }))
     });
-    reply(found.await)
+    Ok(reply(found.await))
 }
 
 pub async fn catalogue(
     State(app): Shared,
     Path(code): Path<String>,
     Query(params): Query<Params>,
-) -> Response {
-    let checked = paging(&params).and_then(|paging| {
-        let code = language_of(Some(&code))?;
-        Ok((paging, code, filter_of(&Params { language: None, ..params })?))
-    });
-    let ((page, limit), code, filter) = match checked {
-        Ok((paging, Some(code), filter)) => (paging, code, filter),
-        Ok(_) => return ApiError::invalid("language").into_response(),
-        Err(error) => return error.into_response(),
-    };
+) -> Result<Response, ApiError> {
+    let (page, limit) = paging(&params)?;
+    let code = language_of(Some(&code))?;
+    let filter = filter_of(&Params { language: None, ..params })?;
+    let code = code.ok_or_else(|| ApiError::invalid("language"))?;
     let found = blocking(&app, move |library| {
         let language =
             library.language(&code).ok_or_else(|| ApiError::not_found("Language"))?;
@@ -1232,7 +1189,7 @@ pub async fn catalogue(
             "results": results,
         }))
     });
-    reply(found.await)
+    Ok(reply(found.await))
 }
 
 pub async fn fallback() -> ApiError {

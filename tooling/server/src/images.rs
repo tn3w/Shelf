@@ -79,7 +79,7 @@ fn archived(id: u32) -> String {
     format!("https://archive.org/download/{path}")
 }
 
-fn isbn10(isbn: &str) -> Option<String> {
+pub fn isbn10(isbn: &str) -> Option<String> {
     let body = isbn.strip_prefix("978")?.get(..9)?;
     let digits = body.chars().map(|digit| digit.to_digit(10));
     let weighted =
