@@ -177,14 +177,11 @@ struct ApiPage {
     works: String,
     authors: String,
     languages: usize,
-    data: &'static str,
 }
 
 #[derive(Template)]
 #[template(path = "lost.html")]
-struct LostPage {
-    data: String,
-}
+struct LostPage;
 
 #[derive(Template)]
 #[template(path = "message.html")]
@@ -791,30 +788,8 @@ pub async fn home(State(app): Shared) -> Response {
     respond(page.await)
 }
 
-static API_DATA: LazyLock<String> = LazyLock::new(|| {
-    linked_data(json!({
-        "@type": "WebAPI",
-        "name": "Shelf Book API",
-        "url": "https://shlf.bid/api",
-        "documentation": "https://shlf.bid/docs",
-        "description": "Free book API without API key: search books, authors, \
-            series, ISBNs, covers and similar books as JSON.",
-        "isAccessibleForFree": true,
-        "provider": {"@type": "Organization", "name": "Shelf", "url": "https://shlf.bid/"},
-    }))
-});
-
-static LOST_PAGE: LazyLock<String> = LazyLock::new(|| {
-    let data = linked_data(json!({
-        "@type": "Article",
-        "headline": "How books get lost",
-        "url": "https://shlf.bid/lost-books",
-        "image": format!("https://shlf.bid{}", crate::assets::BERLIN_BOOK_BURNING),
-        "inLanguage": "en",
-        "publisher": {"@type": "Organization", "name": "Shelf", "url": "https://shlf.bid/"},
-    }));
-    LostPage { data }.render().unwrap_or_default()
-});
+static LOST_PAGE: LazyLock<String> =
+    LazyLock::new(|| LostPage.render().unwrap_or_default());
 
 pub async fn api(State(app): Shared) -> Response {
     let page = blocking(&app, |library| {
@@ -822,7 +797,6 @@ pub async fn api(State(app): Shared) -> Response {
             works: millions(library.work_count),
             authors: millions(library.author_count),
             languages: library.catalogues.len(),
-            data: &API_DATA,
         };
         with_cache(render(page), CACHE_DAILY)
     });
