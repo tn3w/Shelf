@@ -302,6 +302,7 @@ pub enum Source {
     Banq,
     Inventaire,
     Nb,
+    Onb,
 }
 
 pub const DNB_COVER: u8 = 1;
@@ -309,7 +310,7 @@ const DIGAR_COVER: u8 = 2;
 const ISBN_COVER: u8 = 3;
 const BOOKBITES_COVER: u8 = 4;
 
-const NAMES: [(&str, Source); 34] = [
+const NAMES: [(&str, Source); 35] = [
     ("dnb", Source::Dnb),
     ("erb", Source::Erb),
     ("libris", Source::Libris),
@@ -344,9 +345,10 @@ const NAMES: [(&str, Source); 34] = [
     ("banq", Source::Banq),
     ("inventaire", Source::Inventaire),
     ("nb", Source::Nb),
+    ("onb", Source::Onb),
 ];
 
-pub const ID_RANGES: [(Source, u32, u32); 34] = [
+pub const ID_RANGES: [(Source, u32, u32); 35] = [
     (Source::Dnb, 0, MAX_DNB_ID),
     (Source::Libris, 200_000_000, LOCAL_IDS),
     (Source::Bnp, 300_000_000, LOCAL_IDS),
@@ -381,6 +383,7 @@ pub const ID_RANGES: [(Source, u32, u32); 34] = [
     (Source::K10plus, EXTENDED_IDS + 400_000_000, 40_000_000),
     (Source::Loc, EXTENDED_IDS + 440_000_000, 10_000_000),
     (Source::Inventaire, EXTENDED_IDS + 470_000_000, 10_000_000),
+    (Source::Onb, EXTENDED_IDS + 480_000_000, 10_000_000),
 ];
 
 pub const SHARED_LANGUAGES: [&str; 14] =
@@ -409,7 +412,7 @@ impl Source {
 
     pub fn language(self) -> usize {
         let code = match self {
-            Source::Dnb | Source::SwissDe => "de",
+            Source::Dnb | Source::SwissDe | Source::Onb => "de",
             Source::Erb => "et",
             Source::Libris => "sv",
             Source::Bnp => "pl",
@@ -482,7 +485,11 @@ impl Source {
             Source::Dnb => b"\n</rdf:Description>\n",
             Source::Erb | Source::Fennica => b"</marc:record>",
             Source::B3kat | Source::K10plus => b"</marc:record>",
-            Source::Harvard | Source::Columbia | Source::Hnm | Source::Nb => b"</record>",
+            Source::Harvard
+            | Source::Columbia
+            | Source::Hnm
+            | Source::Nb
+            | Source::Onb => b"</record>",
             Source::SwissDe | Source::SwissFr | Source::SwissIt => b"</record>",
             Source::Nkp | Source::LnbLv | Source::LnbRu => b"</record>",
             Source::BnPt => b"</mx:record>",
@@ -536,7 +543,7 @@ impl Source {
             Source::Cinii => linked::cinii_record(text()?),
             Source::Ncl => linked::ncl_record(text()?),
             Source::Ndl => linked::ndl_record(text()?),
-            Source::SwissDe | Source::SwissFr | Source::SwissIt => {
+            Source::SwissDe | Source::SwissFr | Source::SwissIt | Source::Onb => {
                 marc::marc21_record(&Marc::xml(text()?), self, &marc::UNION)
             }
             Source::Hnm => marc::marc21_record(&Marc::xml(text()?), self, &marc::PLAIN),
@@ -3181,6 +3188,38 @@ mod tests {
         assert!((875_000_000..879_000_000).contains(&record.id) && !record.joins_only);
         assert!(parsed(Source::SwissFr, "ger").is_none());
         assert!(parsed(Source::SwissIt, "ita").is_some());
+    }
+
+    #[test]
+    fn austrian_national_library_keeps_german_fiction() {
+        let fixed =
+            |form, code| format!("190304s2019    au            000 {form} {code} d");
+        let fields = |genre| -> Vec<(&str, Vec<(char, &str)>)> {
+            vec![
+                ("020", vec![('a', "9783701716890")]),
+                ("100", vec![('a', "Haushofer, Marlen")]),
+                ("245", vec![('a', "Die Wand :"), ('b', "Roman")]),
+                ("655", vec![('a', genre)]),
+            ]
+        };
+        let parsed = |form, code, genre| {
+            let fields = fields(genre);
+            let fields: Vec<_> = fields
+                .iter()
+                .map(|(tag, subfields)| (*tag, subfields.as_slice()))
+                .collect();
+            let text = marc("990001234560603331", &fixed(form, code), &fields);
+            Source::Onb.parse(text.as_bytes())
+        };
+
+        let record = parsed('1', "ger", "Fiktionale Darstellung").expect("novel");
+        assert_eq!(record.title, "Die Wand");
+        assert_eq!(record.language, crate::language_index("de"));
+        let range = EXTENDED_IDS + 480_000_000..EXTENDED_IDS + 490_000_000;
+        assert!(range.contains(&record.id) && !record.joins_only);
+        let catalogue = parsed('0', "ger", "Ausstellungskatalog").expect("join");
+        assert!(catalogue.joins_only);
+        assert!(parsed('1', "eng", "Fiktionale Darstellung").is_none());
     }
 
     #[test]

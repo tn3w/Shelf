@@ -233,6 +233,7 @@ of Informatics (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0
 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) ·
 <a href="https://data.norge.no/en/datasets/d1da7028-d509-3478-86ad-ea65b2089993">Nasjonalbiblioteket</a>
 Norway via Sikt (<a href="https://data.norge.no/nlod/en/2.0">NLOD 2.0</a>) ·
+<a href="https://labs.onb.ac.at/en/dataset/catalogue/">ÖNB Labs / Österreichische Nationalbibliothek</a> (CC0) ·
 <a href="https://www.bib-bvb.de/web/b3kat/open-data">B3Kat</a> Germany (CC0) ·
 <a href="https://wiki.k10plus.de/display/K10PLUS/Open+Data">K10plus</a> Germany (CC0).
 Voice models list their own open licence and source in the app.
