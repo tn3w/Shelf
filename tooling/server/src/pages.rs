@@ -17,6 +17,7 @@ use builder::sidecar::Extras;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::cmp::Reverse;
+use std::collections::HashSet;
 use std::hash::{BuildHasher, RandomState};
 use std::ops::Range;
 use std::sync::{Arc, LazyLock};
@@ -1184,6 +1185,26 @@ fn book_lab(
     })
 }
 
+fn joined(parts: &[&str], separator: &str) -> String {
+    let filled: Vec<&str> =
+        parts.iter().copied().filter(|part| !part.is_empty()).collect();
+    filled.join(separator)
+}
+
+/// The meta description: headline, description, then overview, genres and stats.
+fn summary(page: &BookPage) -> String {
+    let lead = match page.free.is_empty() {
+        true => page.headline.clone(),
+        false => {
+            format!("Free ebook: {}", page.headline.trim_end_matches(" · Free ebook"))
+        }
+    };
+    let genres: Vec<&str> =
+        page.tags.iter().take(SUMMARY_TAGS).map(String::as_str).collect();
+    let known = joined(&[&page.overview, &genres.join(", "), &page.stats], " · ");
+    format!("{lead}. {}", joined(&[&page.description, &known], " "))
+}
+
 fn book_view(
     library: &Library,
     id: u32,
@@ -1228,22 +1249,18 @@ fn book_view(
     });
     let first = book.authors.first().and_then(|author| {
         let found = library.author(author.number, Some(member.language))?;
-        let works = found
-            .works
-            .into_iter()
-            .filter(|m| !shown.contains(&library.unified_of(m.work)))
-            .map(|m| library.display(library.unified_of(m.work), Some(member.language)));
-        let works: Vec<Member> = works.flatten().take(SHELF_BOOKS).collect();
-        Some(((found.number, author.name.clone()), works))
+        let works = found.works.into_iter().map(|work| library.unified_of(work.work));
+        let works = works.filter(|id| !shown.contains(id));
+        let works = works.filter_map(|id| library.display(id, Some(member.language)));
+        Some(((found.number, author.name.clone()), works.take(SHELF_BOOKS).collect()))
     });
-    let (author, author_works) = first.map_or((None, Vec::new()), |(a, w)| (Some(a), w));
+    let (author, author_works) = first.unzip();
+    let author_works: Vec<Member> = author_works.unwrap_or_default();
     shown.extend(author_works.iter().map(|member| library.unified_of(member.work)));
     let similar = library.similar(member, &shown, SIMILAR_BOOKS);
-    let overview = [
-        (book.year > 0).then(|| book.year.to_string()),
-        Some(language_name(code).to_string()),
-        series_name.clone(),
-    ];
+    let year = (book.year > 0).then(|| book.year.to_string());
+    let overview =
+        [year.clone(), Some(language_name(code).to_string()), series_name.clone()];
     let editions = extras.editions.iter().map(|edition| EditionRow {
         year: edition.year,
         publisher: edition.publisher.clone(),
@@ -1252,23 +1269,24 @@ fn book_view(
         price: edition.price.clone(),
         isbn: edition.isbn.clone(),
     });
-    let year = (book.year > 0).then(|| book.year.to_string());
     let links = all_links(&extras.identifiers, lab_facts);
     let free = links.iter().find(|link| link.label == "Project Gutenberg");
     let free = free.map(|link| link.url.clone()).unwrap_or_default();
-    let author_name = book.authors.first().map(|a| a.name.clone()).unwrap_or_default();
-    let mut credited = std::collections::HashSet::new();
-    let authors =
-        book.authors.iter().map(|a| (library.author_of(a.number), a.name.clone()));
+    let author_name = book.authors.first().map(|first| first.name.as_str());
+    let mut credited = HashSet::new();
+    let authors = book
+        .authors
+        .iter()
+        .map(|credit| (library.author_of(credit.number), credit.name.clone()));
     let authors = authors.filter(|(number, _)| credited.insert(*number)).collect();
-    let listed = series_name.clone().filter(|name| {
+    let listed = series_name.filter(|name| {
         let series = name.split(" #").next().unwrap_or(name);
         !book.title.contains(series)
     });
     let headline = [
         Some(book.title.clone()),
-        listed.as_ref().map(|name| format!("({name})")),
-        (!author_name.is_empty()).then(|| format!("by {author_name}")),
+        listed.map(|name| format!("({name})")),
+        author_name.filter(|name| !name.is_empty()).map(|name| format!("by {name}")),
         (!free.is_empty()).then(|| "· Free ebook".to_string()),
     ];
     let headline = headline.into_iter().flatten().collect::<Vec<_>>().join(" ");
@@ -1307,18 +1325,7 @@ fn book_view(
     };
     page.data = book_data(library, member, &page, year, lab_facts);
     page.crumbs = breadcrumbs(&page);
-    let lead = match page.free.is_empty() {
-        true => page.headline.clone(),
-        false => {
-            format!("Free ebook: {}", page.headline.trim_end_matches(" · Free ebook"))
-        }
-    };
-    let genres = page.tags.iter().take(SUMMARY_TAGS).cloned().collect::<Vec<_>>();
-    let known = [page.overview.clone(), genres.join(", "), page.stats.clone()];
-    let known: Vec<String> = known.into_iter().filter(|part| !part.is_empty()).collect();
-    let body = [page.description.clone(), known.join(" · ")];
-    let body: Vec<String> = body.into_iter().filter(|part| !part.is_empty()).collect();
-    page.summary = format!("{lead}. {}", body.join(" "));
+    page.summary = summary(&page);
     Some(page)
 }
 
@@ -1718,7 +1725,7 @@ async fn series_page(
 
 fn series_authors(library: &Library, members: &[Member]) -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = Vec::new();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     let books = members.iter().filter_map(|&member| library.book(member));
     for book in books {
         let Some(author) = book.authors.first() else { continue };
@@ -1819,7 +1826,7 @@ pub async fn sitemap(State(app): Shared, Path(file): Path<String>) -> Response {
         let Some(works) = works.chunks(SITEMAP_BOOKS).nth(chunk) else {
             return not_found();
         };
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let first = (chunk == 0).then(|| (format!("/l/{code}"), None));
         let mut links: Vec<Entry> = first.into_iter().collect();
         for &work in works {
