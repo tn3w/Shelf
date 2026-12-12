@@ -106,16 +106,14 @@ private val NON_LETTERS = Regex("[^\\p{L}]")
 
 private fun squash(text: String) = text.replace(' ', ' ').replace(WHITESPACE, " ").trim()
 
-private fun looksTitled(text: String) = !text[0].isLetter() || text[0].isUpperCase()
-
 private fun kindOf(piece: Piece): Kind? {
     if (LEADING_CHAPTER.containsMatchIn(piece.text)) return Kind.Body
     val text = piece.text.replace(EDGE_PUNCTUATION, "").replace(BRACKETS, "").trim()
     val titled = piece.heading > 0 || piece.opens
     return when {
         text.isEmpty() || text.length > TITLE_LENGTH -> null
-        BODY.matches(text) || BARE_NUMBER.matches(text) ->
-            if (titled || looksTitled(text)) Kind.Body else null
+        !titled && text[0].isLowerCase() && BODY.matches(text) -> null
+        BODY.matches(text) || BARE_NUMBER.matches(text) -> Kind.Body
         piece.heading > 0 && NUMBERED.matches(text) -> Kind.Body
         FRONT.matches(text) || (titled && FRONT_PHRASE.matches(text)) -> Kind.Front
         BACK.matches(text) || (titled && BACK_PHRASE.matches(text)) -> Kind.Back
