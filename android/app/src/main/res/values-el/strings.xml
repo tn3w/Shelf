@@ -576,7 +576,6 @@
     <string name="continue_size">Συνέχεια · %s</string>
     <string name="done_selection">Τέλος · %1$s, %2$s</string>
     <string name="pick_many">Διάλεξε όσα θέλεις</string>
-    <string name="download_selected_short">Λήψη επιλεγμένων</string>
     <string name="advanced">Για προχωρημένους</string>
     <string name="advanced_hint">Πηγή καταλόγου, εισαγωγή αρχείων καταλόγου</string>
     <string name="covers">Εξώφυλλα</string>

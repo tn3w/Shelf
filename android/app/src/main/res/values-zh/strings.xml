@@ -561,7 +561,6 @@
     <string name="continue_size">继续 · %s</string>
     <string name="done_selection">完成 · %1$s,%2$s</string>
     <string name="pick_many">想选几个都可以</string>
-    <string name="download_selected_short">下载所选</string>
     <string name="advanced">高级</string>
     <string name="advanced_hint">书目来源、导入书目文件</string>
     <string name="covers">封面</string>

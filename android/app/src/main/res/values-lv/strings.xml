@@ -592,7 +592,6 @@
     <string name="continue_size">Turpināt · %s</string>
     <string name="done_selection">Gatavs · %1$s, %2$s</string>
     <string name="pick_many">Izvēlies, cik vēlies</string>
-    <string name="download_selected_short">Lejupielādēt atlasītās</string>
     <string name="advanced">Papildu</string>
     <string name="advanced_hint">Kataloga avots, kataloga failu imports</string>
     <string name="covers">Vāki</string>

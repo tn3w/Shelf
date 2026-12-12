@@ -562,7 +562,6 @@
     <string name="continue_size">계속 · %s</string>
     <string name="done_selection">완료 · %1$s, %2$s</string>
     <string name="pick_many">원하는 만큼 고르세요</string>
-    <string name="download_selected_short">선택 항목 다운로드</string>
     <string name="advanced">고급</string>
     <string name="advanced_hint">카탈로그 출처, 카탈로그 파일 가져오기</string>
     <string name="covers">표지</string>

@@ -636,7 +636,6 @@
     <string name="continue_size">متابعة · %s</string>
     <string name="done_selection">تم · %1$s، %2$s</string>
     <string name="pick_many">اختر ما تشاء</string>
-    <string name="download_selected_short">تنزيل المحدد</string>
     <string name="advanced">متقدم</string>
     <string name="advanced_hint">مصدر الفهرس، استيراد ملفات الفهرس</string>
     <string name="covers">الأغلفة</string>

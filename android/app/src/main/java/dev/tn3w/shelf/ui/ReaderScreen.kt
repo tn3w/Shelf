@@ -911,12 +911,6 @@ private fun TextReader(
         BackHandler(annotator.selection != null) { annotator.clear() }
         val zoom = remember { mutableStateOf(Zoom()) }
         LaunchedEffect(zoom.value.zoomed) { if (zoom.value.zoomed) annotator.clear() }
-        fun readFrom(index: Int, offset: Offset): Boolean {
-            if (!narrated) return false
-            val (section, at) = annotator.placeAt(index, offset) ?: return false
-            viewModel.narrator.seekTo(section, at)
-            return true
-        }
         fun pageProgress(index: Int): Progress {
             val page = current[index]
             val start =
@@ -953,13 +947,12 @@ private fun TextReader(
             notes = { onSelect -> NotesTab(state, current, export, onSelect) },
             onTap = { index, offset ->
                 val at = zoom.value.content(offset)
-                val marked = annotator.tap(
+                annotator.tap(
                     index,
                     at,
                     highlights,
                     onNote = { viewModel.footnote = it },
                 ) { viewModel.editing = Editing(it.created) }
-                marked || readFrom(index, at)
             },
             onListen = {
                 position = pageProgress(pager.currentPage)
@@ -1098,12 +1091,6 @@ private class Annotator(
         val hit = highlights.at(page.section, page.start + char) ?: return false
         onEdit(hit)
         return true
-    }
-
-    fun placeAt(index: Int, offset: Offset): Pair<Int, Int>? {
-        val char = layouts[index]?.charAt(offset - origin) ?: return null
-        val page = pages[index]
-        return page.section to page.start + char
     }
 
     fun cursor(chosen: TextSelection, start: Boolean): Rect? {

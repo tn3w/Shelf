@@ -576,7 +576,6 @@
     <string name="continue_size">ಮುಂದುವರಿಯಿರಿ · %s</string>
     <string name="done_selection">ಆಯಿತು · %1$s, %2$s</string>
     <string name="pick_many">ಬೇಕಾದಷ್ಟು ಆಯ್ಕೆಮಾಡಿ</string>
-    <string name="download_selected_short">ಆಯ್ಕೆಮಾಡಿದವನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ</string>
     <string name="advanced">ಸುಧಾರಿತ</string>
     <string name="advanced_hint">ಕ್ಯಾಟಲಾಗ್ ಮೂಲ, ಕ್ಯಾಟಲಾಗ್ ಫೈಲ್‌ಗಳ ಆಮದು</string>
     <string name="covers">ಮುಖಪುಟಗಳು</string>

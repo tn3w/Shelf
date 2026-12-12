@@ -576,7 +576,6 @@
     <string name="continue_size">Fortsæt · %s</string>
     <string name="done_selection">Færdig · %1$s, %2$s</string>
     <string name="pick_many">Vælg så mange, du vil</string>
-    <string name="download_selected_short">Download valgte</string>
     <string name="advanced">Avanceret</string>
     <string name="advanced_hint">Katalogkilde, importér katalogfiler</string>
     <string name="covers">Omslag</string>

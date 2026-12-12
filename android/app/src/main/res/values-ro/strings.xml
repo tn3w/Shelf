@@ -591,7 +591,6 @@
     <string name="continue_size">Continuă · %s</string>
     <string name="done_selection">Gata · %1$s, %2$s</string>
     <string name="pick_many">Alege câte vrei</string>
-    <string name="download_selected_short">Descarcă selecția</string>
     <string name="advanced">Avansat</string>
     <string name="advanced_hint">Sursa catalogului, importă fișiere de catalog</string>
     <string name="covers">Coperți</string>

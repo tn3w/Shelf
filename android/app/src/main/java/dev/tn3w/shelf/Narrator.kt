@@ -16,7 +16,6 @@ import dev.tn3w.shelf.data.TextDocument
 import dev.tn3w.shelf.data.chapterStarts
 import dev.tn3w.shelf.data.ggufMetadata
 import dev.tn3w.shelf.data.languageOf
-import dev.tn3w.shelf.data.passageAt
 import dev.tn3w.shelf.data.pocketVoices
 import dev.tn3w.shelf.data.secondsLeft
 import dev.tn3w.shelf.data.speechOf
@@ -278,11 +277,6 @@ class Narrator(app: ShelfApp) :
         val target = index.coerceIn(0, passages.lastIndex.coerceAtLeast(0))
         moveTo(target)
         if (current.value.playing) speakFrom(target) else save()
-    }
-
-    fun seekTo(section: Int, offset: Int) {
-        seek(passages.passageAt(section, offset))
-        if (!current.value.playing) play()
     }
 
     override fun skip(delta: Int) = seek(current.value.index + delta)

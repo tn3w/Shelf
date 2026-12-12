@@ -577,7 +577,6 @@
     <string name="continue_size">Jätka · %s</string>
     <string name="done_selection">Valmis · %1$s, %2$s</string>
     <string name="pick_many">Vali nii palju kui soovid</string>
-    <string name="download_selected_short">Laadi valitud alla</string>
     <string name="advanced">Täpsemalt</string>
     <string name="advanced_hint">Kataloogi allikas, kataloogifailide import</string>
     <string name="covers">Kaanepildid</string>

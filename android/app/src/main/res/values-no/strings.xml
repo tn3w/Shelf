@@ -576,7 +576,6 @@
     <string name="continue_size">Fortsett · %s</string>
     <string name="done_selection">Ferdig · %1$s, %2$s</string>
     <string name="pick_many">Velg så mange du vil</string>
-    <string name="download_selected_short">Last ned valgte</string>
     <string name="advanced">Avansert</string>
     <string name="advanced_hint">Katalogkilde, importer katalogfiler</string>
     <string name="covers">Omslag</string>

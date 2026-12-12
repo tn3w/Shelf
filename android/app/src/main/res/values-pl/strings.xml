@@ -607,7 +607,6 @@
     <string name="continue_size">Dalej · %s</string>
     <string name="done_selection">Gotowe · %1$s, %2$s</string>
     <string name="pick_many">Wybierz dowolnie wiele</string>
-    <string name="download_selected_short">Pobierz wybrane</string>
     <string name="advanced">Zaawansowane</string>
     <string name="advanced_hint">Źródło katalogu, import plików katalogu</string>
     <string name="covers">Okładki</string>

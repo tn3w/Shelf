@@ -581,7 +581,6 @@
     <string name="continue_size">Continue · %s</string>
     <string name="done_selection">Done · %1$s, %2$s</string>
     <string name="pick_many">Pick as many as you like</string>
-    <string name="download_selected_short">Download selected</string>
     <string name="advanced">Advanced</string>
     <string name="advanced_hint">Catalogue source, import catalogue files</string>
     <string name="covers">Covers</string>

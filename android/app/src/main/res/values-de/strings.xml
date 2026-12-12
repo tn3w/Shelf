@@ -577,7 +577,6 @@
     <string name="continue_size">Weiter · %s</string>
     <string name="done_selection">Fertig · %1$s, %2$s</string>
     <string name="pick_many">Wähle so viele du willst</string>
-    <string name="download_selected_short">Auswahl herunterladen</string>
     <string name="advanced">Erweitert</string>
     <string name="advanced_hint">Katalogquelle, Katalogdateien importieren</string>
     <string name="covers">Cover</string>

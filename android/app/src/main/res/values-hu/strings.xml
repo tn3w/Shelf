@@ -576,7 +576,6 @@
     <string name="continue_size">Tovább · %s</string>
     <string name="done_selection">Kész · %1$s, %2$s</string>
     <string name="pick_many">Válassz, amennyit szeretnél</string>
-    <string name="download_selected_short">Kijelöltek letöltése</string>
     <string name="advanced">Speciális</string>
     <string name="advanced_hint">Katalógusforrás, katalógusfájlok importálása</string>
     <string name="covers">Borítók</string>

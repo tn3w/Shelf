@@ -607,7 +607,6 @@
     <string name="continue_size">Tęsti · %s</string>
     <string name="done_selection">Atlikta · %1$s, %2$s</string>
     <string name="pick_many">Pasirinkite kiek norite</string>
-    <string name="download_selected_short">Atsisiųsti pasirinktus</string>
     <string name="advanced">Išplėstiniai</string>
     <string name="advanced_hint">Katalogo šaltinis, katalogo failų importas</string>
     <string name="covers">Viršeliai</string>

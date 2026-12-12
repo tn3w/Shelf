@@ -606,7 +606,6 @@
     <string name="continue_size">Продовжити · %s</string>
     <string name="done_selection">Готово · %1$s, %2$s</string>
     <string name="pick_many">Вибирайте скільки завгодно</string>
-    <string name="download_selected_short">Завантажити вибране</string>
     <string name="advanced">Додатково</string>
     <string name="advanced_hint">Джерело каталогу, імпорт файлів каталогу</string>
     <string name="covers">Обкладинки</string>

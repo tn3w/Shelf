@@ -576,7 +576,6 @@
     <string name="continue_size">தொடர்க · %s</string>
     <string name="done_selection">முடிந்தது · %1$s, %2$s</string>
     <string name="pick_many">வேண்டிய அளவு தேர்ந்தெடுக்கவும்</string>
-    <string name="download_selected_short">தேர்ந்தவற்றைப் பதிவிறக்கு</string>
     <string name="advanced">மேம்பட்டவை</string>
     <string name="advanced_hint">பட்டியல் மூலம், பட்டியல் கோப்புகளை இறக்குமதி</string>
     <string name="covers">அட்டைகள்</string>

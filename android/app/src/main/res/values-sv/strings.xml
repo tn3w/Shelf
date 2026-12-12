@@ -577,7 +577,6 @@
     <string name="continue_size">Fortsätt · %s</string>
     <string name="done_selection">Klar · %1$s, %2$s</string>
     <string name="pick_many">Välj så många du vill</string>
-    <string name="download_selected_short">Ladda ner valda</string>
     <string name="advanced">Avancerat</string>
     <string name="advanced_hint">Katalogkälla, importera katalogfiler</string>
     <string name="covers">Omslag</string>

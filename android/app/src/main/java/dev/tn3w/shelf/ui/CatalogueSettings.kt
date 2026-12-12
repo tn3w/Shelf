@@ -85,23 +85,13 @@ private fun HiddenBooks() {
 private fun PackList(language: String, packs: List<PackInfo>?, offline: Boolean) {
     val viewModel = settingsViewModel()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
-    var selected by rememberSaveable(language) { mutableStateOf(emptyList<String>()) }
     val storage = produceState(0L, packs, language) {
         value = viewModel.storage(language).first
     }.value
     val title = stringResource(R.string.packs_language, nativeName(language))
     SettingsGroup(title) {
         if (packs == null) return@SettingsGroup LoadingBar()
-        fun pickable(info: PackInfo) = !offline && info.state == PackState.Available &&
-            downloads["$language-${info.pack}"] == null
-        val chosen = packs.filter { pickable(it) && it.pack in selected }
         packs.forEach { info ->
-            val label = stringResource(PACKS.getValue(info.pack))
-            if (pickable(info)) {
-                return@forEach TickRow(label, packSize(info), info.pack in selected) {
-                    selected = selected.toggled(info.pack)
-                }
-            }
             PackRow(
                 info,
                 downloads["$language-${info.pack}"],
@@ -113,12 +103,7 @@ private fun PackList(language: String, packs: List<PackInfo>?, offline: Boolean)
         val pending = packs.filter { it.state != PackState.Installed }
         val pendingBytes = pending.sumOf { it.bytes }
         Rule(Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp))
-        if (chosen.isNotEmpty()) {
-            DownloadSelectedRow(chosen) {
-                chosen.forEach { viewModel.downloadPack(language, it.pack) }
-                selected = emptyList()
-            }
-        } else if (!offline && pendingBytes > 0) {
+        if (!offline && pendingBytes > 0) {
             ActionRow(
                 R.string.download_all_short, Icons.Rounded.Download, bytes(pendingBytes),
             ) { pending.forEach { viewModel.downloadPack(language, it.pack) } }
@@ -136,14 +121,6 @@ fun <T> List<T>.toggled(item: T) = if (item in this) this - item else this + ite
 
 @Composable
 fun packSize(info: PackInfo) = if (info.bytes > 0) bytes(info.bytes) else "–"
-
-@Composable
-private fun DownloadSelectedRow(chosen: List<PackInfo>, onClick: () -> Unit) {
-    val count = pluralStringResource(R.plurals.selected_count, chosen.size, chosen.size)
-    val summary = "$count · ${bytes(chosen.sumOf { it.bytes })}"
-    val title = R.string.download_selected_short
-    ActionRow(title, Icons.Rounded.Download, summary, onClick = onClick)
-}
 
 @Composable
 private fun AdvancedRow(language: String) {

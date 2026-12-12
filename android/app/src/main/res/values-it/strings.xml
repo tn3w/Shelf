@@ -592,7 +592,6 @@
     <string name="continue_size">Continua · %s</string>
     <string name="done_selection">Fatto · %1$s, %2$s</string>
     <string name="pick_many">Scegline quanti vuoi</string>
-    <string name="download_selected_short">Scarica selezionati</string>
     <string name="advanced">Avanzate</string>
     <string name="advanced_hint">Origine del catalogo, importa file del catalogo</string>
     <string name="covers">Copertine</string>

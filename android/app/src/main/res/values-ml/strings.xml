@@ -576,7 +576,6 @@
     <string name="continue_size">തുടരുക · %s</string>
     <string name="done_selection">പൂർത്തിയായി · %1$s, %2$s</string>
     <string name="pick_many">ആവശ്യമുള്ളത്ര തിരഞ്ഞെടുക്കുക</string>
-    <string name="download_selected_short">തിരഞ്ഞെടുത്തവ ഡൗൺലോഡ് ചെയ്യുക</string>
     <string name="advanced">വിപുലം</string>
     <string name="advanced_hint">കാറ്റലോഗ് ഉറവിടം, കാറ്റലോഗ് ഫയലുകൾ ഇമ്പോർട്ട്</string>
     <string name="covers">കവറുകൾ</string>

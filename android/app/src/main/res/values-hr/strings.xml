@@ -591,7 +591,6 @@
     <string name="continue_size">Nastavi · %s</string>
     <string name="done_selection">Gotovo · %1$s, %2$s</string>
     <string name="pick_many">Odaberi koliko god želiš</string>
-    <string name="download_selected_short">Preuzmi odabrano</string>
     <string name="advanced">Napredno</string>
     <string name="advanced_hint">Izvor kataloga, uvoz datoteka kataloga</string>
     <string name="covers">Naslovnice</string>

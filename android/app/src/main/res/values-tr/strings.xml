@@ -576,7 +576,6 @@
     <string name="continue_size">Devam et · %s</string>
     <string name="done_selection">Bitti · %1$s, %2$s</string>
     <string name="pick_many">İstediğin kadar seç</string>
-    <string name="download_selected_short">Seçilenleri indir</string>
     <string name="advanced">Gelişmiş</string>
     <string name="advanced_hint">Katalog kaynağı, katalog dosyalarını içe aktar</string>
     <string name="covers">Kapaklar</string>

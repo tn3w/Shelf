@@ -607,7 +607,6 @@
     <string name="continue_size">Продолжить · %s</string>
     <string name="done_selection">Готово · %1$s, %2$s</string>
     <string name="pick_many">Выберите сколько угодно</string>
-    <string name="download_selected_short">Скачать выбранные</string>
     <string name="advanced">Дополнительно</string>
     <string name="advanced_hint">Источник каталога, импорт файлов каталога</string>
     <string name="covers">Обложки</string>

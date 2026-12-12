@@ -576,7 +576,6 @@
     <string name="continue_size">కొనసాగించండి · %s</string>
     <string name="done_selection">పూర్తయింది · %1$s, %2$s</string>
     <string name="pick_many">కావలసినన్ని ఎంచుకోండి</string>
-    <string name="download_selected_short">ఎంచుకున్నవి డౌన్‌లోడ్ చేయండి</string>
     <string name="advanced">అధునాతనం</string>
     <string name="advanced_hint">కేటలాగ్ మూలం, కేటలాగ్ ఫైళ్ల దిగుమతి</string>
     <string name="covers">కవర్లు</string>

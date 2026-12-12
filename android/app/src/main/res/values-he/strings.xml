@@ -591,7 +591,6 @@
     <string name="continue_size">המשך · %s</string>
     <string name="done_selection">סיום · %1$s, %2$s</string>
     <string name="pick_many">אפשר לבחור כמה שרוצים</string>
-    <string name="download_selected_short">הורדת הנבחרים</string>
     <string name="advanced">מתקדם</string>
     <string name="advanced_hint">מקור הקטלוג, ייבוא קובצי קטלוג</string>
     <string name="covers">עטיפות</string>

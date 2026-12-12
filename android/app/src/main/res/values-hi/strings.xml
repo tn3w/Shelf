@@ -576,7 +576,6 @@
     <string name="continue_size">जारी रखें · %s</string>
     <string name="done_selection">हो गया · %1$s, %2$s</string>
     <string name="pick_many">जितने चाहें चुनें</string>
-    <string name="download_selected_short">चुने हुए डाउनलोड करें</string>
     <string name="advanced">उन्नत</string>
     <string name="advanced_hint">कैटलॉग स्रोत, कैटलॉग फ़ाइलें आयात करें</string>
     <string name="covers">कवर</string>

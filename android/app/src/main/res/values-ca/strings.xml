@@ -591,7 +591,6 @@
     <string name="continue_size">Continua · %s</string>
     <string name="done_selection">Fet · %1$s, %2$s</string>
     <string name="pick_many">Tria’n tants com vulguis</string>
-    <string name="download_selected_short">Baixa la selecció</string>
     <string name="advanced">Avançat</string>
     <string name="advanced_hint">Font del catàleg, importa fitxers del catàleg</string>
     <string name="covers">Cobertes</string>

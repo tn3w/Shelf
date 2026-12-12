@@ -591,7 +591,6 @@
     <string name="continue_size">Настави · %s</string>
     <string name="done_selection">Готово · %1$s, %2$s</string>
     <string name="pick_many">Изабери колико год желиш</string>
-    <string name="download_selected_short">Преузми изабрано</string>
     <string name="advanced">Напредно</string>
     <string name="advanced_hint">Извор каталога, увоз датотека каталога</string>
     <string name="covers">Корице</string>

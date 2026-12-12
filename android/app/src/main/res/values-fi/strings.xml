@@ -577,7 +577,6 @@
     <string name="continue_size">Jatka · %s</string>
     <string name="done_selection">Valmis · %1$s, %2$s</string>
     <string name="pick_many">Valitse niin monta kuin haluat</string>
-    <string name="download_selected_short">Lataa valitut</string>
     <string name="advanced">Lisäasetukset</string>
     <string name="advanced_hint">Luettelon lähde, luettelotiedostojen tuonti</string>
     <string name="covers">Kannet</string>

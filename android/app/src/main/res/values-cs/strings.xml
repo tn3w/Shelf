@@ -607,7 +607,6 @@
     <string name="continue_size">Pokračovat · %s</string>
     <string name="done_selection">Hotovo · %1$s, %2$s</string>
     <string name="pick_many">Vyberte libovolný počet</string>
-    <string name="download_selected_short">Stáhnout vybrané</string>
     <string name="advanced">Pokročilé</string>
     <string name="advanced_hint">Zdroj katalogu, import souborů katalogu</string>
     <string name="covers">Obálky</string>

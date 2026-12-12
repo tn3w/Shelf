@@ -561,7 +561,6 @@
     <string name="continue_size">続ける · %s</string>
     <string name="done_selection">完了 · %1$s, %2$s</string>
     <string name="pick_many">好きなだけ選べます</string>
-    <string name="download_selected_short">選択をダウンロード</string>
     <string name="advanced">詳細</string>
     <string name="advanced_hint">カタログの取得元、カタログファイルの読み込み</string>
     <string name="covers">表紙</string>

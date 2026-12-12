@@ -950,8 +950,10 @@ fun LanguageChips(
         ?: stringResource(R.string.language_auto)
     val resolved = autoLanguage.takeIf { selected.isEmpty() }
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val selectedOnExpand = rememberSaveable(expanded) { selected }
+    val pinned = if (expanded) selectedOnExpand else selected
     val collapsed = options.filter {
-        it.isEmpty() || it == selected || it in installed || it in MAIN_LANGUAGES
+        it.isEmpty() || it == pinned || it in installed || it in MAIN_LANGUAGES
     }
     val rest = (options - collapsed.toSet()).sortedBy { nativeName(it).lowercase() }
     val shown = if (expanded) collapsed + rest else collapsed

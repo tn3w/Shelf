@@ -576,7 +576,6 @@
     <string name="continue_size">Продължи · %s</string>
     <string name="done_selection">Готово · %1$s, %2$s</string>
     <string name="pick_many">Избери колкото искаш</string>
-    <string name="download_selected_short">Изтегляне на избраните</string>
     <string name="advanced">Разширени</string>
     <string name="advanced_hint">Източник на каталога, импортиране на файлове на каталога</string>
     <string name="covers">Корици</string>

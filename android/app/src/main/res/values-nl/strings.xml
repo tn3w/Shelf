@@ -577,7 +577,6 @@
     <string name="continue_size">Doorgaan · %s</string>
     <string name="done_selection">Klaar · %1$s, %2$s</string>
     <string name="pick_many">Kies er zoveel als je wilt</string>
-    <string name="download_selected_short">Selectie downloaden</string>
     <string name="advanced">Geavanceerd</string>
     <string name="advanced_hint">Catalogusbron, catalogusbestanden importeren</string>
     <string name="covers">Omslagen</string>
