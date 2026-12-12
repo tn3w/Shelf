@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_bookmark">הוספת סימנייה לעמוד הזה</string>
     <string name="about">אודות</string>
@@ -465,7 +466,7 @@
     <string name="notes_markdown">ייצוא Markdown</string>
     <string name="notes_readwise">ייצוא CSV ל־Readwise</string>
     <string name="highlight_removed">ההדגשה הוסרה</string>
-    <string name="undo">ביטול</string>
+    <string name="undo">ביטול פעולה</string>
     <plurals name="highlights">
         <item quantity="one">הדגשה אחת</item>
         <item quantity="two">שתי הדגשות</item>
@@ -473,7 +474,7 @@
     </plurals>
     <string name="rate_stars">%d מתוך 5 כוכבים</string>
     <string name="started_on">התחלה</string>
-    <string name="finished_on">סיום</string>
+    <string name="finished_on">הסתיים</string>
     <string name="read_in">נקרא ב%s</string>
     <string name="average_rating">ממוצע %s</string>
     <string name="review">ביקורת</string>
@@ -512,7 +513,7 @@
     <string name="page_number">עמוד %d</string>
     <string name="back_to_page">חזרה לעמוד %d</string>
     <string name="log_page_hint">עמודים חדשים נספרים ביעד היומי, ברצף ובסטטיסטיקה.</string>
-    <string name="listen">האזנה</string>
+    <string name="listen">האזן</string>
     <string name="play">הפעלה</string>
     <string name="pause">השהיה</string>
     <string name="stop">עצירה</string>
@@ -540,7 +541,7 @@
     <string name="model_speaker">זיהוי דוברים</string>
     <string name="dictionaries">מילונים</string>
     <string name="dictionaries_hint">חיפוש מילה בלי חיבור: לוחצים לחיצה ארוכה על המילה בזמן הקריאה ומקישים על „חיפוש”.</string>
-    <string name="define">חיפוש</string>
+    <string name="define">מילון</string>
     <string name="no_definition">לא נמצאה הגדרה. אפשר להוריד מילונים בהגדרות.</string>
     <string name="not_enough_space">אין מספיק מקום אחסון.</string>
     <string name="listen_failed">מנוע הדיבור לא זמין</string>
