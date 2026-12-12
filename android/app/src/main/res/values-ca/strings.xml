@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_bookmark">Afegeix un punt de llibre aquí</string>
     <string name="about">Quant a</string>
@@ -498,7 +499,7 @@
     <string name="earlier_read">Lectura anterior</string>
     <string name="remove_read">Elimina la lectura anterior</string>
     <string name="remove_read_confirm">Vols eliminar la lectura que vas acabar el %s? Ja no comptarà a les teves estadístiques.</string>
-    <string name="format_paper">Paper</string>
+    <string name="format_paper">Llibre en paper</string>
     <string name="format_ebook">Llibre electrònic</string>
     <string name="format_audiobook">Audiollibre</string>
     <string name="lend">Deixa</string>
@@ -555,7 +556,7 @@
     <string name="no_audio_bookmarks">Encara no hi ha punts de llibre. Desa on ets per tornar-hi més tard.</string>
     <string name="finding_speakers">S’estan cercant els parlants…</string>
     <string name="speakers_found">Parlants trobats: %1$d</string>
-    <string name="listening">Escolta</string>
+    <string name="listening">Escoltant</string>
     <string name="listening_hint">Veus, parla i audiollibres</string>
     <string name="narration">Narració</string>
     <string name="character_voices_model">Baixa Detecció de parlants a Models de veu per fer servir això</string>
