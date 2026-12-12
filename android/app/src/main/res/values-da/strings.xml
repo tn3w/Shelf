@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_bookmark">Bogmærk denne side</string>
     <string name="about">Om</string>
@@ -45,7 +46,7 @@
     <string name="daily_goal_hint">Sider, du skal læse hver dag for at holde din stime.</string>
     <string name="reminder">Daglig påmindelse</string>
     <string name="reminder_hint">En notifikation, når dit daglige mål stadig ikke er nået.</string>
-    <string name="reminder_time">Påmind mig kl.</string>
+    <string name="reminder_time">Påmind mig klokken</string>
     <string name="yearly_goal">Årligt mål</string>
     <string name="yearly_goal_hint">Bøger, du vil læse færdig i år.</string>
     <string name="yearly_progress">%1$d af %2$d bøger</string>
@@ -233,7 +234,7 @@
     <string name="wallpaper_colors">Systemets accentfarve</string>
     <string name="e_ink">E-ink-tilstand</string>
     <string name="e_ink_hint">Sort på hvidt, ingen animationer, øjeblikkelig sidevending, større trykflader.</string>
-    <string name="reader">Læser</string>
+    <string name="reader">Læsevisning</string>
     <string name="text_size">Tekststørrelse</string>
     <string name="line_spacing">Linjeafstand</string>
     <string name="margins">Margener</string>
@@ -344,7 +345,7 @@
     <string name="online_library_edit">Redigér bibliotek</string>
     <string name="online_library_url">OPDS-adresse</string>
     <string name="online_library_server_url">Serveradresse</string>
-    <string name="online_library_stream">Stream</string>
+    <string name="online_library_stream">Afspil online</string>
     <string name="online_library_download_audio">Download lydbog</string>
     <string name="online_library_url_invalid">Begynder med https:// eller http://</string>
     <string name="online_library_username">Brugernavn eller e-mail</string>
@@ -615,7 +616,7 @@
     <string name="provides_editions">Udgaver, serier og ISBN-numre</string>
     <string name="provides_series">Serier, titler og forlag</string>
     <string name="open_player">Åbn</string>
-    <string name="send_feedback">Send feedback</string>
+    <string name="send_feedback">Send tilbagemelding</string>
     <string name="attach_logs">Vedhæft logfiler</string>
     <string name="attach_logs_hint">Sender det som en fejlrapport med nylige applogs. Ingen personlige data.</string>
     <string name="support_shelf">Støt Shelf</string>
