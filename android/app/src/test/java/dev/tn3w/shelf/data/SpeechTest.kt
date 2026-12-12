@@ -40,6 +40,17 @@ class SpeechTest {
     }
 
     @Test
+    fun doesNotMistakeMidSentenceChapterReferenceForAHeading() {
+        val text = spoken(
+            Block(prose("Ann").repeat(3)),
+            Block("chapter 5 for goodwill-boosting techniques)."),
+            Block(prose("Bob").repeat(3)),
+        )
+        assertTrue(text.any { it.startsWith("chapter 5 for goodwill") })
+        assertTrue(text.first().startsWith("Ann"))
+    }
+
+    @Test
     fun keepsShortParagraphsThatLookLikeBackMatterMidChapter() {
         val text = spoken(
             *chapter("Chapter 1", "Ann").toTypedArray(),
