@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_bookmark">Додати закладку на цю сторінку</string>
     <string name="about">Про застосунок</string>
@@ -344,7 +345,7 @@
     <string name="in_library">У вашій бібліотеці</string>
     <string name="clear_filters">Скинути фільтри</string>
     <string name="sort_filter">Сортування й фільтри</string>
-    <string name="view">Вигляд</string>
+    <string name="view">Подання</string>
     <string name="free_books_choose">Виберіть, де шукати. До джерел звертаються лише під час пошуку.</string>
     <string name="free_books_sources">Джерела</string>
     <string name="free_books_none">Не знайдено</string>
@@ -382,7 +383,7 @@
     <string name="free_books_export_headers">Містить збережені заголовки, як-от файли cookie чи токени</string>
     <string name="free_books_form">Форма</string>
     <string name="free_books_file">Файл</string>
-    <string name="free_books_name">Назва</string>
+    <string name="free_books_name">Ім’я</string>
     <string name="free_books_url">URL</string>
     <string name="free_books_body">Тіло POST (необов’язково)</string>
     <string name="free_books_items">Елементи</string>
@@ -479,7 +480,7 @@
     <string name="notes_markdown">Експортувати Markdown</string>
     <string name="notes_readwise">Експортувати CSV для Readwise</string>
     <string name="highlight_removed">Виділення видалено</string>
-    <string name="undo">Скасувати</string>
+    <string name="undo">Відмінити</string>
     <plurals name="highlights">
         <item quantity="one">%d виділення</item>
         <item quantity="few">%d виділення</item>
