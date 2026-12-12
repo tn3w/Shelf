@@ -199,10 +199,19 @@ Developers: building, architecture and the catalogue pipeline are in
 
 ## Contributors
 
-- [tn3w](https://github.com/tn3w): author and maintainer
-- [mrvigneshvt](https://github.com/mrvigneshvt): narration start fix
-  ([#191](https://github.com/tn3w/Shelf/pull/191))
-- [Devoidfull](https://hosted.weblate.org/user/Devoidfull/): Russian translation
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/tn3w"><img src="https://github.com/tn3w.png?size=128" width="64" alt=""><br><sub><b>tn3w</b></sub></a><br><sub>Author</sub>
+    </td>
+    <td align="center">
+      <a href="https://github.com/mrvigneshvt"><img src="https://github.com/mrvigneshvt.png?size=128" width="64" alt=""><br><sub><b>mrvigneshvt</b></sub></a><br><sub><a href="https://github.com/tn3w/Shelf/pull/191">Narration</a></sub>
+    </td>
+    <td align="center">
+      <a href="https://hosted.weblate.org/user/Devoidfull/"><img src="https://github.com/WeblateOrg.png?size=128" width="64" alt=""><br><sub><b>Devoidfull</b></sub></a><br><sub>Russian</sub>
+    </td>
+  </tr>
+</table>
 
 Thanks to everyone who [contributed code](https://github.com/tn3w/Shelf/graphs/contributors)
 or [translated Shelf](https://hosted.weblate.org/engage/shelf/).
