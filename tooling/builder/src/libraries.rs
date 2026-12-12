@@ -696,6 +696,10 @@ impl Record {
         (isbns.collect(), keys.collect())
     }
 
+    fn is_translation(&self) -> bool {
+        !self.original.is_empty() || !self.translators.is_empty()
+    }
+
     fn conflicts(&self, other: &Record) -> bool {
         self.authority != 0 && other.authority != 0 && self.authority != other.authority
     }
@@ -704,6 +708,7 @@ impl Record {
         let mut facts = Facts {
             editions: 1,
             languages: catalog::language_bit(TARGET_CODES[self.language]),
+            translated_languages: u64::from(self.is_translation()) << self.language,
             first_year: self.year,
             flags: FLAG_ISBN | FLAG_PUBLISHER | FLAG_READABLE,
             classes: self.classes,
@@ -3889,6 +3894,35 @@ mod tests {
         assert_eq!(book.scores, per_language(&[(0, 200.0), (1, 250.0)]));
         assert_eq!(book.library_cover.map(|cover| cover.key), Some(straw_isbn()));
         assert_eq!(run.isbns.of(42, 1), &[straw_isbn()]);
+    }
+
+    #[test]
+    fn library_translations_list_a_book_read_in_another_language() {
+        let translated = matched(&[STRAW], 42);
+        let (english, german) = (0, crate::language_index("de"));
+        let mut facts = Facts {
+            editions: 10,
+            languages: catalog::language_bit("eng"),
+            flags: dumps::FLAG_ISBN | dumps::FLAG_READABLE,
+            ..Facts::default()
+        };
+        facts.language_editions[english] = 10;
+        let traits = catalog::Traits {
+            has_author: true,
+            good_title: true,
+            has_subjects: true,
+            bad_subject: false,
+            has_description: false,
+            has_cover: false,
+        };
+        let signal = Signal::default();
+        assert!(!catalog::is_eligible(&traits, &facts, &signal, german));
+        facts.absorb(&translated.facts(&translated.claim(42, &[], None)));
+        assert!(catalog::score(&traits, &facts, &signal, german) < MIN_SCORE);
+        assert!(catalog::is_eligible(&traits, &facts, &signal, german));
+        let untranslated = Edition { original: "", statement: "Jeff Kinney", ..STRAW };
+        let untranslated = library(&[untranslated]).facts(&[0]);
+        assert_eq!(untranslated.translated_languages, 0);
     }
 
     #[test]

@@ -802,6 +802,7 @@ pub struct Facts {
     pub editions: u16,
     pub language_editions: [u16; LANGUAGE_COUNT],
     pub languages: u64,
+    pub translated_languages: u64,
     pub first_year: u16,
     pub flags: u8,
     pub classes: Classes,
@@ -813,6 +814,7 @@ impl Default for Facts {
             editions: 0,
             language_editions: [0; LANGUAGE_COUNT],
             languages: 0,
+            translated_languages: 0,
             first_year: 0,
             flags: 0,
             classes: Classes::default(),
@@ -828,6 +830,7 @@ impl Facts {
             *mine = mine.saturating_add(theirs);
         }
         self.languages |= other.languages;
+        self.translated_languages |= other.translated_languages;
         let earlier = self.first_year == 0 || other.first_year < self.first_year;
         if other.first_year > 0 && earlier {
             self.first_year = other.first_year;
@@ -1261,6 +1264,11 @@ fn edition_flags(edition: &Value) -> u8 {
     flags.iter().filter(|(set, _)| *set).fold(0, |all, (_, flag)| all | flag)
 }
 
+fn published_languages(facts: &Facts) -> u64 {
+    let published = (0..LANGUAGE_COUNT).filter(|&at| facts.language_editions[at] > 0);
+    published.fold(0, |mask, language| mask | 1 << language)
+}
+
 fn first_language(counts: &[u16; LANGUAGE_COUNT]) -> u8 {
     let found = counts.iter().position(|&count| count > 0);
     found.map_or(u8::MAX, |language| language as u8)
@@ -1293,6 +1301,11 @@ fn edition_from(
     facts.first_year = year_of(text(edition, "publish_date"));
     facts.classes = tags::classes_of(edition);
     facts.flags = edition_flags(edition);
+    let contributors = people::edition_contributors(edition);
+    let translated = contributors.iter().any(|(role, _)| *role == "translator");
+    if translated && facts.has(FLAG_ISBN) {
+        facts.translated_languages = published_languages(&facts);
+    }
     let cover = vetted_cover(edition, shapes);
     let claimed = cover == 0 || facts.language_editions == [0; LANGUAGE_COUNT];
     let covers = array(edition, "covers").filter_map(Value::as_i64);
@@ -1320,7 +1333,7 @@ fn edition_from(
             false => Vec::new(),
         },
         isbns: isbns(edition).filter_map(catalog::isbn_key).collect(),
-        contributors: people::edition_contributors(edition),
+        contributors,
     })
 }
 
@@ -1732,6 +1745,28 @@ mod tests {
         assert_eq!(written("Raspad", "ru"), "Raspad");
         assert_eq!(written("Kaliĭ", "de"), "Kaliĭ");
         assert_eq!(written_title("Voĭna i mir".to_string(), u8::MAX), "Voĭna i mir");
+    }
+
+    #[test]
+    fn only_translated_editions_with_an_isbn_vouch_for_their_language() {
+        let edition = |isbn: &str, translator: &str| {
+            let listed = |text: &str| (!text.is_empty()).then(|| [text.to_string()]);
+            let value = serde_json::json!({
+                "works": [{"key": "/works/OL7W"}],
+                "languages": [{"key": "/languages/ger"}],
+                "title": "Stolz und Vorurteil",
+                "isbn_13": listed(isbn),
+                "translated_by": listed(translator),
+            });
+            let readers = HashMap::new();
+            let edition =
+                edition_from(&value, &Shapes::default(), &readers, &Redirects::default());
+            edition.expect("edition").facts.translated_languages
+        };
+        let german = 1 << crate::language_index("de");
+        assert_eq!(edition("9783150099850", "Werner Beyer"), german);
+        assert_eq!(edition("9783150099850", ""), 0);
+        assert_eq!(edition("", "Werner Beyer"), 0);
     }
 
     fn printed(isbns: &[u32], year: u16, publisher: &str) -> Edition {

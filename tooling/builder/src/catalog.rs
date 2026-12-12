@@ -607,8 +607,16 @@ pub fn is_eligible(
         || facts.editions >= 2
         || scanned;
     let junk = traits.bad_subject && readers < 3;
-    let popular = score(traits, facts, signal, language) >= MIN_SCORE;
+    let translated = facts.translated_languages & 1 << language != 0;
+    let popular = score(traits, facts, signal, language) >= MIN_SCORE
+        || translated && best_score(traits, facts, signal) >= MIN_SCORE;
     named && published && described && wanted && !junk && popular
+}
+
+fn best_score(traits: &Traits, facts: &Facts, signal: &Signal) -> f32 {
+    let published = (0..LANGUAGE_COUNT).filter(|&at| facts.language_editions[at] > 0);
+    let scores = published.map(|language| score(traits, facts, signal, language));
+    scores.fold(0.0, f32::max)
 }
 
 pub fn score(traits: &Traits, facts: &Facts, signal: &Signal, language: usize) -> f32 {
@@ -2620,6 +2628,42 @@ mod tests {
         let english = crate::language_index("en");
         let english_only = score(&traits, &facts("eng", english, 0), &signal, english);
         assert!(native - english_only > NATIVE_BONUS - 1.0);
+    }
+
+    #[test]
+    fn translated_editions_with_an_isbn_list_the_book_in_their_language() {
+        let (english, german) =
+            (crate::language_index("en"), crate::language_index("de"));
+        let traits = Traits {
+            has_author: true,
+            good_title: true,
+            has_subjects: true,
+            bad_subject: false,
+            has_description: false,
+            has_cover: false,
+        };
+        let facts = |translated_languages: u64| {
+            let mut language_editions = [0; LANGUAGE_COUNT];
+            language_editions[english] = 10;
+            language_editions[german] = 1;
+            Facts {
+                editions: 11,
+                languages: language_bit("eng") | language_bit("ger"),
+                language_editions,
+                translated_languages,
+                flags: FLAG_READABLE | FLAG_ISBN,
+                ..Facts::default()
+            }
+        };
+        let signal = Signal::default();
+        let eligible = |translated_languages: u64, language: usize| {
+            is_eligible(&traits, &facts(translated_languages), &signal, language)
+        };
+        let both = 1 << english | 1 << german;
+        assert!(score(&traits, &facts(both), &signal, german) < MIN_SCORE);
+        assert!(eligible(both, english));
+        assert!(eligible(both, german));
+        assert!(!eligible(1 << english, german));
     }
 
     #[test]
