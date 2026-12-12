@@ -414,7 +414,7 @@
     <string name="books_metric">Knygos</string>
     <string name="reading_days">Skaitymo dienos</string>
     <string name="longest_streak">Ilgiausia serija</string>
-    <string name="finished_in">Perskaityta %d m.</string>
+    <string name="finished_in">Perskaityta %d metais</string>
     <string name="share">Dalytis</string>
     <string name="share_recap">Mano %1$d metai knygose: %2$s ir %3$s, privačiai sekta su Shelf.</string>
     <plurals name="pages_count">
@@ -538,7 +538,7 @@
     <string name="next_sentence">Kitas sakinys</string>
     <string name="sleep_timer">Miego laikmatis</string>
     <string name="sleep_off">Išjungta</string>
-    <string name="sleep_minutes">%d min.</string>
+    <string name="sleep_minutes">%d min</string>
     <string name="sleep_chapter_end">Skyriaus pabaiga</string>
     <string name="time_left">Liko %s</string>
     <string name="chapter_time_left">Skyriuje liko %s</string>
