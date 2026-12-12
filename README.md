@@ -197,6 +197,16 @@ comfortable to read.
 Developers: building, architecture and the catalogue pipeline are in
 [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
+## Contributors
+
+- [tn3w](https://github.com/tn3w): author and maintainer
+- [mrvigneshvt](https://github.com/mrvigneshvt): narration start fix
+  ([#191](https://github.com/tn3w/Shelf/pull/191))
+- [Devoidfull](https://hosted.weblate.org/user/Devoidfull/): Russian translation
+
+Thanks to everyone who [contributed code](https://github.com/tn3w/Shelf/graphs/contributors)
+or [translated Shelf](https://hosted.weblate.org/engage/shelf/).
+
 ---
 
 <sub>
