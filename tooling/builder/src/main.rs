@@ -224,13 +224,17 @@ fn adjusted(limit: usize, size: usize, cap: usize, works: usize, target: f64) ->
     (limit as f64 + change).max(0.0) as usize
 }
 
-fn pack_budget(total: usize, sizes: &[usize]) -> usize {
-    let largest = sizes.iter().copied().max().unwrap_or_default().max(1);
-    let scaled = total as f64 * PAGES_FILE_BYTES as f64 / largest as f64;
+fn pack_budget(total: usize, largest: usize) -> usize {
+    let scaled = total as f64 * PAGES_FILE_BYTES as f64 / largest.max(1) as f64;
     BUDGET_BYTES.min(scaled as usize)
 }
 
+fn largest_pack(job: &Job, placed: &[Placed], tombstones: &[Vec<u32>]) -> usize {
+    build_packs(job, placed, tombstones).iter().map(Vec::len).max().unwrap_or_default()
+}
+
 fn fit(job: &Job, entries: &[Entry]) -> (usize, usize, Merged) {
+    let published = job;
     let unbudgeted = Isbns::default();
     let job = &Job { isbns: &unbudgeted, ..*job };
     let fresh = entries.iter().filter(|entry| entry.sticky.is_none()).count();
@@ -248,7 +252,8 @@ fn fit(job: &Job, entries: &[Entry]) -> (usize, usize, Merged) {
         let sizes: Vec<usize> =
             build_packs(job, &placed, &no_tombstones).iter().map(Vec::len).collect();
         let total: usize = sizes.iter().sum();
-        let budget = pack_budget(total, &sizes);
+        let largest = largest_pack(published, &placed, &no_tombstones);
+        let budget = pack_budget(total, largest);
         let core_works = placed.iter().filter(|placed| placed.pack == CORE).count();
         let fits = total <= budget && sizes[CORE as usize] <= CORE_BYTES;
         eprintln!(
@@ -985,14 +990,10 @@ mod tests {
 
     #[test]
     fn the_largest_pack_caps_the_budget_at_the_mirror_limit() {
-        let sizes = [3_000_000, 29_371_761, 31_000_000];
-        let total = sizes.iter().sum();
-        let budget = pack_budget(total, &sizes);
+        let total = 63_371_761;
+        let budget = pack_budget(total, 31_000_000);
         assert!(budget < total);
         assert!(31_000_000 * budget / total <= PAGES_FILE_BYTES);
-        assert_eq!(
-            pack_budget(60_000_000, &[20_000_000; 3]),
-            BUDGET_BYTES.min(78_643_200)
-        );
+        assert_eq!(pack_budget(60_000_000, 20_000_000), BUDGET_BYTES.min(78_643_200));
     }
 }
