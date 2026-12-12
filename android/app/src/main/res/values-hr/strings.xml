@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_bookmark">Označi ovu stranicu</string>
     <string name="about">O aplikaciji</string>
@@ -29,7 +30,7 @@
     <string name="watch_folder_row">Mapa za uvoz</string>
     <string name="scan_folder_now">Pregledaj mapu sada</string>
     <string name="watch_imported">Nove knjige iz praćene mape nalaze se u tvojoj knjižnici</string>
-    <string name="born">Rođen(a) %d.</string>
+    <string name="born">Rođen(a) %d</string>
     <string name="catalogue">Katalog</string>
     <string name="catalogue_hint">Izvanmrežni paketi i ažuriranja.</string>
     <string name="catalogue_language">Knjige za prikaz</string>
@@ -326,8 +327,8 @@
     <string name="oldest">Najstarije</string>
     <string name="genre">Žanr</string>
     <string name="published">Objavljeno</string>
-    <string name="before_year">Prije %d.</string>
-    <string name="since_year">Od %d.</string>
+    <string name="before_year">Prije %d</string>
+    <string name="since_year">Od %d</string>
     <string name="search_library">Pretraži svoju knjižnicu</string>
     <string name="grid_view">Rešetka</string>
     <string name="list_view">Popis</string>
@@ -402,7 +403,7 @@
     <string name="books_metric">Knjige</string>
     <string name="reading_days">Dani čitanja</string>
     <string name="longest_streak">Najduži niz</string>
-    <string name="finished_in">Pročitano %d.</string>
+    <string name="finished_in">Pročitano %d</string>
     <string name="share">Podijeli</string>
     <string name="share_recap">Moja %1$d. u knjigama: %2$s i %3$s, privatno praćeno uz Shelf.</string>
     <plurals name="pages_count">
