@@ -40,6 +40,71 @@ class SpeechTest {
     }
 
     @Test
+    fun readsChapterReferencesInPlace() {
+        val references = listOf(
+            "chapter 5 for goodwill-boosting techniques).",
+            "Chapter 5 explains how to build rapport.",
+            "Part 15, subsection A applies here.",
+            "Kapitel 3 beschreibt das genauer.",
+        )
+        for (reference in references) {
+            val text = spoken(
+                Block(prose("Ann").repeat(3)),
+                Block(reference),
+                Block(prose("Bob").repeat(3)),
+            )
+            assertTrue(reference, text.first().startsWith("Ann"))
+            assertTrue(reference, text.contains(reference))
+        }
+    }
+
+    @Test
+    fun startsAtChapterTitlesWithoutHeadingMarkup() {
+        val titles = listOf(
+            "Chapter 5",
+            "Chapter 5: The Storm",
+            "Chapter V. The River",
+            "Kapitel 3 Die Reise",
+            "Part Two",
+        )
+        for (title in titles) {
+            val text = spoken(
+                Block("A short note from the publisher."),
+                Block(title),
+                Block(prose("Bob").repeat(3)),
+            )
+            assertTrue(title, text.first().startsWith(title.substringBefore('.')))
+        }
+    }
+
+    @Test
+    fun readsChapterReferenceOpeningASection() {
+        val sections = listOf(
+            listOf(Block(prose("Ann").repeat(3) + "You can refer back to")),
+            listOf(
+                Block("chapter 5 for goodwill-boosting techniques)."),
+                Block(prose("Bob").repeat(3)),
+            ),
+        )
+        val text = speechOf(TextDocument(sections, emptyList())).map { it.text }
+        assertTrue(text.first().startsWith("Ann"))
+    }
+
+    @Test
+    fun keepsPdfSentencesWithChapterShapedLinesTogether() {
+        val lines = mapOf(
+            "You can refer back to" to "chapter 5 for goodwill techniques). Then",
+            "He is an excellent" to "parti, being handsome, well off, and of good birth.",
+        )
+        for ((before, line) in lines) {
+            val page = listOf(prose("Ann").trim(), "${prose("Ann").trim()} $before", line)
+            val text = speechOf(listOf(page.joinToString("\n"))).map { it.text }
+            val joined = "$before ${line.substringBefore(',').substringBefore(')')}"
+            assertTrue(text.toString(), text.any { it.contains(joined) })
+        }
+    }
+
+    @Test
     fun keepsShortParagraphsThatLookLikeBackMatterMidChapter() {
         val text = spoken(
             *chapter("Chapter 1", "Ann").toTypedArray(),

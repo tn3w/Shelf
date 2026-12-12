@@ -77,6 +77,7 @@ private val BACK = pattern("^(?:$BACK_TITLES)$")
 private val FRONT_PHRASE = pattern("^(?:$FRONT_PHRASES)$")
 private val BACK_PHRASE = pattern("^(?:$BACK_PHRASES)$")
 private val BODY = pattern("^(?:$BODY_TITLES)$")
+private val PROSE_START = Regex("^(\\p{Ll}|\\S+\\W*(?i:$NUMBER),?\\s+\\p{Ll})")
 private val NUMBERED = pattern("^(?:(\\d+|[ivxlcdm]+)[.:)]\\s.*|$NUMBER\\b.*)$")
 private val BARE_NUMBER = Regex(
     "^(\\d+|M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3}))[.:)]?$",
@@ -106,12 +107,16 @@ private val NON_LETTERS = Regex("[^\\p{L}]")
 
 private fun squash(text: String) = text.replace(' ', ' ').replace(WHITESPACE, " ").trim()
 
+private fun isChapterReference(text: String) =
+    BODY.matches(text) && PROSE_START.containsMatchIn(text)
+
 private fun kindOf(piece: Piece): Kind? {
     if (LEADING_CHAPTER.containsMatchIn(piece.text)) return Kind.Body
     val text = piece.text.replace(EDGE_PUNCTUATION, "").replace(BRACKETS, "").trim()
     val titled = piece.heading > 0 || piece.opens
     return when {
         text.isEmpty() || text.length > TITLE_LENGTH -> null
+        piece.heading == 0 && isChapterReference(text) -> null
         BODY.matches(text) || BARE_NUMBER.matches(text) -> Kind.Body
         piece.heading > 0 && NUMBERED.matches(text) -> Kind.Body
         FRONT.matches(text) || (titled && FRONT_PHRASE.matches(text)) -> Kind.Front
@@ -316,8 +321,11 @@ private fun runningLines(linesPerPage: List<List<String>>): Set<String> {
     return edges.groupingBy { it }.eachCount().filter { it.value >= threshold }.keys
 }
 
-private fun isChapterLine(line: String) =
-    LEADING_CHAPTER.containsMatchIn(line) || BODY.matches(line.trim('.', ':', ' '))
+private fun isChapterLine(line: String): Boolean {
+    val text = line.trim('.', ':', ' ')
+    return LEADING_CHAPTER.containsMatchIn(line) ||
+        (BODY.matches(text) && !PROSE_START.containsMatchIn(text))
+}
 
 private fun paragraphs(lines: List<String>): List<String> {
     if (lines.isEmpty()) return emptyList()
