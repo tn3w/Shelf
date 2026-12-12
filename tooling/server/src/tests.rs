@@ -450,7 +450,7 @@ async fn responses_carry_the_cache_table() {
     let book = send(&app, get("/b/10")).await;
     assert_eq!(
         header_of(&book, header::CACHE_CONTROL),
-        "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800"
+        "public, max-age=3600, s-maxage=604800, stale-while-revalidate=604800, stale-if-error=2592000"
     );
     assert!(book.headers().get(header::SET_COOKIE).is_none());
     let etag = header_of(&book, header::ETAG).to_string();
@@ -467,7 +467,7 @@ async fn responses_carry_the_cache_table() {
     let home = send(&app, get("/")).await;
     assert_eq!(
         header_of(&home, header::CACHE_CONTROL),
-        "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800"
+        "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800"
     );
     assert!(home.headers().get(header::ETAG).is_none());
     let random = send(&app, get("/random")).await;
@@ -476,16 +476,17 @@ async fn responses_carry_the_cache_table() {
     for missing in ["/b/999", "/nowhere", "/api/v1/works/999"] {
         let response = send(&app, get(missing)).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{missing}");
-        assert_eq!(
-            header_of(&response, header::CACHE_CONTROL),
-            "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800"
-        );
+        assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store", "{missing}");
+    }
+    for probe in ["/.env", "/wp-login.php", "/s/missing.js"] {
+        let response = send(&app, get(probe)).await;
+        assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store", "{probe}");
     }
     let api = send(&app, get("/api/v1/works/10")).await;
     assert_eq!(api.status(), StatusCode::OK);
     assert_eq!(
         header_of(&api, header::CACHE_CONTROL),
-        "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800"
+        "public, max-age=3600, s-maxage=604800, stale-while-revalidate=604800, stale-if-error=2592000"
     );
     let random = send(&app, get("/api/v1/random")).await;
     assert_eq!(random.status(), StatusCode::OK);
@@ -532,7 +533,7 @@ async fn variants_redirect_to_one_url() {
         assert_eq!(header_of(&response, header::LOCATION), to);
         assert_eq!(
             header_of(&response, header::CACHE_CONTROL),
-            "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800"
+            "public, max-age=3600, s-maxage=604800, stale-while-revalidate=604800, stale-if-error=2592000"
         );
     }
     let isbn = redirect(&app, "/isbn/0747532699").await;
@@ -923,10 +924,7 @@ async fn images_keep_their_own_cache_rules() {
     ] {
         let response = send(&app, get(path)).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
-        assert_eq!(
-            header_of(&response, header::CACHE_CONTROL),
-            "public, max-age=3600, s-maxage=86400"
-        );
+        assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store", "{path}");
     }
 }
 

@@ -45,7 +45,6 @@ const LOCAL_REFRESH: Duration = Duration::from_secs(60);
 const CONCURRENT_QUERIES: usize = 16;
 const FOUND: &str = "public, max-age=31536000, immutable";
 const MISSING: &str = "public, max-age=86400, s-maxage=604800";
-const INVALID: &str = "public, max-age=3600, s-maxage=86400";
 
 pub struct App {
     library: RwLock<Option<Arc<Library>>>,
@@ -131,7 +130,7 @@ async fn image(app: &App, sources: &[Vec<String>], shape: Shape, width: u32) -> 
 }
 
 fn invalid() -> Response {
-    with_cache(StatusCode::NOT_FOUND.into_response(), INVALID)
+    with_cache(StatusCode::NOT_FOUND.into_response(), NO_STORE)
 }
 
 async fn book_image(

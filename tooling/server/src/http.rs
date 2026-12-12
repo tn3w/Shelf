@@ -9,9 +9,10 @@ use serde_json::json;
 use std::sync::Arc;
 
 pub const NO_STORE: &str = "no-store";
-pub const CACHE_LONG: &str = "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800";
-pub const CACHE_SHORT: &str = "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800";
-pub const CACHE_DAILY: &str = "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800";
+pub const CACHE_LONG: &str = "public, max-age=3600, s-maxage=604800, \
+stale-while-revalidate=604800, stale-if-error=2592000";
+pub const CACHE_DAILY: &str = "public, max-age=600, s-maxage=86400, \
+stale-while-revalidate=86400, stale-if-error=604800";
 const CACHE_IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const POLICY: &str = "default-src 'none'; \
 style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/; \
@@ -129,7 +130,7 @@ pub async fn canonical(request: Request, next: Next) -> Response {
     }
     let mut response =
         (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, target)]).into_response();
-    label(&mut response, CACHE_SHORT, None);
+    label(&mut response, CACHE_LONG, None);
     response
 }
 
@@ -176,9 +177,7 @@ pub async fn cached(
     let status = response.status();
     match status {
         StatusCode::OK => label(&mut response, CACHE_LONG, etag.as_deref()),
-        _ if status.is_redirection() || status.is_client_error() => {
-            label(&mut response, CACHE_SHORT, None)
-        }
+        _ if status.is_redirection() => label(&mut response, CACHE_LONG, None),
         _ => label(&mut response, NO_STORE, None),
     }
     response
@@ -211,7 +210,7 @@ pub fn with_cache(mut response: Response, policy: &'static str) -> Response {
 
 pub async fn asset(Path(name): Path<String>, headers: HeaderMap) -> Response {
     let Some(asset) = ASSETS.iter().find(|asset| asset.name == name) else {
-        return with_cache(StatusCode::NOT_FOUND.into_response(), CACHE_SHORT);
+        return with_cache(StatusCode::NOT_FOUND.into_response(), NO_STORE);
     };
     let accepts_brotli = headers
         .get(header::ACCEPT_ENCODING)

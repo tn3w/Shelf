@@ -146,10 +146,10 @@ working. No route answers 401 any more, so those apps never ask.
 
 ## Caching
 
-No cookie or token in responses, so the URL is the Cloudflare cache key. Pages and JSON
-`max-age=600, s-maxage=86400` + ETag; 3xx/4xx `s-maxage=3600`; all with
-`stale-while-revalidate=86400, stale-if-error=604800`; images and `/s/` assets
-`immutable`; 429, `/api/pow`, `/random`, `/api/v1/random`, `/health`, 5xx `no-store`.
+No cookie or token in responses, so the URL is the Cloudflare cache key. Pages, JSON and
+3xx: edge 7 days + ETag; home and sitemap: edge 1 day; images and `/s/` assets
+`immutable`; missing covers: edge 7 days. Everything else `no-store`: 4xx (attack probes
+must reach the origin's abuse feed), 429, 5xx, `/api/pow`, `/random`, `/health`.
 Junk URLs (leading zeros, trailing slashes, `p=0`, query keys the page ignores: only
 `/s` reads `q`, only lists read `p`) 301 to one spelling. CSP
 `default-src 'none'`, `nosniff`, `no-referrer` everywhere.
