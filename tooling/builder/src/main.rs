@@ -224,6 +224,12 @@ fn adjusted(limit: usize, size: usize, cap: usize, works: usize, target: f64) ->
     (limit as f64 + change).max(0.0) as usize
 }
 
+fn pack_budget(total: usize, sizes: &[usize]) -> usize {
+    let largest = sizes.iter().copied().max().unwrap_or_default().max(1);
+    let scaled = total as f64 * PAGES_FILE_BYTES as f64 / largest as f64;
+    BUDGET_BYTES.min(scaled as usize)
+}
+
 fn fit(job: &Job, entries: &[Entry]) -> (usize, usize, Merged) {
     let unbudgeted = Isbns::default();
     let job = &Job { isbns: &unbudgeted, ..*job };
@@ -242,8 +248,9 @@ fn fit(job: &Job, entries: &[Entry]) -> (usize, usize, Merged) {
         let sizes: Vec<usize> =
             build_packs(job, &placed, &no_tombstones).iter().map(Vec::len).collect();
         let total: usize = sizes.iter().sum();
+        let budget = pack_budget(total, &sizes);
         let core_works = placed.iter().filter(|placed| placed.pack == CORE).count();
-        let fits = total <= BUDGET_BYTES && sizes[CORE as usize] <= CORE_BYTES;
+        let fits = total <= budget && sizes[CORE as usize] <= CORE_BYTES;
         eprintln!(
             "{} round {round}: {} works, core {core_works} works {} bytes, \
              total {total} bytes",
@@ -259,11 +266,10 @@ fn fit(job: &Job, entries: &[Entry]) -> (usize, usize, Merged) {
         }
         let core_size = sizes[CORE as usize];
         let smaller = smallest_core.is_none_or(|(.., known)| core_size < known);
-        if settled && total <= BUDGET_BYTES && smaller {
+        if settled && total <= budget && smaller {
             smallest_core = Some((limit, core_limit, merged, core_size));
         }
-        let filled =
-            limit == fresh || total as f64 >= FILLED_ENOUGH * BUDGET_BYTES as f64;
+        let filled = limit == fresh || total as f64 >= FILLED_ENOUGH * budget as f64;
         if settled && fits && filled {
             break;
         }
@@ -271,8 +277,7 @@ fn fit(job: &Job, entries: &[Entry]) -> (usize, usize, Merged) {
             core_limit =
                 adjusted(core_limit, core_size, CORE_BYTES, core_works, FILLED_ENOUGH);
         }
-        limit =
-            adjusted(limit, total, BUDGET_BYTES, placed.len(), FILL_TARGET).min(fresh);
+        limit = adjusted(limit, total, budget, placed.len(), FILL_TARGET).min(fresh);
     }
     let fallback = smallest_core.filter(|_| best.is_none());
     if let Some((limit, core_limit, merged, core_size)) = fallback {
@@ -971,5 +976,23 @@ fn main() {
         Some("fetch") => builder::fetch::command(&arguments[1..]),
         Some("web") => builder::web::command(&arguments[1..]),
         _ => usage(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_largest_pack_caps_the_budget_at_the_mirror_limit() {
+        let sizes = [3_000_000, 29_371_761, 31_000_000];
+        let total = sizes.iter().sum();
+        let budget = pack_budget(total, &sizes);
+        assert!(budget < total);
+        assert!(31_000_000 * budget / total <= PAGES_FILE_BYTES);
+        assert_eq!(
+            pack_budget(60_000_000, &[20_000_000; 3]),
+            BUDGET_BYTES.min(78_643_200)
+        );
     }
 }
