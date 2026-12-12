@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_bookmark">Bokmerk denne siden</string>
     <string name="about">Om</string>
@@ -45,7 +46,7 @@
     <string name="daily_goal_hint">Sider du må lese hver dag for å holde rekken.</string>
     <string name="reminder">Daglig påminnelse</string>
     <string name="reminder_hint">Et varsel når dagsmålet ditt fortsatt ikke er nådd.</string>
-    <string name="reminder_time">Påminn meg kl.</string>
+    <string name="reminder_time">Påminn meg klokken</string>
     <string name="yearly_goal">Årsmål</string>
     <string name="yearly_goal_hint">Bøker du vil lese ferdig i år.</string>
     <string name="yearly_progress">%1$d av %2$d bøker</string>
@@ -233,7 +234,7 @@
     <string name="wallpaper_colors">Systemets aksentfarge</string>
     <string name="e_ink">E-blekk-modus</string>
     <string name="e_ink_hint">Svart på hvitt, ingen animasjoner, umiddelbar sidevending, større trykkflater.</string>
-    <string name="reader">Leser</string>
+    <string name="reader">Lesevisning</string>
     <string name="text_size">Tekststørrelse</string>
     <string name="line_spacing">Linjeavstand</string>
     <string name="margins">Marger</string>
