@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_bookmark">Adaugă un semn de carte aici</string>
     <string name="about">Despre</string>
@@ -249,7 +250,7 @@
     <string name="margins">Margini</string>
     <string name="typeface">Font</string>
     <string name="page_color">Culoarea paginii</string>
-    <string name="spacing_compact">Compact</string>
+    <string name="spacing_compact">Strâns</string>
     <string name="normal">Normal</string>
     <string name="spacing_relaxed">Aerisit</string>
     <string name="margin_narrow">Înguste</string>
@@ -465,7 +466,7 @@
     <string name="notes_markdown">Exportă Markdown</string>
     <string name="notes_readwise">Exportă CSV pentru Readwise</string>
     <string name="highlight_removed">Evidențiere eliminată</string>
-    <string name="undo">Anulează</string>
+    <string name="undo">Anulează acțiunea</string>
     <plurals name="highlights">
         <item quantity="one">%d evidențiere</item>
         <item quantity="few">%d evidențieri</item>
@@ -540,7 +541,7 @@
     <string name="model_speaker">Recunoașterea vorbitorilor</string>
     <string name="dictionaries">Dicționare</string>
     <string name="dictionaries_hint">Caută un cuvânt offline: apasă lung pe el în timp ce citești și atinge „Caută”.</string>
-    <string name="define">Caută</string>
+    <string name="define">Definiție</string>
     <string name="no_definition">Nu s-a găsit nicio definiție. Dicționarele pot fi descărcate în Setări.</string>
     <string name="not_enough_space">Spațiu de stocare insuficient.</string>
     <string name="listen_failed">Motorul de vorbire nu este disponibil</string>

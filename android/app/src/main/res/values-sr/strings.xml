@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_bookmark">Обележи ову страницу</string>
     <string name="about">О апликацији</string>
@@ -29,7 +30,7 @@
     <string name="watch_folder_row">Фасцикла за увоз</string>
     <string name="scan_folder_now">Прегледај фасциклу сада</string>
     <string name="watch_imported">Нове књиге из праћене фасцикле су у твојој библиотеци</string>
-    <string name="born">Рођен(а) %d.</string>
+    <string name="born">Рођен(а) %d</string>
     <string name="catalogue">Каталог</string>
     <string name="catalogue_hint">Офлајн пакети и ажурирања.</string>
     <string name="catalogue_language">Књиге за приказ</string>
@@ -326,8 +327,8 @@
     <string name="oldest">Најстарије</string>
     <string name="genre">Жанр</string>
     <string name="published">Објављено</string>
-    <string name="before_year">Пре %d.</string>
-    <string name="since_year">Од %d.</string>
+    <string name="before_year">Пре %d</string>
+    <string name="since_year">Од %d</string>
     <string name="search_library">Претражи своју библиотеку</string>
     <string name="grid_view">Мрежа</string>
     <string name="list_view">Листа</string>
@@ -402,7 +403,7 @@
     <string name="books_metric">Књиге</string>
     <string name="reading_days">Дани читања</string>
     <string name="longest_streak">Најдужи низ</string>
-    <string name="finished_in">Прочитано %d.</string>
+    <string name="finished_in">Прочитано %d</string>
     <string name="share">Подели</string>
     <string name="share_recap">Моја %1$d. у књигама: %2$s и %3$s, приватно праћено уз Shelf.</string>
     <plurals name="pages_count">

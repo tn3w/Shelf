@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_bookmark">Σελιδοδείκτης σε αυτή τη σελίδα</string>
     <string name="about">Σχετικά</string>
@@ -497,7 +498,7 @@
     <string name="page_number">Σελίδα %d</string>
     <string name="back_to_page">Πίσω στη σελίδα %d</string>
     <string name="log_page_hint">Οι νέες σελίδες μετρούν για τον ημερήσιο στόχο, το σερί και τα στατιστικά σου.</string>
-    <string name="listen">Ακρόαση</string>
+    <string name="listen">Άκου</string>
     <string name="play">Αναπαραγωγή</string>
     <string name="pause">Παύση</string>
     <string name="stop">Διακοπή</string>
@@ -507,7 +508,7 @@
     <string name="next_sentence">Επόμενη πρόταση</string>
     <string name="sleep_timer">Χρονοδιακόπτης ύπνου</string>
     <string name="sleep_off">Ανενεργό</string>
-    <string name="sleep_minutes">%d λεπ.</string>
+    <string name="sleep_minutes">%d λεπτά</string>
     <string name="sleep_chapter_end">Τέλος κεφαλαίου</string>
     <string name="time_left">Απομένουν %s</string>
     <string name="chapter_time_left">Απομένουν %s στο κεφάλαιο</string>
@@ -525,7 +526,7 @@
     <string name="model_speaker">Αναγνώριση ομιλητών</string>
     <string name="dictionaries">Λεξικά</string>
     <string name="dictionaries_hint">Αναζήτηση λέξης εκτός σύνδεσης: πάτησέ την παρατεταμένα κατά την ανάγνωση και πάτησε «Αναζήτηση».</string>
-    <string name="define">Αναζήτηση</string>
+    <string name="define">Λεξικό</string>
     <string name="no_definition">Δεν βρέθηκε ορισμός. Μπορείς να κατεβάσεις λεξικά από τις Ρυθμίσεις.</string>
     <string name="not_enough_space">Δεν υπάρχει αρκετός αποθηκευτικός χώρος.</string>
     <string name="listen_failed">Η μηχανή ομιλίας δεν είναι διαθέσιμη</string>
@@ -597,7 +598,7 @@
     <string name="recap_hint">Πάτησε για το επόμενο · κράτησε για παύση</string>
     <string name="get_free_ebook">Λήψη δωρεάν ηλεκτρονικού βιβλίου</string>
     <string name="open_website">Άνοιγμα στο shlf.bid</string>
-    <string name="read">Ανάγνωση</string>
+    <string name="read">Διάβασε</string>
     <string name="add_source">Προσθήκη πηγής</string>
     <string name="add_source_library">Διαδικτυακή βιβλιοθήκη</string>
     <string name="add_source_library_hint">Κατάλογος OPDS, π.χ. ο δικός σου διακομιστής</string>

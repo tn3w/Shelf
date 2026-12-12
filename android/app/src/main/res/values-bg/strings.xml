@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_bookmark">Отметка на тази страница</string>
     <string name="about">Информация</string>
@@ -497,7 +498,7 @@
     <string name="page_number">Страница %d</string>
     <string name="back_to_page">Обратно към страница %d</string>
     <string name="log_page_hint">Новите страници се броят към дневната цел, поредицата и статистиката ти.</string>
-    <string name="listen">Слушане</string>
+    <string name="listen">Слушай</string>
     <string name="play">Пускане</string>
     <string name="pause">Пауза</string>
     <string name="stop">Спиране</string>
@@ -525,7 +526,7 @@
     <string name="model_speaker">Разпознаване на говорещите</string>
     <string name="dictionaries">Речници</string>
     <string name="dictionaries_hint">Търси дума офлайн: задръж върху нея по време на четене и докосни „Търсене“.</string>
-    <string name="define">Търсене</string>
+    <string name="define">Справка</string>
     <string name="no_definition">Не е намерено определение. Речници могат да се изтеглят от Настройки.</string>
     <string name="not_enough_space">Няма достатъчно място.</string>
     <string name="listen_failed">Говорният модул не е наличен</string>
@@ -597,7 +598,7 @@
     <string name="recap_hint">Докосни за следващо · задръж за пауза</string>
     <string name="get_free_ebook">Вземи безплатната е-книга</string>
     <string name="open_website">Отвори в shlf.bid</string>
-    <string name="read">Четене</string>
+    <string name="read">Чети</string>
     <string name="add_source">Добавяне на източник</string>
     <string name="add_source_library">Онлайн библиотека</string>
     <string name="add_source_library_hint">OPDS каталог, напр. твоят собствен сървър</string>
