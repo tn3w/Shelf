@@ -93,8 +93,9 @@ Ids: works are unified ids (`works.bin`); `/b/{work}` shows one member,
 author numbers; alias numbers (`works.bin` v2: twin Open Library records, library ids) 301
 to one, whose page joins all their books.
 
-One indexed URL per page: `/b/{work}`, `/a/{author}` and `/series/{id}` name their
-language URL as canonical (authors: their first catalogue language). A language the
+One indexed URL per page: `/a/{author}` and `/series/{id}` 301 to their language URL
+(authors: their first catalogue language; Google chose the bare URLs over the canonical);
+`/b/{work}` names it as canonical. A language the
 work, author or series lacks answers 301 to one it has, a page number past the end 301
 to the first page; only unknown ids answer 404. Series are the unified id of their first
 volume, languages two-letter codes.

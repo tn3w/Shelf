@@ -20,6 +20,11 @@ works, ISBN lookup, series, authors, similar books and covers. No API key.\">\
 <link rel=canonical href=https://shlf.bid/docs><link rel=icon href={icon}>\
 <link rel=stylesheet href={SWAGGER}/swagger-ui.css integrity={STYLE_HASH} \
 crossorigin=anonymous>\
+<style>.swagger-ui .opblock-get .opblock-summary-method{{background:#1d65a6}}\
+.swagger-ui .info .title small.version-stamp{{background:#3b6e00}}\
+.swagger-ui .info a{{color:#1a5fb4}}\
+.swagger-ui .opblock-summary-path{{padding-block:4px}}\
+.swagger-ui .scheme-container{{display:none}}</style>\
 <div id=swagger-ui><noscript><h1>Shelf Book API reference</h1>\
 <p>Free JSON book API. Overview and endpoints: <a href=/api>shlf.bid/api</a>, \
 spec: <a href=/openapi.json>openapi.json</a>.</p></noscript></div>\

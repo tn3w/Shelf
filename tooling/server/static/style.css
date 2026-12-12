@@ -49,7 +49,8 @@ body {
   overflow-x: clip;
 }
 
-body > * {
+body > *,
+.home > * {
   width: min(100% - 2 * var(--gutter), var(--wide));
   margin-inline: auto;
 }
@@ -58,13 +59,20 @@ body > main {
   max-width: 880px;
 }
 
+body > .home {
+  display: contents;
+}
+
 a {
   color: var(--link);
   text-decoration: none;
 }
 
-a:hover {
+a:hover,
+:is(p, li, td, dd, figcaption) a:not(.button) {
   text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 
 :focus-visible,
@@ -468,6 +476,7 @@ summary {
 }
 
 body > .shelf,
+.home > .shelf,
 .languages {
   content-visibility: auto;
   contain-intrinsic-size: auto 12rem;

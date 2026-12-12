@@ -36,12 +36,12 @@ curl https://shlf.bid/api/v1/works/82563</code></pre>
  "cover": "/b/82563/en/320.avif", "url": "https://shlf.bid/b/82563/en",
  "series": {"name": "Harry Potter", "position": 1},
  "tags": [{"slug": "fantasy", "label": "Fantasy"}]}</code></pre>
-<h2>Compared with other book APIs</h2><div class=scroll><table><tr><th><th>API key<th>Price<th>Series in order<th>Covers<th>Languages</tr>
-<tr><td><b>Shelf</b><td>None<td>Free<td>Yes<td>Yes<td>{{ languages }} catalogues</tr>
-<tr><td>Google Books<td>For most use<td>Free with quota<td>No<td>Yes<td>Many</tr>
-<tr><td>Open Library<td>None<td>Free<td>No<td>Yes<td>Mostly English</tr>
-<tr><td>ISBNdb<td>Required<td>Paid<td>No<td>Yes<td>Many</tr>
-<tr><td>Goodreads<td colspan=5>Closed to new developers since 2020</tr>
+<h2>Compared with other book APIs</h2><div class=scroll><table><tr><th>API<th>API key<th>Price<th>Series in order<th>Covers<th>Languages</tr>
+<tr><th scope=row>Shelf<td>None<td>Free<td>Yes<td>Yes<td>{{ languages }} catalogues</tr>
+<tr><th scope=row>Google Books<td>For most use<td>Free with quota<td>No<td>Yes<td>Many</tr>
+<tr><th scope=row>Open Library<td>None<td>Free<td>No<td>Yes<td>Mostly English</tr>
+<tr><th scope=row>ISBNdb<td>Required<td>Paid<td>No<td>Yes<td>Many</tr>
+<tr><th scope=row>Goodreads<td colspan=5>Closed to new developers since 2020</tr>
 </table></div>
 <h2>Questions</h2>
 <details><summary>Is the book API really free?</summary><p>Yes. No API key, no account and no paid plan. Requests are limited per IP to keep it fast for everyone: up to 50 every 10 seconds, then HTTP 429 for a few seconds. Answers are cached, so repeated requests are cheap.</p></details>

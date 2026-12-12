@@ -51,8 +51,12 @@ pub const FAQ: &[(&str, &str)] = &[
     ),
     (
         "Which languages?",
-        "The app is translated into 35 languages, from English and Deutsch to 한국어, \
-        日本語, 中文 and తెలుగు. Book catalogues are available in many of them.",
+        "The app speaks 37 languages: English, Deutsch, Français, Español, Eesti, \
+        Svenska, Polski, Čeština, 한국어, Suomi, 日本語, Latviešu, 中文, Nederlands, \
+        Русский, Português (Brasil), Português (Portugal), Italiano, తెలుగు, हिन्दी, \
+        Dansk, Norsk, Magyar, Română, Türkçe, Hrvatski, Català, Ελληνικά, Українська, \
+        Български, Српски, العربية, עברית, Lietuvių, தமிழ், ಕನ್ನಡ and മലയാളം. \
+        Book catalogues come in 33 of them.",
     ),
     (
         "Can I back up my library?",
@@ -1287,6 +1291,7 @@ pub async fn author(
             Some(None) => return not_found(),
             found => found.flatten(),
         };
+        let bare = code.is_none();
         let suffix = code.map(|code| format!("/{code}")).unwrap_or_default();
         if library.author_of(number) != number {
             return moved(format!("/a/{}{suffix}", library.author_of(number)));
@@ -1300,6 +1305,9 @@ pub async fn author(
         }
         let page_code = code_of(language);
         let base = format!("/a/{number}/{page_code}");
+        if bare {
+            return moved(base);
+        }
         let Some(author) = library.author(number, Some(language)) else {
             return not_found();
         };
@@ -1403,9 +1411,12 @@ fn author_link(library: &Library, name: &str) -> String {
     let hits = library.search(name, 5);
     let authors = hits.iter().flat_map(|hit| &hit.books).flat_map(|book| &book.authors);
     let found = authors.into_iter().find(|author| author.name.eq_ignore_ascii_case(name));
-    found
-        .map(|author| format!("/a/{}", library.author_of(author.number)))
-        .unwrap_or_default()
+    let Some(author) = found else { return String::new() };
+    let number = library.author_of(author.number);
+    let Some(&language) = library.author_languages(number).first() else {
+        return String::new();
+    };
+    format!("/a/{number}/{}", library.catalogues[language].language)
 }
 
 fn plain(label: &'static str, texts: Vec<String>) -> Option<Detail> {
@@ -1566,6 +1577,9 @@ pub async fn series(
             return listed.map_or_else(not_found, moved);
         };
         let base = format!("/series/{id}/{}", library.code(member));
+        if code.is_none() {
+            return moved(base);
+        }
         let total = series.members.len();
         let Some(Pager { shown, link, previous, next }) = pager(&base, page, total)
         else {

@@ -680,7 +680,7 @@ async fn pages_render_the_catalogue() {
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{missing}");
         assert!(text_of(response).await.contains("Not found."));
     }
-    let rowling = page(&app, "/a/100").await;
+    let rowling = page(&app, "/a/100/en").await;
     assert!(rowling.contains("<h1>J. K. Rowling</h1>") && rowling.contains("4 books"));
     assert!(rowling.contains("<img src=/a/100/192.avif") && rowling.contains("OL100A"));
     assert!(
@@ -693,7 +693,11 @@ async fn pages_render_the_catalogue() {
     let twin = send(&app, get(&format!("/a/{ROWLING_TWIN}"))).await;
     assert_eq!(twin.status(), StatusCode::MOVED_PERMANENTLY);
     assert_eq!(header_of(&twin, header::LOCATION), "/a/100");
-    let series = page(&app, "/series/10").await;
+    for (bare, language) in [("/a/100", "/a/100/en"), ("/series/10", "/series/10/en")] {
+        let found = redirect(&app, bare).await;
+        assert_eq!(found, (StatusCode::MOVED_PERMANENTLY, language.to_string()));
+    }
+    let series = page(&app, "/series/10/en").await;
     assert!(
         series.contains("<h1>Harry Potter</h1>") && series.contains("Chamber of Secrets")
     );
@@ -741,7 +745,7 @@ async fn pages_carry_search_engine_metadata() {
         stone.contains("<a href=\"https://www.gutenberg.org/ebooks/1342\">Read the free")
     );
     assert!(stone.contains("<a href=/>Shelf book app for Android</a>"));
-    let rowling = page(&app, "/a/100").await;
+    let rowling = page(&app, "/a/100/en").await;
     assert!(rowling.contains("\"@type\":\"Person\""));
     assert!(rowling.contains("<title>J. K. Rowling Books in Order: all 4 books – Shelf"));
     assert!(rowling.contains("<link rel=canonical href=\"https://shlf.bid/a/100/en\">"));
@@ -749,7 +753,7 @@ async fn pages_carry_search_engine_metadata() {
     assert!(
         rowling.contains("<h2>Series</h2><ul><li><a href=/series/10/en>Harry Potter</a>")
     );
-    let herbert = page(&app, "/a/101").await;
+    let herbert = page(&app, "/a/101/en").await;
     assert!(herbert.contains("<title>Frank Herbert Books in Order: all 1 book – Shelf"));
     assert!(rowling.contains("hreflang=de href=\"https://shlf.bid/a/100/de\""));
     let order = rowling.split("in order of publication</h2>").nth(1).unwrap();
@@ -760,7 +764,7 @@ async fn pages_carry_search_engine_metadata() {
     let summary = "content=\"Harry Potter: 3 books in reading order by J. K. Rowling: \
         Harry Potter and the Philosopher&#39;s Stone, Harry Potter and the Chamber";
     assert!(harry.contains(summary));
-    let plain = page(&app, "/series/10").await;
+    let plain = page(&app, "/series/10/en").await;
     assert!(
         plain.contains("<link rel=canonical href=\"https://shlf.bid/series/10/en\">")
     );
@@ -1489,14 +1493,14 @@ async fn lab_facts_merge_into_page_sections_escaped() {
 #[tokio::test]
 async fn author_header_merges_lab_facts_and_cleans_names() {
     let (app, _) = app_with_lab(&lab_fixture());
-    let rowling = page(&app, "/a/100").await;
+    let rowling = page(&app, "/a/100/en").await;
     let head =
         rowling.split("<dl class=key>").nth(1).unwrap().split("</dl>").next().unwrap();
     assert!(head.contains("<dt>Born<dd>31 July 1965, Yate"));
     assert!(head.contains(
         "<dt>Occupations<dd>novelist · literary critic · historian · short story writer"
     ));
-    assert!(head.contains("<dt>Influences<dd><a href=\"/a/101\">Frank Herbert</a>"));
+    assert!(head.contains("<dt>Influences<dd><a href=\"/a/101/en\">Frank Herbert</a>"));
     assert!(rowling.contains("Also: Joanne Rowling · Robert Galbraith (pseudonym)"));
     assert!(rowling.contains("<summary>Other languages</summary>"));
     assert!(rowling.contains("Britische Autorin."));
@@ -1509,7 +1513,7 @@ async fn author_header_merges_lab_facts_and_cleans_names() {
     ));
     assert!(!rowling.contains("Book Prize: Stone"));
     assert!(rowling.contains("<meta property=og:description content=\"British author"));
-    assert!(page(&app, "/a/101").await.contains("American science fiction author."));
+    assert!(page(&app, "/a/101/en").await.contains("American science fiction author."));
 }
 
 #[test]
@@ -1542,7 +1546,8 @@ fn aliases_and_occupations_are_deduplicated() {
 async fn every_generated_series_link_resolves() {
     let (app, _) = app_with_lab(&lab_fixture());
     let mut links = Vec::new();
-    for uri in ["/b/10/en", "/b/10/de", "/b/10/sv", "/b/11/en", "/a/100", "/a/100/de"] {
+    for uri in ["/b/10/en", "/b/10/de", "/b/10/sv", "/b/11/en", "/a/100/en", "/a/100/de"]
+    {
         let html = page(&app, uri).await;
         let found = html.split("href=/series/").skip(1);
         links.extend(
@@ -1595,7 +1600,7 @@ async fn lab_facts_extend_linked_data() {
     assert_eq!(dune["workTranslation"][0]["inLanguage"], "de");
     assert_eq!(dune["description"], "Spice and sand.");
     assert!(dune.get("translationOfWork").is_none());
-    let rowling = linked_data_of(&page(&app, "/a/100").await);
+    let rowling = linked_data_of(&page(&app, "/a/100/en").await);
     assert_eq!(rowling["birthDate"], "1965-07-31");
     assert_eq!(rowling["birthPlace"]["name"], "Yate");
     let names = rowling["alternateName"].as_array().unwrap();
