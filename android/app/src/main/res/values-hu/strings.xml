@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_bookmark">Oldal könyvjelzőzése</string>
     <string name="about">Névjegy</string>
@@ -315,7 +316,7 @@
     <string name="newest">Legújabb</string>
     <string name="oldest">Legrégebbi</string>
     <string name="genre">Műfaj</string>
-    <string name="published">Megjelenés</string>
+    <string name="published">Megjelent</string>
     <string name="before_year">%d előtt</string>
     <string name="since_year">%d óta</string>
     <string name="search_library">Keresés a könyvtáradban</string>
@@ -525,7 +526,7 @@
     <string name="model_speaker">Beszélőfelismerés</string>
     <string name="dictionaries">Szótárak</string>
     <string name="dictionaries_hint">Szavak offline keresése: olvasás közben nyomj hosszan a szóra, és koppints a „Keresés” gombra.</string>
-    <string name="define">Keresés</string>
+    <string name="define">Jelentés</string>
     <string name="no_definition">Nincs meghatározás. Szótárakat a Beállításokban tölthetsz le.</string>
     <string name="not_enough_space">Nincs elég tárhely.</string>
     <string name="listen_failed">A beszédmotor nem érhető el</string>
@@ -545,7 +546,7 @@
     <string name="narration">Felolvasás</string>
     <string name="character_voices_model">Ehhez töltsd le a Beszélőfelismerést a Hangmodellek alatt</string>
     <string name="system_voices">Rendszerhangok</string>
-    <string name="quality_standard">Normál</string>
+    <string name="quality_standard">Normál minőség</string>
     <string name="quality_high">Kiváló minőség</string>
     <string name="other_languages">Más nyelvek</string>
     <string name="found_in_catalogue">Megtalálva a katalógusban</string>
